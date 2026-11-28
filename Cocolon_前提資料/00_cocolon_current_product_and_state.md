@@ -1,4 +1,6 @@
-> **11/29 JST・Premiumマップで本人が二文で書いた選択と結果を通常反映。** API・ワーカーは `291fecb`。実9Bの架空2題材で、別々の記録に裏付けられた構造を結び、優先・両立とその実際の結果をPremiumで保存・再読した。EmlisAIは実9Bで原文にない出来事の評価などが残り、`d063ecd` で当回の言葉を受けた短い返事へ修正。EmlisAI修正版の実9B本文と、端末でのPremium横断図の確認が残る。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-premium-live-emlis-branch-20261129)
+> **11/29 JST・EmlisAIの受け止めとフォローを区別する。** 本番API・ワーカーは `291fecb`。EmlisAIの実9Bで先に表示する受け止めの言い直しと、本人が伝えていない評価を確認。`2bd3926` では画面に先に出る文と原文を送り、その続きの一言を9Bに任せる。修正版で生成した実本文の確認が残る。Premiumの優先・両立は実9Bから得た二題材を四つのiOS版の現行・月次・比較コンポーネントで確認し、物理端末の表示を確認前。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-emlis-observation-continuation-map-ios-20261129)
+
+> **11/29 JST・Premiumマップで本人が二文で書いた選択と結果を通常反映。** API・ワーカーは `291fecb`。実9Bの架空2題材で、別々の記録に裏付けられた構造を結び、優先・両立とその実際の結果をPremiumで保存・再読した。EmlisAIは実9Bで原文にない出来事の評価などが残り、`d063ecd` で当回の言葉を受けた短い返事へ修正。この時点ではEmlisAI修正版の実9B本文およびPremium横断図の端末表示は未確認だった。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-premium-live-emlis-branch-20261129)
 
 > **11/29 JST・EmlisAIの初回本文とPremiumマップの関係を修正。** 当時の本番API・ワーカーは `06d6079`。EmlisAIは実9Bの初回・未回答見送りで、本人の否定を強さの比較に変える失敗を確認。`6ced94c` で本人の一文を対比ごと渡し、観測した意味の変更を保存前に検出する。Premiumマップは `291fecb` で、本人が一つの行動欄に続けて書いた判断と結果を、既に成立した二つの構造の関係として確かめる。この時点で、二つの候補は実本文の確認前だった。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-bound-source-clause-premium-outcome-20261129)
 
