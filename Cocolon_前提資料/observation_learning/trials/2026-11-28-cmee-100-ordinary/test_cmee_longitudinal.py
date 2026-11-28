@@ -11,6 +11,7 @@ from uuid import UUID
 import json
 
 from cmee_live_analysis import AnalysisAPIError
+from cmee_live_core import run_piece
 from cmee_longitudinal import TIERS, evaluate, local_call, local_origin, review_answers, stage_cutoff, timeline
 
 
@@ -27,6 +28,7 @@ class FixtureSession:
         self.sent = []
         self.map_waiting = False
         self.prior_map = None
+        self.answer_piece_source = None
 
     def request(self, method, path, *, json=None, headers=None, timeout=None):
         self.sent.append((method, path))
@@ -66,7 +68,10 @@ class FixtureSession:
         return 200, {}
 
     def deep_insight_state(self):
-        return {"can_use_theme": True, "can_use_records": self.tier == "premium"}
+        history = []
+        if self.question and self.question["answered_at"]:
+            history.append({**self.question, "piece_source_input_id": self.answer_piece_source})
+        return {"can_use_theme": True, "can_use_records": self.tier == "premium", "history": history}
 
     def issue_deep_insight(self, lane, theme):
         if lane == "records" and self.tier != "premium":
@@ -186,6 +191,39 @@ class LongitudinalTests(TestCase):
                     self.run_stage("followup")
         self.assertEqual(self.trace(), trace)
         self.assertEqual([len(client.rows) for client in self.clients.values()], [6, 6, 6])
+
+    def test_followup_uses_selected_record_answer_and_its_existing_input_for_piece(self):
+        self.run_stage("baseline")
+        self.run_stage("contrast")
+        premium = self.clients["premium"]
+        premium.prior_map = self.saved_premium_map()
+        premium.answer_piece_source = premium.rows[0]["id"]
+        question = premium.question
+        answers = Path(self.folder) / "answers.json"
+        answers.write_text(json.dumps([{
+            "tier": "premium", "lane": "records", "question_id": question["id"],
+            "question_text": question["question_text"], "answer_text": "範囲を先に自分で決めたいです。",
+        }]), encoding="utf-8")
+        self.run_stage("followup", answers)
+        piece, = [row["body"] for row in self.trace() if row["event"] == "piece_from_records_answer"]
+        self.assertEqual(piece["source_input_id"], premium.rows[0]["id"])
+        self.assertEqual(piece["question_id"], question["id"])
+        path = f"/emotion/piece/source-ref/{premium.rows[0]['id']}?deep_insight_question_id={question['id']}"
+        self.assertIn(("GET", path), premium.sent)
+        self.assertNotIn(("GET", path), self.clients["plus"].sent)
+        self.assertNotIn(("GET", path), self.clients["free"].sent)
+        self.assertEqual(piece["result"]["stop"], "piece_source_not_confirmed")  # Fixture refuses Piece sources.
+
+    def test_piece_skips_generation_if_source_resolves_to_a_different_question(self):
+        source_id, selected, wrong = (str(UUID(int=i)) for i in (301, 302, 303))
+        with patch("cmee_live_core._call", return_value=(200, {
+            "source_kind": "deep_insight_record_answer", "source_input_id": source_id,
+            "deep_insight_question_id": wrong,
+        })) as call:
+            result = run_piece(None, {"case_id": "CML-RECORD-ANSWER"}, {"input_id": source_id},
+                               run_id="fictional", deep_insight_question_id=selected)
+        self.assertEqual(result["stop"], "piece_source_not_confirmed")
+        self.assertEqual(call.call_count, 1)
 
     def test_preflight_rejects_wrong_tier_or_order_before_input(self):
         with self.assertRaisesRegex(RuntimeError, "in order"):

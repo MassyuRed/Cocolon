@@ -354,6 +354,27 @@ def write_answer(analysis, item, log):
     log("answer", {"before": before, "write": saved, "reopened": reopened, "exact_answer_reopened": matches})
     if not matches:
         raise RuntimeError("reviewed answer did not reopen on its original question")
+    return reopened
+
+
+def piece_from_records_answer(request, analysis, answer, input_ids, log, run_id):
+    history = analysis.deep_insight_state().get("history") or []
+    matching = [row for row in history if row.get("id") == answer["id"]]
+    if (len(matching) != 1 or matching[0].get("lane") != "records"
+            or matching[0].get("answer_text") != answer["answer_text"]
+            or not matching[0].get("answered_at")):
+        raise RuntimeError("reviewed record answer absent from the owner's question history")
+    question, = matching
+    source_id = question.get("piece_source_input_id")
+    mark = {"question_id": answer["id"], "source_input_id": source_id}
+    if source_id is None:
+        log("piece_from_records_answer", {**mark, "status": "not_eligible"})
+        return
+    if source_id not in input_ids:
+        raise RuntimeError("the Piece answer source is outside this owner's verified timeline")
+    result = run_piece(request, {"case_id": "CML-RECORD-ANSWER"}, {"input_id": source_id},
+                       run_id=run_id, deep_insight_question_id=answer["id"])
+    log("piece_from_records_answer", {**mark, "result": result})
 
 
 def evaluate(stage, day, cases, owners, sessions, trace, answers, *, map_wait, emlis_wait):
@@ -403,7 +424,9 @@ def evaluate(stage, day, cases, owners, sessions, trace, answers, *, map_wait, e
         if stage == "followup":
             for lane in ("theme", "records"):
                 if answer := reviewed.get((tier, lane)):
-                    write_answer(analysis, answer, owned_log)
+                    reopened = write_answer(analysis, answer, owned_log)
+                    if lane == "records":
+                        piece_from_records_answer(request, analysis, reopened, known[tier], owned_log, tier_run)
         for case in (item for item in cases if item["stage"] == stage):
             owned_log("input_request", {"case": case["case_id"], "payload": input_payload(case)})
             observed = run_emlis(request, case, run_id=tier_run, wait_seconds=emlis_wait)

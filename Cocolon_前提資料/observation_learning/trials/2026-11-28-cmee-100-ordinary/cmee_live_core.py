@@ -172,7 +172,7 @@ def _piece_selection(case):
     return {**default, **case.get("piece_visual_selection", {})}
 
 
-def run_piece(request, case, emlis, *, run_id, save=True):
+def run_piece(request, case, emlis, *, run_id, save=True, deep_insight_question_id=None):
     """Read the saved source, generate, optionally edit, save private and reread."""
     case_id = case["case_id"]
     result = {"piece_id": None, "steps": [], "native_png_exercised": False}
@@ -180,16 +180,23 @@ def run_piece(request, case, emlis, *, run_id, save=True):
         result["stop"] = "no_saved_input"
         return result
     answer_id = _read_uuid(emlis.get("answer_id")) if case.get("piece_use_answer") else None
+    if deep_insight_question_id is not None and (case.get("piece_use_answer")
+            or _read_uuid(deep_insight_question_id) != deep_insight_question_id):
+        raise ValueError("select exactly one confirmed Piece answer source")
     if case.get("piece_use_answer") and answer_id is None:
         result["stop"] = "no_saved_selected_answer"
         return result
     headers = {"Cache-Control": "no-store", **_IOS_PIECE_HEADERS}
     path = f"{_PIECE_ROOT}/source-ref/{input_id}"
-    if answer_id:
+    if deep_insight_question_id is not None:
+        path += "?" + urlencode({"deep_insight_question_id": deep_insight_question_id})
+    elif answer_id:
         path += "?" + urlencode({"supplemental_answer_identity": answer_id})
     status, source = _call(request, result["steps"], "source", "GET", path, headers=headers)
-    if status != 200 or source.get("source_input_id") != input_id \
-            or source.get("supplemental_answer_identity") != answer_id:
+    if (status != 200 or source.get("source_input_id") != input_id
+            or source.get("supplemental_answer_identity") != answer_id
+            or source.get("deep_insight_question_id") != deep_insight_question_id
+            or deep_insight_question_id is not None and source.get("source_kind") != "deep_insight_record_answer"):
         result["stop"] = "piece_source_not_confirmed"
         return result
     payload = {"source_ref": source, "requested_format": case.get("piece_requested_format"),
