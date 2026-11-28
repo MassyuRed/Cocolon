@@ -1,4 +1,6 @@
-> **11/29 JST・EmlisAIの受け止めとフォローを区別する。** 本番API・ワーカーは `291fecb`。EmlisAIの実9Bで先に表示する受け止めの言い直しと、本人が伝えていない評価を確認。`2bd3926` では画面に先に出る文と原文を送り、その続きの一言を9Bに任せる。修正版で生成した実本文の確認が残る。Premiumの優先・両立は実9Bから得た二題材を四つのiOS版の現行・月次・比較コンポーネントで確認し、物理端末の表示を確認前。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-emlis-observation-continuation-map-ios-20261129)
+> **11/29 JST・Piece Premiumの色保存、DeepInsight、わたしマップを通常反映。** 本番API・ワーカーは `14ef0f4`。Pieceの文字・背景の独立色とDB移行を反映し、編集UIは次のビルド時に利用できるソースへ反映。DeepInsightの二択を繰り返す問いを修正。わたしマップは同一ワーカーの再試行で採用済みの区間から再開できる。EmlisAIは新規4本文の採用に至らず、追加修正 `0c5f3c4` の実本文は未確認。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-colors-deep-insight-and-map-retry-20261129)
+
+> **11/29 JST・EmlisAIの受け止めとフォローを区別する。** この時点の本番API・ワーカーは `291fecb`。EmlisAIの実9Bで先に表示する受け止めの言い直しと、本人が伝えていない評価を確認。`2bd3926` では画面に先に出る文と原文を送り、その続きの一言を9Bに任せる。修正版で生成した実本文の確認が残る。Premiumの優先・両立は実9Bから得た二題材を四つのiOS版の現行・月次・比較コンポーネントで確認し、物理端末の表示を確認前。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-emlis-observation-continuation-map-ios-20261129)
 
 > **11/29 JST・Premiumマップで本人が二文で書いた選択と結果を通常反映。** API・ワーカーは `291fecb`。実9Bの架空2題材で、別々の記録に裏付けられた構造を結び、優先・両立とその実際の結果をPremiumで保存・再読した。EmlisAIは実9Bで原文にない出来事の評価などが残り、`d063ecd` で当回の言葉を受けた短い返事へ修正。この時点ではEmlisAI修正版の実9B本文およびPremium横断図の端末表示は未確認だった。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-premium-live-emlis-branch-20261129)
 
