@@ -1,4 +1,6 @@
-> **11/29 JST・DeepInsight回答直後のPiece連携を本番反映。** API・ワーカーは `06c86b9`。本番の対象回答を保存すると、対象ユーザーに既存の履歴と同じ条件でPiece入力IDを返す。対応ボタンは後続アプリ版で配信する。EmlisAIとわたしマップの生成指示は隔離検証版 `021b9f0` で検証を継続。 [11/29の通常反映と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-piece-answer-ordinary-20261129)
+> **11/29 JST・わたしマップで根拠がそろった一場面を通常反映。** API・ワーカーは `8599749`。複数記録を比較した結論が成立しないとき、本人の選択・条件・実際の行動を一場面で照合できれば、その範囲を保存する。既存の詳しい版を保持し、DeepInsightともしもルートも採用範囲の根拠を使う。複数記録の比較とPremiumの両立・優先は未達。EmlisAIの回答後を当回に絞る `802a45e` は隔離検証済みで実9B本文は未確認。 [11/29の比較と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-pinned-map-and-bound-answer-20261129)
+
+> **11/29 JST・DeepInsight回答直後のPiece連携を本番反映。** `06c86b9` で通常反映し、後続配備もこの修正を含む。本番の対象回答を保存すると、対象ユーザーに既存の履歴と同じ条件でPiece入力IDを返す。対応ボタンは後続アプリ版で配信する。[11/29の通常反映と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-piece-answer-ordinary-20261129)
 
 > **11/28 JST・CMEEの確認済み修正を本番APIとワーカーに反映。** 同じ `4274f33` で稼働し、Supabaseの先行移行7件を適用済み。Pieceの本文と本人回答からの保存・再読、DeepInsightの問い文・通知、EmlisAIの未回答見送り後の再読、わたしマップ保存・通知予約を更新した。残る確認はEmlisAIの実9B本文、わたしマップの最終本文・図、もしもルートのGPU側切替、iOSのWeb側関連付け。 [通常反映の記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#ordinary-rollout-4274f33-20261128)
 
