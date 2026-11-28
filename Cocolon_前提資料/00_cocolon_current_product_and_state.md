@@ -1,6 +1,8 @@
-> **11/29 JST・EmlisAIの初回本文とPremiumマップの関係を修正。** 本番API・ワーカーは `06d6079`。EmlisAIは実9Bの初回・未回答見送りで、本人の否定を強さの比較に変える失敗を確認。`6ced94c` で本人の一文を対比ごと渡し、観測した意味の変更を保存前に検出する。Premiumマップは `291fecb` で、本人が一つの行動欄に続けて書いた判断と結果を、既に成立した二つの構造の関係として確かめる。両候補の新しい実本文の確認と通常反映は残る。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-bound-source-clause-premium-outcome-20261129)
+> **11/29 JST・Premiumマップで本人が二文で書いた選択と結果を通常反映。** API・ワーカーは `291fecb`。実9Bの架空2題材で、別々の記録に裏付けられた構造を結び、優先・両立とその実際の結果をPremiumで保存・再読した。EmlisAIは実9Bで原文にない出来事の評価などが残り、`d063ecd` で当回の言葉を受けた短い返事へ修正。EmlisAI修正版の実9B本文と、端末でのPremium横断図の確認が残る。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-premium-live-emlis-branch-20261129)
 
-> **11/29 JST・わたしマップの二場面比較を通常反映。** 本番API・ワーカーは `06d6079`。本人が同じ二つの行動を別々の記録で逆順に実行した場合に、条件と本人の選択を照合して二場面の結論と図を保存する。既存実9B応答の再生では同じ本人の7件で成立した。Premium固有の複数構造の分析は残る。[11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-map-order-and-initial-response-20261129)
+> **11/29 JST・EmlisAIの初回本文とPremiumマップの関係を修正。** 当時の本番API・ワーカーは `06d6079`。EmlisAIは実9Bの初回・未回答見送りで、本人の否定を強さの比較に変える失敗を確認。`6ced94c` で本人の一文を対比ごと渡し、観測した意味の変更を保存前に検出する。Premiumマップは `291fecb` で、本人が一つの行動欄に続けて書いた判断と結果を、既に成立した二つの構造の関係として確かめる。この時点で、二つの候補は実本文の確認前だった。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-bound-source-clause-premium-outcome-20261129)
+
+> **11/29 JST・わたしマップの二場面比較を通常反映。** 当時の本番API・ワーカーは `06d6079`。本人が同じ二つの行動を別々の記録で逆順に実行した場合に、条件と本人の選択を照合して二場面の結論と図を保存する。既存実9B応答の再生では同じ本人の7件で成立した。この配備時点ではPremiumの複数構造の関係は未検証だった。[11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-map-order-and-initial-response-20261129)
 
 > **11/29 JST・わたしマップで根拠がそろった一場面を通常反映。** `8599749` で通常反映し、後続版もこの修正を含む。複数記録を比較した結論が成立しないとき、本人の選択・条件・実際の行動を一場面で照合できれば、その範囲を保存する。既存の詳しい版を保持し、DeepInsightともしもルートも採用範囲の根拠を使う。この版の配備時点では、複数記録の比較とPremiumの両立・優先は未達だった。 [11/29の比較と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-pinned-map-and-bound-answer-20261129)
 
