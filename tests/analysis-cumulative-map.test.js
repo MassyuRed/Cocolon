@@ -339,6 +339,59 @@ test('a newer shared status or a confirmed edit invalidates a verified current m
   await act(async () => view.unmount());
 });
 
+test('a map update received during a current read replaces the old result before acknowledging it', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  const pending = deferred();
+  const next = copy(projection);
+  next.projection_of = 'artifact:00000000000000000000000000000066@1';
+  next.nodes[0].visible_label = '通知後のマップ';
+  const h = harness(async url => url.includes('ensure=true') ? pending.promise : latest(next));
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  const snapshot = { current: null };
+  const seen = [];
+  const element = currentMapStatus => React.createElement(Screen, {
+    mapReadSnapshot: snapshot, currentMapStatus, onLatestSeenVersion: version => seen.push(version),
+  });
+  let view;
+  await act(async () => { view = Renderer.create(element()); });
+  t.mock.timers.setTime(2000);
+  const currentMapStatus = { checkedAt: Date.now(), versionKey: next.projection_of, hasContent: true };
+  await act(async () => view.update(element(currentMapStatus)));
+  assert.equal(h.calls.length, 1, 'the pending request has not completed');
+  await act(async () => pending.resolve(latest(projection)));
+  assert.equal(h.calls.length, 2);
+  assert(h.calls[1][1].endsWith('?ensure=false&background=true'));
+  assert(JSON.stringify(view.toJSON()).includes('通知後のマップ'));
+  assert.deepEqual(seen, [next.projection_of]);
+  await act(async () => view.unmount());
+});
+
+test('a newer access denial prevents a delayed current map from being displayed or marked read', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  const pending = deferred();
+  const h = harness(async url => {
+    if (url.includes('ensure=true')) return pending.promise;
+    throw Object.assign(new Error('forbidden'), { status: 403 });
+  });
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  const seen = [];
+  const element = currentMapStatus => React.createElement(Screen, {
+    currentMapStatus, onLatestSeenVersion: version => seen.push(version),
+  });
+  let view;
+  await act(async () => { view = Renderer.create(element()); });
+  t.mock.timers.setTime(2000);
+  await act(async () => view.update(element({ checkedAt: Date.now(), accessDenied: true })));
+  await act(async () => pending.resolve(latest(projection)));
+  assert.equal(h.calls.length, 2);
+  assert(h.calls[1][1].endsWith('?ensure=false&background=true'));
+  const shown = JSON.stringify(view.toJSON());
+  assert(!shown.includes(projection.nodes[0].visible_label));
+  assert(shown.includes('現在の閲覧範囲を確認して、再取得してください。'));
+  assert.deepEqual(seen, []);
+  await act(async () => view.unmount());
+});
+
 test('month comparison fetches current separately and preserves the captured projection',async()=>{
   const stored=row();const before=JSON.stringify(stored);const h=harness(async url=>url.includes('/reports/')?{item:stored}:latest());
   const View=h.load('components/selfStructure/CumulativeWatashiMapView.js').default;let view;

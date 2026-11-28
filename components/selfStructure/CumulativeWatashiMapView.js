@@ -93,7 +93,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
   const ink = colors?.TEXT_ON_LIGHT || '#17212b';
   const paper = colors?.BG_SILVER || '#fff';
 
-  const load = useCallback(async (withCurrent = false, force = false, readOnly = false) => {
+  const load = useCallback(async function readMapView(withCurrent = false, force = false, readOnly = false) {
     const seq = ++request.current;
     const startedAt = Date.now();
     mapLoad.current?.abort();
@@ -103,8 +103,17 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     mapLoad.current = controller;
     const active = () => currentKey.current === key && request.current === seq;
+    const newerStatusDisagrees = next => !reportId &&
+      !canReuseCurrentMap({ state: next, startedAt }, key, recordRevision, statusRef.current);
+    const rereadLatest = () => {
+      // A verified status may arrive while this read is pending. A fresh
+      // read must not start another job or acknowledge the obsolete result.
+      setState({ key, loading: true });
+      return readMapView(false, false, true);
+    };
     const present = result => {
       const next = { ...result, recordRevision };
+      if (newerStatusDisagrees(next)) return rereadLatest();
       if (!reportId && !pendingRefresh(next.refreshStatus) && next.refreshStatus !== 'failed') {
         snapshot.current = { state: next, startedAt };
       }
@@ -156,7 +165,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         row = checkedCurrentResult(data);
         refreshStatus = readRefreshStatus(data);
         if (!row) {
-          if (active()) present({ key, empty: true, insufficient: insufficientAnalysis(data), coverage: data?.map_context, refreshStatus, mapSubscriptionTier });
+          if (active()) return present({ key, empty: true, insufficient: insufficientAnalysis(data), coverage: data?.map_context, refreshStatus, mapSubscriptionTier });
           return;
         }
       }
@@ -164,6 +173,9 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         // The authenticated first read has a complete, validated text view.
         // Keep that report readable while its compatible graph is fetched.
         const saved = row;
+        if (newerStatusDisagrees({ key, row: saved, refreshStatus, mapSubscriptionTier, recordRevision })) {
+          return rereadLatest();
+        }
         setState(previous => previous.key === key && previous.row?.id === saved.id
           ? { ...previous, refreshStatus }
           : { key, row: saved, loading: true, semanticRestorePending: true, refreshStatus, mapSubscriptionTier, recordRevision });
@@ -187,7 +199,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         }
       }
       if (active()) {
-        present({ key, row, now, comparisonUnavailable: withCurrent && !now, comparisonFailed, insufficient, refreshStatus, mapSubscriptionTier });
+        return present({ key, row, now, comparisonUnavailable: withCurrent && !now, comparisonFailed, insufficient, refreshStatus, mapSubscriptionTier });
       }
     } catch (error) {
       if (active()) setState(previous => previous.key === key && previous.row && temporarilyUnavailable(error)
