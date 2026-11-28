@@ -1,3 +1,9 @@
+### 11/29　Piece Premiumの文章レイアウト
+
+Piece Premiumに行間・段落間隔・余白・上下位置の4項目を追加した。各3段階で、段落間隔は複数段落の短いエッセイで操作できる。従来の文字・背景色、書体、パターンやフレームと組み合わせられる。プレビュー・保存版・PNG用の描画データは同じ設定を使う。行間・段落間隔は改行と段の高さ、余白は文章の領域、上下位置はその領域の中での配置を変える。
+
+アプリは `PiecePreviewModal.js`、`PieceCreateController.js`、`pieceLayout.js` と、iOS／Android既存の描画モジュールが連携する。APIは既存の `piece_v2_visual.py` で作品種別に照らして検証し、保存時の追加制約は `20261129070000_piece_v2_premium_layout.sql`。同じ保存版を読み取れる端末の機能を確認する。 [議事録と検証](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-premium-typography-and-cmee-followup-20261129)
+
 <a id="piece-editor-integrated-ios-20261126"></a>
 
 ### 11/26　iOSのPiece画像編集と保存版
