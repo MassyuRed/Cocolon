@@ -437,6 +437,16 @@ Mashの承認後、既存のRenderサービスとSupabase本番プロジェク�
 
 候補自身の統合CIは、累積APIの段階で3,080件通過、1件失敗。提供側の429を専用のエラーとして返す現行処理に対し、試験が従来の取得不可エラーを期待していた。 [統合CI](https://github.com/MassyuRed/mashos-api/actions/runs/46129515111)
 
+<a id="cmee-browser-recovery-20261129"></a>
+
+#### 11/29 JST・クラウドブラウザ復旧とCMEE残件の再開
+
+クラウドブラウザからRunpodの対象A5000 Podを開いた。公開ポート8888はReady、JupyterLabで前回の架空比較ファイルを確認し、Pod内の9B `GET /healthz` はHTTP 200・`status: ok`。公開Jupyterの同名パスは404で、ヘルスはPod内の経路で照合した。Render API・ワーカーは `4274f33`、Supabaseは正常で待機・実行ジョブ0件。読み取りとヘルス照会を行い、新しい推論・GPU切り替え・本番配備・DB変更・アプリビルドは行っていない。
+
+- 429を返した場合の専用エラー型・コードと一回送信を検査する既存修正を取り込んだ。初回のGitHubへの反映で正規表現を書き損じたため、ローカルで検証したファイルと同一の `d8bbba4` に直した。`69a0a7a` からの差分は試験ファイル1件。隔離PostgreSQLを含む関連364件通過。候補の統合CIは確認時点で実行中。 [修正](https://github.com/MassyuRed/mashos-api/commit/d8bbba41e499a1a08231ea454fdfb4a278a22658) · [統合CI](https://github.com/MassyuRed/mashos-api/actions/runs/46174035478)
+- マップ・DeepInsight回答直後のPiece修正を含む `d8bbba4` を土台に、別候補のPremium EmlisAIの事前マップ・こころグラフ・適格な記録由来回答、もしもルートのAPI・GPU側の新分岐を隔離検証版にまとめた。Premium応答、もしもルート、マップへの回答受け渡し等355件、選択済みの記録由来回答からPieceのプレビュー・編集・非公開保存・再読の4件が通過。実9B生成を使う試験ではない。 [隔離検証版](https://github.com/MassyuRed/mashos-api/commit/0b43e36262b9dece27cebc2c1dc275d9afe2318c)
+- 各プランの同じ架空所有者に2→6→7件を積む既存ランナーの時刻判定を直した。6件時点でPremiumの適格マップを確定し、7件目より前の生成時刻・対象期間・保存版を確認した後に入力する。既存7記録の送信内容を維持。隔離試験8件が通過。回答・見送り全段階と、記録由来回答を選んだPieceを含む実9Bの通常往復は未実施。 [縦断ランナー修正](https://github.com/MassyuRed/Cocolon/commit/8e44751314200caf7b2fed134b034724981b6740)
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
