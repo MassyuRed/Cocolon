@@ -11,7 +11,7 @@ import PieceVisualCard from './PieceVisualCard';
 import Button from '../CocolonButton';
 import { useTheme } from '../../theme/ThemeContext';
 import { makeUiTokens, MODAL_ORIENTATIONS } from '../../ui/uiTokens';
-import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, normalizePieceHexColor, pieceAppearanceBackdrop, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceThemeVisualSelection, resolvePieceThemeColors } from '../../features/piece/piecePalette';
+import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, normalizePieceHexColor, pieceAppearanceBackdrop, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceLayoutEditSelection, pieceThemeVisualSelection, resolvePieceThemeColors } from '../../features/piece/piecePalette';
 
 const element = React.createElement;
 const formats = { short_essay: 'エッセイ', quote: '引用', declaration: '宣言' };
@@ -22,6 +22,9 @@ const fontStyles = { system_readable: 'ゴシック', serif_readable: '明朝' }
 const textColors = { null: 'テーマに合わせる', neutral_ink: 'ニュートラル' };
 const alignments = { left: '左揃え', center: '中央揃え' };
 const textSizes = { small: '小さめ', standard: '標準', large: '大きめ' };
+const spacingLabels = { compact: '狭め', default: '標準', relaxed: '広め' };
+const marginLabels = { narrow: '狭め', default: '標準', wide: '広め' };
+const positionLabels = { top: '上寄せ', center: '中央', bottom: '下寄せ' };
 const backgrounds = { solid: '単色', gradient: 'グラデーション', color_bands: '3色の帯',
   color_wash: '3色のぼかし', dot_pattern: 'ドット', stripe_pattern: '斜めストライプ' };
 const frames = { none: '追加なし', line: '一重線', double_line: '二重線' };
@@ -84,6 +87,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     aspect_ratio: recipe.aspect_ratio, branding_mode: recipe.branding.branding_mode,
     ...pieceThemeVisualSelection(recipe.theme, caps),
     ...pieceCustomColorSelection(recipe, caps),
+    ...pieceLayoutEditSelection(recipe.font_style, caps),
     ...(caps.font_style_ids?.length ? { font_style_id: recipe.font_style.font_style_id } : {}),
     ...(caps.text_color_ids?.length ? { text_color_id: recipe.font_style.text_color_id ?? null } : {}),
     ...(caps.text_alignments?.length ? { text_alignment: recipe.font_style.text_alignment ??
@@ -224,6 +228,10 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     caps.text_alignments, caps.text_alignments, alignments) : null;
   const textSizePicker = caps?.text_sizes?.length ? choices('文字サイズ', 'text_size', caps.text_sizes, caps.text_sizes,
     textSizes, '本文が収まるように文字サイズを調整します。') : null;
+  const layoutPicker = (label, field, names) => {
+    const allowed = caps?.[`${field}_ids`];
+    return [field, label, allowed?.length ? choices(label, field, allowed, allowed, names) : null];
+  };
   const backgroundPicker = caps?.background_styles?.length ? choices('背景の表現', 'background_style',
     caps.background_styles, caps.background_styles, backgrounds) : null;
   const framePicker = caps?.frame_styles?.length ? choices('飾り枠', 'frame_style',
@@ -320,12 +328,16 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     ['theme_id', '配色', palettePicker],
     ['text_color', '文字色', caps?.custom_colors === true ? customColorPicker('text_color', '文字色', textSwatches) : null],
     ['background_color', '背景色', caps?.custom_colors === true ? customColorPicker('background_color', '背景色', backgroundSwatches) : null],
+    layoutPicker('行間', 'line_spacing', spacingLabels),
+    preview?.content_payload.body_blocks.length > 1 ? layoutPicker('段落間隔', 'paragraph_spacing', spacingLabels) : null,
+    layoutPicker('余白', 'content_margin', marginLabels),
+    layoutPicker('上下位置', 'text_position', positionLabels),
     ['background_style', caps?.custom_colors === true ? '背景の表現' : '背景', backgroundPicker], ['frame_style', '枠', framePicker],
     ['accent_style', '飾り', accentPicker], ['font_style_id', '書体', fontPicker], ['text_color_id', '文字色', legacyTextColorPicker],
     ['text_size', '文字サイズ', textSizePicker], ['text_alignment', '文字の配置', alignmentPicker],
     ['aspect_ratio', '比率', aspectPicker], ['branding_mode', 'ロゴ', brandingPicker], ['format', '文章の形式', formatPicker],
     ['details', '詳細', details],
-  ].filter(([, , picker]) => picker);
+  ].filter(item => item?.[2]);
   const currentPicker = pickerItems.find(([key]) => key === activePicker);
   const editorBody = caps?.custom_colors === true ? KeyboardAvoidingView : View;
   const keyboardAvoidance = caps?.custom_colors === true && Platform.OS === 'ios'

@@ -643,6 +643,74 @@ test('Premium appearance edits preserve the displayed combination and refuse a d
   u.host.componentWillUnmount();
 });
 
+test('Premium layout controls stage independently, keep the body, and reset each saved recipe field', async () => {
+  const original = response();
+  original.renderer_version = 'piece.rn_bitmap_renderer.ios.v2';
+  original.eligible_formats = ['short_essay', 'quote'];
+  Object.assign(original.quota, { subscription_tier: 'premium', save_limit: null, remaining_count: null });
+  original.visual_recipe.branding.branding_mode = 'required_subtle';
+  Object.assign(original.plan_capabilities, {
+    format_selection: 'eligible_choice',
+    theme_ids: ['soft_paper', 'quiet_night', 'rose_paper', 'rose_berry', 'sand_umber', 'sand_olive',
+      'mist_slate', 'mist_teal', 'lavender_ink', 'lavender_plum', 'forest_mint', 'ocean_ice', 'sage_paper', 'peach_paper', 'slate_paper'],
+    aspect_ratios: ['4:5', '9:16'], branding_modes: ['required_subtle', 'off'],
+    font_style_ids: ['system_readable', 'serif_readable'], text_color_ids: ['neutral_ink'],
+    text_alignments: ['left', 'center'], text_sizes: ['small', 'standard', 'large'],
+    background_styles: ['solid', 'gradient', 'color_bands', 'color_wash', 'dot_pattern', 'stripe_pattern'],
+    frame_styles: ['none', 'line', 'double_line'], accent_styles: ['none', 'top_rule', 'corner_marks'], custom_colors: true,
+    line_spacing_ids: ['compact', 'default', 'relaxed'], paragraph_spacing_ids: ['compact', 'default', 'relaxed'],
+    content_margin_ids: ['narrow', 'default', 'wide'], text_position_ids: ['top', 'center', 'bottom'],
+  });
+  original.visual_recipe_hash = hash(JSON.stringify(canonical(original.visual_recipe)));
+  const defaults = { line_spacing: 'default', paragraph_spacing: 'default', content_margin: 'default', text_position: 'center' };
+  const edited = { line_spacing: 'relaxed', paragraph_spacing: 'compact', content_margin: 'wide', text_position: 'bottom' };
+  let current = original;
+  const sent = [];
+  const u = previewUiHarness({ pieceTextMetrics: { bitmapRendererVersion: original.renderer_version,
+    visualStyleVersion: 'piece.visual_style.v1', gradientBackdropVersion: 'piece.gradient_backdrop.v1',
+    appearanceBackdropVersion: 'piece.appearance_backdrop.v1', layoutEditVersion: 'piece.layout_edit.v1' },
+    send: async (_url, opt) => {
+      assert.equal(opt.headers['X-Piece-Layout-Edit'], '10');
+      if (opt.method !== 'PATCH') return pieceHttp(current);
+      const choice = JSON.parse(opt.body).visual_selection;
+      const next = changedVisual(current, choice);
+      for (const [key, fallback] of Object.entries(defaults)) {
+        if (choice[key] === fallback) delete next.visual_recipe.font_style[key];
+        else next.visual_recipe.font_style[key] = choice[key];
+      }
+      next.visual_recipe_hash = hash(JSON.stringify(canonical(next.visual_recipe)));
+      sent.push(choice);
+      current = next;
+      return pieceHttp(current);
+    } });
+  u.mount(); u.host.start(); await pieceTick();
+  const option = (field, value) => u.openPicker(field).find(n => n.props.testID === `piece-option-${field}-${value}`);
+  for (const [key, value] of Object.entries(edited)) {
+    assert.equal(option(key, defaults[key]).props.accessibilityState.selected, true);
+    option(key, value).props.onPress();
+  }
+  const fontStyle = u.host.controller.getVisualEdit().draftDisplay.preview.visual_recipe.font_style;
+  assert.deepEqual(Object.fromEntries(Object.keys(edited).map(field => [field, fontStyle[field]])), edited);
+  assert.equal(sent.length, 0);
+  await u.settleVisual();
+  assert.equal(sent.length, 1);
+  assert.equal(u.host.controller.getView().preview.visual_recipe_hash, current.visual_recipe_hash);
+  assert.equal(current.content_payload_hash, original.content_payload_hash);
+  assert.equal(current.piece_text_hash, original.piece_text_hash);
+  option('paragraph_spacing', 'default').props.onPress(); await u.settleVisual();
+  assert.equal(current.visual_recipe.font_style.paragraph_spacing, undefined);
+  assert.equal(current.visual_recipe.font_style.content_margin, 'wide');
+  assert.equal(current.visual_recipe.font_style.text_position, 'bottom');
+  for (const [key, value] of Object.entries(defaults)) {
+    if (key !== 'paragraph_spacing') option(key, value).props.onPress();
+  }
+  await u.settleVisual();
+  assert.equal(sent.length, 3);
+  assert.equal(current.visual_recipe_hash, original.visual_recipe_hash);
+  assert.deepEqual(current.visual_recipe, original.visual_recipe);
+  u.host.componentWillUnmount();
+});
+
 for (const outcome of ['lost_after_commit', 'lost_before_commit', 'stale', 'conflict', 'bad_hash', 'wrong_body', 'wrong_id', 'wrong_expiry', 'wrong_renderer', 'wrong_recipe', 'wrong_revision', 'wrong_row_version']) {
   test(`visual ${outcome}: recover with exact original POST/key, never repeat PATCH`, async () => {
     const original = response('quote'), updated = changedVisual(original);

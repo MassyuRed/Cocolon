@@ -952,3 +952,42 @@ test('iOS appearance negotiation sends v8 and validates independent Premium opti
       opt.headers['X-Piece-Palette'] === '7' ? data : preview('quote') }) });
   assert.deepEqual(copy(await legacy.requestPiecePreview(request(), options())), data, 'deployed v7 stays available on the newer app');
 });
+
+test('Premium layout negotiation requires native support and rejects unsupported or explicit default recipe values', async () => {
+  const data = preview('quote');
+  data.renderer_version = 'piece.rn_bitmap_renderer.ios.v2';
+  Object.assign(data.plan_capabilities, {
+    theme_ids: ['soft_paper', 'quiet_night', 'rose_paper', 'rose_berry', 'sand_umber', 'sand_olive',
+      'mist_slate', 'mist_teal', 'lavender_ink', 'lavender_plum', 'forest_mint', 'ocean_ice', 'sage_paper', 'peach_paper', 'slate_paper'],
+    font_style_ids: ['system_readable', 'serif_readable'], text_color_ids: ['neutral_ink'],
+    text_alignments: ['left', 'center'], text_sizes: ['small', 'standard', 'large'],
+    background_styles: ['solid', 'gradient', 'color_bands', 'color_wash', 'dot_pattern', 'stripe_pattern'],
+    frame_styles: ['none', 'line', 'double_line'], accent_styles: ['none', 'top_rule', 'corner_marks'], custom_colors: true,
+    line_spacing_ids: ['compact', 'default', 'relaxed'], paragraph_spacing_ids: [],
+    content_margin_ids: ['narrow', 'default', 'wide'], text_position_ids: ['top', 'center', 'bottom'],
+  });
+  const bridge = { bitmapRendererVersion: data.renderer_version, visualStyleVersion: 'piece.visual_style.v1',
+    gradientBackdropVersion: 'piece.gradient_backdrop.v1', appearanceBackdropVersion: 'piece.appearance_backdrop.v1' };
+  const h = load({ native: { Platform: { OS: 'ios' }, NativeModules: { PieceTextMetrics: bridge } },
+    send: async () => ({ status: 200, json: async () => data }) });
+  const layout = { line_spacing: 'relaxed', content_margin: 'wide', text_position: 'bottom' };
+  const input = request();
+  Object.assign(input.visual_selection, layout);
+  Object.assign(data.visual_recipe.font_style, layout);
+  data.visual_recipe_hash = digest(JSON.stringify(canonical(data.visual_recipe)));
+  await assert.rejects(h.requestPiecePreview(input, options()), isCode('PIECE_TEMPORARILY_UNAVAILABLE'));
+  assert.equal(h.calls.at(-1)[1].headers['X-Piece-Layout-Edit'], undefined);
+  bridge.layoutEditVersion = 'piece.layout_edit.v1';
+  assert.deepEqual(copy(await h.requestPiecePreview(input, options())), data);
+  assert.equal(h.calls.at(-1)[1].headers['X-Piece-Layout-Edit'], '10');
+  assert.deepEqual(JSON.parse(h.calls.at(-1)[1].body).visual_selection, input.visual_selection);
+  for (const bad of [{ text_position: 'center' }, { paragraph_spacing: 'relaxed' }, { content_margin: 'default' }]) {
+    Object.assign(data.visual_recipe.font_style, layout, bad);
+    data.visual_recipe_hash = digest(JSON.stringify(canonical(data.visual_recipe)));
+    await assert.rejects(h.requestPiecePreview(input, options()), isCode('PIECE_TEMPORARILY_UNAVAILABLE'));
+    delete data.visual_recipe.font_style.paragraph_spacing;
+  }
+  await assert.rejects(h.requestPiecePreview({ ...input, visual_selection: {
+    ...input.visual_selection, line_spacing: 'infinite',
+  } }, options()), isCode('PIECE_VISUAL_SELECTION_NOT_ALLOWED'));
+});

@@ -31,6 +31,12 @@ const nativeScales = {
   declaration: { '4:5': [64, 56, 48], '9:16': [72, 64, 56] },
 };
 const nativeLineRatios = { short_essay: 1.55, quote: 1.35, declaration: 1.42 };
+const editedLineRatios = {
+  compact: { short_essay: 1.40, quote: 1.25, declaration: 1.30 },
+  relaxed: { short_essay: 1.75, quote: 1.55, declaration: 1.62 },
+};
+const editedParagraphRatios = { compact: 0.30, relaxed: 0.95 };
+const contentMarginOffsets = { narrow: -24, wide: 24 };
 
 function pieceFitSizes(format, ratio, preference) {
   const standard = nativeScales[format][ratio];
@@ -111,24 +117,29 @@ export function preparePieceNativeCard(props) {
 // One catalog/layout owner for both paths; neither grants save/export or
 // claims native-device acceptance. The host owns access and unmounting.
 function preparePieceNativeArtifact(p, key, candidateProfile = PIECE_NATIVE_PREVIEW_VERSION) {
-  const recipe = p.visual_recipe, ratio = recipe.aspect_ratio;
-  const tall = ratio === '9:16', margin = tall ? 108 : 96, brandingZone = tall ? 84 : 72;
+  const recipe = p.visual_recipe, ratio = recipe.aspect_ratio, font = recipe.font_style;
+  const tall = ratio === '9:16', frameMargin = tall ? 108 : 96, brandingZone = tall ? 84 : 72;
+  const margin = frameMargin + (contentMarginOffsets[font.content_margin] ?? 0);
+  const lineRatio = editedLineRatios[font.line_spacing]?.[p.format_type] ?? nativeLineRatios[p.format_type];
+  const paragraphRatio = p.format_type === 'short_essay' ? editedParagraphRatios[font.paragraph_spacing] ?? 0.65 : 0;
   const androidPrototype = candidateProfile === PIECE_ANDROID_BITMAP_PREVIEW_VERSION;
-  const serif = recipe.font_style.font_style_id === 'serif_readable';
+  const serif = font.font_style_id === 'serif_readable';
   const gradient = recipe.theme.background_style === 'gradient';
   const appearance = isPieceExpandedAppearance(recipe.theme);
   if (serif && !supportsPieceVisualStyle()) return null;
   if (gradient && !supportsPieceGradientBackdrop()) return null;
   if (appearance && !supportsPieceAppearanceBackdrop()) return null;
-  const colors = resolvePieceThemeColors(recipe.theme, recipe.font_style);
+  const colors = resolvePieceThemeColors(recipe.theme, font);
   return frozenNative({ key, candidateProfile,
     ...(candidateProfile === PIECE_BITMAP_PREVIEW_VERSION || androidPrototype ? { rendererVersion: p.renderer_version } : {}),
     width: 1080, height: tall ? 1920 : 1350, margin, brandingZone,
+    ...(margin !== frameMargin ? { frameMargin } : {}),
     contentWidth: 1080 - 2 * margin, contentHeight: (tall ? 1920 : 1350) - 2 * margin - brandingZone,
-    blocks: [...p.content_payload.body_blocks], sizes: pieceFitSizes(p.format_type, ratio, recipe.font_style.text_size),
-    lineRatio: nativeLineRatios[p.format_type], paragraphRatio: p.format_type === 'short_essay' ? 0.65 : 0,
+    blocks: [...p.content_payload.body_blocks], sizes: pieceFitSizes(p.format_type, ratio, font.text_size),
+    lineRatio, paragraphRatio,
     brandingText: p.renderer_version === PIECE_BITMAP_RENDERER_V2_VERSION || androidPrototype ? 'Emlis' : 'Cocolon',
-    alignment: recipe.font_style.text_alignment ?? pieceDefaultTextAlignment(p.format_type),
+    alignment: font.text_alignment ?? pieceDefaultTextAlignment(p.format_type),
+    ...(font.text_position ? { textPosition: font.text_position } : {}),
     ...(serif ? { fontFamily: androidPrototype ? 'serif' : PIECE_SERIF_FONT } : {}),
     ...(appearance || androidPrototype && gradient ? { appearanceBackdrop: pieceAppearanceBackdrop(recipe.theme) }
       : gradient ? { backgroundGradient: pieceBackgroundGradient(recipe.theme.theme_id, recipe.theme.background_color) } : {}),
@@ -143,6 +154,13 @@ export function createPieceNativeMeasurement(input) {
 export function pieceNativeTypography(input, sizeIndex) {
   const fontSize = input.sizes[sizeIndex], lineHeight = Math.ceil(fontSize * input.lineRatio);
   return { fontSize, lineHeight, gap: lineHeight * input.paragraphRatio };
+}
+
+export function pieceNativeBodyOffset(input, totalHeight) {
+  const remaining = input.contentHeight - totalHeight;
+  if (input.textPosition === 'top') return 0;
+  if (input.textPosition === 'bottom') return remaining;
+  return remaining / 2;
 }
 
 const nativeFinite = n => typeof n === 'number' && Number.isFinite(n);

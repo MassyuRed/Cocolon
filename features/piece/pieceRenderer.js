@@ -2,7 +2,7 @@
  * Results are local drawing evidence, never server fit/save/export authority.
  */
 import { NativeModules, Platform, findNodeHandle, requireNativeComponent, UIManager } from 'react-native';
-import { PIECE_NATIVE_PREVIEW_V4_VERSION, PIECE_NATIVE_PREVIEW_V5_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION, PIECE_ANDROID_BITMAP_PREVIEW_VERSION, PIECE_ANDROID_BITMAP_RENDERER_VERSION, PIECE_BITMAP_PREVIEW_VERSION, PIECE_BITMAP_RENDERER_VERSION, PIECE_BITMAP_RENDERER_V2_VERSION, preparePieceNativePreview } from './pieceLayout';
+import { PIECE_NATIVE_PREVIEW_V4_VERSION, PIECE_NATIVE_PREVIEW_V5_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION, PIECE_ANDROID_BITMAP_PREVIEW_VERSION, PIECE_ANDROID_BITMAP_RENDERER_VERSION, PIECE_BITMAP_PREVIEW_VERSION, PIECE_BITMAP_RENDERER_VERSION, PIECE_BITMAP_RENDERER_V2_VERSION, pieceNativeBodyOffset, preparePieceNativePreview } from './pieceLayout';
 
 const pieceNoStart = new Set(Array.from('、。，．,？！!?：；:;)]）］｝】〉》」』〕〗〙〛ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ'));
 const pieceNoEnd = new Set(Array.from('([（［｛【〈《「『〔〖〘〚'));
@@ -93,7 +93,7 @@ export function readPieceBitmapCanvas(value, expected) {
       typeof value.overflow !== 'boolean' || value.checked !== !value.overflow ||
       (value.checked ? typeof value.artifact_token !== 'string' || !value.artifact_token.length || value.artifact_token.length > 128 : value.artifact_token !== null) ||
       !Array.isArray(value.rows) || value.rows.length !== rows.length) throw measurementError();
-  let rowTop = input.margin + (input.contentHeight - totalHeight) / 2, overflow = false;
+  let rowTop = input.margin + pieceNativeBodyOffset(input, totalHeight), overflow = false;
   const inspected = value.rows.map((row, index) => {
     const source = rows[index], brand = source.kind === 'branding';
     if (!closed(row, rowFields) || row.tag !== source.tag || row.kind !== source.kind || !ink(row.local_ink) || !ink(row.ink) ||
@@ -139,6 +139,7 @@ export async function renderPieceBitmapCanvas(node, expected) {
     width: input.width, height: input.height, margin: input.margin, branding_zone: input.brandingZone,
     content_width: input.contentWidth, content_height: input.contentHeight, line_height: lineHeight, total_height: totalHeight,
     alignment: input.alignment, branding_mode: input.brandingMode,
+    ...(input.textPosition ? { text_position: input.textPosition } : {}),
     ...(input.backgroundGradient ? { gradient_backdrop: { tag: backdropTag, ...input.backgroundGradient } } : {}),
     ...(input.appearanceBackdrop ? { appearance_backdrop: { tag: backdropTag, ...input.appearanceBackdrop } } : {}),
     rows: rows.map(row => ({ tag: row.tag, text: row.text, font_size: row.fontSize, width: row.box.width,
@@ -195,7 +196,7 @@ export function readPieceAndroidBitmapCanvas(value, { input, rows, bindingToken,
   if (typeof value.artifact_token !== 'string' || !value.artifact_token || value.artifact_token.length > 128 ||
       value.rows.length !== rows.length || rows.length === 0) throw measurementError();
 
-  let rowTop = input.margin + (input.contentHeight - totalHeight) / 2;
+  let rowTop = input.margin + pieceNativeBodyOffset(input, totalHeight);
   const evidence = value.rows.map((row, index) => {
     const source = rows[index], brand = source.kind === 'branding';
     if (!androidClosed(row, 'tag,kind,line_left,local_ink,origin,ink') || row.tag !== source.tag || row.kind !== source.kind ||
@@ -244,6 +245,7 @@ export async function renderPieceAndroidBitmapCanvas(node, expected) {
       width: input.width, height: input.height, margin: input.margin, branding_zone: input.brandingZone,
       content_width: input.contentWidth, content_height: input.contentHeight, line_height: lineHeight, total_height: totalHeight,
       alignment: input.alignment, branding_mode: input.brandingMode, colors: { canvas, surface, border, text, branding },
+      ...(input.textPosition ? { text_position: input.textPosition } : {}),
       ...(input.appearanceBackdrop ? { appearance_backdrop: input.appearanceBackdrop } : {}),
       rows: rows.map(row => ({ tag: row.tag, text: row.text, font_size: row.fontSize, width: row.box.width,
         height: row.box.height, line_width: row.lineWidth, gap_after: row.gapAfter, kind: row.kind })) });

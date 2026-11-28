@@ -16,7 +16,7 @@ export function isUnanswered(question) {
 
 function readStamp(request) {
   const day = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  return [day, getEmotionRecordRevision(request.ownerId), request.cache.foregroundRevision].join(":");
+  return [day, getEmotionRecordRevision(request.ownerId), request.cache.foregroundRevision, request.ready.current].join(":");
 }
 
 function pastExpiry(snapshot, expiresAt) {
@@ -36,8 +36,9 @@ function reusableSnapshot(cache, accessKey, notification, expiresAt) {
     ? entry : null;
 }
 
-export default function useDeepInsight(ownerId, notification, { accessKey, returnCache, expiresAt }) {
+export default function useDeepInsight(ownerId, notification, { accessKey, returnCache, expiresAt, readyKey = null }) {
   const fallbackCache = useRef({ snapshot: null, foregroundRevision: 0 });
+  const ready = useRef(readyKey);
   const cache = returnCache ?? fallbackCache.current;
   const current = useRef(null);
   const [view, setView] = useState(() => reusableSnapshot(cache, accessKey, notification, expiresAt));
@@ -198,6 +199,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       cache,
       ownerId,
       notification,
+      ready,
       notifiedQuestionId: notification?.lane === "records" ? notification.questionId : null,
       view: initial,
       lanes: new Set(),
@@ -223,6 +225,14 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       }
     };
   }, [accessKey, cache, expiresAt, notification, ownerId]);
+
+  useEffect(() => {
+    ready.current = readyKey;
+    const request = current.current;
+    if (request?.focused && isCurrent(request) && request.view?.stamp !== readStamp(request)) {
+      void load(request);
+    }
+  }, [isCurrent, load, readyKey]);
 
   useFocusEffect(useCallback(() => {
     const request = current.current;

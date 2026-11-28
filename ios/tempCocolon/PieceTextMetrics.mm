@@ -960,7 +960,7 @@ RCT_EXPORT_MODULE();
   if ([UIFont fontWithName:@"HiraMinProN-W3" size:36]) {
     return @{ @"bitmapRendererVersion": @"piece.rn_bitmap_renderer.ios.v2", @"visualStyleVersion": @"piece.visual_style.v1",
       @"gradientBackdropVersion": @"piece.gradient_backdrop.v1",
-      @"appearanceBackdropVersion": @"piece.appearance_backdrop.v1" };
+      @"appearanceBackdropVersion": @"piece.appearance_backdrop.v1", @"layoutEditVersion": @"piece.layout_edit.v1" };
   }
   return @{ @"bitmapRendererVersion": @"piece.rn_bitmap_renderer.ios.v2" };
 }
@@ -2148,10 +2148,13 @@ RCT_EXPORT_METHOD(renderBitmapCanvas:(NSDictionary *)request resolver:(RCTPromis
     @"width",@"height",@"margin",@"branding_zone",@"content_width",@"content_height",@"line_height",@"total_height",@"alignment",@"branding_mode",@"rows"];
   id gradient = request[@"gradient_backdrop"];
   id appearanceBackdrop = request[@"appearance_backdrop"];
+  id textPosition = request[@"text_position"];
   if (gradient) keys = [keys arrayByAddingObject:@"gradient_backdrop"];
   if (appearanceBackdrop) keys = [keys arrayByAddingObject:@"appearance_backdrop"];
+  if (textPosition) keys = [keys arrayByAddingObject:@"text_position"];
   if ((gradient && appearanceBackdrop) || !PieceBitmapFields(request,keys) || ![request[@"version"] isEqual:PieceBitmapVersion] ||
       ![request[@"profile"] isEqual:PieceBitmapProfile] ||
+      (textPosition && ![@[@"top",@"bottom"] containsObject:textPosition]) ||
       !PieceBitmapTag(request[@"canvas_tag"]) || !PieceBitmapString(request[@"preview_key"],4096) || !PieceBitmapString(request[@"binding_token"],128) || !self.bridge.uiManager) {
     reject(@"PIECE_NATIVE_MEASUREMENT_UNAVAILABLE",@"Bitmap unavailable",nil); return;
   }
@@ -2175,8 +2178,9 @@ RCT_EXPORT_METHOD(renderBitmapCanvas:(NSDictionary *)request resolver:(RCTPromis
       if(!PieceBitmapNumber(request[key]) || [request[key] doubleValue]<=0){fail();return;}
     double w=[request[@"width"] doubleValue],h=[request[@"height"] doubleValue],m=[request[@"margin"] doubleValue],bz=[request[@"branding_zone"] doubleValue];
     double cw=[request[@"content_width"] doubleValue],ch=[request[@"content_height"] doubleValue],lh=[request[@"line_height"] doubleValue],total=[request[@"total_height"] doubleValue];
+    double standardMargin=h==1920?108:96, marginDelta=fabs(m-standardMargin);
     NSString *mode=request[@"branding_mode"];
-    if(w!=1080 || (h!=1350 && h!=1920) || m!=(h==1920?108:96) || bz!=(h==1920?84:72) || cw!=w-2*m || ch!=h-2*m-bz ||
+    if(w!=1080 || (h!=1350 && h!=1920) || (marginDelta!=0 && marginDelta!=24) || bz!=(h==1920?84:72) || cw!=w-2*m || ch!=h-2*m-bz ||
        total>ch || ![@[@"left",@"center"] containsObject:request[@"alignment"]] ||
        ![@[@"required_small",@"required_subtle",@"off"] containsObject:mode] || !current()) {fail();return;}
     host.bitmapSize=CGSizeMake(w,h);
@@ -2226,7 +2230,9 @@ RCT_EXPORT_METHOD(renderBitmapCanvas:(NSDictionary *)request resolver:(RCTPromis
     if(fabs(summed-total)>0.000001){fail();return;}
     const auto budget=PieceV4RasterBudget();
     // Local scan selects p; it is never reused as the placed mask.
-    double rowTop=m+(ch-total)/2; BOOL overflow=NO;
+    double remaining=ch-total;
+    double bodyTop=m+([textPosition isEqual:@"top"]?0:[textPosition isEqual:@"bottom"]?remaining:remaining/2);
+    double rowTop=bodyTop; BOOL overflow=NO;
     for(NSUInteger i=0;i<rows.count;i++) {
       NSDictionary *row=rows[i],*s=sources[i]; BOOL brand=i==bodyCount;
       PieceOwnedPixels local; CGRect extent,ink;
@@ -2246,14 +2252,15 @@ RCT_EXPORT_METHOD(renderBitmapCanvas:(NSDictionary *)request resolver:(RCTPromis
     if(!current() || !canvas.make(CGSizeMake(w,h),1,budget)){fail();return;}
     // The canvas context is no longer used: only integer occupied-cell copies.
     CGContextRelease(canvas.context);canvas.context=nullptr;
+    rowTop=bodyTop;
     for(NSUInteger i=0;i<rows.count;i++) {
       NSDictionary *row=rows[i],*s=sources[i]; NSMutableDictionary *result=resultRows[i]; BOOL brand=i==bodyCount;
       NSArray *origin=result[@"origin"]; CGPoint p=CGPointMake([origin[0] doubleValue],[origin[1] doubleValue]);
       PieceOwnedPixels placed;CGRect extent,ink;double opacity=brand&&[mode isEqual:@"required_subtle"]?0.8:1;
       if(!PieceBitmapPaint(s,[row[@"font_size"] doubleValue],p,opacity,budget,current,placed,&extent,&ink)){fail();return;}
       result[@"ink"]=PieceInkEdges(ink);
-      double top=brand?h-m-bz:m+(ch-total)/2+i*lh;
-      if(!brand)for(NSUInteger j=0;j<i;j++)top+=[rows[j][@"gap_after"] doubleValue];
+      double top=brand?h-m-bz:rowTop;
+      if(!brand)rowTop+=lh+[row[@"gap_after"] doubleValue];
       if(ink.size.width>cw || ink.size.height>(brand?40:lh) || CGRectGetMinX(ink)<m || CGRectGetMaxX(ink)>w-m ||
          CGRectGetMinY(ink)<top || CGRectGetMaxY(ink)>top+(brand?bz:lh) ||
          CGRectGetMaxY(ink)>h-m-(brand?0:bz))overflow=YES;

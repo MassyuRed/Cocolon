@@ -67,6 +67,7 @@ public final class PieceTextMetricsModule extends ReactContextBaseJavaModule {
     capabilities.put("visualStyleVersion", "piece.visual_style.v1");
     capabilities.put("gradientBackdropVersion", "piece.gradient_backdrop.v1");
     capabilities.put("appearanceBackdropVersion", "piece.appearance_backdrop.v1");
+    capabilities.put("layoutEditVersion", "piece.layout_edit.v1");
     return capabilities;
   }
   @Override public void invalidate() {
@@ -357,7 +358,7 @@ public final class PieceTextMetricsModule extends ReactContextBaseJavaModule {
     final String binding;
     final long deadline;
     try {
-      requireFieldsWithOptional(request, "appearance_backdrop", "version", "profile", "canvas_tag", "preview_key", "binding_token",
+      requireFieldsWithOptional(request, new String[]{"appearance_backdrop", "text_position"}, "version", "profile", "canvas_tag", "preview_key", "binding_token",
           "expires_at_ms", "remaining_ms", "width", "height", "margin", "branding_zone", "content_width",
           "content_height", "line_height", "total_height", "alignment", "branding_mode", "colors", "rows");
       require(ANDROID_BITMAP_VERSION.equals(request.getString("version")) &&
@@ -555,13 +556,17 @@ public final class PieceTextMetricsModule extends ReactContextBaseJavaModule {
     int brandingZone = intValue(request.getDouble("branding_zone"));
     int contentWidth = intValue(request.getDouble("content_width"));
     int contentHeight = intValue(request.getDouble("content_height"));
-    require(margin == (height == 1350 ? 96 : 108) && brandingZone == (height == 1350 ? 72 : 84) &&
+    int standardMargin = height == 1350 ? 96 : 108;
+    int marginDelta = Math.abs(margin - standardMargin);
+    require((marginDelta == 0 || marginDelta == 24) && brandingZone == (height == 1350 ? 72 : 84) &&
         contentWidth == width - 2 * margin && contentHeight == height - 2 * margin - brandingZone);
     int lineHeight = intValue(request.getDouble("line_height"));
     double totalHeight = request.getDouble("total_height");
     require(lineHeight <= 160 && Double.isFinite(totalHeight) && totalHeight > 0 && totalHeight <= contentHeight);
     String alignment = request.getString("alignment");
     require("left".equals(alignment) || "center".equals(alignment));
+    String textPosition = request.hasKey("text_position") ? request.getString("text_position") : "center";
+    require(!request.hasKey("text_position") || "top".equals(textPosition) || "bottom".equals(textPosition));
     String brandingMode = request.getString("branding_mode");
     boolean hasBrand = !"off".equals(brandingMode);
     require(!hasBrand || "required_small".equals(brandingMode) || "required_subtle".equals(brandingMode));
@@ -615,7 +620,7 @@ public final class PieceTextMetricsModule extends ReactContextBaseJavaModule {
       Canvas full = new Canvas(bitmap);
       Paint paint = new Paint();
       full.drawColor(background);
-      int frame = margin / 2;
+      int frame = standardMargin / 2;
       paint.setColor(border);
       full.drawRect(frame, frame, width - frame, height - frame, paint);
       int inset = frame + 2;
@@ -632,7 +637,8 @@ public final class PieceTextMetricsModule extends ReactContextBaseJavaModule {
         }
       }
       WritableArray proof = Arguments.createArray();
-      double rowTop = margin + (contentHeight - totalHeight) / 2;
+      double remaining = contentHeight - totalHeight;
+      double rowTop = margin + ("top".equals(textPosition) ? 0 : "bottom".equals(textPosition) ? remaining : remaining / 2);
       long remainingPixels = MAX_SCAN_PIXELS;
       for (BitmapSource source : sources) {
         beforeDeadline(deadline);
@@ -910,11 +916,11 @@ public final class PieceTextMetricsModule extends ReactContextBaseJavaModule {
     requireFieldsWithOptional(map, null, keys);
   }
 
-  private static void requireFieldsWithOptional(ReadableMap map, String optional, String... keys) {
+  private static void requireFieldsWithOptional(ReadableMap map, String[] optional, String... keys) {
     require(map != null);
     Set<String> remaining = new HashSet<>();
     Collections.addAll(remaining, keys);
-    if (optional != null && map.hasKey(optional)) remaining.add(optional);
+    if (optional != null) for (String key : optional) if (map.hasKey(key)) remaining.add(key);
     ReadableMapKeySetIterator iterator = map.keySetIterator();
     while (iterator.hasNextKey()) require(remaining.remove(iterator.nextKey()));
     require(remaining.isEmpty());

@@ -34,7 +34,7 @@
  * The display reader and native renderer own their separate checks.
  */
 import { PieceApiError, preparePiecePreviewRequest, preparePieceVisualChange, requestPiecePreview, requestPiecePreviewVisualChange, requestPiecePreviewCancellation, requestPieceSave } from './pieceApi';
-import { PIECE_CUSTOM_COLOR_FIELDS, PIECE_THEME_APPEARANCE_DEFAULTS, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceThemeVisualSelection } from './piecePalette';
+import { PIECE_CUSTOM_COLOR_FIELDS, PIECE_LAYOUT_EDIT_DEFAULTS, PIECE_THEME_APPEARANCE_DEFAULTS, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceLayoutEditSelection, pieceThemeVisualSelection } from './piecePalette';
 import { createPiecePreviewState, closePiecePreview, beginPiecePreview, completePiecePreview, failPiecePreview, retryPiecePreview, readPiecePreviewView, readPiecePreviewDisplay, verifyPieceArtifactHashes, expirePiecePreview, pieceVisualRecipeHash } from './piecePreviewModel';
 
 export function createPieceCreateController(configuration = {}) {
@@ -279,7 +279,7 @@ export function createPieceCreateController(configuration = {}) {
     expectedRecipe.aspect_ratio = result.visual_recipe.aspect_ratio;
     expectedRecipe.branding.branding_mode = result.visual_recipe.branding.branding_mode;
     expectedRecipe.font_style.font_style_id = result.visual_recipe.font_style.font_style_id;
-    for (const key of ['text_color_id', 'text_alignment', 'text_size', 'text_color']) {
+    for (const key of ['text_color_id', 'text_alignment', 'text_size', 'text_color', ...Object.keys(PIECE_LAYOUT_EDIT_DEFAULTS)]) {
       delete expectedRecipe.font_style[key];
       if (result.visual_recipe.font_style[key] !== undefined) {
         expectedRecipe.font_style[key] = result.visual_recipe.font_style[key];
@@ -298,6 +298,7 @@ export function createPieceCreateController(configuration = {}) {
       branding_mode: recipe.branding.branding_mode,
       ...pieceThemeVisualSelection(recipe.theme, caps),
       ...pieceCustomColorSelection(recipe, caps),
+      ...pieceLayoutEditSelection(recipe.font_style, caps),
       ...(caps?.font_style_ids?.length ? { font_style_id: recipe.font_style.font_style_id } : {}),
       ...(caps?.text_color_ids?.length ? { text_color_id: recipe.font_style.text_color_id ?? null } : {}),
       ...(caps?.text_alignments?.length ? { text_alignment: recipe.font_style.text_alignment ?? null } : {}),
@@ -316,7 +317,9 @@ export function createPieceCreateController(configuration = {}) {
       (selection.background_color === undefined || (recipe.theme.background_color ?? null) === selection.background_color) &&
       (selection.text_alignment === undefined ||
         (recipe.font_style.text_alignment ?? defaultAlignment) === (selection.text_alignment ?? defaultAlignment)) &&
-      (selection.text_size === undefined || (recipe.font_style.text_size ?? 'standard') === (selection.text_size ?? 'standard'));
+      (selection.text_size === undefined || (recipe.font_style.text_size ?? 'standard') === (selection.text_size ?? 'standard')) &&
+      Object.entries(PIECE_LAYOUT_EDIT_DEFAULTS).every(([field, fallback]) =>
+        selection[field] === undefined || (recipe.font_style[field] ?? fallback) === (selection[field] ?? fallback));
   }
 
   function rememberDisplaySettings() {
@@ -366,7 +369,7 @@ export function createPieceCreateController(configuration = {}) {
       recipe.font_style.font_style_id = selection.font_style_id ?? 'system_readable';
     }
     for (const [field, fallback] of Object.entries({ text_color_id: null, text_color: null,
-      text_alignment: pieceDefaultTextAlignment(old.format_type), text_size: 'standard' })) {
+      text_alignment: pieceDefaultTextAlignment(old.format_type), text_size: 'standard', ...PIECE_LAYOUT_EDIT_DEFAULTS })) {
       if (selection[field] === undefined) continue;
       delete recipe.font_style[field];
       if (selection[field] != null && selection[field] !== fallback) recipe.font_style[field] = selection[field];
@@ -611,11 +614,13 @@ export function createPieceCreateController(configuration = {}) {
         preview.plan_capabilities.format_selection !== 'eligible_choice' ||
         format === preview.format_type || !preview.eligible_formats.includes(format)) return;
     const recipe = preview.visual_recipe;
+    const selection = selectedVisual(recipe, preview.plan_capabilities);
+    if (format !== 'short_essay') delete selection.paragraph_spacing;
     let next;
     try {
       next = preparePiecePreviewRequest({
         source_ref: operation.request.source_ref, requested_format: format,
-        visual_selection: selectedVisual(recipe, preview.plan_capabilities),
+        visual_selection: selection,
       }, { expectedUserId: operation.expectedUserId, idempotencyKey });
     } catch { return; }
     // A format change reauthors the same source into a distinct draft. The
@@ -650,6 +655,8 @@ export function createPieceCreateController(configuration = {}) {
           (choice.text_color_id !== undefined && (!caps.text_color_ids?.length ||
             (choice.text_color_id !== null && !caps.text_color_ids.includes(choice.text_color_id)))) ||
           (caps.custom_colors !== true && PIECE_CUSTOM_COLOR_FIELDS.some(field => choice[field] !== undefined)) ||
+          Object.entries(PIECE_LAYOUT_EDIT_DEFAULTS).some(([field, fallback]) =>
+            choice[field] !== undefined && !caps[`${field}_ids`]?.includes(choice[field] ?? fallback)) ||
           (choice.text_alignment !== undefined && (!caps.text_alignments?.length ||
             (choice.text_alignment !== null && !caps.text_alignments.includes(choice.text_alignment)))) ||
           (choice.text_size !== undefined && !caps.text_sizes?.includes(choice.text_size ?? 'standard'))) return;

@@ -53,6 +53,16 @@ export const PIECE_TEXT_COLOR_IDS = Object.freeze(['neutral_ink']);
 export const PIECE_CUSTOM_COLOR_FIELDS = Object.freeze(['text_color', 'background_color']);
 export const PIECE_TEXT_ALIGNMENTS = Object.freeze(['left', 'center']);
 export const PIECE_TEXT_SIZES = Object.freeze(['small', 'standard', 'large']);
+const spacing = Object.freeze(['compact', 'default', 'relaxed']);
+export const PIECE_LAYOUT_EDIT_IDS = Object.freeze({
+  line_spacing: spacing,
+  paragraph_spacing: spacing,
+  content_margin: Object.freeze(['narrow', 'default', 'wide']),
+  text_position: Object.freeze(['top', 'center', 'bottom']),
+});
+export const PIECE_LAYOUT_EDIT_DEFAULTS = Object.freeze({
+  line_spacing: 'default', paragraph_spacing: 'default', content_margin: 'default', text_position: 'center',
+});
 export const PIECE_BACKGROUND_STYLES = Object.freeze(['solid', 'gradient']);
 export const PIECE_APPEARANCE_BACKGROUND_STYLES = Object.freeze([...PIECE_BACKGROUND_STYLES,
   'color_bands', 'color_wash', 'dot_pattern', 'stripe_pattern']);
@@ -144,6 +154,12 @@ export function pieceCustomColorSelection(recipe, capabilities) {
     text_color: recipe.font_style.text_color ?? null,
     background_color: recipe.theme.background_color ?? null,
   } : {};
+}
+
+export function pieceLayoutEditSelection(fontStyle, capabilities) {
+  return Object.fromEntries(Object.entries(PIECE_LAYOUT_EDIT_DEFAULTS)
+    .filter(([key]) => capabilities?.[`${key}_ids`]?.length)
+    .map(([key, fallback]) => [key, fontStyle[key] ?? fallback]));
 }
 
 const multicolor = {

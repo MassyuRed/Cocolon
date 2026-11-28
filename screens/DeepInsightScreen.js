@@ -37,7 +37,7 @@ const THEME_TIME_FORMAT = new Intl.DateTimeFormat("ja-JP", {
 });
 export const DeepInsightReturnCacheContext = createContext(null);
 
-export default function DeepInsightScreen({ navigation, route }) {
+export default function DeepInsightScreen({ navigation, route, readyKey }) {
   const { user, authOwnerGeneration } = useAuth();
   const { tier, planCode, entitlementStatus, expiresAt } = useSubscription();
   const returnCache = useContext(DeepInsightReturnCacheContext);
@@ -64,6 +64,7 @@ export default function DeepInsightScreen({ navigation, route }) {
               returnCache={returnCache}
               expiresAt={expiresAt}
               notification={notification}
+              readyKey={readyKey}
               scroll={scroll}
               navigation={navigation}
               styles={styles}
@@ -76,10 +77,12 @@ export default function DeepInsightScreen({ navigation, route }) {
   );
 }
 
-function DeepInsightContent({ ownerId, accessKey, returnCache, expiresAt, notification, scroll, navigation, styles, colors }) {
+function DeepInsightContent({ ownerId, accessKey, returnCache, expiresAt, notification, readyKey, scroll, navigation, styles, colors }) {
   const { data, loadError, notifiedQuestion, notificationReadFailed, themeRefreshError, questionLoads, questionErrors,
     reload, refreshTheme, issueRecords, issueTheme, answer,
-    notificationSaving, notificationError, setThemeNotification } = useDeepInsight(ownerId, notification, { accessKey, returnCache, expiresAt });
+    notificationSaving, notificationError, setThemeNotification } = useDeepInsight(ownerId, notification, {
+      accessKey, returnCache, expiresAt, readyKey,
+    });
   const { isFeatureEnabled } = useAppRuntime();
   const { subscriptionBootstrap, tier } = useSubscription();
   const [theme, setTheme] = useState(null);

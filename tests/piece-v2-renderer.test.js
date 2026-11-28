@@ -415,8 +415,8 @@ function rawHarness(p = sample(), nativeInspect, saved = false, nativeCandidates
     performance: { now: () => monotonic },
     Date: class extends Date { static now() { return now; } } });
   const modules = [
-    ['features/piece/piecePalette.js', ['PIECE_THEME_COLORS', 'PIECE_LEGACY_THEME_IDS', 'PIECE_THEME_IDS', 'PIECE_STYLE_THEME_IDS', 'PIECE_BACKGROUND_STYLES', 'PIECE_APPEARANCE_BACKGROUND_STYLES', 'PIECE_THEME_APPEARANCE_DEFAULTS', 'PIECE_FRAME_STYLES', 'PIECE_ACCENT_STYLES', 'isPieceExpandedAppearance', 'pieceAppearanceBackdrop', 'PIECE_FONT_STYLE_IDS', 'PIECE_TEXT_ALIGNMENTS', 'PIECE_TEXT_COLOR_IDS', 'PIECE_TEXT_SIZES', 'PIECE_SERIF_FONT', 'pieceBackgroundGradient', 'pieceDefaultTextAlignment', 'pieceNeutralInk', 'PIECE_VISUAL_CATALOG_V1']],
-    ['features/piece/pieceApi.js', ['PieceApiError', 'readPiecePreviewSnapshot', 'readPieceOwnerSnapshot', 'supportsPieceVisualStyle', 'supportsPieceGradientBackdrop', 'supportsPieceAppearanceBackdrop']],
+    ['features/piece/piecePalette.js', ['PIECE_THEME_COLORS', 'PIECE_LEGACY_THEME_IDS', 'PIECE_THEME_IDS', 'PIECE_STYLE_THEME_IDS', 'PIECE_BACKGROUND_STYLES', 'PIECE_APPEARANCE_BACKGROUND_STYLES', 'PIECE_THEME_APPEARANCE_DEFAULTS', 'PIECE_FRAME_STYLES', 'PIECE_ACCENT_STYLES', 'PIECE_CUSTOM_COLOR_FIELDS', 'PIECE_LAYOUT_EDIT_IDS', 'PIECE_LAYOUT_EDIT_DEFAULTS', 'isPieceExpandedAppearance', 'pieceAppearanceBackdrop', 'PIECE_FONT_STYLE_IDS', 'PIECE_TEXT_ALIGNMENTS', 'PIECE_TEXT_COLOR_IDS', 'PIECE_TEXT_SIZES', 'PIECE_SERIF_FONT', 'pieceBackgroundGradient', 'pieceDefaultTextAlignment', 'pieceNeutralInk', 'PIECE_VISUAL_CATALOG_V1']],
+    ['features/piece/pieceApi.js', ['PieceApiError', 'readPiecePreviewSnapshot', 'readPieceOwnerSnapshot', 'supportsPieceVisualStyle', 'supportsPieceGradientBackdrop', 'supportsPieceAppearanceBackdrop', 'supportsPieceLayoutEdit']],
     ['features/piece/piecePreviewModel.js', ['readPiecePreviewDisplay', 'verifyPieceArtifactHashes']],
     ['features/piece/pieceOwnerModel.js', ['readPieceOwnerDisplay']],
     ['features/piece/pieceLayout.js', ['PIECE_BITMAP_RENDERER_VERSION', 'PIECE_BITMAP_RENDERER_V2_VERSION', 'PIECE_ANDROID_BITMAP_RENDERER_VERSION', 'PIECE_BITMAP_PREVIEW_VERSION', 'PIECE_ANDROID_BITMAP_PREVIEW_VERSION', 'PIECE_NATIVE_PREVIEW_VERSION', 'PIECE_NATIVE_PREVIEW_V4_VERSION', 'PIECE_NATIVE_PREVIEW_V5_VERSION', 'PIECE_NATIVE_PREVIEW_V6_VERSION', 'PIECE_NATIVE_PREVIEW_V7_VERSION', 'PIECE_NATIVE_PREVIEW_V8_VERSION', 'PIECE_NATIVE_PREVIEW_V9_VERSION', 'PIECE_NATIVE_PREVIEW_CONTAINMENT_V1_VERSION', 'PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION', 'preparePieceNativeSavedDisplay', 'preparePieceNativeCard', 'preparePieceNativePreview', 'createPieceNativeMeasurement', 'pieceNativeTypography', 'recordPieceNativeMeasurement']],
@@ -2774,8 +2774,14 @@ const outputDeadline = (start = 0) => ({ profile: outputContainmentProfile, star
 
 const bitmapProfile = 'piece.rn_bitmap_preview.prototype.v1';
 const androidBitmapProfile = 'piece.rn_android_bitmap_preview.prototype.v1';
+function bitmapBodyTop(request) {
+  const slack = request.content_height - request.total_height;
+  const offset = { top: 0, bottom: slack }[request.text_position] ?? slack / 2;
+  return request.margin + offset;
+}
+
 function bitmapReply(request) {
-  let top = request.margin + (request.content_height - request.total_height) / 2;
+  let top = bitmapBodyTop(request);
   return { version: 'piece.native_bitmap_canvas.v1', profile: bitmapProfile, platform: 'ios',
     canvas_tag: request.canvas_tag, preview_key: request.preview_key, binding_token: request.binding_token,
     width: request.width, height: request.height, raster_scale: 1, checked: true, overflow: false,
@@ -3567,7 +3573,7 @@ test('all expanded palettes keep readable colors through preview, saved detail a
 });
 
 function androidBitmapReply(request, rightAligned = false) {
-  let top = request.margin + (request.content_height - request.total_height) / 2;
+  let top = bitmapBodyTop(request);
   return { version: 'piece.native_android_bitmap_canvas.v1', profile: androidBitmapProfile, platform: 'android',
     canvas_tag: request.canvas_tag, preview_key: request.preview_key, binding_token: request.binding_token,
     width: request.width, height: request.height, raster_scale: 1, checked: true, overflow: false,
@@ -3682,6 +3688,82 @@ test('Android saved Piece export captures its current bitmap and revokes stale c
   assert.equal(h.captures.length, 1);
   h.card.componentWillUnmount();
   await assert.rejects(target.capture(), /PIECE_NATIVE_MEASUREMENT_UNAVAILABLE/);
+});
+
+test('Premium spacing and placement reach both native preview and saved-export requests', async () => {
+  for (const platform of ['ios', 'android']) {
+    const android = platform === 'android';
+    const version = android ? 'piece.rn_bitmap_renderer.android.v1' : 'piece.rn_bitmap_renderer.ios.v2';
+    const packet = sample('short_essay', android ? '4:5' : '9:16');
+    const preview = android ? androidBitmapHarness(undefined, packet, { product: true })
+      : bitmapHarness(undefined, { packet, version });
+    const legacyInput = preview.input();
+    const savedHarness = android ? androidBitmapHarness(undefined, copy(packet), { product: true, saved: true })
+      : rawHarness({ ...savedSample(packet), renderer_version: version }, undefined, true, undefined, NOW, true);
+    const savedCalls = android ? savedHarness.calls : [];
+    if (!android) {
+      savedHarness.context.NativeModules.PieceTextMetrics.renderBitmapCanvas = async request => {
+        savedCalls.push(request);
+        return bitmapReply(request);
+      };
+    }
+    try {
+      await finishBitmap(preview);
+      const previewCalls = android ? preview.calls : preview.bitmapCalls;
+      assert.equal(previewCalls.at(-1).text_position, undefined);
+      assert.equal(previewCalls.at(-1).margin, android ? 96 : 108);
+      Object.assign(packet.plan_capabilities, {
+        theme_ids: copy(preview.context.PIECE_STYLE_THEME_IDS),
+        font_style_ids: ['system_readable', 'serif_readable'], text_color_ids: ['neutral_ink'],
+        text_alignments: ['left', 'center'], text_sizes: ['small', 'standard', 'large'],
+        background_styles: ['solid', 'gradient', 'color_bands', 'color_wash', 'dot_pattern', 'stripe_pattern'],
+        frame_styles: ['none', 'line', 'double_line'], accent_styles: ['none', 'top_rule', 'corner_marks'],
+        custom_colors: true,
+        line_spacing_ids: ['compact', 'default', 'relaxed'],
+        paragraph_spacing_ids: ['compact', 'default', 'relaxed'],
+        content_margin_ids: ['narrow', 'default', 'wide'],
+        text_position_ids: ['top', 'center', 'bottom'],
+      });
+      const selected = { line_spacing: android ? 'compact' : 'relaxed',
+        paragraph_spacing: android ? 'relaxed' : 'compact', content_margin: android ? 'narrow' : 'wide',
+        text_position: android ? 'top' : 'bottom' };
+      Object.assign(packet.visual_recipe.font_style, selected);
+      packet.visual_recipe_hash = hash(JSON.stringify(canonical(packet.visual_recipe)));
+      const savedRecord = { ...savedSample(packet), renderer_version: version };
+      assert.equal(preview.preparePieceNativePreview(display(packet)), null);
+      assert.equal(savedHarness.preparePieceNativeSavedDisplay(savedRecord), null);
+      for (const h of [preview, savedHarness]) Object.assign(h.context.NativeModules.PieceTextMetrics, {
+        bitmapRendererVersion: version, visualStyleVersion: 'piece.visual_style.v1',
+        gradientBackdropVersion: 'piece.gradient_backdrop.v1', appearanceBackdropVersion: 'piece.appearance_backdrop.v1',
+        layoutEditVersion: 'piece.layout_edit.v1',
+      });
+      preview.replace(packet);
+      savedHarness.replace(savedRecord);
+      const comparable = value => { const r = copy(value); delete r.key; return r; };
+      assert.deepEqual(comparable(preview.input()), comparable(savedHarness.input()));
+      const input = preview.input();
+      assert.equal(input.frameMargin, legacyInput.margin);
+      assert.equal(input.margin, android ? 72 : 132);
+      assert.equal(input.lineRatio, android ? 1.40 : 1.75);
+      assert.equal(input.paragraphRatio, android ? 0.95 : 0.30);
+      assert.equal(input.textPosition, selected.text_position);
+      await finishBitmap(preview);
+      await finishBitmap(savedHarness);
+      assert.equal(preview.card.state.measurement.phase, 'native_checked');
+      assert.equal(savedHarness.card.state.measurement.phase, 'native_checked');
+      for (const request of [previewCalls.at(-1), savedCalls.at(-1)]) {
+        assert.equal(request.margin, input.margin);
+        assert.equal(request.content_width, 1080 - 2 * input.margin);
+        assert.equal(request.line_height, Math.ceil(input.sizes[0] * input.lineRatio));
+        assert.equal(request.rows.find(row => row.gap_after > 0).gap_after, request.line_height * input.paragraphRatio);
+        assert.equal(request.text_position, selected.text_position);
+      }
+      assert.ok(savedHarness.card.getCaptureTarget()?.isCurrent());
+    } finally {
+      preview.card.componentWillUnmount();
+      savedHarness.card.componentWillUnmount();
+    }
+  }
 });
 
 test('Android opt-in card mounts native bitmap from current rows and only exposes harness capture', async () => {

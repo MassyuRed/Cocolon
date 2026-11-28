@@ -8,7 +8,7 @@
  */
 import { apiFetch, getAccessToken } from "../../lib/apiClient";
 import { NativeModules, Platform } from 'react-native';
-import { PIECE_ACCENT_STYLES, PIECE_APPEARANCE_BACKGROUND_STYLES, PIECE_BACKGROUND_STYLES, PIECE_CUSTOM_COLOR_FIELDS, PIECE_FONT_STYLE_IDS, PIECE_FRAME_STYLES, PIECE_LEGACY_THEME_IDS, PIECE_STYLE_THEME_IDS, PIECE_TEXT_ALIGNMENTS, PIECE_TEXT_COLOR_IDS, PIECE_TEXT_SIZES, PIECE_THEME_APPEARANCE_DEFAULTS, PIECE_THEME_IDS, PIECE_VISUAL_CATALOG_V1, isPieceExpandedAppearance, normalizePieceHexColor, pieceDefaultTextAlignment } from './piecePalette';
+import { PIECE_ACCENT_STYLES, PIECE_APPEARANCE_BACKGROUND_STYLES, PIECE_BACKGROUND_STYLES, PIECE_CUSTOM_COLOR_FIELDS, PIECE_FONT_STYLE_IDS, PIECE_FRAME_STYLES, PIECE_LAYOUT_EDIT_DEFAULTS, PIECE_LAYOUT_EDIT_IDS, PIECE_LEGACY_THEME_IDS, PIECE_STYLE_THEME_IDS, PIECE_TEXT_ALIGNMENTS, PIECE_TEXT_COLOR_IDS, PIECE_TEXT_SIZES, PIECE_THEME_APPEARANCE_DEFAULTS, PIECE_THEME_IDS, PIECE_VISUAL_CATALOG_V1, isPieceExpandedAppearance, normalizePieceHexColor, pieceDefaultTextAlignment } from './piecePalette';
 
 export function supportsPieceVisualStyle() {
   if (typeof Platform === 'undefined' || typeof NativeModules === 'undefined') return false;
@@ -28,10 +28,16 @@ export function supportsPieceAppearanceBackdrop() {
     NativeModules.PieceTextMetrics?.appearanceBackdropVersion === 'piece.appearance_backdrop.v1';
 }
 
+export function supportsPieceLayoutEdit() {
+  return supportsPieceAppearanceBackdrop() &&
+    NativeModules.PieceTextMetrics?.layoutEditVersion === 'piece.layout_edit.v1';
+}
+
 function paletteHeaders() {
   const version = supportsPieceGradientBackdrop() ? '7' : supportsPieceVisualStyle() ? '6' : '3';
   return { 'X-Piece-Palette': version,
-    ...(supportsPieceAppearanceBackdrop() ? { 'X-Piece-Decoration-Palette': '8', 'X-Piece-Color-Palette': '9' } : {}) };
+    ...(supportsPieceAppearanceBackdrop() ? { 'X-Piece-Decoration-Palette': '8', 'X-Piece-Color-Palette': '9' } : {}),
+    ...(supportsPieceLayoutEdit() ? { 'X-Piece-Layout-Edit': '10' } : {}) };
 }
 
 // Only advertise the compiled bridge's explicit brand/renderer capability.
@@ -111,7 +117,8 @@ const visualFields = ['theme_id', 'aspect_ratio', 'branding_mode'];
 const appearanceFields = { background_style: PIECE_APPEARANCE_BACKGROUND_STYLES,
   frame_style: PIECE_FRAME_STYLES, accent_style: PIECE_ACCENT_STYLES };
 const styleFields = { font_style_id: PIECE_FONT_STYLE_IDS, text_color_id: PIECE_TEXT_COLOR_IDS,
-  text_alignment: PIECE_TEXT_ALIGNMENTS, text_size: PIECE_TEXT_SIZES, ...appearanceFields };
+  text_alignment: PIECE_TEXT_ALIGNMENTS, text_size: PIECE_TEXT_SIZES, ...appearanceFields, ...PIECE_LAYOUT_EDIT_IDS };
+const layoutEditFields = Object.keys(PIECE_LAYOUT_EDIT_IDS);
 const visualSelectionShape = value => optionalExact(value, visualFields, [...Object.keys(styleFields), ...PIECE_CUSTOM_COLOR_FIELDS]);
 const validRecipeColor = value => typeof value === 'string' && normalizePieceHexColor(value) === value;
 const validStyleSelection = value => Object.entries(styleFields).every(([key, values]) =>
@@ -225,7 +232,13 @@ function validatePreviewPlan(value) {
       background_styles: tier === 'premium' ? PIECE_APPEARANCE_BACKGROUND_STYLES : [],
       frame_styles: tier === 'premium' ? PIECE_FRAME_STYLES : [],
       accent_styles: tier === 'premium' ? PIECE_ACCENT_STYLES : [] };
-    policies.push(decoration, { ...decoration, custom_colors: tier === 'premium' });
+    const colors = { ...decoration, custom_colors: tier === 'premium' };
+    policies.push(decoration, colors);
+    if (supportsPieceLayoutEdit()) {
+      policies.push({ ...colors, ...Object.fromEntries(Object.entries(PIECE_LAYOUT_EDIT_IDS).map(([field, ids]) => [
+        `${field}_ids`, tier === 'premium' && (field !== 'paragraph_spacing' || value.format_type === 'short_essay') ? ids : [],
+      ])) });
+    }
   }
   const allowed = policies.find(policy => exact(caps, Object.keys(policy)) &&
     Object.entries(policy).every(([key, expected]) => Array.isArray(expected)
@@ -242,6 +255,8 @@ function validatePreviewPlan(value) {
       Object.keys(appearanceFields).some(key => recipe.theme[key] !== undefined &&
         !allowed[`${key}s`]?.includes(recipe.theme[key])) ||
       (recipeHasCustomColors(recipe) && allowed.custom_colors !== true) ||
+      layoutEditFields.some(field => recipe.font_style[field] !== undefined &&
+        !allowed[`${field}_ids`]?.includes(recipe.font_style[field])) ||
       (recipe.font_style.font_style_id !== 'system_readable' && !allowed.font_style_ids?.includes(recipe.font_style.font_style_id)) ||
       (recipe.font_style.text_color_id !== undefined && !allowed.text_color_ids?.includes(recipe.font_style.text_color_id)) ||
       (recipe.font_style.text_alignment !== undefined && !allowed.text_alignments?.includes(recipe.font_style.text_alignment)) ||
@@ -252,6 +267,10 @@ function validatePreviewPlan(value) {
 
 function recipeHasCustomColors(recipe) {
   return recipe.theme.background_color !== undefined || recipe.font_style.text_color !== undefined;
+}
+
+function recipeHasLayoutEdits(recipe) {
+  return layoutEditFields.some(field => recipe.font_style[field] !== undefined);
 }
 
 function previewSnapshot(raw) {
@@ -304,7 +323,8 @@ function validatePieceArtifact(value) {
       !['4:5', '9:16'].includes(recipe.aspect_ratio) ||
       !exact(recipe.template, ['template_id', 'template_version']) ||
       !optionalExact(recipe.theme, ['theme_id', 'theme_version'], [...Object.keys(appearanceFields), 'background_color']) ||
-      !optionalExact(recipe.font_style, ['font_style_id', 'font_style_version'], ['text_color_id', 'text_alignment', 'text_size', 'text_color']) ||
+      !optionalExact(recipe.font_style, ['font_style_id', 'font_style_version'],
+        ['text_color_id', 'text_alignment', 'text_size', 'text_color', ...layoutEditFields]) ||
       !exact(recipe.branding, ['branding_mode', 'branding_mark_id', 'branding_mark_version']) ||
       recipe.template.template_id !== { short_essay: 'essay_frame', quote: 'focus_frame', declaration: 'stance_frame' }[value.format_type] ||
       recipe.template.template_version !== 1 || !PIECE_STYLE_THEME_IDS.includes(recipe.theme.theme_id) ||
@@ -313,6 +333,7 @@ function validatePieceArtifact(value) {
         (!values.includes(recipe.theme[key]) || recipe.theme[key] === PIECE_THEME_APPEARANCE_DEFAULTS[key])) ||
       (isPieceExpandedAppearance(recipe.theme) && !supportsPieceAppearanceBackdrop()) ||
       (recipeHasCustomColors(recipe) && !supportsPieceAppearanceBackdrop()) ||
+      (recipeHasLayoutEdits(recipe) && !supportsPieceLayoutEdit()) ||
       (recipe.theme.background_color !== undefined && !validRecipeColor(recipe.theme.background_color)) ||
       (recipe.font_style.text_color !== undefined && !validRecipeColor(recipe.font_style.text_color)) ||
       recipe.font_style.font_style_version !== 1 ||
@@ -320,20 +341,24 @@ function validatePieceArtifact(value) {
       (recipe.font_style.text_alignment !== undefined && (!PIECE_TEXT_ALIGNMENTS.includes(recipe.font_style.text_alignment) ||
         recipe.font_style.text_alignment === pieceDefaultTextAlignment(recipe.format_type))) ||
       (recipe.font_style.text_size !== undefined && !['small', 'large'].includes(recipe.font_style.text_size)) ||
+      layoutEditFields.some(field => recipe.font_style[field] !== undefined &&
+        (!PIECE_LAYOUT_EDIT_IDS[field].includes(recipe.font_style[field]) ||
+          recipe.font_style[field] === PIECE_LAYOUT_EDIT_DEFAULTS[field])) ||
+      (recipe.font_style.paragraph_spacing !== undefined && recipe.format_type !== 'short_essay') ||
       !['required_small', 'required_subtle', 'off'].includes(recipe.branding.branding_mode) ||
       recipe.branding.branding_mark_id !== 'cocolon_text_mark' || recipe.branding.branding_mark_version !== 1 ||
       (recipe.branding.branding_mode === 'required_small' &&
         (recipe.aspect_ratio !== '4:5' || !PIECE_LEGACY_THEME_IDS.includes(recipe.theme.theme_id) ||
           recipe.font_style.font_style_id !== 'system_readable' || recipe.font_style.text_color_id !== undefined ||
           recipe.font_style.text_alignment !== undefined || recipe.font_style.text_size !== undefined ||
-          recipeHasCustomColors(recipe) ||
+          recipeHasCustomColors(recipe) || recipeHasLayoutEdits(recipe) ||
           Object.keys(appearanceFields).some(key => recipe.theme[key] !== undefined)))) {
     reject('PIECE_TEMPORARILY_UNAVAILABLE');
   }
   const styled = !PIECE_THEME_IDS.includes(recipe.theme.theme_id) ||
     recipe.font_style.font_style_id !== 'system_readable' || recipe.font_style.text_color_id !== undefined ||
     recipe.font_style.text_alignment !== undefined || recipe.font_style.text_size !== undefined ||
-    recipeHasCustomColors(recipe) ||
+    recipeHasCustomColors(recipe) || recipeHasLayoutEdits(recipe) ||
     Object.keys(appearanceFields).some(key => recipe.theme[key] !== undefined);
   const capableRenderer = value.renderer_version === 'piece.rn_bitmap_renderer.ios.v2' ||
     value.renderer_version === 'piece.rn_bitmap_renderer.android.v1' && supportsPieceVisualStyle();

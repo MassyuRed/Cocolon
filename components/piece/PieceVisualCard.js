@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { View, Text } from 'react-native';
-import { PIECE_NATIVE_PREVIEW_VERSION, PIECE_NATIVE_PREVIEW_V5_VERSION, PIECE_NATIVE_PREVIEW_V6_VERSION, PIECE_NATIVE_PREVIEW_V7_VERSION, PIECE_NATIVE_PREVIEW_V8_VERSION, PIECE_NATIVE_PREVIEW_V9_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V1_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION, PIECE_BITMAP_PREVIEW_VERSION, PIECE_ANDROID_BITMAP_PREVIEW_VERSION, preparePieceNativeCard, createPieceNativeMeasurement, pieceNativeTypography, recordPieceNativeMeasurement } from '../../features/piece/pieceLayout';
+import { PIECE_NATIVE_PREVIEW_VERSION, PIECE_NATIVE_PREVIEW_V5_VERSION, PIECE_NATIVE_PREVIEW_V6_VERSION, PIECE_NATIVE_PREVIEW_V7_VERSION, PIECE_NATIVE_PREVIEW_V8_VERSION, PIECE_NATIVE_PREVIEW_V9_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V1_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION, PIECE_BITMAP_PREVIEW_VERSION, PIECE_ANDROID_BITMAP_PREVIEW_VERSION, preparePieceNativeCard, createPieceNativeMeasurement, pieceNativeBodyOffset, pieceNativeTypography, recordPieceNativeMeasurement } from '../../features/piece/pieceLayout';
 import { inspectPieceText, inspectPieceSelectedLine, inspectPieceSelectedLineV2, inspectPieceSelectedLineV3, inspectPieceSelectedLineV4, pieceContainmentV2DeadlineCurrent, measurePieceCandidates, pieceBitmapNativeView, pieceGradientNativeView, pieceBitmapDeadlineCurrent, renderPieceBitmapCanvas, releasePieceBitmapCanvas, pieceAndroidBitmapNativeView, renderPieceAndroidBitmapCanvas, releasePieceAndroidBitmapCanvas, capturePieceAndroidBitmapCanvas } from '../../features/piece/pieceRenderer';
 import { PIECE_ANDROID_BITMAP_RENDERER_VERSION, PIECE_BITMAP_RENDERER_VERSION, PIECE_BITMAP_RENDERER_V2_VERSION } from '../../features/piece/pieceLayout';
 import { planPieceMeasuredRows } from '../../features/piece/pieceMeasuredWrap';
@@ -344,7 +344,7 @@ export default class PieceVisualCard extends React.Component {
     const box = snapshot.blocks[index].box;
     if (index === input.blocks.length) return [input.margin, input.height - input.margin - input.brandingZone, box.width, box.height];
     const { lineHeight } = pieceNativeTypography(input, snapshot.sizeIndex);
-    const top = input.margin + (input.contentHeight - snapshot.plan.totalHeight) / 2 +
+    const top = input.margin + pieceNativeBodyOffset(input, snapshot.plan.totalHeight) +
       index * lineHeight + input.rowGaps.slice(0, index).reduce((sum, value) => sum + value, 0);
     return [snapshot.rowOffsets[index].x, top + snapshot.rowOffsets[index].y, box.width, box.height];
   };
@@ -661,6 +661,7 @@ export default class PieceVisualCard extends React.Component {
         'このPieceの画像レイアウトは現在確認できません。本文は下で確認できます。') : null;
     const element = React.createElement, ready = measurement.phase === 'native_checked', planning = measurement.phase === 'planning';
     const { fontSize, lineHeight, gap } = pieceNativeTypography(input, measurement.sizeIndex);
+    const frameInset = (input.frameMargin ?? input.margin) / 2;
     const androidBitmap = input.candidateProfile === PIECE_ANDROID_BITMAP_PREVIEW_VERSION;
     const bitmap = fixedRaster(input.candidateProfile);
     const BitmapCanvas = androidBitmap ? pieceAndroidBitmapNativeView() : bitmap ? pieceBitmapNativeView() : null;
@@ -668,6 +669,7 @@ export default class PieceVisualCard extends React.Component {
     // Reinspection revokes visibility, not this generation's existing placement.
     // Moving the rows back to zero would trigger another layout/inspection cycle.
     const positioned = !!measurement.rowOffsets, pixels = [PIECE_NATIVE_PREVIEW_V9_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V1_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION].includes(input.candidateProfile);
+    const bodyOffset = positioned ? pieceNativeBodyOffset(input, measurement.plan.totalHeight) : 0;
     const drawingInset = !planning && [PIECE_BITMAP_PREVIEW_VERSION, PIECE_NATIVE_PREVIEW_V6_VERSION, PIECE_NATIVE_PREVIEW_V7_VERSION, PIECE_NATIVE_PREVIEW_V8_VERSION, PIECE_NATIVE_PREVIEW_V9_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V1_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION].includes(input.candidateProfile) ? input.margin : 0;
     const ticket = { key: input.key, sizeIndex: measurement.sizeIndex, generation: measurement.generation };
     const scale = this.state.width / input.width;
@@ -748,8 +750,8 @@ export default class PieceVisualCard extends React.Component {
         // Paint the same two rectangles in display and layer-based capture.
         // Avoid the bordered layer associated with bands in renderInContext.
         element(View, { pointerEvents: 'none', collapsable: false,
-          style: { position: 'absolute', left: input.margin / 2, top: input.margin / 2,
-            right: input.margin / 2, bottom: input.margin / 2, backgroundColor: input.colors.border } },
+          style: { position: 'absolute', left: frameInset, top: frameInset,
+            right: frameInset, bottom: frameInset, backgroundColor: input.colors.border } },
           Backdrop ? element(Backdrop, { testID: input.appearanceBackdrop ? 'piece-appearance-backdrop' : 'piece-gradient-backdrop', ref: this.setBackdropNode,
             pointerEvents: 'none', collapsable: false, accessible: false,
             ...(input.appearanceBackdrop ? { appearance: input.appearanceBackdrop }
@@ -776,8 +778,8 @@ export default class PieceVisualCard extends React.Component {
         element(View, { ...(pixels ? { testID: 'piece-body-composition', collapsable: false,
           onLayout: event => this.notePlacement(ticket, 'composition', event.nativeEvent?.layout) } : {}),
           style: { position: 'absolute', left: input.margin, width: input.contentWidth, ...(bitmap ? { opacity: 0 } : {}),
-          top: input.margin + (!pixels && positioned ? (input.contentHeight - measurement.plan.totalHeight) / 2 : 0),
-          ...(pixels ? { transform: [{ translateY: positioned ? (input.contentHeight - measurement.plan.totalHeight) / 2 : 0 }] } : {}) } },
+          top: input.margin + (pixels ? 0 : bodyOffset),
+          ...(pixels ? { transform: [{ translateY: bodyOffset }] } : {}) } },
           ...input.blocks.map((body, index) => element(View, {
             key: `row:${index}`, ...(pixels ? { testID: `piece-logical-row-${index}`, collapsable: false,
               onLayout: event => this.notePlacement(ticket, `row:${index}`, event.nativeEvent?.layout) } : {}),

@@ -1330,17 +1330,21 @@ test('foreground DeepInsight notifications display once and open the selected pr
   const themeLabel = 'わたしを知る問いで新しいテーマの問いを受け取れます';
   const banners = () => h.root.root.findAllByType('TouchableOpacity')
     .filter(node => node.findAllByType('Text').some(text => [recordLabel, themeLabel].includes(text.props.children)));
+  const readyKey = () => h.root.root.findByType('InputStackNavigator').props.deepInsightReadyKey;
   await h.push({ ...record, user_id: 'B' });
   await h.push({ ...record, target: 'other' });
   assert.equal(banners().length, 0);
+  assert.equal(readyKey(), null);
 
   h.control.pushPermission = async () => 0;
   await h.push(record);
   assert.equal(banners().length, 0);
   h.control.pushPermission = async () => 1;
   await h.push(record);
+  assert.equal(readyKey(), 'deep_insight_record_ready:record-4');
   await h.push(theme);
   assert.equal(banners().length, 2);
+  assert.equal(readyKey(), 'deep_insight_theme_ready:theme-5');
 
   const pressOldTheme = banners()[1].props.onPress;
   await act(async () => banners()[0].props.onPress());
@@ -1351,9 +1355,11 @@ test('foreground DeepInsight notifications display once and open the selected pr
   }]);
   await h.push(record);
   assert.equal(banners().length, 1, 'a duplicate must remain suppressed after a tap');
+  assert.equal(readyKey(), 'deep_insight_theme_ready:theme-5');
   await h.switchTo('B');
   await act(async () => pressOldTheme());
   assert.equal(banners().length, 0);
+  assert.equal(readyKey(), null);
   assert.equal(h.routes.length, 1);
 });
 
@@ -1510,6 +1516,38 @@ test('DeepInsight reuses a successful read on ordinary focus and across stack re
   await h.reopen();
   assert.equal(reads().length, 2);
   assert.match(JSON.stringify(h.root.toJSON()), /復帰時に確認した回答/);
+});
+
+test('a ready notification refreshes the open DeepInsight view and defers a hidden view until focus', async t => {
+  const screenProps = { readyKey: null };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    screenProps, tier: 'premium', deepInsightState: deepInsightReturnData('保存済みの回答'),
+    returnCache: { snapshot: null, foregroundRevision: 0 },
+  });
+  const question = { id: 'record-4', lane: 'records', question_text: '何を先に確かめたいですか？',
+    issued_on: '2026-11-29', answered_at: null };
+  const reads = () => h.calls.filter(call => call.path === '/deep-insight');
+  const page = () => JSON.stringify(h.root.toJSON());
+  assert.match(page(), /今は新しいふりかえりの問いがありません/);
+
+  h.control.deepInsightState = { ...h.control.deepInsightState, records: question };
+  screenProps.readyKey = 'deep_insight_record_ready:record-4';
+  await h.update();
+  assert.equal(reads().length, 2);
+  assert.match(page(), /何を先に確かめたいですか/);
+
+  await h.navigationEvent('blur');
+  const later = { ...question, id: 'record-5', question_text: 'どんな条件なら続けやすいですか？' };
+  h.control.deepInsightState = { ...h.control.deepInsightState, records: later };
+  screenProps.readyKey = 'deep_insight_record_ready:record-5';
+  await h.update();
+  assert.equal(reads().length, 2);
+  await h.navigationEvent('focus');
+  assert.equal(reads().length, 3);
+  assert.match(page(), /どんな条件なら続けやすいですか/);
+  await h.reopen();
+  assert.equal(reads().length, 3);
+  assert.deepEqual(h.mutations(), []);
 });
 
 test('DeepInsight refreshes on a confirmed owner input update and fences plan, owner, and notification changes', async t => {

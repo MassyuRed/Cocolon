@@ -215,6 +215,7 @@ export default function MainTabs() {
   const [selfStructureBanner, setSelfStructureBanner] = useState({ visible: false, reportMode: "standard" });
   const [selfStructureStatus, setSelfStructureStatus] = useState(null);
   const [deepInsightBanners, setDeepInsightBanners] = useState([]);
+  const [deepInsightReady, setDeepInsightReady] = useState(null);
   const deepInsightNotifiedRef = useRef(new Set());
   const selfStructureBannerHideTimerRef = useRef(null);
   const selfStructureLatestVersionRef = useRef(null);
@@ -1008,6 +1009,7 @@ export default function MainTabs() {
     hideSelfStructureBanner();
     deepInsightNotifiedRef.current.clear();
     setDeepInsightBanners([]);
+    setDeepInsightReady(null);
     selfStructureLatestInitializedRef.current = false;
     selfStructureLatestVersionRef.current = null;
     selfStructurePushVersionRef.current = null;
@@ -1075,6 +1077,7 @@ export default function MainTabs() {
           if (!allowed || !isOwnerCurrent(ownerRequest) || AppState.currentState !== "active"
             || deepInsightNotifiedRef.current.has(notificationKey)) return;
           deepInsightNotifiedRef.current.add(notificationKey);
+          setDeepInsightReady({ scope: ownerRequest, key: notificationKey });
           setDeepInsightBanners((previous) => [...previous.filter((item) => item.type !== data.type), {
             type: data.type,
             remoteMessage,
@@ -1241,7 +1244,8 @@ export default function MainTabs() {
           listeners={({ navigation, route }) => ({ tabPress: (e) => handleMainTabPress(route.name, navigation, route, e) })}
         >
           {(props) => <InputStackNavigator {...props} onInitialInputSettled={onInitialInputSettled}
-            appStartupReady={appStartupReady} saveRecovery={saveRecovery} />}
+            appStartupReady={appStartupReady} saveRecovery={saveRecovery}
+            deepInsightReadyKey={deepInsightReady && isOwnerCurrent(deepInsightReady.scope) ? deepInsightReady.key : null} />}
         </Tab.Screen>
         <Tab.Screen
           name="Analysis"
