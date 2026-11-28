@@ -5,13 +5,13 @@
  * or creates a save key. The current host/admission supplier remains separate.
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, Modal, View, Text, ScrollView, Pressable, ActivityIndicator, findNodeHandle, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Alert, KeyboardAvoidingView, Modal, Platform, View, Text, TextInput, ScrollView, Pressable, ActivityIndicator, findNodeHandle, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import PieceVisualCard from './PieceVisualCard';
 import Button from '../CocolonButton';
 import { useTheme } from '../../theme/ThemeContext';
 import { makeUiTokens, MODAL_ORIENTATIONS } from '../../ui/uiTokens';
-import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, pieceDefaultTextAlignment, pieceThemeVisualSelection } from '../../features/piece/piecePalette';
+import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, normalizePieceHexColor, pieceAppearanceBackdrop, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceThemeVisualSelection, resolvePieceThemeColors } from '../../features/piece/piecePalette';
 
 const element = React.createElement;
 const formats = { short_essay: 'エッセイ', quote: '引用', declaration: '宣言' };
@@ -26,6 +26,10 @@ const backgrounds = { solid: '単色', gradient: 'グラデーション', color_
   color_wash: '3色のぼかし', dot_pattern: 'ドット', stripe_pattern: '斜めストライプ' };
 const frames = { none: '追加なし', line: '一重線', double_line: '二重線' };
 const accents = { none: '追加なし', top_rule: '上部の飾り線', corner_marks: '四隅の飾り' };
+const textSwatches = { '#111827': '墨色', '#FFFFFF': '白', '#334155': 'スレート', '#78350F': '琥珀',
+  '#9D174D': 'ベリー', '#6B21A8': 'プラム', '#164E63': '青緑', '#14532D': '深緑' };
+const backgroundSwatches = { '#FFFFFF': '白', '#FAF1DF': 'アイボリー', '#F8E4E8': 'ローズ',
+  '#EFE6FF': 'ラベンダー', '#E3F0FA': 'ミストブルー', '#E6F1E2': 'セージ', '#182745': 'ネイビー', '#102821': '深緑' };
 
 export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onSaveFitChange }) {
   const { colors, themeName } = useTheme();
@@ -34,6 +38,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const [pickerState, setPickerState] = React.useState(null);
   const [stageBounds, setStageBounds] = React.useState(null);
   const focusTarget = React.useRef(null);
+  const [hexDraft, setHexDraft] = React.useState('');
   if (visible !== true || !display || display.phase === 'hidden') {
     // Keep the same native iOS Modal until its dismissal ACK, with no private
     // body or child tree after close. The host owns any body-free handoff.
@@ -50,6 +55,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const activePicker = pickerState?.previewId === preview?.preview_id ? pickerState?.key : null;
   const openPicker = key => {
     focusTarget.current = { key: key ? 'return' : activePicker, handled: false };
+    setHexDraft('');
     setPickerState(key ? { previewId: preview.preview_id, key } : null);
   };
   const focusControl = key => node => {
@@ -64,7 +70,8 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const sideBySide = window.width >= 540 && window.width > window.height;
   const textScale = Math.max(1, window.fontScale || 1);
   const controlHeight = Math.max(44, Math.ceil(ui.typography.button.lineHeight * textScale + 16));
-  const optionHeight = Math.max(82, Math.ceil((ui.typography.meta.lineHeight + 24) * textScale + 20));
+  const optionHeight = Math.max(82, Math.ceil((ui.typography.meta.lineHeight + 24) * textScale + 20),
+    caps?.custom_colors === true ? controlHeight * 2 + 6 : 0);
   const ratio = recipe?.aspect_ratio === '9:16' ? 9 / 16 : 4 / 5;
   // Viewport size is independent of which picker is open. Resizing the mounted
   // drawing would invalidate its native verification even for a UI-only change.
@@ -76,6 +83,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const selection = preview ? { theme_id: recipe.theme.theme_id,
     aspect_ratio: recipe.aspect_ratio, branding_mode: recipe.branding.branding_mode,
     ...pieceThemeVisualSelection(recipe.theme, caps),
+    ...pieceCustomColorSelection(recipe, caps),
     ...(caps.font_style_ids?.length ? { font_style_id: recipe.font_style.font_style_id } : {}),
     ...(caps.text_color_ids?.length ? { text_color_id: recipe.font_style.text_color_id ?? null } : {}),
     ...(caps.text_alignments?.length ? { text_alignment: recipe.font_style.text_alignment ??
@@ -170,8 +178,48 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     preview.plan_capabilities.branding_modes, branding) : null;
   const fontPicker = caps?.font_style_ids?.length ? choices('書体', 'font_style_id',
     caps.font_style_ids, caps.font_style_ids, fontStyles) : null;
-  const textColorPicker = caps?.text_color_ids?.length ? choices('文字色', 'text_color_id',
+  const legacyTextColorPicker = caps?.text_color_ids?.length && caps.custom_colors !== true ? choices('文字色', 'text_color_id',
     [null, ...caps.text_color_ids], [null, ...caps.text_color_ids], textColors) : null;
+  const customColorPicker = (field, label, swatches) => {
+    const selected = selection[field];
+    const effective = field === 'text_color' ? resolvePieceThemeColors(recipe.theme, recipe.font_style).text
+      : pieceAppearanceBackdrop(recipe.theme).colors[0];
+    const hex = normalizePieceHexColor(hexDraft);
+    const canEdit = typeof onVisualChange === 'function';
+    const canApply = canEdit && hex !== null && hex !== selected;
+    const applyHex = () => { if (canApply) changeVisual(field, hex); };
+    const defaultOptions = field === 'text_color' && selected === null && caps.text_color_ids?.length
+      ? [null, ...caps.text_color_ids].map(value => ({ field: 'text_color_id', value, label: textColors[value] }))
+      : [{ field, value: null, label: selected === null ? '標準' : '標準に戻す' }];
+    return element(View, { testID: `piece-visual-${field}`, style: { flex: 1, minWidth: 0, rowGap: 4 } },
+      element(ScrollView, { horizontal: true, keyboardShouldPersistTaps: 'handled', accessibilityLabel: `${label}の色見本`,
+        contentContainerStyle: { gap: 6, alignItems: 'center' } },
+        ...defaultOptions.map(option => {
+          const isSelected = selection[option.field] === option.value;
+          return element(Pressable, { key: `${option.field}-${option.value}`, accessibilityRole: 'button',
+            accessibilityLabel: `${label}：${option.label}`, testID: `piece-option-${option.field}-${option.value}`,
+            accessibilityState: { selected: isSelected }, disabled: !canEdit || isSelected,
+            onPress: () => changeVisual(option.field, option.value), style: optionStyle(isSelected) },
+            element(Text, { style: { ...ui.typography.button, color: isSelected ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT } },
+              `${isSelected ? '✓ ' : ''}${option.label}`));
+        }),
+        ...Object.entries(swatches).map(([color, name]) => element(Pressable, { key: color,
+          testID: `piece-option-${field}-${color}`, accessibilityRole: 'button', accessibilityLabel: `${label}：${name}（${color}）`,
+          accessibilityState: { selected: selected === color }, disabled: !canEdit || selected === color,
+          onPress: () => changeVisual(field, color), style: { ...optionStyle(selected === color), padding: 8 } },
+          element(View, { accessible: false, style: { width: 24, height: 24, borderRadius: 12,
+            backgroundColor: color, borderWidth: 1, borderColor: colors.TEXT_SUBTLE } })))),
+      element(View, { style: { flexDirection: 'row', gap: 6, alignItems: 'center' } },
+        element(TextInput, { testID: `piece-hex-${field}`, accessibilityLabel: `${label}のカラーコード`,
+          accessibilityHint: '16進数6桁を入力し、適用を押すと色が変わります。',
+          value: hexDraft, editable: canEdit, onChangeText: setHexDraft, onSubmitEditing: applyHex,
+          placeholder: effective, placeholderTextColor: colors.TEXT_SUBTLE, autoCapitalize: 'characters',
+          autoCorrect: false, spellCheck: false, maxLength: 7, returnKeyType: 'done',
+          style: { ...optionStyle(false), ...ui.typography.button, minWidth: 98, maxWidth: 172, flex: 1, color: colors.TEXT_ON_LIGHT } }),
+        element(Pressable, { testID: `piece-hex-apply-${field}`, accessibilityRole: 'button', accessibilityLabel: `${label}のカラーコードを適用`,
+          accessibilityState: { disabled: !canApply }, disabled: !canApply, onPress: applyHex, style: optionStyle(canApply) },
+          element(Text, { style: { ...ui.typography.button, color: canApply ? colors.ON_SURFACE_TONAL : colors.TEXT_SUBTLE } }, '適用'))));
+  };
   const alignmentPicker = caps?.text_alignments?.length ? choices('文字の配置', 'text_alignment',
     caps.text_alignments, caps.text_alignments, alignments) : null;
   const textSizePicker = caps?.text_sizes?.length ? choices('文字サイズ', 'text_size', caps.text_sizes, caps.text_sizes,
@@ -269,13 +317,19 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     preview.content_status === 'adjusted' ? element(Text, { style: { ...ui.typography.description,
       color: colors.TEXT_SUBTLE } }, '伝えたい内容を保ちながら、共有に向けた調整がされています。') : null) : null;
   const pickerItems = [
-    ['theme_id', '配色', palettePicker], ['background_style', '背景', backgroundPicker], ['frame_style', '枠', framePicker],
-    ['accent_style', '飾り', accentPicker], ['font_style_id', '書体', fontPicker], ['text_color_id', '文字色', textColorPicker],
+    ['theme_id', '配色', palettePicker],
+    ['text_color', '文字色', caps?.custom_colors === true ? customColorPicker('text_color', '文字色', textSwatches) : null],
+    ['background_color', '背景色', caps?.custom_colors === true ? customColorPicker('background_color', '背景色', backgroundSwatches) : null],
+    ['background_style', caps?.custom_colors === true ? '背景の表現' : '背景', backgroundPicker], ['frame_style', '枠', framePicker],
+    ['accent_style', '飾り', accentPicker], ['font_style_id', '書体', fontPicker], ['text_color_id', '文字色', legacyTextColorPicker],
     ['text_size', '文字サイズ', textSizePicker], ['text_alignment', '文字の配置', alignmentPicker],
     ['aspect_ratio', '比率', aspectPicker], ['branding_mode', 'ロゴ', brandingPicker], ['format', '文章の形式', formatPicker],
     ['details', '詳細', details],
   ].filter(([, , picker]) => picker);
   const currentPicker = pickerItems.find(([key]) => key === activePicker);
+  const editorBody = caps?.custom_colors === true ? KeyboardAvoidingView : View;
+  const keyboardAvoidance = caps?.custom_colors === true && Platform.OS === 'ios'
+    ? { behavior: 'padding', enabled: ['text_color', 'background_color'].includes(activePicker) } : {};
   const actionSize = { minHeight: controlHeight, paddingHorizontal: 12, paddingVertical: 6, shadowOpacity: 0, elevation: 0 };
   // Each CocolonButton press target fills its parent. Bound its item in the
   // horizontal row so the close button and all save actions stay reachable.
@@ -294,7 +348,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   }, element(SafeAreaProvider, { style: { flex: 1, backgroundColor: colors.BG_SILVER } },
     element(SafeAreaView, { edges: ['top', 'right', 'bottom', 'left'], mode: 'padding',
       style: { flex: 1, backgroundColor: colors.BG_SILVER } },
-    element(View, { style: { flex: 1, padding: 12, width: '100%', maxWidth: 680, alignSelf: 'center' }, accessibilityViewIsModal: true },
+    element(editorBody, { ...keyboardAvoidance, style: { flex: 1, padding: 12, width: '100%', maxWidth: 680, alignSelf: 'center' }, accessibilityViewIsModal: true },
       element(Text, { accessibilityRole: 'header', accessibilityLabel: saving ? 'Pieceの保存' : 'Pieceのプレビュー',
         style: { ...ui.typography.sectionTitle, color: colors.TEXT_ON_LIGHT, textAlign: 'center', marginBottom: 8 } },
         saving ? 'Pieceの保存' : 'Pieceのプレビュー'),

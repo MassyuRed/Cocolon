@@ -2900,6 +2900,30 @@ test('the expanded appearance reaches the same native inputs for preview, saved 
     assert.equal(h.card.state.measurement.phase, 'native_checked');
     assert.deepEqual(copy(h.bitmapCalls.at(-1).appearance_backdrop), { tag: 10003, ...appearance });
     assert.equal(h.bitmapCalls.at(-1).gradient_backdrop, undefined);
+
+    p.plan_capabilities.custom_colors = true;
+    p.visual_recipe.theme.background_color = '#182745';
+    p.visual_recipe.font_style.text_color = '#FAF1DF';
+    p.visual_recipe_hash = hash(JSON.stringify(canonical(p.visual_recipe)));
+    const customSaved = { ...savedSample(p), renderer_version: version };
+    const customPreview = h.preparePieceNativePreview(display(p));
+    const customExport = h.preparePieceNativeCard({ savedRecord: customSaved, exportCanvas: true });
+    assert.deepEqual(withoutKey(customPreview), withoutKey(customExport));
+    assert.equal(customPreview.colors.text, '#FAF1DF');
+    assert.equal(customPreview.colors.canvas, '#182745');
+    assert.equal(customPreview.colors.branding, '#F1F5F9');
+    assert.equal(customPreview.colors.vector_end, '#142039');
+    assert.deepEqual(copy(customPreview.appearanceBackdrop.colors), ['#182745', '#2E3C57']);
+    for (const backgroundColor of ['#000000', '#FFFFFF', '#010002', '#FDFEFE']) {
+      p.visual_recipe.theme.background_color = backgroundColor;
+      for (const backgroundStyle of ['gradient', 'color_bands', 'color_wash', 'dot_pattern', 'stripe_pattern']) {
+        p.visual_recipe.theme.background_style = backgroundStyle;
+        p.visual_recipe_hash = hash(JSON.stringify(canonical(p.visual_recipe)));
+        const prepared = h.preparePieceNativePreview(display(p));
+        assert.equal(prepared.appearanceBackdrop.colors[0], backgroundColor);
+        assert.equal(new Set(prepared.appearanceBackdrop.colors).size, prepared.appearanceBackdrop.colors.length);
+      }
+    }
   } finally { h.card.componentWillUnmount(); }
 });
 test('the selected Piece text sizes keep the existing fit floor for a 420-grapheme body', () => {
@@ -3634,6 +3658,14 @@ test('Android Premium uses the saved text style and backdrop in preview, detail 
     gradient.visual_recipe.theme = { theme_id: 'sage_paper', theme_version: 1, background_style: 'gradient' };
     gradient.visual_recipe_hash = hash(JSON.stringify(canonical(gradient.visual_recipe)));
     assert.deepEqual(copy(h.preparePieceNativePreview(display(gradient)).appearanceBackdrop.colors), ['#E5EEE0', '#F5F8F0']);
+    gradient.plan_capabilities.custom_colors = true;
+    gradient.visual_recipe.theme.background_color = '#FFFFFF';
+    gradient.visual_recipe.font_style.text_color = '#782346';
+    gradient.visual_recipe_hash = hash(JSON.stringify(canonical(gradient.visual_recipe)));
+    h.replace(gradient);
+    await finishBitmap(h);
+    assert.deepEqual(copy(h.calls.at(-1).appearance_backdrop.colors), ['#FFFFFF', '#D1D1D1']);
+    assert.equal(h.calls.at(-1).colors.text, '#782346');
   } finally {
     h.card.componentWillUnmount();
     saved.card.componentWillUnmount();

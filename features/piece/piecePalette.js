@@ -50,6 +50,7 @@ export const PIECE_THEME_IDS = Object.freeze(Object.keys(PIECE_THEME_COLORS).fil
 export const PIECE_STYLE_THEME_IDS = Object.freeze([...PIECE_THEME_IDS, ...extraThemeIds]);
 export const PIECE_FONT_STYLE_IDS = Object.freeze(['system_readable', 'serif_readable']);
 export const PIECE_TEXT_COLOR_IDS = Object.freeze(['neutral_ink']);
+export const PIECE_CUSTOM_COLOR_FIELDS = Object.freeze(['text_color', 'background_color']);
 export const PIECE_TEXT_ALIGNMENTS = Object.freeze(['left', 'center']);
 export const PIECE_TEXT_SIZES = Object.freeze(['small', 'standard', 'large']);
 export const PIECE_BACKGROUND_STYLES = Object.freeze(['solid', 'gradient']);
@@ -73,7 +74,56 @@ export function pieceDefaultTextAlignment(formatType) {
 
 const gradientEnds = { sage_paper: '#F5F8F0', peach_paper: '#FFF2EC', slate_paper: '#F3F5FA' };
 
-export function pieceBackgroundGradient(themeId) {
+export function normalizePieceHexColor(value) {
+  if (typeof value !== 'string' || !/^#?[0-9a-f]{6}$/i.test(value)) return null;
+  return `#${value.replace(/^#/, '').toUpperCase()}`;
+}
+
+function colorChannels(hex) {
+  return [1, 3, 5].map(start => parseInt(hex.slice(start, start + 2), 16));
+}
+
+function mixColor(start, end, percent) {
+  const channels = colorChannels(end);
+  const mixed = colorChannels(start).map((channel, i) =>
+    Math.round((channel * (100 - percent) + channels[i] * percent) / 100).toString(16).padStart(2, '0'));
+  return '#' + mixed.join('').toUpperCase();
+}
+
+function customBackdrop(backgroundColor) {
+  const [red, green, blue] = colorChannels(backgroundColor);
+  const dark = 299 * red + 587 * green + 114 * blue < 150000;
+  const tone = dark ? '#000000' : '#FFFFFF';
+  let middle = mixColor(backgroundColor, tone, 8);
+  let end = mixColor(backgroundColor, tone, 18);
+  // Near black or white, rounding toward the nearest endpoint can collapse
+  // two stops. The native backdrop needs distinct stops for every style.
+  if (middle === backgroundColor || end === middle) {
+    const opposite = dark ? '#FFFFFF' : '#000000';
+    middle = mixColor(backgroundColor, opposite, 8);
+    end = mixColor(backgroundColor, opposite, 18);
+  }
+  return { ink: dark ? '#F1F5F9' : '#334155', middle, end };
+}
+
+export function resolvePieceThemeColors(theme, fontStyle) {
+  const backgroundColor = theme.background_color;
+  const colors = { ...PIECE_THEME_COLORS[theme.theme_id] };
+  if (backgroundColor) {
+    const { ink, end } = customBackdrop(backgroundColor);
+    Object.assign(colors, palette(backgroundColor, backgroundColor, ink, ink, ink,
+      mixColor(backgroundColor, ink, 26), end));
+  } else if (fontStyle?.text_color_id === 'neutral_ink') {
+    colors.text = pieceNeutralInk(theme.theme_id);
+  }
+  if (fontStyle?.text_color) colors.text = fontStyle.text_color;
+  return colors;
+}
+
+export function pieceBackgroundGradient(themeId, backgroundColor) {
+  if (backgroundColor) {
+    return { start: backgroundColor, end: customBackdrop(backgroundColor).end };
+  }
   const theme = PIECE_THEME_COLORS[themeId];
   return { start: theme.surface, end: gradientEnds[themeId] ?? theme.vector_end };
 }
@@ -89,32 +139,34 @@ export function pieceThemeVisualSelection(theme, capabilities) {
     .map(([key, fallback]) => [key, theme[key] ?? fallback]));
 }
 
+export function pieceCustomColorSelection(recipe, capabilities) {
+  return capabilities?.custom_colors === true ? {
+    text_color: recipe.font_style.text_color ?? null,
+    background_color: recipe.theme.background_color ?? null,
+  } : {};
+}
+
 const multicolor = {
   color_bands: { light: ['#F8E7DB', '#E6F1EC', '#EEE8F7'], dark: ['#242A39', '#253836', '#35273E'] },
   color_wash: { light: ['#FFECE1', '#F1F3DB', '#DFF1F7'], dark: ['#34263E', '#1F3745', '#253B31'] },
 };
 
-function patternInk(surface, ink) {
-  const components = [1, 3, 5].map(start => {
-    const base = parseInt(surface.slice(start, start + 2), 16);
-    const tone = parseInt(ink.slice(start, start + 2), 16);
-    return Math.round((base * 9 + tone) / 10).toString(16).padStart(2, '0');
-  });
-  return '#' + components.join('').toUpperCase();
-}
-
 export function pieceAppearanceBackdrop(theme) {
   const { theme_id: themeId, background_style: backgroundStyle = 'solid',
-    frame_style: frameStyle = 'none', accent_style: accentStyle = 'none' } = theme;
-  const themeColors = PIECE_THEME_COLORS[themeId];
+    frame_style: frameStyle = 'none', accent_style: accentStyle = 'none', background_color: backgroundColor } = theme;
+  const themeColors = resolvePieceThemeColors(theme);
   let colors = [themeColors.surface];
   if (backgroundStyle === 'gradient') {
-    const { start, end } = pieceBackgroundGradient(themeId);
+    const { start, end } = pieceBackgroundGradient(themeId, backgroundColor);
     colors = [start, end];
   } else if (multicolor[backgroundStyle]) {
-    colors = [...multicolor[backgroundStyle][darkThemes.includes(themeId) ? 'dark' : 'light']];
+    if (backgroundColor) {
+      colors = [backgroundColor, customBackdrop(backgroundColor).middle, themeColors.vector_end];
+    } else {
+      colors = [...multicolor[backgroundStyle][darkThemes.includes(themeId) ? 'dark' : 'light']];
+    }
   } else if (backgroundStyle === 'dot_pattern' || backgroundStyle === 'stripe_pattern') {
-    colors = [themeColors.surface, patternInk(themeColors.surface, themeColors.text)];
+    colors = [themeColors.surface, mixColor(themeColors.surface, themeColors.text, 10)];
   }
   return { background_style: backgroundStyle, colors, ink: themeColors.accent,
     frame_style: frameStyle, accent_style: accentStyle };

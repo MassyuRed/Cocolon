@@ -100,7 +100,8 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
     useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1 }),
     useTheme: () => ({ colors: { BG_SILVER: '#F7F1F8', TEXT_ON_LIGHT: '#312436', TEXT_SUBTLE: '#6B5D6E' } }),
     Date: class extends Date { static now() { return now; } },
-    Modal: 'Modal', View: 'View', Text: 'Text', ScrollView: 'ScrollView', Button: 'Button', Pressable: 'Pressable',
+    KeyboardAvoidingView: 'KeyboardAvoidingView', Modal: 'Modal', View: 'View', Text: 'Text', TextInput: 'TextInput',
+    ScrollView: 'ScrollView', Button: 'Button', Pressable: 'Pressable',
     ActivityIndicator: 'ActivityIndicator', SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView',
     NativeModules: { PieceTextMetrics: pieceTextMetrics }, Platform: { OS: platform }, findNodeHandle: () => null,
     setTimeout: (callback, delay) => { const id = ++serial; timers.set(id, { callback, delay, at: now + delay }); return id; },
@@ -592,7 +593,7 @@ test('Premium appearance edits preserve the displayed combination and refuse a d
     font_style_ids: ['system_readable', 'serif_readable'], text_color_ids: ['neutral_ink'],
     text_alignments: ['left', 'center'], text_sizes: ['small', 'standard', 'large'],
     background_styles: ['solid', 'gradient', 'color_bands', 'color_wash', 'dot_pattern', 'stripe_pattern'],
-    frame_styles: ['none', 'line', 'double_line'], accent_styles: ['none', 'top_rule', 'corner_marks'],
+    frame_styles: ['none', 'line', 'double_line'], accent_styles: ['none', 'top_rule', 'corner_marks'], custom_colors: true,
   });
   Object.assign(original.visual_recipe.theme, { background_style: 'color_bands', frame_style: 'line', accent_style: 'corner_marks' });
   original.visual_recipe_hash = hash(JSON.stringify(canonical(original.visual_recipe)));
@@ -604,22 +605,39 @@ test('Premium appearance edits preserve the displayed combination and refuse a d
     if (opt.method !== 'PATCH') return pieceHttp(current);
     assert.equal(opt.headers['X-Piece-Palette'], '7');
     assert.equal(opt.headers['X-Piece-Decoration-Palette'], '8');
+    assert.equal(opt.headers['X-Piece-Color-Palette'], '9');
     const choice = JSON.parse(opt.body).visual_selection;
     sent.push(choice);
     current = changedVisual(current, choice);
     Object.assign(current.visual_recipe.theme, { background_style: choice.background_style, frame_style: choice.frame_style,
-      accent_style: sent.length === 1 ? choice.accent_style : 'corner_marks' });
+      accent_style: sent.length < 3 ? choice.accent_style : 'corner_marks' });
+    if (choice.background_color === null) delete current.visual_recipe.theme.background_color;
+    else current.visual_recipe.theme.background_color = choice.background_color;
+    if (choice.text_color === null) delete current.visual_recipe.font_style.text_color;
+    else current.visual_recipe.font_style.text_color = choice.text_color;
     current.visual_recipe_hash = hash(JSON.stringify(canonical(current.visual_recipe)));
     return pieceHttp(current);
   } });
   u.mount(); u.host.start(); await pieceTick();
+  const option = (field, value) => u.openPicker(field).find(n => n.props.testID === `piece-option-${field}-${value}`);
+  option('text_color', '#FFFFFF').props.onPress();
+  option('background_color', '#182745').props.onPress();
+  const staged = u.host.controller.getVisualEdit().draftDisplay.preview.visual_recipe;
+  assert.equal(staged.theme.background_color, '#182745');
+  assert.equal(staged.font_style.text_color, '#FFFFFF');
   uiButton(u, '背景の表現：斜めストライプ').props.onPress(); await u.settleVisual();
   assert.equal(u.read(u.host.controller.getView(), NOW).preview.visual_recipe.theme.background_style, 'stripe_pattern');
   assert.equal(current.piece_text_hash, original.piece_text_hash);
   assert.equal(current.content_payload_hash, original.content_payload_hash);
+  assert.equal(u.host.controller.getView().preview.visual_recipe_hash, current.visual_recipe_hash);
+  option('background_color', null).props.onPress(); await u.settleVisual();
+  assert.equal(u.host.controller.getView().preview.visual_recipe.theme.background_color, undefined);
+  assert.equal(u.host.controller.getView().preview.visual_recipe.font_style.text_color, '#FFFFFF');
   uiButton(u, 'ワンポイント：上部の飾り線').props.onPress(); await u.settleVisual();
   assert.deepEqual(sent.map(choice => [choice.background_style, choice.frame_style, choice.accent_style]),
-    [['stripe_pattern', 'line', 'corner_marks'], ['stripe_pattern', 'line', 'top_rule']]);
+    [['stripe_pattern', 'line', 'corner_marks'], ['stripe_pattern', 'line', 'corner_marks'], ['stripe_pattern', 'line', 'top_rule']]);
+  assert.deepEqual(sent.map(choice => [choice.text_color, choice.background_color]),
+    [['#FFFFFF', '#182745'], ['#FFFFFF', null], ['#FFFFFF', null]]);
   assert.equal(u.host.controller.getView().phase, 'unavailable');
   assert.equal(u.host.controller.getView().preview, null);
   u.host.componentWillUnmount();

@@ -23,22 +23,23 @@ const renderPromise = Promise.resolve((() => {
   const imports = source.match(/^import .*;$/gm) || [];
   assert.deepEqual(imports, [
     "import React from 'react';",
-    "import { AccessibilityInfo, Alert, Modal, View, Text, ScrollView, Pressable, ActivityIndicator, findNodeHandle, useWindowDimensions } from 'react-native';",
+    "import { AccessibilityInfo, Alert, KeyboardAvoidingView, Modal, Platform, View, Text, TextInput, ScrollView, Pressable, ActivityIndicator, findNodeHandle, useWindowDimensions } from 'react-native';",
     "import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';",
     "import PieceVisualCard from './PieceVisualCard';",
     "import Button from '../CocolonButton';",
     "import { useTheme } from '../../theme/ThemeContext';",
     "import { makeUiTokens, MODAL_ORIENTATIONS } from '../../ui/uiTokens';",
-    "import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, pieceDefaultTextAlignment, pieceThemeVisualSelection } from '../../features/piece/piecePalette';",
+    "import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, normalizePieceHexColor, pieceAppearanceBackdrop, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceThemeVisualSelection, resolvePieceThemeColors } from '../../features/piece/piecePalette';",
   ]);
   const marker = name => ({ component: name });
   const context = vm.createContext({
     Alert: { alert: (...args) => alerts.push(args) },
     AccessibilityInfo: { isScreenReaderEnabled: async () => true, setAccessibilityFocus: handle => focusEvents.push(handle) },
     findNodeHandle: node => node?.tag,
+    Platform: { OS: 'ios' },
     useTheme: () => ({ colors: { BG_SILVER: '#F7F1F8', TEXT_ON_LIGHT: '#312436', TEXT_SUBTLE: '#6B5D6E' } }),
     React: { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) },
-    ...Object.fromEntries(['Modal', 'View', 'Text', 'ScrollView', 'Button', 'Pressable', 'ActivityIndicator',
+    ...Object.fromEntries(['KeyboardAvoidingView', 'Modal', 'View', 'Text', 'TextInput', 'ScrollView', 'Button', 'Pressable', 'ActivityIndicator',
       'SafeAreaProvider', 'SafeAreaView', 'PieceVisualCard'].map(name => [name, marker(name)])),
   });
   const executable = source.replace(/^import .*;$/gm, '').replace(/^export default /gm, '');
@@ -393,6 +394,36 @@ test('Premium appearance choices keep the other selected styles and stay absent 
   Object.assign(preview.plan_capabilities, { background_styles: [], frame_styles: [], accent_styles: [] });
   assert.ok(nodes(await render(display, options)).every(node => !['background_style', 'frame_style', 'accent_style']
     .some(field => node.props.testID === `piece-editor-tab-${field}`)));
+});
+test('Premium text and background colors independently accept swatches, exact hex and reset', async () => {
+  const display = fixture(), edits = [];
+  const { preview } = display;
+  preview.quota.subscription_tier = 'premium';
+  preview.plan_capabilities.custom_colors = true;
+  preview.visual_recipe.theme.background_color = '#182745';
+  preview.visual_recipe.font_style = { text_color: '#FFFFFF' };
+  const surface = await editor(display, { onVisualChange: (...args) => edits.push(args) });
+  const lookup = (tree, id) => nodes(tree).find(node => node.props.testID === id);
+  assert.equal(surface.draw().children[0].children[0].children[0].props.enabled, false);
+  const panel = surface.panel('text_color');
+  assert.equal(panel.children[0].children[0].children[0].props.enabled, true);
+  lookup(panel, 'piece-hex-text_color').props.onChangeText('bad');
+  assert.equal(lookup(surface.draw(), 'piece-hex-apply-text_color').props.disabled, true);
+  lookup(surface.draw(), 'piece-hex-text_color').props.onChangeText('7a316f');
+  lookup(surface.draw(), 'piece-hex-apply-text_color').props.onPress();
+  assert.equal(lookup(surface.panel('text_color'), 'piece-hex-text_color').props.value, '');
+  lookup(surface.panel('background_color'), 'piece-option-background_color-#FAF1DF').props.onPress();
+  lookup(surface.panel('background_color'), 'piece-option-background_color-null').props.onPress();
+  lookup(surface.panel('text_color'), 'piece-option-text_color-null').props.onPress();
+  assert.deepEqual(edits.map(([choice, , , edit]) => [choice.text_color, choice.background_color, edit.field, edit.value]), [
+    ['#7A316F', '#182745', 'text_color', '#7A316F'],
+    ['#FFFFFF', '#FAF1DF', 'background_color', '#FAF1DF'],
+    ['#FFFFFF', null, 'background_color', null],
+    [null, '#182745', 'text_color', null],
+  ]);
+  preview.plan_capabilities.custom_colors = false;
+  assert.equal(lookup(surface.draw(), 'piece-editor-tab-text_color'), undefined);
+  assert.equal(lookup(surface.draw(), 'piece-editor-tab-background_color'), undefined);
 });
 test('one compact picker shares a fixed dock with the toolbar and keeps the same artwork and fit input', async () => {
   const display = fixture(), edits = [], onSaveFitChange = () => {};

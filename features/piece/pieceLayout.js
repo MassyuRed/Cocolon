@@ -7,7 +7,7 @@
 import { readPiecePreviewDisplay } from './piecePreviewModel';
 import { readPieceOwnerDisplay } from './pieceOwnerModel';
 import { Platform } from 'react-native';
-import { PIECE_SERIF_FONT, PIECE_THEME_COLORS, isPieceExpandedAppearance, pieceAppearanceBackdrop, pieceBackgroundGradient, pieceDefaultTextAlignment, pieceNeutralInk } from './piecePalette';
+import { PIECE_SERIF_FONT, isPieceExpandedAppearance, pieceAppearanceBackdrop, pieceBackgroundGradient, pieceDefaultTextAlignment, resolvePieceThemeColors } from './piecePalette';
 import { supportsPieceAppearanceBackdrop, supportsPieceGradientBackdrop, supportsPieceVisualStyle } from './pieceApi';
 
 export const PIECE_NATIVE_PREVIEW_VERSION = 'piece.rn_native_preview.prototype.v3';
@@ -120,8 +120,7 @@ function preparePieceNativeArtifact(p, key, candidateProfile = PIECE_NATIVE_PREV
   if (serif && !supportsPieceVisualStyle()) return null;
   if (gradient && !supportsPieceGradientBackdrop()) return null;
   if (appearance && !supportsPieceAppearanceBackdrop()) return null;
-  const colors = { ...PIECE_THEME_COLORS[recipe.theme.theme_id] };
-  if (recipe.font_style.text_color_id === 'neutral_ink') colors.text = pieceNeutralInk(recipe.theme.theme_id);
+  const colors = resolvePieceThemeColors(recipe.theme, recipe.font_style);
   return frozenNative({ key, candidateProfile,
     ...(candidateProfile === PIECE_BITMAP_PREVIEW_VERSION || androidPrototype ? { rendererVersion: p.renderer_version } : {}),
     width: 1080, height: tall ? 1920 : 1350, margin, brandingZone,
@@ -132,7 +131,7 @@ function preparePieceNativeArtifact(p, key, candidateProfile = PIECE_NATIVE_PREV
     alignment: recipe.font_style.text_alignment ?? pieceDefaultTextAlignment(p.format_type),
     ...(serif ? { fontFamily: androidPrototype ? 'serif' : PIECE_SERIF_FONT } : {}),
     ...(appearance || androidPrototype && gradient ? { appearanceBackdrop: pieceAppearanceBackdrop(recipe.theme) }
-      : gradient ? { backgroundGradient: pieceBackgroundGradient(recipe.theme.theme_id) } : {}),
+      : gradient ? { backgroundGradient: pieceBackgroundGradient(recipe.theme.theme_id, recipe.theme.background_color) } : {}),
     colors, brandingMode: recipe.branding.branding_mode });
 }
 

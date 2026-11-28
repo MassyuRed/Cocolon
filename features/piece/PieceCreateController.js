@@ -34,7 +34,7 @@
  * The display reader and native renderer own their separate checks.
  */
 import { PieceApiError, preparePiecePreviewRequest, preparePieceVisualChange, requestPiecePreview, requestPiecePreviewVisualChange, requestPiecePreviewCancellation, requestPieceSave } from './pieceApi';
-import { PIECE_THEME_APPEARANCE_DEFAULTS, pieceDefaultTextAlignment, pieceThemeVisualSelection } from './piecePalette';
+import { PIECE_CUSTOM_COLOR_FIELDS, PIECE_THEME_APPEARANCE_DEFAULTS, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceThemeVisualSelection } from './piecePalette';
 import { createPiecePreviewState, closePiecePreview, beginPiecePreview, completePiecePreview, failPiecePreview, retryPiecePreview, readPiecePreviewView, readPiecePreviewDisplay, verifyPieceArtifactHashes, expirePiecePreview, pieceVisualRecipeHash } from './piecePreviewModel';
 
 export function createPieceCreateController(configuration = {}) {
@@ -270,7 +270,7 @@ export function createPieceCreateController(configuration = {}) {
     // All non-selectable recipe fields must remain exactly the same too.
     const expectedRecipe = JSON.parse(JSON.stringify(visualRecovery.visual_recipe));
     expectedRecipe.theme.theme_id = result.visual_recipe.theme.theme_id;
-    for (const field of Object.keys(PIECE_THEME_APPEARANCE_DEFAULTS)) {
+    for (const field of [...Object.keys(PIECE_THEME_APPEARANCE_DEFAULTS), 'background_color']) {
       delete expectedRecipe.theme[field];
       if (result.visual_recipe.theme[field] !== undefined) {
         expectedRecipe.theme[field] = result.visual_recipe.theme[field];
@@ -279,7 +279,7 @@ export function createPieceCreateController(configuration = {}) {
     expectedRecipe.aspect_ratio = result.visual_recipe.aspect_ratio;
     expectedRecipe.branding.branding_mode = result.visual_recipe.branding.branding_mode;
     expectedRecipe.font_style.font_style_id = result.visual_recipe.font_style.font_style_id;
-    for (const key of ['text_color_id', 'text_alignment', 'text_size']) {
+    for (const key of ['text_color_id', 'text_alignment', 'text_size', 'text_color']) {
       delete expectedRecipe.font_style[key];
       if (result.visual_recipe.font_style[key] !== undefined) {
         expectedRecipe.font_style[key] = result.visual_recipe.font_style[key];
@@ -297,6 +297,7 @@ export function createPieceCreateController(configuration = {}) {
     return { theme_id: recipe.theme.theme_id, aspect_ratio: recipe.aspect_ratio,
       branding_mode: recipe.branding.branding_mode,
       ...pieceThemeVisualSelection(recipe.theme, caps),
+      ...pieceCustomColorSelection(recipe, caps),
       ...(caps?.font_style_ids?.length ? { font_style_id: recipe.font_style.font_style_id } : {}),
       ...(caps?.text_color_ids?.length ? { text_color_id: recipe.font_style.text_color_id ?? null } : {}),
       ...(caps?.text_alignments?.length ? { text_alignment: recipe.font_style.text_alignment ?? null } : {}),
@@ -311,6 +312,8 @@ export function createPieceCreateController(configuration = {}) {
         selection[field] === undefined || (recipe.theme[field] ?? fallback) === (selection[field] ?? fallback)) &&
       (selection.font_style_id === undefined || recipe.font_style.font_style_id === (selection.font_style_id ?? 'system_readable')) &&
       (selection.text_color_id === undefined || (recipe.font_style.text_color_id ?? null) === selection.text_color_id) &&
+      (selection.text_color === undefined || (recipe.font_style.text_color ?? null) === selection.text_color) &&
+      (selection.background_color === undefined || (recipe.theme.background_color ?? null) === selection.background_color) &&
       (selection.text_alignment === undefined ||
         (recipe.font_style.text_alignment ?? defaultAlignment) === (selection.text_alignment ?? defaultAlignment)) &&
       (selection.text_size === undefined || (recipe.font_style.text_size ?? 'standard') === (selection.text_size ?? 'standard'));
@@ -354,7 +357,7 @@ export function createPieceCreateController(configuration = {}) {
       theme: { ...old.theme, theme_id: selection.theme_id },
       font_style: { ...old.font_style },
       branding: { ...old.branding, branding_mode: selection.branding_mode } };
-    for (const [field, fallback] of Object.entries(PIECE_THEME_APPEARANCE_DEFAULTS)) {
+    for (const [field, fallback] of Object.entries({ ...PIECE_THEME_APPEARANCE_DEFAULTS, background_color: null })) {
       if (selection[field] === undefined) continue;
       delete recipe.theme[field];
       if (selection[field] != null && selection[field] !== fallback) recipe.theme[field] = selection[field];
@@ -362,7 +365,7 @@ export function createPieceCreateController(configuration = {}) {
     if (selection.font_style_id !== undefined) {
       recipe.font_style.font_style_id = selection.font_style_id ?? 'system_readable';
     }
-    for (const [field, fallback] of Object.entries({ text_color_id: null,
+    for (const [field, fallback] of Object.entries({ text_color_id: null, text_color: null,
       text_alignment: pieceDefaultTextAlignment(old.format_type), text_size: 'standard' })) {
       if (selection[field] === undefined) continue;
       delete recipe.font_style[field];
@@ -646,6 +649,7 @@ export function createPieceCreateController(configuration = {}) {
           (choice.font_style_id !== undefined && !caps.font_style_ids?.includes(choice.font_style_id ?? 'system_readable')) ||
           (choice.text_color_id !== undefined && (!caps.text_color_ids?.length ||
             (choice.text_color_id !== null && !caps.text_color_ids.includes(choice.text_color_id)))) ||
+          (caps.custom_colors !== true && PIECE_CUSTOM_COLOR_FIELDS.some(field => choice[field] !== undefined)) ||
           (choice.text_alignment !== undefined && (!caps.text_alignments?.length ||
             (choice.text_alignment !== null && !caps.text_alignments.includes(choice.text_alignment)))) ||
           (choice.text_size !== undefined && !caps.text_sizes?.includes(choice.text_size ?? 'standard'))) return;
