@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,7 +11,7 @@ from uuid import UUID
 import json
 
 from cmee_live_analysis import AnalysisAPIError
-from cmee_longitudinal import TIERS, evaluate, local_call, local_origin, review_answers, timeline
+from cmee_longitudinal import TIERS, evaluate, local_call, local_origin, review_answers, stage_cutoff, timeline
 
 
 DAY = date(2026, 11, 27)
@@ -26,6 +26,7 @@ class FixtureSession:
         self.question = None
         self.sent = []
         self.map_waiting = False
+        self.prior_map = None
 
     def request(self, method, path, *, json=None, headers=None, timeout=None):
         self.sent.append((method, path))
@@ -85,7 +86,8 @@ class FixtureSession:
         return {"question": self.question}
 
     def map_status(self):
-        return {"refresh_status": "running" if self.map_waiting else "ready", "version_key": "unchanged"}
+        version = self.prior_map["meta"]["projection_of"] if self.prior_map else "unchanged"
+        return {"refresh_status": "running" if self.map_waiting else "ready", "version_key": version}
 
     def request_current_map(self):
         return self.map_status()
@@ -94,7 +96,14 @@ class FixtureSession:
         raise TimeoutError
 
     def read_current_map(self):
-        return {"has_visible_content": False, "map_subscription_tier": self.tier}
+        return self.prior_map or {"has_visible_content": False, "map_subscription_tier": self.tier}
+
+    def read_map_report(self, report_id):
+        assert report_id == self.prior_map["report_id"]
+        return {"map_subscription_tier": self.tier, "item": {
+            "id": report_id, "content_text": self.prior_map["content_text"],
+            "content_json": {"watashiMap": self.prior_map["meta"]},
+        }}
 
     def read_monthly_maps(self, limit):
         return {"items": []}
@@ -120,9 +129,19 @@ class LongitudinalTests(TestCase):
     def trace(self):
         return [json.loads(line) for line in self.trace_path.read_text().splitlines()]
 
+    def saved_premium_map(self):
+        return {
+            "report_id": str(UUID(int=71)), "map_subscription_tier": "premium", "has_visible_content": True,
+            "source_profile": "cumulative.v1", "generated_at": "2026-11-27T11:00:00+09:00",
+            "period_end": "2026-11-27T10:00:00+09:00", "content_text": "保存済みの構造",
+            "meta": {"wire_kind": "watashi.map.v3", "projection_of": "saved-version",
+                     "overview": {"primary_structures": [{"title": "自分で範囲を決められること"}]}},
+        }
+
     def test_three_fixed_tier_owners_get_same_chronological_inputs(self):
         self.run_stage("baseline")
         self.run_stage("contrast")
+        self.clients["premium"].prior_map = self.saved_premium_map()
         premium_question = self.clients["premium"].question
         answers = Path(self.folder) / "answers.json"
         answers.write_text(json.dumps([{
@@ -146,6 +165,27 @@ class LongitudinalTests(TestCase):
         self.assertTrue(any(row["event"] == "answer" and row["body"]["exact_answer_reopened"] for row in self.trace()))
         self.assertFalse(any(row["event"] == "if_route" and row["body"].get("status") == "GENERATED"
                              for row in self.trace()))
+
+    def test_contrast_is_ready_before_the_followup_cutoff(self):
+        between = datetime.fromisoformat("2026-11-27T10:00:00+09:00")
+        self.assertLess(stage_cutoff(self.cases, "baseline"), stage_cutoff(self.cases, "contrast"))
+        self.assertLess(stage_cutoff(self.cases, "contrast"), between)
+        self.assertGreater(stage_cutoff(self.cases, "followup"), between)
+
+    def test_followup_rejects_an_unconfirmed_or_late_premium_map_before_writes(self):
+        self.run_stage("baseline")
+        self.run_stage("contrast")
+        trace = self.trace()
+        with self.assertRaisesRegex(RuntimeError, "confirmed version"):
+            self.run_stage("followup")
+        for field, value in (("generated_at", "2026-11-27T12:00:00+09:00"),
+                             ("period_end", "2026-11-27T12:00:01+09:00")):
+            with self.subTest(field=field):
+                self.clients["premium"].prior_map = {**self.saved_premium_map(), field: value}
+                with self.assertRaisesRegex(RuntimeError, "precede the followup input"):
+                    self.run_stage("followup")
+        self.assertEqual(self.trace(), trace)
+        self.assertEqual([len(client.rows) for client in self.clients.values()], [6, 6, 6])
 
     def test_preflight_rejects_wrong_tier_or_order_before_input(self):
         with self.assertRaisesRegex(RuntimeError, "in order"):

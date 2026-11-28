@@ -67,6 +67,29 @@ def timeline(day):
     ]
 
 
+def stage_cutoff(cases, stage):
+    return max(datetime.fromisoformat(case["created_at"]) for case in cases if case["stage"] == stage)
+
+
+def check_prior_premium_map(prior, cutoff):
+    status, current = prior["status"], prior["current"]
+    graph = current.get("meta") or {}
+    if (current.get("map_subscription_tier") != "premium" or not current.get("has_visible_content")
+            or not current.get("report_id") or current.get("source_profile") != "cumulative.v1"
+            or graph.get("wire_kind") != "watashi.map.v3" or not graph.get("projection_of")
+            or graph["projection_of"] != status.get("version_key")
+            or not (graph.get("overview") or {}).get("primary_structures")):
+        raise RuntimeError("Premium followup requires a saved prior map with a confirmed version")
+    try:
+        generated = datetime.fromisoformat(current["generated_at"])
+        period_end = datetime.fromisoformat(current["period_end"])
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError("Premium prior map timestamps are unavailable") from None
+    if (generated.tzinfo is None or period_end.tzinfo is None
+            or generated >= cutoff or period_end > cutoff):
+        raise RuntimeError("Premium prior map must precede the followup input")
+
+
 def local_origin(value):
     url = urlsplit(value)
     if (url.scheme not in {"http", "https"} or url.hostname not in {"127.0.0.1", "::1"}
@@ -359,6 +382,10 @@ def evaluate(stage, day, cases, owners, sessions, trace, answers, *, map_wait, e
     }
     reviewed = review_answers(answers, previous)
     preflight = {tier: check_owner(*sessions[tier], tier, owners[tier]["owner_id"], known[tier]) for tier in TIERS}
+    prior = {tier: {"status": analysis.map_status(), "current": analysis.read_current_map()}
+             for tier, (_, analysis) in sessions.items()}
+    if stage == "followup":
+        check_prior_premium_map(prior["premium"], stage_cutoff(cases, stage))
     if not previous:
         log("identity", identity)
     log("stage_started", {"cases": [case["case_id"] for case in cases if case["stage"] == stage]})
@@ -371,8 +398,8 @@ def evaluate(stage, day, cases, owners, sessions, trace, answers, *, map_wait, e
             log(event, body, tier)
 
         owned_log("owner_context", preflight[tier])
-        before = analysis.map_status()
-        owned_log("prior_map", {"status": before, "current": analysis.read_current_map()})
+        before = prior[tier]["status"]
+        owned_log("prior_map", prior[tier])
         if stage == "followup":
             for lane in ("theme", "records"):
                 if answer := reviewed.get((tier, lane)):
@@ -427,8 +454,8 @@ def main():
     if args.map_wait <= 0 or args.emlis_wait < 0:
         parser.error("wait values are out of range")
     now = datetime.now(JST)
-    if datetime.fromisoformat(cases[-1]["created_at"]) > now:
-        parser.error("the fictional timeline ends after the current JST time")
+    if stage_cutoff(cases, args.stage) > now:
+        parser.error("this stage ends after the current JST time")
     prior_month_start = (now.date().replace(day=1) - timedelta(days=1)).replace(day=1)
     if datetime.fromisoformat(cases[0]["created_at"]).date() < prior_month_start:
         parser.error("the first fictional input would fall outside Free history visibility")

@@ -20,6 +20,6 @@ python3 cmee_longitudinal.py --day YYYY-MM-DD --stage baseline \
   --owners /tmp/cmee-owners.json --trace /tmp/cmee-longitudinal.jsonl
 ```
 
-同じ日付・所有者・出力先で `--stage contrast`、`--stage followup` の順に実行します。最後の入力時刻は対象日の正午JSTです。`contrast` で保存確認した問いに答えるときは、実際の文面を読んでから `--answers` を `followup` に指定します。JSONの配列に `tier`、`lane`（`theme` または `records`）、`question_id`、`question_text`、`answer_text` を入れます。同じIDと文面に対応する未回答の問いのみを受け付けます。問いが出なかった場合や、レビューした回答がない場合は、その段階の実結果として残します。
+同じ日付・所有者・出力先で `--stage contrast`、`--stage followup` の順に実行します。対象日09:00 JST以降に `contrast` を実行し、正午までにPremiumの現在マップが保存されていることを確認します。`followup` は正午以降に開始し、この入力より前に生成され、対象期間の終端が入力時刻以前であるPremiumの保存マップを確認してから、回答と入力を書き込みます。`contrast` で保存確認した問いに答えるときは、実際の文面を読んでから `--answers` を `followup` に指定します。JSONの配列に `tier`、`lane`（`theme` または `records`）、`question_id`、`question_text`、`answer_text` を入れます。同じIDと文面に対応する未回答の問いのみを受け付けます。問いが出なかった場合や、レビューした回答がない場合は、その段階の実結果として残します。
 
 記録には、普通の本人認証・プラン・履歴・保存した入力と応答、テーマ／記録由来の問い、日・週・月のグラフ、Pieceの非公開版、現在／月次マップ、もしもルートと保存した意向のAPI結果が入ります。応答の本文やマップへの回答反映は記録を読んで判定します。`stage_finished` は入力と記録の収集が最後まで進んだ印です。モデルの品質、未実測の端末PNG・通知到達・ストア操作を合格へ換算しません。書き込み中断で `stage_started` のままの段階は自動再実行しないため、通常履歴と照合して原因を確認します。
