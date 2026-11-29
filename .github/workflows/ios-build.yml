@@ -124,18 +124,22 @@ jobs:
         timeout-minutes: 25
         run: |
           set -euo pipefail
-          selection="$(xcrun simctl list devices --json | python3 -c '
+          selection="$(xcrun simctl list --json | python3 -c '
           import json
+          import re
           import sys
 
-          prefix = "com.apple.CoreSimulator.SimRuntime.iOS-27-"
-          phones = [
-              (tuple(map(int, runtime[len(prefix):].split("-"))), runtime, device["udid"])
-              for runtime, devices in json.load(sys.stdin)["devices"].items()
-              if runtime.startswith(prefix)
-              for device in devices
-              if device.get("isAvailable") and device["name"].startswith("iPhone")
-          ]
+          inventory = json.load(sys.stdin)
+          prefix = "com.apple.CoreSimulator.SimRuntime.iOS-"
+          phones = []
+          for runtime in inventory["runtimes"]:
+              identifier = runtime["identifier"]
+              version = runtime["version"]
+              if not (runtime.get("isAvailable") and identifier.startswith(prefix) and re.fullmatch(r"27(?:\.[0-9]+)*", version)):
+                  continue
+              for device in inventory["devices"].get(identifier, []):
+                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
+                      phones.append((tuple(map(int, version.split("."))), identifier, device["udid"]))
           if not phones:
               raise SystemExit("::error::No available iPhone simulator with an installed iOS 27 runtime")
           _, runtime, simulator = max(phones)
