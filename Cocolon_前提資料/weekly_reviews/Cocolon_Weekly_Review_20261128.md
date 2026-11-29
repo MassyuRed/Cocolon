@@ -771,9 +771,19 @@ Supabaseの読み取り関数を移行 `20261129015655` で適用し、サービ
 
 **アプリ統合。** 9201のソース `d50e4fc4` を含む統合ブランチに、こころグラフの日・週・月と日別内訳を再利用する変更、アカウント設定と共鳴履歴の重複取得修正を反映した。期間を行き来した試験ではGETが8回から4回になり、記録・本人・閲覧権限・日付が変わる場合は再取得する。設定の冒頭の現在プランカードは、金額表示を省き、色と説明を各テーマ・プランに合わせる。チュートリアル冒頭「はじめに」で本人の記録、ピース、分析とフォローの関係を説明してから既存の操作練習へ進む。統合版の関連試験615件が通過。 [統合ソース](https://github.com/MassyuRed/Cocolon/commit/8493d4a6f0d0d3464c3ed68dacd2b97c62194007)
 
-**Android。** 既存のAndroid署名を使用し、対象APIを36へ変更。最初の9301はPlayの検査でBilling 7を指摘された。RN 0.77.3の課金ブリッジをBilling 8.0.0に対応させ、購入・プラン変更・復元の入口を保った。Kotlinのビルドと139試験が通過し、署名AAB 9302のマニフェストでBilling 8.0.0、64ビットの共有ライブラリ26件で16KBの整列を確認した。Play Consoleは9302と対象SDK36を受理。既存クローズドトラックEmlis(1)の対象をMash本人1名で保存した。審査前の2件は9302と対象テスター。自動審査側は製品版17が別の公開待ちにあるため送信操作を拒否した。その後、Mashが製品版を放棄し、クローズド9302とMash本人のテスター設定だけを審査に送信した。送信直後のクイックチェックに続き、Play Consoleで9302・Mashリスト追加・旧Emlis Testリスト除外が審査中であることを確認した。テスター配布は未開始。 [Androidビルド](https://github.com/MassyuRed/Cocolon/actions/runs/46225228537) [Play Consoleの公開概要](https://play.google.com/console/u/0/developers/7752287706870365620/app/4972828192011858581/publishing)
+**Android。** 既存のAndroid署名を使用し、対象APIを36へ変更。最初の9301はPlayの検査でBilling 7を指摘された。RN 0.77.3の課金ブリッジをBilling 8.0.0に対応させ、購入・プラン変更・復元の入口を保った。Kotlinのビルドと139試験が通過し、署名AAB 9302のマニフェストでBilling 8.0.0、64ビットの共有ライブラリ26件で16KBの整列を確認した。Play Consoleは9302と対象SDK36を受理。既存クローズドトラックEmlis(1)の対象をMash本人1名で保存した。審査前の2件は9302と対象テスター。自動審査側は製品版17が別の公開待ちにあるため送信操作を拒否した。その後、Mashが製品版を放棄し、クローズド9302とMash本人のテスター設定だけを審査に送信した。送信直後のクイックチェックに続き、Play Consoleで9302・Mashリスト追加・旧Emlis Testリスト除外が審査中であることを確認した。この時点ではテスター配布は未開始。その後、MashがAndroid版の実機での起動と動作を確認した。 [Androidビルド](https://github.com/MassyuRed/Cocolon/actions/runs/46225228537) [Play Consoleの公開概要](https://play.google.com/console/u/0/developers/7752287706870365620/app/4972828192011858581/publishing)
 
 **iOS。** 9201のSDK警告を受け、GitHub ActionsでXcode 27.1とiPhoneOS 27.1 SDKを使うようにした。App ID `org.reactjs.native.example.tempCocolon` でAssociated Domainsを有効化し、既存のApple Distribution証明書で配布用プロファイルを再生成してGitHubの設定を更新した。別のApp IDで一度設定を変更したが、直後に元の無効を再確認した。署名アーカイブ上のSDK・`applinks:emlis.app`・画像アクセス目的文の確認とIPA書き出しを経て、1.0（9501）のApp Store Connect送信が14:07 JSTに成功し、Appleの受領ログを確認した。App Store Connect上の操作はMashが担当。WebのAASA配信設定と端末リンク起動は未確認。 [iOSビルドと送信](https://github.com/MassyuRed/Cocolon/actions/runs/46226461321)
+
+<a id="ios27-scene-startup-20261129"></a>
+
+#### 11/29 JST・iOS 9501の起動時クラッシュ
+
+MashのiPhone（iOS 27.2.1）で9501を起動した14:10:30と14:10:36のクラッシュは、どちらもUIKitの `UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption` で発生した。9501はiPhoneOS 27.1 SDKを使い、初期画面を `UIScene` に接続する設定がなかった。9501の配布前は署名・書き出しとApple受領を確認したが、iOS 27上での起動を確認していなかった。 [Appleの移行要件](https://developer.apple.com/documentation/technotes/tn3187-migrating-to-the-uikit-scene-based-life-cycle)
+
+修正版で単一の `UIWindowScene` にReact Nativeの画面を接続する。終了状態からの認証・共有プロフィールリンク、Firebaseのバックグラウンド起動と通知タップを既存の経路へ渡し、同じ通知IDで画面を二度開かない。起動・リンク・通知などの関連試験238件が通過した。iOS 27シミュレータでRelease構成の起動確認を追加し、署名アーカイブでもシーン設定を検査する。 最初のCI実行はランタイム識別子の `iPhone19` 接尾辞を数値として扱い、シミュレータ起動前に停止した。報告されたバージョン欄を使用した再実行では、iOS 27.2の仮想端末がデータ移行で停止した。iOS 27.1の新規端末は起動したが、アプリのコンパイルが25分のCI制限に達した。以降は仮想端末の初期起動を確認してコンパイル中は停止し、ネイティブ最適化を省いた検査用ビルドでコールド起動を実行する。署名アーカイブは従来の最適化で作成する。99回目ではiOS 27.1シミュレータに新規インストールし、プロセス停止状態から起動して15秒間動作を維持した。同じ9ファイルを通常のアプリ統合ブランチにも反映した。 [統合コミット](https://github.com/MassyuRed/Cocolon/commit/f4c671efd3e252e2e93065bd109796a4119fb92e) [修正コミット](https://github.com/MassyuRed/Cocolon/commit/dcb1885bea5ed12f109217859c0ba96b0d02e650)
+
+**9901の送信。** 署名付きアーカイブでiPhoneOS 27系SDK、単一 `CocolonSceneDelegate`、Associated Domainsと画像アクセス目的文を照合し、IPAを作成した。15:51 JSTにApp Store Connectへの送信が成功した。App Store Connectでのテスト配布とMashのiPhone上での9901の起動確認はこれから。 [iOSのビルド・送信ログ](https://github.com/MassyuRed/Cocolon/actions/runs/46233298413)
 
 ## 5. 比較に使った原本
 
