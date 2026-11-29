@@ -484,5 +484,83 @@
     "saved_monthly_versions": 0,
     "saved_older_versions": 0,
     "final_worker_finished_jst": "2026-11-30T02:32:35+09:00"
+  },
+  "theme_and_map_followup": {
+    "confirmed_theme_question_answer_pairs": [
+      {
+        "theme": "人間関係",
+        "question": "個人的なことを誰かに話そうか迷ったとき、話したとしたら、相手がどんな反応をしたときに打ち明けてよかったと思いますか？",
+        "answer": "地域の読書会で失敗した話を由衣さんに少しだけ打ち明けたとき、「続きは話したくなったときでいいよ」と言われて、話してよかったと思いました。励ましてもらうことより、どこまで話すかを私に決めさせてくれたことが大きかったです。",
+        "actually_issued_at": "2026-11-29T17:26:25.955548+00:00",
+        "actual_issue_api_client_ms": 43954,
+        "answered_at": "2026-11-29T17:27:11.073168Z",
+        "stored_issued_on": "2026-11-28",
+        "adjusted_fixture_issue_at_jst": "2026-11-28T00:30:00+09:00",
+        "answer_same_on_save_detail_history": true
+      },
+      {
+        "theme": "自分の価値観",
+        "question": "誰にも見られない場で自分のルールを守るか迷ったとき、今後のために、決めていたルールそのものを見直すのは、どんなときですか？",
+        "answer": "閉館前に一人で整理するときは、返ってきた本を全部棚に戻すと決めていました。でも閉館までに終わらない日は、無理に途中でばらばらの場所へ置くより、未整理の本を返却箱にまとめて次の当番に場所を伝える形に見直しました。次の人が探し回りそうだと分かったときは、誰も見ていなくても自分で決めたルールを変えます。",
+        "actually_issued_at": "2026-11-29T17:41:00.671817+00:00",
+        "actual_issue_api_client_ms": 10344,
+        "answered_at": "2026-11-29T17:41:53.272260Z",
+        "stored_issued_on": "2026-11-29",
+        "adjusted_fixture_issue_at_jst": "2026-11-29T00:45:00+09:00",
+        "answer_same_on_save_detail_history": true
+      },
+      {
+        "theme": "これからのこと",
+        "question": "今後どんな役割を引き受けてみたいか考えるとき、役割を引き受ける前に、どんな事実を確認しておきますか？",
+        "answer": "その日に終われる時刻と、どこまでが私の担当か、残りを引き継ぐ人がいるかを先に確かめます。前に配布チラシを見直したときは、持ち帰れる時間が少なくても、最初の一面だけと決めて引き受けました。次に頼まれたときも、何時までとどこまでなら引き受けられるかを確認してから、具体的に返事をしてみたいです。まだ毎回そうできているわけではありません。",
+        "actually_issued_at": "2026-11-29T17:43:12.726393+00:00",
+        "actual_issue_api_client_ms": 44154,
+        "answered_at": "2026-11-29T17:44:02.117104Z",
+        "stored_issued_on": "2026-11-30",
+        "adjusted_fixture_issue_at_jst": null,
+        "answer_same_on_save_detail_history": true
+      }
+    ],
+    "normal_next_theme_issue_at": "2026-11-30T17:43:12.726393Z",
+    "fixture_issue_dates_adjusted": 2,
+    "fixture_answer_dates_adjusted": 0,
+    "api_and_worker_commit": "f0f0637850ba437e25837d514699bb0021b6ae18",
+    "final_map": {
+      "eligible_source_set_verified_at_jst": "2026-11-30T02:44:31.698214+09:00",
+      "emotion_inputs": 10,
+      "theme_answers": 3,
+      "total": 13,
+      "matches_all_input_and_answer_ids": true,
+      "refresh_requested_at_jst": "2026-11-30T02:44:02.129065+09:00",
+      "attempts": [
+        {
+          "start_jst": "2026-11-30T02:47:02.067988+09:00",
+          "fresh_snapshot_read_at_jst": "2026-11-30T02:47:03.943+09:00",
+          "model_http_status": 200,
+          "phase": "RELATIONS",
+          "stage": "phase_admission",
+          "proposed": 3,
+          "reason": "analysis_primary_structure_unbound",
+          "result": "retried_after_api_503_analysis_model_source_unavailable"
+        },
+        {
+          "start_jst": "2026-11-30T02:50:33.43816+09:00",
+          "fresh_snapshot_read_at_jst": "2026-11-30T02:50:34.549+09:00",
+          "proposed": 1,
+          "admitted": 0,
+          "result": "failed",
+          "reason": "analysis_primary_structure_unavailable",
+          "finished_jst": "2026-11-30T02:53:14.996390+09:00"
+        }
+      ],
+      "month_versions_at_end": 0,
+      "saved_body_or_graph_available": false,
+      "active_map_jobs_at_end": 0,
+      "post_worker_inventory_checked_at_jst": "2026-11-30T02:53:40.117580+09:00",
+      "owner_app_api_latest_status": 200,
+      "owner_app_api_latest_refresh_status": "failed",
+      "owner_app_api_monthly_items": 0,
+      "saved_map_versions_at_end": 0
+    }
   }
 }
