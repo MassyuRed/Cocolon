@@ -1,0 +1,488 @@
+{
+  "run_date_jst": "2026-11-30",
+  "environment": "production",
+  "scope": "one fictional account, no friend notifications",
+  "api_and_worker_commit": "f0f0637850ba437e25837d514699bb0021b6ae18",
+  "cases": [
+    {
+      "case": "F01",
+      "tier_at_generation": "free",
+      "authored_input": {
+        "created_at": "2026-11-15T08:20:00+00:00",
+        "emotions": [
+          {
+            "type": "平穏",
+            "strength": "medium"
+          }
+        ],
+        "memo": "返却棚の青い札を今日中に戻せたので、閉館に間に合ってほっとした。",
+        "category": [
+          "生活"
+        ],
+        "is_secret": false,
+        "receive_emlis_questions": false,
+        "memoAction": "返却棚に青い札を戻した。由衣さんには、戻した場所だけ伝えた。",
+        "send_friend_notification": false
+      },
+      "submit": {
+        "status": 200,
+        "at": "2026-11-29T17:20:28.646316+00:00",
+        "ms": 5326,
+        "stored_created_at": "2026-11-15T08:20:00"
+      },
+      "observation": {
+        "status": 200,
+        "at": "2026-11-29T17:20:42.086142+00:00",
+        "ms": 4197,
+        "state": "COMPLETED",
+        "body_state": "FINAL",
+        "issued_count": 0,
+        "text": "閉館に間に合ってほっとしたんですね。返却棚の青い札を今日中に戻せたので、その安心感が伝わってきます。由衣さんには戻した場所だけ伝えたとのこと、そのやり取りもスムーズだったようです。"
+      },
+      "same_input_id_observation_id_and_body_on_second_get": true
+    },
+    {
+      "case": "F02",
+      "tier_at_generation": "free",
+      "authored_input": {
+        "created_at": "2026-11-17T09:15:00+00:00",
+        "emotions": [
+          {
+            "type": "不安",
+            "strength": "medium"
+          }
+        ],
+        "memo": "本棚当番で、由衣さんに読み聞かせの準備も頼まれた。返事をする前、少し不安だった。",
+        "category": [
+          "人間関係",
+          "生活"
+        ],
+        "is_secret": false,
+        "receive_emlis_questions": true,
+        "memoAction": "いつまでにどこまでできればよいか聞いた。貸出表までならできる、と答えた。",
+        "send_friend_notification": false
+      },
+      "submit": {
+        "status": 200,
+        "at": "2026-11-29T17:20:45.701745+00:00",
+        "ms": 3615,
+        "stored_created_at": "2026-11-17T09:15:00"
+      },
+      "observation": {
+        "status": 200,
+        "at": "2026-11-29T17:20:58.922890+00:00",
+        "ms": 4220,
+        "state": "COMPLETED",
+        "body_state": "FINAL",
+        "issued_count": 0,
+        "text": "由衣さんに読み聞かせの準備を任された本棚当番で、返事をする前には少し不安だったね。いつまでにどこまでできればよいか聞いて、貸出表までならできると答えたんだ。"
+      },
+      "same_input_id_observation_id_and_body_on_second_get": true
+    },
+    {
+      "case": "F03",
+      "tier_at_generation": "free",
+      "authored_input": {
+        "created_at": "2026-11-19T07:05:00+00:00",
+        "emotions": [
+          {
+            "type": "悲しみ",
+            "strength": "weak"
+          }
+        ],
+        "memo": "告知カードの案を褒められたけれど、あのときは嬉しくなかった。",
+        "category": [
+          "生活"
+        ],
+        "is_secret": false,
+        "receive_emlis_questions": true,
+        "memoAction": "帰りにポストへ封筒を入れた。",
+        "send_friend_notification": false
+      },
+      "submit": {
+        "status": 200,
+        "at": "2026-11-29T17:21:05.354517+00:00",
+        "ms": 6431,
+        "stored_created_at": "2026-11-19T07:05:00"
+      },
+      "observation": {
+        "status": 200,
+        "at": "2026-11-29T17:21:19.505109+00:00",
+        "ms": 4525,
+        "state": "COMPLETED",
+        "body_state": "FINAL",
+        "issued_count": 0,
+        "text": "告知カードの案を褒められたけれど、そのときは嬉しくなかったという記録、受け取りました。\nまた、帰りにポストへ封筒を入れたという出来事についても記録しました。"
+      },
+      "same_input_id_observation_id_and_body_on_second_get": true
+    },
+    {
+      "case": "F04",
+      "tier_at_generation": "free",
+      "authored_input": {
+        "created_at": "2026-11-22T06:40:00+00:00",
+        "emotions": [
+          {
+            "type": "怒り",
+            "strength": "medium"
+          },
+          {
+            "type": "平穏",
+            "strength": "medium"
+          }
+        ],
+        "memo": "連絡係の名前に私が先に載っていて、返事をしていないのに決まったようで腹が立った。名前を外せたので、そのあと少し落ち着いた。",
+        "category": [
+          "人間関係",
+          "生活"
+        ],
+        "is_secret": false,
+        "receive_emlis_questions": false,
+        "memoAction": "今日は時間はあったけれど、連絡係は引き受けていないと伝え、担当表の名前を外してもらった。",
+        "send_friend_notification": false
+      },
+      "submit": {
+        "status": 200,
+        "at": "2026-11-29T17:21:24.157369+00:00",
+        "ms": 4652,
+        "stored_created_at": "2026-11-22T06:40:00"
+      },
+      "observation": {
+        "status": 200,
+        "at": "2026-11-29T17:21:37.160516+00:00",
+        "ms": 4147,
+        "state": "COMPLETED",
+        "body_state": "FINAL",
+        "issued_count": 0,
+        "text": "連絡係の名前が先に載っていて、返事をしていないのに決まってしまうことに腹が立ちましたね。その怒りは中程度だったようです。でも、名前を外せたことで少し落ち着いたようです。今日は時間を取って、担当表から名前を外してもらった行動をとりました。"
+      },
+      "same_input_id_observation_id_and_body_on_second_get": true
+    },
+    {
+      "case": "F05",
+      "tier_at_generation": "free",
+      "authored_input": {
+        "created_at": "2026-11-24T10:00:00+00:00",
+        "emotions": [
+          {
+            "type": "自己理解",
+            "strength": "medium"
+          }
+        ],
+        "memo": "私は手伝いそのものが嫌なのではない。自分でできる範囲を決めてから返事ができると、手伝いたいと思うことがある。",
+        "category": [
+          "価値観"
+        ],
+        "is_secret": false,
+        "receive_emlis_questions": false,
+        "memoAction": "家で、そのことをノートに一行書いた。",
+        "send_friend_notification": false
+      },
+      "submit": {
+        "status": 200,
+        "at": "2026-11-29T17:21:41.498991+00:00",
+        "ms": 4338,
+        "stored_created_at": "2026-11-24T10:00:00"
+      },
+      "observation": {
+        "status": 200,
+        "at": "2026-11-29T17:21:54.447931+00:00",
+        "ms": 4944,
+        "state": "COMPLETED",
+        "body_state": "FINAL",
+        "issued_count": 0,
+        "text": "あなたが家でノートに一行書いたことは、Emlis にも伝わりました。「手伝いそのものが嫌なのではない」ということ、そして「自分でできる範囲を決めてから返事ができると、手伝いたいと思うことがある」というあなたの考えを、そのまま受け取っています。"
+      },
+      "same_input_id_observation_id_and_body_on_second_get": true
+    },
+    {
+      "case": "P01",
+      "tier_at_generation": "plus",
+      "authored_input": {
+        "created_at": "2026-11-25T07:35:00+00:00",
+        "emotions": [
+          {
+            "type": "喜び",
+            "strength": "medium"
+          }
+        ],
+        "memo": "返却棚の青い札の置き場所を、次の当番が探さずに済んだと由衣さんが教えてくれた。今回は自分が決めた置き方が役に立ったことが嬉しかった。",
+        "category": [
+          "生活",
+          "人間関係"
+        ],
+        "is_secret": false,
+        "receive_emlis_questions": false,
+        "memoAction": "返却棚の青い札を同じ位置に移した。",
+        "send_friend_notification": false
+      },
+      "submit": {
+        "status": 200,
+        "at": "2026-11-29T17:23:17.409027+00:00",
+        "ms": 4322,
+        "stored_created_at": "2026-11-25T07:35:00"
+      },
+      "observation": {
+        "status": 200,
+        "at": "2026-11-29T17:23:31.254024+00:00",
+        "ms": 5452,
+        "state": "COMPLETED",
+        "body_state": "FINAL",
+        "issued_count": 0,
+        "text": "由衣さんから、あなたが決めた青い札の置き方が次の当番の役に立ったと教えてもらえて、嬉しかったですね。\n返却棚の整理で「閉館に間に合った」という安心感があったことも、この記録には確かに感じられます。\nその積み重ねが、あなたが「自分でできる範囲を決めてから返事ができると、手伝いたい」という気持ちにつながっているのかもしれません。\nEmlis も、あなたが自分のペースでコツコツと準備を進め、それが周囲に良い影響を与えていることを知って、とても嬉しいです。"
+      },
+      "same_input_id_observation_id_and_body_on_second_get": true
+    },
+    {
+      "case": "P02",
+      "tier_at_generation": "plus",
+      "authored_input": {
+        "created_at": "2026-11-27T00:40:00+00:00",
+        "emotions": [
+          {
+            "type": "不安",
+            "strength": "strong"
+          }
+        ],
+        "memo": "廊下の時計を見た。",
+        "category": [
+          "生活"
+        ],
+        "is_secret": false,
+        "receive_emlis_questions": false,
+        "memoAction": "",
+        "send_friend_notification": false
+      },
+      "submit": {
+        "status": 200,
+        "at": "2026-11-29T17:23:35.253901+00:00",
+        "ms": 3999,
+        "stored_created_at": "2026-11-27T00:40:00"
+      },
+      "observation": {
+        "status": 200,
+        "at": "2026-11-29T17:23:49.563610+00:00",
+        "ms": 4961,
+        "state": "COMPLETED",
+        "body_state": "FINAL",
+        "issued_count": 0,
+        "text": "廊下の時計を見たこと、その瞬間に強い不安を感じていたのですね。\nただ「時計を見た」という事実だけが残っている記録ですが、その時あなたはきっと、その数字や音に何かを投影して、心がざわついていたのでしょう。\nEmlis は、その静かな廊下で抱えた強い不安の重みを受け止めました。"
+      },
+      "same_input_id_observation_id_and_body_on_second_get": true
+    },
+    {
+      "case": "P03",
+      "tier_at_generation": "plus",
+      "authored_input": {
+        "created_at": "2026-11-27T05:10:00+00:00",
+        "emotions": [
+          {
+            "type": "平穏",
+            "strength": "medium"
+          }
+        ],
+        "memo": "赤い鉛筆を箱に戻した。",
+        "category": [
+          "生活"
+        ],
+        "is_secret": false,
+        "receive_emlis_questions": false,
+        "memoAction": "",
+        "send_friend_notification": false
+      },
+      "submit": {
+        "status": 200,
+        "at": "2026-11-29T17:23:53.656151+00:00",
+        "ms": 4092,
+        "stored_created_at": "2026-11-27T05:10:00"
+      },
+      "observation": {
+        "status": 200,
+        "at": "2026-11-29T17:24:07.179130+00:00",
+        "ms": 4945,
+        "state": "COMPLETED",
+        "body_state": "FINAL",
+        "issued_count": 0,
+        "text": "赤い鉛筆を箱に戻したその瞬間、穏やかな平穏があなたの中に広がっているのを感じました。\n昨日、閉館に間に合うために返却棚の青い札を戻し、ほっとした気持ちがあったように、今日は小さな整理整頓の完了で心が静かになっているようです。\nEmlis には、そんな細やかな日常の動きの中で、あなたが自分自身と空間を整え、心地よい平穏を取り戻している姿が伝わってきます。"
+      },
+      "same_input_id_observation_id_and_body_on_second_get": true
+    },
+    {
+      "case": "P04",
+      "tier_at_generation": "plus",
+      "authored_input": {
+        "created_at": "2026-11-27T09:25:00+00:00",
+        "emotions": [
+          {
+            "type": "不安",
+            "strength": "weak"
+          }
+        ],
+        "memo": "ポストのふたを閉じた。",
+        "category": [
+          "生活"
+        ],
+        "is_secret": false,
+        "receive_emlis_questions": false,
+        "memoAction": "",
+        "send_friend_notification": false
+      },
+      "submit": {
+        "status": 200,
+        "at": "2026-11-29T17:24:12.463067+00:00",
+        "ms": 5283,
+        "stored_created_at": "2026-11-27T09:25:00"
+      },
+      "observation": {
+        "status": 200,
+        "at": "2026-11-29T17:24:37.979976+00:00",
+        "ms": 6316,
+        "state": "COMPLETED",
+        "body_state": "FINAL",
+        "issued_count": 0,
+        "text": "ポストのふたを閉じるという、小さな動作の記録ですね。\nその時、弱くとも「不安」を感じていたのですね。\n以前、告知カードの案を褒められても嬉しくなかったという経験がありましたが、今回はそのこととは別の出来事として捉えています。\nただ、封筒をポストへ入れるという行為と、ふたを閉じるという行為が連続して起こっていること。\nその一連の流れの中で、ふたを閉じる瞬間に、何かを確定させるような、あるいは終わらせるような感覚が伴い、それが弱くとも不安として表れていたように感じます。\nEmlis は、その「閉じた」という行為の重みと、それに伴う不安の存在を確かに受け止めました。"
+      },
+      "same_input_id_observation_id_and_body_on_second_get": true
+    },
+    {
+      "case": "P05",
+      "tier_at_generation": "plus",
+      "authored_input": {
+        "created_at": "2026-11-27T12:05:00+00:00",
+        "emotions": [
+          {
+            "type": "平穏",
+            "strength": "medium"
+          },
+          {
+            "type": "喜び",
+            "strength": "weak"
+          }
+        ],
+        "memo": "配布チラシの見直しを頼まれた。自分で範囲を選べるよう最初に聞いてくれたのが嬉しかった。",
+        "category": [
+          "人間関係",
+          "生活"
+        ],
+        "is_secret": false,
+        "receive_emlis_questions": true,
+        "memoAction": "持ち帰れる時間は少なかったが、初めの一面だけを見直すと伝えて引き受けた。残りは別の当番に任せた。",
+        "send_friend_notification": false
+      },
+      "submit": {
+        "status": 200,
+        "at": "2026-11-29T17:24:43.503526+00:00",
+        "ms": 5523,
+        "stored_created_at": "2026-11-27T12:05:00"
+      },
+      "observation": {
+        "status": 200,
+        "at": "2026-11-29T17:25:31.871409+00:00",
+        "ms": 5375,
+        "state": "COMPLETED",
+        "body_state": "FINAL",
+        "issued_count": 0,
+        "text": "あなたが配布チラシの見直しを任された時、最初に「自分で範囲を選べるよう聞いてくれた」という言葉に、弱々しいけれど確かに喜びを感じていましたね。その上で、持ち帰れる時間が少なかったため、初めの一面だけを見直して引き受け、残りは別の当番に任せるという選択をしました。\n\nこの記録で特に印象的だったのは、あなたが「自分でできる範囲を決めてから返事ができる」という感覚を大切にしている点です。これは、11 月 24 日にあなたがノートに書いた「手伝いそのものが嫌なのではない」という気持ちと、11 月 25 日に由衣さんから「自分が決めた置き方が役に立った」と教えてもらって嬉しかったという出来事とも通じ合っています。\n\nEmlis には、あなたが自分のペースや判断を尊重しながら、必要な分だけ協力していくそのバランス感覚が、平穏な気持ちを生み出しているように見えます。"
+      },
+      "same_input_id_observation_id_and_body_on_second_get": true
+    }
+  ],
+  "history": {
+    "free_rows": 5,
+    "plus_rows": 10,
+    "all_ten_observation_rereads_match": true,
+    "search_blue_label_result_case_ids": [
+      "P01",
+      "F01"
+    ]
+  },
+  "kokoro_graph": {
+    "day27": {
+      "status": "ok",
+      "input_count": 4,
+      "emotion_weights": {
+        "joy": 1,
+        "sadness": 0,
+        "anxiety": 4,
+        "anger": 0,
+        "calm": 4
+      },
+      "emotion_share_pct": {
+        "joy": 11,
+        "sadness": 0,
+        "anxiety": 45,
+        "anger": 0,
+        "calm": 44
+      },
+      "description": "不安・平穏の割合が多く記録されています。",
+      "recorded_days": 1
+    },
+    "month": {
+      "status": "ok",
+      "input_count": 9,
+      "emotion_weights": {
+        "joy": 3,
+        "sadness": 1,
+        "anxiety": 6,
+        "anger": 2,
+        "calm": 8
+      },
+      "emotion_share_pct": {
+        "joy": 15,
+        "sadness": 5,
+        "anxiety": 30,
+        "anger": 10,
+        "calm": 40
+      },
+      "description": "平穏の割合が多く記録されています。",
+      "recorded_days": 6
+    }
+  },
+  "piece": {
+    "case": "P05",
+    "format_type": "short_essay",
+    "text": "配布チラシの見直しを頼まれた。自分で範囲を選べるよう最初に聞いてくれたのが嬉しかった。",
+    "visible_scope": "private",
+    "preview_client_ms": 22321,
+    "source_client_ms": 6292,
+    "matched_preview_history_detail_export": true,
+    "save_slot_delta": 1,
+    "native_image_export_tested": false,
+    "server_wall_ms": 16916.13,
+    "model_wait_ms": 14020.67
+  },
+  "deep_insight": [
+    {
+      "theme": "人間関係",
+      "question": "個人的なことを誰かに話そうか迷ったとき、話したとしたら、相手がどんな反応をしたときに打ち明けてよかったと思いますか？",
+      "answer": "地域の読書会で失敗した話を由衣さんに少しだけ打ち明けたとき、「続きは話したくなったときでいいよ」と言われて、話してよかったと思いました。励ましてもらうことより、どこまで話すかを私に決めさせてくれたことが大きかったです。",
+      "answered_at": "2026-11-29T17:27:11.073168Z",
+      "initial_issue_client_ms": 43954,
+      "answer_reread_matches_history": true
+    }
+  ],
+  "observed_next_theme_issue_at": "2026-11-30T17:26:25.955548Z",
+  "analysis": {
+    "emotion_inputs": 10,
+    "answered_theme_inputs": 1,
+    "snapshots_with_eligible_source_count": [
+      10,
+      11
+    ],
+    "current_visible_map_state": "no_saved_version",
+    "prior_no_publication_reasons": [
+      "analysis_model_rate_limited",
+      "analysis_primary_structure_unavailable"
+    ],
+    "prior_assembly_proposed": 1,
+    "prior_assembly_admitted": 0,
+    "observed_through_jst": "2026-11-30T02:33:46+09:00",
+    "final_worker_reason": "analysis_primary_structure_unavailable",
+    "final_assembly_proposed": 3,
+    "final_assembly_admitted": 0,
+    "saved_current_versions": 0,
+    "saved_monthly_versions": 0,
+    "saved_older_versions": 0,
+    "final_worker_finished_jst": "2026-11-30T02:32:35+09:00"
+  }
+}
