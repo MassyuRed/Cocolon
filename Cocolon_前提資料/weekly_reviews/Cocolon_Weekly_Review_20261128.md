@@ -765,6 +765,16 @@ Supabaseの読み取り関数を移行 `20261129015655` で適用し、サービ
 
 **通常反映。** `81bd6d1` はワーカー 12:23:07、API 12:24:31 JSTに稼働した。 [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc5plbt6e07s73blhk0g) [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc5pkre1egvs73cr2680)
 
+<a id="ios27-and-android-closed-test-20261129"></a>
+
+#### 11/29 JST・画面の読み込み、設定、チュートリアルと両OSの配布
+
+**アプリ統合。** 9201のソース `d50e4fc4` を含む統合ブランチに、こころグラフの日・週・月と日別内訳を再利用する変更、アカウント設定と共鳴履歴の重複取得修正を反映した。期間を行き来した試験ではGETが8回から4回になり、記録・本人・閲覧権限・日付が変わる場合は再取得する。設定の冒頭の現在プランカードは、金額表示を省き、色と説明を各テーマ・プランに合わせる。チュートリアル冒頭「はじめに」で本人の記録、ピース、分析とフォローの関係を説明してから既存の操作練習へ進む。統合版の関連試験615件が通過。 [統合ソース](https://github.com/MassyuRed/Cocolon/commit/8493d4a6f0d0d3464c3ed68dacd2b97c62194007)
+
+**Android。** 既存のAndroid署名を使用し、対象APIを36へ変更。最初の9301はPlayの検査でBilling 7を指摘された。RN 0.77.3の課金ブリッジをBilling 8.0.0に対応させ、購入・プラン変更・復元の入口を保った。Kotlinのビルドと139試験が通過し、署名AAB 9302のマニフェストでBilling 8.0.0、64ビットの共有ライブラリ26件で16KBの整列を確認した。Play Consoleは9302と対象SDK36を受理。既存クローズドトラックEmlis(1)の対象をMash本人1名で保存した。審査前の2件は9302と対象テスター。自動審査側は製品版17が別の公開待ちにあるため送信操作を拒否した。その後、Mashが製品版を放棄し、クローズド9302とMash本人のテスター設定だけを審査に送信した。Play Consoleの「審査中の変更」でこの2件とクイックチェック中の表示を確認した。テスター配布は未開始。 [Androidビルド](https://github.com/MassyuRed/Cocolon/actions/runs/46225228537) [Play Consoleの公開概要](https://play.google.com/console/u/0/developers/7752287706870365620/app/4972828192011858581/publishing)
+
+**iOS。** 9201のSDK警告を受け、GitHub ActionsでXcode 27.1とiPhoneOS 27.1 SDKを使うようにした。App ID `org.reactjs.native.example.tempCocolon` でAssociated Domainsを有効化し、既存のApple Distribution証明書で配布用プロファイルを再生成してGitHubの設定を更新した。別のApp IDで一度設定を変更したが、直後に元の無効を再確認した。署名アーカイブ上のSDK・`applinks:emlis.app`・画像アクセス目的文の確認とIPA書き出しを経て、1.0（9501）のApp Store Connect送信をGitHub Actionsで確認した。App Store Connect上の操作はMashが担当。WebのAASA配信設定と端末リンク起動は未確認。 [iOSビルドと送信](https://github.com/MassyuRed/Cocolon/actions/runs/46226461321)
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
