@@ -410,6 +410,23 @@ test('month comparison fetches current separately and preserves the captured pro
   await act(async()=>view.unmount());
 });
 
+test('a month comparison keeps the captured map readable when the current analysis is unavailable', async () => {
+  const stored = row();
+  const empty = { ...latest(), report_id: null, has_visible_content: false, meta: null,
+    content_text: null, map_context: null, refresh_status: 'failed', skip_reason: 'analysis_primary_structure_unavailable' };
+  const h = harness(async url => url.includes('/reports/') ? { item: stored } : empty);
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen, { reportId: stored.id, month: stored.snapshot_month })); });
+  await act(async () => button(view, '現在のマップと見比べる').props.onPress());
+  const body = JSON.stringify(view.toJSON());
+  assert(body.includes(projection.nodes[0].visible_label));
+  assert(body.includes('表示できる分析結果をまとめられませんでした。'));
+  assert(!button(view, '更新を再試行'));
+  assert(h.calls.every(([, url]) => !url.includes('force=true')));
+  await act(async () => view.unmount());
+});
+
 test('a newer confirmed current Map updates a monthly comparison without reading or regenerating the saved month', async () => {
   const past = copy(projection);
   past.nodes[0].visible_label = '前月の確定した分析';
@@ -1044,24 +1061,36 @@ test('an empty queued map waits without a blank-result error and offers explicit
   await act(async()=>view.unmount());
 });
 
-test('an empty current map with insufficient information renders only the requested analysis message', async () => {
-  for (const skip_reason of ['analysis_primary_structure_unavailable', 'analysis_insufficient_input']) {
+test('an empty current map offers a forced retry only for an unavailable analysis result', async () => {
+  for (const [skip_reason, expected, retryable] of [
+    ['analysis_primary_structure_unavailable', '表示できる分析結果をまとめられませんでした。', true],
+    ['analysis_insufficient_input', '分析に必要な情報が足りていません。', false],
+  ]) {
     const empty = { ...latest(), report_id: null, has_visible_content: false, meta: null, content_text: null,
       map_context: null, refresh_status: 'failed', skip_reason };
-    const h = harness(async () => empty);
+    const h = harness(async url => url.includes('force=true') ? { ...empty, refresh_status: 'queued' } : empty);
     const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
     let view;
     await act(async () => {
       view = Renderer.create(React.createElement(Screen, { embedded: true, hideHeader: true,
         renderLatestUpdateLabel: () => React.createElement('Text', null, '最新更新日：--') }));
     });
-    assert.deepEqual(view.root.findAllByType('Text').map(node => node.props.children), ['分析に必要な情報が足りていません。']);
-    assert.equal(view.root.findAllByType('TouchableOpacity').length, 0);
+    const texts = view.root.findAllByType('Text').map(node => node.props.children);
+    assert.deepEqual(texts, retryable ? [expected, '更新を再試行'] : [expected]);
+    const retry = button(view, '更新を再試行');
+    assert.equal(Boolean(retry), retryable);
+    assert.equal(h.calls.length, 1);
+    if (retry) {
+      await act(async () => retry.props.onPress());
+      assert(h.calls.at(-1)[1].endsWith('?ensure=true&background=true&force=true'));
+      assert(JSON.stringify(view.toJSON()).includes('わたしマップを更新中です。'));
+      assert(!button(view, '更新を再試行'));
+    }
     await act(async () => view.unmount());
   }
 });
 
-test('polling presents insufficient analysis without retry and preserves a retained current map', async t => {
+test('polling offers a forced retry for an unavailable result and preserves a readable current map', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   for (const hasVisible of [false, true]) {
     const noReport = { ...latest(), report_id: null, has_visible_content: false, meta: null,
@@ -1077,11 +1106,18 @@ test('polling presents insufficient analysis without retry and preserves a retai
     await act(async () => t.mock.timers.tick(3000));
     const json = JSON.stringify(view.toJSON());
     assert.equal(json.includes(projection.nodes[0].visible_label), hasVisible);
-    assert.equal(json.includes('分析に必要な情報が足りていません。'), !hasVisible);
+    assert.equal(json.includes('表示できる分析結果をまとめられませんでした。'), !hasVisible);
+    assert(!json.includes('分析に必要な情報が足りていません。'));
     assert(!json.includes('わたしマップを更新中です。'));
     assert(!json.includes('更新結果を取得できませんでした。'));
-    assert(!button(view, '更新を再試行'));
+    const retry = button(view, '更新を再試行');
+    assert.equal(Boolean(retry), !hasVisible);
+    await act(async () => t.mock.timers.tick(6000));
     assert.equal(h.calls.length, 2);
+    if (retry) {
+      await act(async () => retry.props.onPress());
+      assert(h.calls.at(-1)[1].endsWith('?ensure=true&background=true&force=true'));
+    }
     await act(async () => view.unmount());
   }
 });

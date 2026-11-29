@@ -24,12 +24,17 @@ const monthLabel = value => value ? `${value.slice(0, 4)}年${Number(value.slice
 const REFRESH_POLL_MS = 3000;
 const pendingRefresh = value => value === 'queued' || value === 'running';
 const mapScope = row => row ? `${row.id}:${row.map_subscription_tier || ''}:${!!row.map_plan_scoped}:${!!row.retained_previous}` : null;
-const insufficientAnalysis = data => data.reason === 'insufficient_input'
-  || ['analysis_insufficient_input', 'analysis_primary_structure_unavailable'].includes(data.skip_reason);
+const NO_ACCEPTED_STRUCTURE = 'analysis_primary_structure_unavailable';
+const INSUFFICIENT_INPUT = 'analysis_insufficient_input';
+function emptyAnalysisReason(data) {
+  if (data.skip_reason === NO_ACCEPTED_STRUCTURE || data.reason === NO_ACCEPTED_STRUCTURE) return NO_ACCEPTED_STRUCTURE;
+  if (data.skip_reason === INSUFFICIENT_INPUT || data.reason === 'insufficient_input') return INSUFFICIENT_INPUT;
+  return null;
+}
 function readRefreshStatus(data) {
   const value = data?.refresh_status;
   if (value == null || ['queued', 'running', 'failed'].includes(value)) {
-    return value === 'failed' && insufficientAnalysis(data) ? null : value || null;
+    return value === 'failed' && emptyAnalysisReason(data) ? null : value || null;
   }
   throw new Error('analysis_refresh_status_invalid');
 }
@@ -50,7 +55,7 @@ function canReuseCurrentMap(saved, key, recordRevision, status) {
     (!!state.row?.retained_previous === (status.skipReason === 'analysis_previous_map_retained')) &&
     (!status.tier || status.tier === state.mapSubscriptionTier) &&
     refreshStatus === state.refreshStatus &&
-    (!!state.row || insufficientAnalysis({ skip_reason: status.skipReason }) === state.insufficient);
+    (!!state.row || emptyAnalysisReason({ skip_reason: status.skipReason }) === (state.emptyReason ?? null));
 }
 
 export default function CumulativeWatashiMapView({ reportId = null, month = null, onBack, onLatestSeenVersion,
@@ -159,7 +164,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
       }
     };
     try {
-      let row, now = null, comparisonFailed = false, insufficient = false, refreshStatus = null, mapSubscriptionTier;
+      let row, now = null, comparisonFailed = false, emptyReason = null, refreshStatus = null, mapSubscriptionTier;
       if (reportId) {
         row = savedMonth || await readDetail(reportId, month);
         if (!active()) return;
@@ -171,7 +176,8 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         row = checkedCurrentResult(data);
         refreshStatus = readRefreshStatus(data);
         if (!row) {
-          if (active()) return present({ key, empty: true, insufficient: insufficientAnalysis(data), coverage: data?.map_context, refreshStatus, mapSubscriptionTier });
+          if (active()) return present({ key, empty: true, emptyReason: emptyAnalysisReason(data),
+            coverage: data?.map_context, refreshStatus, mapSubscriptionTier });
           return;
         }
       }
@@ -196,7 +202,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
           if (currentTier !== mapSubscriptionTier) throw new Error('analysis_map_access_changed');
           const current = checkedCurrentResult(data);
           refreshStatus = readRefreshStatus(data);
-          insufficient = !current && insufficientAnalysis(data);
+          emptyReason = current ? null : emptyAnalysisReason(data);
           now = await restoreSemanticMap(current);
         } catch (error) {
           if (!active()) return;
@@ -205,7 +211,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         }
       }
       if (active()) {
-        return present({ key, row, now, comparisonUnavailable: withCurrent && !now, comparisonFailed, insufficient,
+        return present({ key, row, now, comparisonUnavailable: withCurrent && !now, comparisonFailed, emptyReason,
           comparisonReadStartedAt: withCurrent && reportId ? startedAt : null, refreshStatus, mapSubscriptionTier });
       }
     } catch (error) {
@@ -274,7 +280,8 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     const tierChanged = currentMapStatus.tier && currentMapStatus.tier !== state.mapSubscriptionTier;
     if (tierChanged || displayedVersion !== (currentMapStatus.versionKey || null)
         || !!state.now !== currentMapStatus.hasContent
-        || !!state.now?.retained_previous !== (currentMapStatus.skipReason === 'analysis_previous_map_retained')) {
+        || !!state.now?.retained_previous !== (currentMapStatus.skipReason === 'analysis_previous_map_retained')
+        || (!state.now && emptyAnalysisReason({ skip_reason: currentMapStatus.skipReason }) !== state.emptyReason)) {
       load(true, false, true, tierChanged ? null : state.row);
     }
   }, [reportId, compare, focused, appActive, planLoading, state, key, currentMapStatus, load]);
@@ -314,11 +321,11 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
           await load(compareRef.current, false, true);
           return;
         }
-        const insufficient = !displayed && insufficientAnalysis(data);
-        if (stateRef.current.refreshStatus !== refreshStatus || stateRef.current.insufficient !== insufficient || stateRef.current.refreshError) {
+        const emptyReason = displayed ? null : emptyAnalysisReason(data);
+        if (stateRef.current.refreshStatus !== refreshStatus || stateRef.current.emptyReason !== emptyReason || stateRef.current.refreshError) {
           const previous = stateRef.current;
           if (previous.key !== key) return;
-          const next = { ...previous, insufficient, refreshStatus, refreshError: false };
+          const next = { ...previous, emptyReason, refreshStatus, refreshError: false };
           if (!reportId && !pendingRefresh(refreshStatus) && refreshStatus !== 'failed') {
             snapshot.current = { state: next, startedAt };
           }
@@ -408,11 +415,11 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
   const showCurrentStatus = !reportId || compare;
   const displayedCurrent = reportId ? state.now : state.row;
   const refreshing = showCurrentStatus && pendingRefresh(state.refreshStatus);
-  const noAnalysis = showCurrentStatus && !displayedCurrent && state.insufficient && !state.loading && !refreshing;
+  const noAnalysis = showCurrentStatus && !displayedCurrent && state.emptyReason && !state.loading && !refreshing;
   const emptyCurrentAnalysis = noAnalysis && !reportId;
   const refreshFailed = showCurrentStatus && state.refreshStatus === 'failed';
-  const retryUpdate = !reportId && refreshFailed;
-  const canRetry = refreshFailed || state.refreshError || state.error || state.comparisonFailed;
+  const retryUpdate = !reportId && (refreshFailed || (noAnalysis && state.emptyReason === NO_ACCEPTED_STRUCTURE));
+  const canRetry = retryUpdate || refreshFailed || state.refreshError || state.error || state.comparisonFailed;
   const Container = embedded ? View : SafeAreaView;
   const Body = embedded ? View : ScrollView;
   return <Container {...(!embedded ? { edges: ['left', 'right'] } : {})}
@@ -457,7 +464,11 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
       {showMapCorrection && correctionNotice?.key === key ? <Text style={[styles.bodyText, { color: ink }]} accessibilityLiveRegion="polite">
         {correctionNotice.text}
       </Text> : null}
-      {visible && noAnalysis ? <Text style={[styles.bodyText, { color: ink }]}>分析に必要な情報が足りていません。</Text> : null}
+      {visible && noAnalysis ? <Text style={[styles.bodyText, { color: ink }]}>
+        {state.emptyReason === NO_ACCEPTED_STRUCTURE
+          ? '表示できる分析結果をまとめられませんでした。'
+          : '分析に必要な情報が足りていません。'}
+      </Text> : null}
       {visible && state.empty && !state.loading && !refreshing && !emptyCurrentAnalysis ? <><Text style={[styles.bodyText, { color: ink }]}>現在表示できるわたしマップはありません。</Text>{about ? coverage(state.coverage) : null}</> : null}
       {visible && compare && state.comparisonUnavailable && !refreshing && !noAnalysis ? <Text style={[styles.bodyText, { color: ink }]} accessibilityRole={state.comparisonFailed ? 'alert' : undefined}>
         {state.comparisonFailed
