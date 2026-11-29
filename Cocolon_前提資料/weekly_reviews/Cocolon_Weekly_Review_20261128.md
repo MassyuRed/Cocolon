@@ -737,6 +737,22 @@ Supabaseの読み取り関数を移行 `20261129015655` で適用し、サービ
 
 本番はAPIとワーカーとも `45485cb`。ワーカーは11:48:20、APIは11:48:43 JSTに稼働した。わたしマップの先行修正も含む。DB移行・追加のGPU推論は行っていない。 [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc5p4fuc6qcc739t4g70) [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc5p4f97lnhs73cqi0og)
 
+<a id="cmee-saved-replies-saved-intents-and-comparison-20261129"></a>
+
+#### 11/29 JST・EmlisAIともしもルートの保存確認、月次比較とPiece導線
+
+**EmlisAI。** Freeで、当初からFreeかつ過去資料を保存済み本文に使っていない場合は、本人・保存期間を照合した既存の読取だけで本文を返す。空の関連資料の取得が失敗しただけで、応答と問いが開けなくなる問題を修正。保存済みの実9B応答を同じ要求で再生し、隔離PostgreSQLと通常HTTPで同じ応答・問いのIDと本文を再読した。追加生成はない。Plus・Premiumの参照に必要な照合と、プラン変更後に参照できない本文の扱いは保った。
+
+**もしもルート。** 選択した意向の保存が確定した後、直後の確認読取だけが一時失敗した場合は、本人・現在の権限・根拠と保存版を照合する確認を1回やり直す。実4Bの受理済み原本を使った通常API・隔離DBで、保存APIが503から200になり、DB保存1件、返却・再読のID、選んだ案とメモが一致した。継続障害・権限喪失・根拠変化のエラーも確認した。関連94件が通過。EmlisAIのFree再読と合わせた関連345件が通過し、11:58 JSTに本番API・ワーカーで稼働を確認した。 [本番ソース](https://github.com/MassyuRed/mashos-api/commit/00dc9e7c4784e76b95c9082e0875c4da5470e351)
+
+**EmlisAIの回答・見送り。** 入力が確定した直後にDBの応答が失われた場合は、同じ操作の保存を確認して続ける。すでに次の段階に進んでいれば、同じ応答を返す。書き込みが成立していない場合や別の操作が先行した場合は、成立したものとして扱わない。保存済みの実9B原本を使った通常HTTPと隔離PostgreSQLの8件で、二重保存と二重生成が起きないことを確認し、EmlisAI関連の回帰試験289件が通過した。 [修正ソース](https://github.com/MassyuRed/mashos-api/commit/27c22ca89e5dc4ac09af4999b56936bfef95bf09)
+
+**アプリ統合ソース。** わたしマップの月次比較中に新しい現在版が確定したら、現在版だけを再読する。月次版の同じ本文を保持し、生成は要求しない。権限が失われたことを確認した場合は比較の表示を消す。DeepInsightで通知から開いた回答に、次の読取でPiece用の出典が返った場合は、同じ回答をその情報で更新する。出典が取得できなくなった場合は古い入口を無効にする。通常HTTPと隔離PostgreSQLで候補の出典からPieceのプレビュー・非公開保存・同じIDで再読を確認した。モバイルビルド・配布は実施していない。 [統合ソース](https://github.com/MassyuRed/Cocolon/commit/36b6e1c0c4601122c254e41248185a9e57afc2c8)
+
+**通常反映。** 最新の本番は `27c22ca`。ワーカーは12:02:46、APIは12:02:51 JSTに稼働した。先行して通常反映したFreeの再読ともしもルートの保存確認も含む。DB移行と追加の9B生成は行っていない。 [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc5pb3ui0phs73ekbm4g) [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc5pb3s9v7es73bfhkp0)
+
+**残件。** EmlisAIの本人の記録に沿う具体的なフォロー、Pieceの思考と行動を自然につなぐ本文、DeepInsightの回答に裏付けられた分析の結論と図、もしもルートの本人案・自動案ごとの分岐は継続する。
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
