@@ -169,6 +169,85 @@ test('the form sends the user’s own alternatives separately from the intention
   await act(async () => view.unmount());
 });
 
+test('a rejected IF candidate preserves the form and taking a new action uses a new request', async () => {
+  const set = candidate(), selection = saved();
+  let creates = 0;
+  const h = harness(async (url, options) => {
+    if (url.includes('saved-route-intents')) {
+      if (options.method === 'POST' || url.endsWith('/' + selection.id)) return selection;
+      return { status: 'ok', items: [selection], limit: 60, offset: 0 };
+    }
+    if (++creates === 1) {
+      return new Response(JSON.stringify({ detail: 'analysis_if_generation_unavailable' }), { status: 422 });
+    }
+    return set;
+  });
+  const Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Dialog, props())); });
+  const field = testID => view.root.findByProps({ testID });
+  const intent = '約束した提出を遅らせず、頼まれた作業を手伝う方法を考えたいです。';
+  const conditions = '手伝いに使える時間は15分までです。';
+  const choices = ['資料の確認だけを引き受ける。', '提出が済むまで新しい依頼を待ってもらう。'];
+  await act(async () => {
+    field('analysis-if-intent').props.onChangeText(intent);
+    field('analysis-if-constraints').props.onChangeText(conditions);
+    field('analysis-if-use-own-choices').props.onValueChange(true);
+  });
+  for (const [index, choice] of choices.entries()) {
+    await act(async () => field(`analysis-if-own-choice-${index + 1}`).props.onChangeText(choice));
+  }
+  await act(async () => field('analysis-if-create').props.onPress());
+
+  const displayed = JSON.stringify(view.toJSON());
+  assert(displayed.includes('候補を確認できなかったため、今回は表示できませんでした。'));
+  assert(!displayed.includes('マップや閲覧範囲を確認してください'));
+  assert(!displayed.includes(set.projection.scenarios[0].visible_label));
+  assert.equal(field('analysis-if-intent').props.value, intent);
+  assert.equal(field('analysis-if-intent').props.editable, true);
+  assert.equal(field('analysis-if-constraints').props.value, conditions);
+  for (const [index, choice] of choices.entries()) {
+    assert.equal(field(`analysis-if-own-choice-${index + 1}`).props.value, choice);
+  }
+  assert.equal(view.root.findAllByProps({ testID: 'analysis-if-retry-same' }).length, 0);
+  await act(async () => {});
+  assert.equal(h.calls.length, 1);
+  const initial = h.calls[0].parsedBody;
+
+  await act(async () => field('analysis-if-create').props.onPress());
+  assert.equal(creates, 2);
+  const retried = h.calls[1].parsedBody;
+  assert.notEqual(retried.idempotency_key, initial.idempotency_key);
+  assert.deepEqual({ ...retried, idempotency_key: initial.idempotency_key }, initial);
+  assert(JSON.stringify(view.toJSON()).includes(set.projection.scenarios[1].visible_label));
+
+  await act(async () => field('analysis-if-save-analysis-if-scenario:choice2@1').props.onPress());
+  assert.equal(h.calls[2].parsedBody.selected_scenario_ref, set.projection.scenarios[1].scenario_ref);
+  await act(async () => byTitle(view, '保存した方向').props.onPress());
+  await act(async () => byTitle(view, '保存した内容を開く').props.onPress());
+  assert(h.calls[4].url.endsWith('/' + selection.id));
+  assert(h.calls.slice(3).every(call => call.method === 'GET'));
+  assert(JSON.stringify(view.toJSON()).includes(selection.selected_scenario_label));
+  assert.equal(creates, 2);
+  await act(async () => view.unmount());
+});
+
+test('an auth or unrelated validation failure keeps its separate message', async () => {
+  for (const [status, detail] of [[403, 'analysis_if_generation_unavailable'], [422, 'analysis_if_request_invalid']]) {
+    const h = harness(async () => new Response(JSON.stringify({ detail }), { status }));
+    const Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(Dialog, props())); });
+    await fill(view);
+    await act(async () => view.root.findByProps({ testID: 'analysis-if-create' }).props.onPress());
+    const displayed = JSON.stringify(view.toJSON());
+    assert(displayed.includes('マップや閲覧範囲を確認してください'));
+    assert(!displayed.includes('候補を確認できなかったため'));
+    assert.equal(h.calls.length, 1);
+    await act(async () => view.unmount());
+  }
+});
+
 test('PENDING never automatically calls again and explicit confirmation reuses exactly one key and body', async () => {
   let attempt = 0;
   const h = harness(async () => ++attempt === 1 ? pending() : candidate()), Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;

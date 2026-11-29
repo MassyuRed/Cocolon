@@ -81,6 +81,13 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
       }
     } catch (error) {
       if (!active(token)) return;
+      if (operation.method === 'create' && error?.status === 422
+        && error.message === 'analysis_if_generation_unavailable') {
+        operations.current.delete(context);
+        update({ busy: false, recovery: null, question: null,
+          error: '候補を確認できなかったため、今回は表示できませんでした。入力した内容はこの画面に残っています。' });
+        return;
+      }
       const uncertain = unknownResult(error);
       if (!uncertain) operations.current.delete(context);
       update({ busy: false, recovery: uncertain ? { context, method } : null,
