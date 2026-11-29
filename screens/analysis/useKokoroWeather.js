@@ -8,6 +8,7 @@ import { ANALYSIS_WIRE } from "../../lib/compat/legacyWireContracts";
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from "../../lib/emotionRecordChanges";
 
 const EMOTIONS = ["joy", "sadness", "anger", "anxiety", "calm"];
+const MAX_CACHED_READS = 12;
 const isDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 const isCount = value => Number.isInteger(value) && value >= 0;
 function isAggregate(item) {
@@ -32,20 +33,19 @@ function isWeather(data, period) {
 export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = true, active = true) {
   const { user, authOwnerGeneration } = useAuth();
   const { scope, isCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
-  const { tier } = useSubscription();
+  const { tier, planCode, entitlementStatus, expiresAt } = useSubscription();
   const focused = useIsFocused();
   const sequence = useRef(0);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
   const recordsRevision = useSyncExternalStore(subscribeEmotionRecordChanges, () => getEmotionRecordRevision(scope.owner));
   const [day, setDay] = useState(() => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
-  const read = useMemo(() => ({ period, anchor }), [scope, tier, period, anchor, day, recordsRevision, refreshRevision, attempt, enabled]);
-  const current = result?.read === read && isCurrent(scope) ? result : null;
-  const visible = enabled && active && focused ? current : null;
-  const hasCachedData = !!current?.data;
-  useEffect(() => {
-    setResult(previous => previous?.read === read ? previous : null);
-  }, [read]);
+  const reads = useMemo(() => new Map(), [scope, tier, planCode, entitlementStatus, expiresAt, day, recordsRevision, refreshRevision]);
+  const read = useMemo(() => ({ period, anchor, key: `${period}:${anchor ?? ""}` }), [reads, period, anchor, attempt, enabled]);
+  const current = enabled && isCurrent(scope);
+  const visible = current && active && focused;
+  const cachedData = current ? reads.get(read.key) ?? null : null;
+  const status = visible && result?.read === read ? result : null;
   useEffect(() => {
     if (!enabled) return undefined;
     // Refresh at JST midnight even if this screen stays open overnight.
@@ -57,9 +57,9 @@ export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = 
     const currentSequence = ++sequence.current;
     let disposed = false;
     const fresh = () => !disposed && sequence.current === currentSequence && isCurrent(scope);
-    if (!enabled || !active || !focused || !isCurrent(scope) || hasCachedData) return undefined;
+    if (!enabled || !active || !focused || !isCurrent(scope) || reads.has(read.key)) return undefined;
     // A previous successful response must not mask a failed refresh or deletion.
-    setResult({ read, loading: true, data: null, error: false });
+    setResult({ read, loading: true, error: false });
     (async () => {
       try {
         const query = `?period=${encodeURIComponent(read.period)}${read.anchor ? `&anchor=${encodeURIComponent(read.anchor)}` : ""}`;
@@ -68,18 +68,23 @@ export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = 
         if (!isWeather(data, read.period)) {
           throw new Error("Invalid weather response");
         }
-        setResult({ read, loading: false, data, error: false });
+        reads.set(read.key, data);
+        if (reads.size > MAX_CACHED_READS) reads.delete(reads.keys().next().value);
+        setResult({ read, loading: false, error: false });
       } catch {
-        if (fresh()) setResult({ read, loading: false, data: null, error: true });
+        if (fresh()) setResult({ read, loading: false, error: true });
       }
     })();
     return () => { disposed = true; };
-  }, [scope, isCurrent, focused, read, enabled, active, hasCachedData]);
+  }, [scope, isCurrent, focused, read, reads, enabled, active]);
   return {
-    data: visible?.data || null,
-    cachedData: enabled ? current?.data || null : null,
-    loading: enabled && active && focused && !!user?.id && (!visible || visible.loading),
-    error: !!visible?.error,
-    retry: useCallback(() => setAttempt(value => value + 1), []),
+    data: visible ? cachedData : null,
+    cachedData,
+    loading: enabled && active && focused && !!user?.id && !cachedData && (!status || status.loading),
+    error: !!status?.error,
+    retry: useCallback(() => {
+      reads.delete(read.key);
+      setAttempt(value => value + 1);
+    }, [reads, read.key]),
   };
 }

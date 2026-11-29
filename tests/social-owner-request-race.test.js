@@ -1174,6 +1174,29 @@ test('legacy resonance history clears previous results before a failed recheck o
   assert.deepEqual(ids(), []);
 });
 
+test('legacy resonance history starts one read per sort change and rechecks on return', async t => {
+  const endpoint = '/piece/resonances/pieces';
+  const h = await harness(t, 'screens/ResonanceHistoryListScreen.js');
+  const reads = () => h.calls.filter(call => call.path === endpoint);
+  const orders = () => reads().map(call => new URL(call.url).searchParams.get('order'));
+  const select = label => act(async () => {
+    h.root.root.findByProps({ accessibilityLabel: label }).props.onPress();
+    await tick();
+  });
+  assert.deepEqual(orders(), ['newest']);
+  h.control.holdRead = call => call.path === endpoint;
+  await select('古い順');
+  assert.deepEqual(orders(), ['newest', 'oldest']);
+  assert.equal(h.root.root.findAllByProps({ accessibilityLabel: '共鳴履歴を読込中' }).length, 1);
+  await h.resolve(reads().at(-1), { items: [] });
+  h.control.holdRead = null;
+  await select('古い順');
+  assert.deepEqual(orders(), ['newest', 'oldest']);
+  await h.navigationEvent('blur');
+  await h.navigationEvent('focus');
+  assert.deepEqual(orders(), ['newest', 'oldest', 'oldest']);
+});
+
 test('legacy Piece Library clears a shared detail on blur and never caches a followed user list', async t => {
   const h = await harness(t, 'screens/PieceLibraryScreen.js', undefined, {
     screenParams: { viewedUserId: 'C', openQInstanceId: 'shared-detail' },

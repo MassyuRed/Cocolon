@@ -51,23 +51,25 @@ function Legend({ item, styles, centered = false }) {
 
 export default function KokoroWeatherTimeline({
   colors, ui, refreshRevision = 0, period: controlledPeriod, onPeriodChange, sampleData, active = true,
-  selectedDate, onDateSelect, requireDateSelection = false, testIDPrefix,
+  selectedDate, onDateSelect, requireDateSelection = false, testIDPrefix, openRevision = 0,
 }) {
   const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
   const [localPeriod, setPeriod] = useState("today");
   const period = controlledPeriod || localPeriod;
-  const [anchor, setAnchor] = useState(null);
-  const [localSelection, setSelection] = useState(null);
+  const [position, setPosition] = useState(null);
+  const anchor = position?.revision === openRevision ? position.anchor : null;
+  const localSelection = position?.revision === openRevision ? position.selection : null;
   const selection = period !== "today" && selectedDate !== undefined ? selectedDate : localSelection;
   const isSample = sampleData !== undefined;
   const live = useKokoroWeather(period, anchor, refreshRevision, !isSample, active);
   const { data, loading, error, retry } = isSample ? { data: sampleData } : live;
-  const selectPeriod = next => { setPeriod(next); setAnchor(null); setSelection(null); onPeriodChange?.(next); };
+  const selectPeriod = next => { setPeriod(next); setPosition(null); onPeriodChange?.(next); };
+  const setSelection = next => setPosition({ revision: openRevision, anchor, selection: next });
   const selectDate = date => {
     setSelection(date);
     onDateSelect?.(date);
   };
-  const move = next => { if (next) { setAnchor(next); setSelection(null); } };
+  const move = next => { if (next) setPosition({ revision: openRevision, anchor: next, selection: null }); };
   const isDay = period === "today";
   // Keep the selected-day read keyed to the same date while Analysis is hidden.
   // The authorized snapshot is only used for the selection; rendering still follows data.
@@ -123,7 +125,7 @@ export default function KokoroWeatherTimeline({
             <Text style={styles.meta}>割合は、選んだ感情と強さ（弱1・中2・強3）から集計しています。</Text>
           </> : <>
             <Text style={styles.note}>{data.summary.recorded_days}日分の記録</Text>
-            <KokoroWeatherPeriodChart items={items} period={period} selectedDate={selected?.date}
+            <KokoroWeatherPeriodChart key={openRevision} items={items} period={period} selectedDate={selected?.date}
               onDateSelect={selectDate} colors={colors} ui={ui} emotions={WEATHER_EMOTIONS} testIDPrefix={testIDPrefix} />
             <Text style={styles.meta}>点は、その日に記録した感情です。日をタップすると内訳が見られます。</Text>
           </>}

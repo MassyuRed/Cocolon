@@ -291,7 +291,7 @@ export default function AnalysisContentFirstScreen({
 
       <View ref={tutorialRefs?.reportRef} collapsable={false} style={showGraph ? undefined : { display: "none" }}>
         <KokoroWeatherTimeline
-          key={graphRevision}
+          openRevision={graphRevision}
           colors={colors}
           ui={ui}
           period={graphPeriod}

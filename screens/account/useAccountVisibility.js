@@ -15,6 +15,7 @@ const DEFAULT_ACCOUNT_VISIBILITY = {
   is_private_account: false,
   requires_follow_approval: null,
 };
+const VISIBILITY_FRESHNESS_MS = 30_000;
 
 export function useAccountVisibility({ navigation, user, isSelf }) {
   const { authOwnerGeneration } = useAuth();
@@ -31,6 +32,8 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
       signal: controller.signal,
       generation: authOwnerGeneration,
       readVersion: 0,
+      reading: false,
+      confirmedAt: null,
       saving: false,
     };
     setAccountSettingsOpen(false);
@@ -40,12 +43,18 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
     return () => controller.abort();
   }, [user?.id, isSelf, authOwnerGeneration]);
 
-  const loadAccountVisibilityMe = async () => {
+  const loadAccountVisibilityMe = async (options = {}) => {
     if (!user || !isSelf) return;
     const request = ownerRequestRef.current;
-    if (request?.expectedUserId !== user.id || request.signal.aborted || request.saving) return;
+    if (request?.expectedUserId !== user.id || request.generation !== authOwnerGeneration ||
+        request.signal.aborted || request.saving || request.reading) return;
+    if (options?.reuse === true && request.confirmedAt !== null &&
+        Date.now() - request.confirmedAt < VISIBILITY_FRESHNESS_MS) return;
+
     const readVersion = ++request.readVersion;
     const current = () => !request.signal.aborted && request.readVersion === readVersion;
+    request.reading = true;
+    request.confirmedAt = null;
 
     setVisibilityLoading(true);
     try {
@@ -67,6 +76,7 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
       const json = await res.json().catch(() => ({}));
       if (!current()) return;
       if (json && typeof json === "object") {
+        if (typeof json.requires_follow_approval === "boolean") request.confirmedAt = Date.now();
         setAccountVisibility((prev) => ({
           ...prev,
           is_share_code_public: readShareCodePublic(json, false),
@@ -84,14 +94,17 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
       console.warn("loadAccountVisibilityMe error:", e);
       Alert.alert("取得に失敗しました", String(e?.message || e));
     } finally {
-      if (current()) setVisibilityLoading(false);
+      if (current()) {
+        request.reading = false;
+        setVisibilityLoading(false);
+      }
     }
   };
 
   const patchAccountVisibilityMe = async (patch) => {
     if (!user || !isSelf) return;
     const request = ownerRequestRef.current;
-    if (request?.expectedUserId !== user.id || request.signal.aborted) return;
+    if (request?.expectedUserId !== user.id || request.generation !== authOwnerGeneration || request.signal.aborted) return;
     if (request.saving) return;
 
     const body = patch && typeof patch === "object" ? patch : null;
@@ -99,6 +112,8 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
 
     request.saving = true;
     ++request.readVersion;
+    request.reading = false;
+    request.confirmedAt = null;
     setVisibilityLoading(false);
     setVisibilitySaving(true);
     try {
@@ -126,6 +141,7 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
         throw new Error("フォロー申請の設定を確認できませんでした。");
       }
       if (json && typeof json === "object") {
+        if (typeof json.requires_follow_approval === "boolean") request.confirmedAt = Date.now();
         setAccountVisibility((prev) => ({
           ...prev,
           is_share_code_public:
@@ -176,28 +192,25 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
 
   useEffect(() => {
     if (!accountSettingsOpen) return;
-    loadAccountVisibilityMe();
+    loadAccountVisibilityMe({ reuse: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountSettingsOpen]);
 
   useEffect(() => {
-    if (!user || !isSelf) return;
-    const request = ownerRequestRef.current;
-    if (request?.expectedUserId !== user.id || request.signal.aborted) return;
-    loadAccountVisibilityMe();
+    loadAccountVisibilityMe({ reuse: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, isSelf, authOwnerGeneration]);
+  }, [user?.id, isSelf, authOwnerGeneration]);
 
   useEffect(() => {
     if (!navigation?.addListener) return undefined;
 
     const unsubscribe = navigation.addListener("focus", () => {
-      loadAccountVisibilityMe();
+      loadAccountVisibilityMe({ reuse: true });
     });
 
     return unsubscribe;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navigation, user, isSelf]);
+  }, [navigation, user?.id, isSelf, authOwnerGeneration]);
 
   return {
     accountSettingsOpen,

@@ -9,6 +9,7 @@ const strip = source => source.replace(/^import\s[\s\S]*?;\r?\n/gm, '').replace(
 
 function harness(file, exportName, args = {}) {
   let owner = 'A', generation = 0, cursor = 0, dirty = false, value, sessionWait = null, writeWait = null;
+  let now = 1_000;
   const slots = [], effects = [], gets = [], writes = [], alerts = [], signouts = [], users = new Map();
   const navigationListeners = new Map();
   const navigation = { addListener(name, listener) {
@@ -38,7 +39,7 @@ function harness(file, exportName, args = {}) {
   const client = Function(...Object.keys(cb), strip(read('lib/apiClient.js')) + '\nreturn {apiGet,apiPatch,apiPost,apiFetch};')(...Object.values(cb));
   const model = Function(strip(read('screens/account/accountModel.js')) + '\nreturn {normalizeDisplayName,DISPLAY_NAME_MAX_LENGTH,DISPLAY_NAME_TAKEN_MESSAGE,mapDisplayNameConflictMessage,readAccountStatusValue};')();
   const followChanges = Function(strip(read('screens/account/followChanges.js')) + '\nreturn {subscribeToFollowChanges,publishFollowChange};')();
-  const bindings = { ...client, ...model, ...followChanges, AbortController,
+  const bindings = { ...client, ...model, ...followChanges, AbortController, Date: { now: () => now },
     useAuth: () => ({ user: currentUser(), authOwnerGeneration: generation, screenReadCache: args.screenReadCache,
       authLoading: false, signOut: async opts => signouts.push(opts) }),
     useTheme: () => ({ colors: {}, themeName: 'default' }), useAnalysisMenuStyles: () => ({ ui: {} }),
@@ -72,6 +73,7 @@ function harness(file, exportName, args = {}) {
   return { gets, writes, alerts, signouts, render, get value() { return value; },
     reopen() { slots.forEach(entry => entry?.cleanup?.()); slots.length = 0; render(); },
     emitNavigation(name) { navigationListeners.get(name)?.(); },
+    advanceClock(ms) { now += ms; },
     publishFollowChange: followChanges.publishFollowChange,
     holdSession() { sessionWait = deferred(); return sessionWait; },
     holdWrite() { writeWait = deferred(); return writeWait; },
@@ -183,18 +185,62 @@ test('follow approval is loaded per owner, writes only the approval setting, and
   await p.settle();
   await p.resolveAllGets({requires_follow_approval:false, is_private_account:true});
   assert.equal(p.value.followApprovalRequired, false);
-  p.emitNavigation('focus');
+  const pendingRead = p.value.loadAccountVisibilityMe();
   await p.settle();
   const stale = p.gets.at(-1);
+  assert.equal(p.gets.length, 2);
   await p.value.patchAccountVisibilityMe({requires_follow_approval:true});
   await p.settle();
   stale.resolve({requires_follow_approval:false, is_private_account:true});
+  await pendingRead;
   await p.settle();
   assert.equal(p.value.followApprovalRequired, true);
   assert.equal(p.value.accountVisibility.is_private_account, true);
   assert.deepEqual(p.writes[0].body, {requires_follow_approval:true});
   p.switchTo('B');
   assert.equal(p.value.followApprovalRequired, null);
+});
+
+test('account return reuses only recent, confirmed own approval settings', async () => {
+  const p = harness('screens/account/useAccountVisibility.js', 'useAccountVisibility');
+  await p.settle();
+  p.emitNavigation('focus');
+  await p.settle();
+  assert.equal(p.gets.length, 1, 'focus while the first GET is pending shares the result');
+  await p.resolveAllGets({requires_follow_approval:false});
+
+  p.advanceClock(1_000);
+  p.emitNavigation('blur');
+  p.emitNavigation('focus');
+  await p.settle();
+  assert.equal(p.gets.length, 1);
+  assert.equal(p.value.visibilityLoading, false);
+  assert.equal(p.value.followApprovalRequired, false);
+
+  p.advanceClock(30_000);
+  p.emitNavigation('focus');
+  await p.settle();
+  assert.equal(p.gets.length, 2);
+  await p.resolveAllGets({requires_follow_approval:true});
+  assert.equal(p.value.followApprovalRequired, true);
+
+  p.switchTo('B');
+  await p.settle();
+  assert.equal(p.value.followApprovalRequired, null);
+  assert.equal(p.gets.length, 3);
+  assert.equal(p.gets[2].owner, 'B');
+});
+
+test('missing approval data can be retried immediately when the account refocuses', async () => {
+  const p = harness('screens/account/useAccountVisibility.js', 'useAccountVisibility');
+  await p.settle();
+  await p.resolveAllGets({is_private_account:false});
+  assert.equal(p.value.followApprovalRequired, null);
+  p.emitNavigation('focus');
+  await p.settle();
+  assert.equal(p.gets.length, 2);
+  await p.resolveAllGets({requires_follow_approval:true});
+  assert.equal(p.value.followApprovalRequired, true);
 });
 
 test('follow approval is neither fetched nor changed when visiting another account', async () => {

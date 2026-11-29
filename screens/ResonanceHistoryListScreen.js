@@ -156,14 +156,14 @@ export default function ResonanceHistoryListScreen({ navigation }) {
     setErrorText("");
   }, [user?.id, ownerKey]);
 
-  const fetchInitial = useCallback(async (nextOrder = order) => {
+  const fetchInitial = useCallback(async () => {
     setItems([]);
     setErrorText("");
     setLoading(true);
     setLoadingMore(false);
     setHasMore(true);
     try {
-      await fetchPage({ nextOrder, nextOffset: 0, append: false });
+      await fetchPage({ nextOrder: order, nextOffset: 0, append: false });
     } finally {
       if (latestOwnerKeyRef.current === ownerKey) setLoading(false);
     }
@@ -172,11 +172,11 @@ export default function ResonanceHistoryListScreen({ navigation }) {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await fetchInitial(order);
+      await fetchInitial();
     } finally {
       if (latestOwnerKeyRef.current === ownerKey) setRefreshing(false);
     }
-  }, [fetchInitial, order, ownerKey]);
+  }, [fetchInitial, ownerKey]);
 
   const loadMore = useCallback(async () => {
     if (loading || refreshing || loadingMore || !hasMore) return;
@@ -195,7 +195,7 @@ export default function ResonanceHistoryListScreen({ navigation }) {
 
   useFocusEffect(
     useCallback(() => {
-      const reload = () => fetchInitial(order).catch((e) => {
+      const reload = () => fetchInitial().catch((e) => {
         if (latestOwnerKeyRef.current !== ownerKey || e?.name === "AbortError" || e?.name === "AccountChangedError") return;
         setErrorText(String(e?.message || e || "読み込みに失敗しました。"));
         setLoading(false);
@@ -215,20 +215,8 @@ export default function ResonanceHistoryListScreen({ navigation }) {
         activity?.remove?.();
         clearSharedContent();
       };
-    }, [fetchInitial, order, ownerKey])
+    }, [fetchInitial, ownerKey])
   );
-
-  const setOrderAndReload = useCallback(async (next) => {
-    const value = String(next || "newest").toLowerCase();
-    if (value === order) return;
-    setOrder(value);
-    try {
-      await fetchInitial(value);
-    } catch (e) {
-      if (latestOwnerKeyRef.current !== ownerKey || e?.name === "AbortError" || e?.name === "AccountChangedError") return;
-      setErrorText(String(e?.message || e || "読み込みに失敗しました。"));
-    }
-  }, [fetchInitial, order, ownerKey]);
 
   const openPieceDetail = useCallback((item) => {
     const routeName = resolvePieceLibraryRouteName(navigation);
@@ -327,7 +315,7 @@ export default function ResonanceHistoryListScreen({ navigation }) {
                 styles.chip,
                 order === "newest" ? styles.chipActive : styles.chipInactive,
               ]}
-              onPress={() => setOrderAndReload("newest")}
+              onPress={() => setOrder("newest")}
               accessibilityLabel="新しい順" accessibilityState={{ selected: order === "newest" }}
             >
               <Text
@@ -345,7 +333,7 @@ export default function ResonanceHistoryListScreen({ navigation }) {
                 styles.chip,
                 order === "oldest" ? styles.chipActive : styles.chipInactive,
               ]}
-              onPress={() => setOrderAndReload("oldest")}
+              onPress={() => setOrder("oldest")}
               accessibilityLabel="古い順" accessibilityState={{ selected: order === "oldest" }}
             >
               <Text

@@ -60,7 +60,9 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
       if (name === '@react-navigation/native') return { useIsFocused: () => control.focused };
       const target = path.relative(ROOT, path.resolve(path.dirname(filename), name)) + '.js';
       if (target === 'AuthContext.js') return { useAuth: () => ({ user: control.owner ? { id: control.owner } : null, authOwnerGeneration: control.generation }) };
-      if (target === 'SubscriptionContext.js') return { useSubscription: () => ({ tier: control.tier }) };
+      if (target === 'SubscriptionContext.js') return { useSubscription: () => ({
+        tier: control.tier, planCode: control.planCode, entitlementStatus: control.entitlementStatus, expiresAt: control.expiresAt,
+      }) };
       if (target === 'TutorialContext.js') return { useTutorial: () => ({ isTutorialMode: false }) };
       if (target === 'screens/analysis/useAnalysisReportActions.js') return { useAnalysisReportActions: () => ({ entryMeta: {}, refreshHomeSummaries: noop }) };
       if (target === 'screens/analysis/useAnalysisUnreadBadges.js') return { useAnalysisUnreadBadges: () => ({ refreshUnreadBadges: noop }) };
@@ -110,6 +112,7 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
   const element = () => React.createElement(analysisRoute ? Analysis : parent ? Content : hookOnly ? Host : Timeline, { colors, ui, period: control.timelinePeriod,
     testIDPrefix: CHART_ID,
     onPeriodChange: value => events.push(value), graphOpenRequest: control.graphOpenRequest,
+    tabRoute: control.tabRoute,
     isTutorialMode: control.isTutorialMode, tutorialStep: control.tutorialStep, tutorialGraphData: fixtures });
   let root;
   await Renderer.act(async () => { root = Renderer.create(element()); await tick(); });
@@ -384,6 +387,46 @@ test('a later period response wins when an earlier period completes last', async
   assert.equal(h.output.data.period, 'month');
 });
 
+test('already visited graph periods and dates appear again without another read', async t => {
+  const h = await mount(t, { hookOnly: true });
+  await h.update({ period: 'week' });
+  await h.update({ period: 'month' });
+  await h.update({ anchor: '2026-10-01' });
+  assert.equal(h.output.data.start_date, '2026-10-01');
+  await h.update({ anchor: null });
+  assert.equal(h.output.data.start_date, fixtures.month.start_date);
+  await h.update({ period: 'week' });
+  assert.equal(h.output.data.period, 'week');
+  await h.update({ period: 'today' });
+  assert.equal(h.output.data.period, 'today');
+  await h.update({ period: 'month', anchor: '2026-10-01' });
+  assert.equal(h.output.data.start_date, '2026-10-01');
+  assert.equal(h.calls.length, 4);
+});
+
+test('a saved input and a same-tier entitlement change each invalidate other visited periods', async t => {
+  const h = await mount(t, { hookOnly: true, hold: true });
+  await h.answer(0, fixtures.today);
+  await h.update({ period: 'week' });
+  await h.answer(1, fixtures.week);
+  await h.update({ focused: false });
+  await h.recordsChanged('A');
+  await h.update({ focused: true, period: 'today' });
+  assert.equal(h.output.data, null);
+  await h.answer(2, fixtures.today);
+  await h.update({ period: 'week' });
+  assert.equal(h.output.data, null);
+  await h.answer(3, fixtures.week);
+
+  await h.update({ entitlementStatus: 'expired' });
+  assert.equal(h.output.data, null);
+  await h.answer(4, fixtures.week);
+  await h.update({ period: 'today' });
+  assert.equal(h.output.data, null);
+  await h.answer(5, fixtures.today);
+  assert.equal(h.output.data.summary.input_count, 6);
+});
+
 test('account change and same-account auth generation hide old data and suppress late writes', async t => {
   const h = await mount(t, { hold: true, hookOnly: true });
   await h.answer(0, fixtures.today);
@@ -479,6 +522,30 @@ test('old report notification targets change the graph tab and period', async t 
   await h.update({ graphOpenRequest: { period: 'week' } });
   assert.ok(h.calls.some(call => periodQuery(call).get('period') === 'week'));
   assert.match(h.text(), /この週のこころグラフ/);
+});
+
+test('reopening Analysis at the main graph from a historical period restores the cached Today chart', async t => {
+  const h = await mount(t, { analysisRoute: true });
+  await h.press('月');
+  await h.press('前の期間');
+  assert.match(h.text(), /2026年10月/);
+  const count = h.calls.length;
+  await h.update({ tabRoute: { params: { openDistributionHome: true, openDistributionHomeAt: 1 } } });
+  assert.match(h.text(), /今日の感情/);
+  assert.doesNotMatch(h.text(), /2026年10月/);
+  assert.equal(h.calls.length, count);
+});
+
+test('weekly and monthly chart details reuse the same day after viewing Today', async t => {
+  const h = await mount(t);
+  await h.press('週');
+  assert.match(h.text(), /11\/8の記録.*08:10/);
+  await h.press('今日');
+  await h.press('月');
+  assert.match(h.text(), /11\/8の記録.*08:10/);
+  await h.press('週');
+  assert.match(h.text(), /11\/8の記録.*08:10/);
+  assert.deepEqual(datedReads(h, 'today').map(call => periodQuery(call).get('anchor')), ['2026-11-08']);
 });
 
 test('returning through the Analysis routes from a map month preserves the visible graph and avoids a read', async t => {
