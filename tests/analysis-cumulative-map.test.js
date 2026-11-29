@@ -135,29 +135,90 @@ test('scoped Free renders the conclusion and at most one label-only figure for t
   }
 });
 
-test('scoped paid maps keep node details without correction actions on current and monthly views', async () => {
+test('scoped paid maps show only bound analysis in node and relationship details', async () => {
   for (const tier of ['plus', 'premium']) {
     const map = planMap(tier);
+    const [selected] = map.nodes;
+    const rawNode = { summary: '11月4日の記録：原文の行動1。',
+      explanation: '11月4日の記録：原文の行動1。\n11月8日の記録：原文の行動2。', unknowns: ['原文の未確認事項'] };
+    const analyzedNode = { summary: '提出を守れる時間が判断の境目です。',
+      explanation: '間に合う日は資料の確認まで引き受けました。\n先に提出を終えた日は連絡まで引き受けています。', unknowns: [] };
+    map.overview.summary = '不要な全体要約';
+    const structure = map.overview.primary_structures[0];
+    structure.description = '先に約束した提出を守れる範囲を選んでいます。' + structure.description;
+    const edge = map.edges[0];
+    const analyticalEdge = '期限の余裕によって、引き受けた手伝いの範囲が変わっています。';
+    const oldEdgeExplanation = '11月4日の記録：関係の原文1。\n11月8日の記録：関係の原文2。';
+    const isolated = copy(semantic.nodes.find(node => node.node_ref === 'n4'));
+    const related = copy(semantic.nodes.find(node => node.node_ref === 'n7'));
+    map.nodes.push(isolated, related);
+    map.edges.push(copy(semantic.edges.find(item => item.to_ref === related.node_ref)));
+    map.accessibility_linear_order = [...map.accessibility_linear_order, isolated.node_ref, related.node_ref];
+    structure.node_refs = [...structure.node_refs, isolated.node_ref, related.node_ref];
     const stored = row('2026-10-01', map);
     const h = harness(async url => url.includes('/reports/')
       ? { item: stored, ...scopedPlan(tier) } : { ...latest(map), ...scopedPlan(tier) });
     h.plan.tier = tier;
     const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
     for (const props of [{}, { reportId: stored.id, month: stored.snapshot_month }]) {
+      Object.assign(selected, props.reportId ? analyzedNode : rawNode);
+      edge.explanation = props.reportId ? analyticalEdge : oldEdgeExplanation;
       let view;
       await act(async () => { view = Renderer.create(React.createElement(Screen, props)); });
       await act(async () => view.root.findByProps({ testID: 'semantic-structure-toggle-0' }).props.onPress());
+      assert.equal(view.root.findAllByProps({ testID: `semantic-node-${isolated.node_ref}` }).length, 0);
+      assert(view.root.findByProps({ testID: `semantic-node-${related.node_ref}` }));
       const node = view.root.findByProps({ testID: 'semantic-node-n1' });
       assert.match(node.props.accessibilityLabel, /詳しい説明を開く/);
       assert.doesNotMatch(node.props.accessibilityLabel, /訂正/);
       assert.equal(node.props.onLongPress, undefined);
       await act(async () => node.props.onPress());
-      assert(JSON.stringify(view.toJSON()).includes(map.nodes[0].explanation));
+      const modal = view.root.findByType('ModalContent');
+      const detail = modal.findAllByType('Text').map(node => node.props.children);
+      assert.equal(detail.filter(value => value === (props.reportId ? analyzedNode.explanation : structure.description)).length, 1);
+      if (props.reportId) {
+        assert(detail.includes(analyzedNode.summary));
+        assert(!detail.includes(structure.description));
+      }
+      const rendered = JSON.stringify(view.toJSON());
+      for (const raw of [rawNode.summary, rawNode.unknowns[0], map.overview.summary]) {
+        assert(!rendered.includes(raw));
+      }
+      assert.equal(view.root.findAllByProps({ testID: 'semantic-overview-open' }).length, 0);
       assert.equal(view.root.findAllByProps({ testID: 'semantic-correction-open' }).length, 0);
       assert.equal(view.root.findAllByProps({ testID: 'analysis-map-correction-dialog' }).length, 0);
       assert.equal(view.root.findAllByProps({ testID: 'semantic-if-open' }).length, tier === 'premium' && !props.reportId ? 1 : 0);
+      await act(async () => modal.props.onRequestClose());
+      await act(async () => view.root.findByProps({ testID: `semantic-edge-${edge.edge_ref}` }).props.onPress());
+      const edgeDetail = view.root.findByType('ModalContent').findAllByType('Text').map(node => node.props.children);
+      assert(edgeDetail.includes(props.reportId ? analyticalEdge : structure.description));
+      assert(!edgeDetail.includes(oldEdgeExplanation));
       await act(async () => view.unmount());
     }
+  }
+});
+
+test('scoped paid maps keep a single-scene conclusion without a graph or an isolated history entry', async () => {
+  for (const tier of ['plus', 'premium']) {
+    const map = planMap(tier);
+    map.edges = [];
+    const [first] = map.nodes;
+    first.title = '会議の資料を調べた。';
+    first.summary = first.explanation = '会議の資料を調べた。返事の予定を確認した。';
+    map.overview.primary_structures[0].node_refs = [first.node_ref];
+    map.overview.summary = first.explanation;
+    const h = harness(async () => ({ ...latest(map), ...scopedPlan(tier) }));
+    h.plan.tier = tier;
+    const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(Screen)); });
+    const body = JSON.stringify(view.toJSON());
+    assert(body.includes(map.overview.primary_structures[0].description));
+    assert(!body.includes(first.title));
+    for (const testID of ['semantic-structure-toggle-0', 'semantic-items-toggle', 'semantic-overview-open', 'semantic-map-graph']) {
+      assert.equal(view.root.findAllByProps({ testID }).length, 0);
+    }
+    await act(async () => view.unmount());
   }
 });
 

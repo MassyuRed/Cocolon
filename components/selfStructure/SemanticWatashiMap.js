@@ -11,6 +11,16 @@ const scopeLabels = {
   in_this_record: 'この場面から見えること',
 };
 
+function isScopedDetailText(value, title) {
+  const text = value?.trim();
+  if (!text) return false;
+  const datedRecord = /^(?:(?:\d{4}年)?\d{1,2}月\d{1,2}日(?: \d{1,2}:\d{2})?の記録(?:[：:]|$)|記録\d+[（(])/;
+  const recordField = /^(?:考えたこと・感じたこと|出来事・行動)(?:[：:]|$)/;
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  return (lines.length === 1 || !lines.includes(title?.trim()))
+    && lines.every(line => !datedRecord.test(line) && !recordField.test(line) && !/^[-*•・]\s/.test(line));
+}
+
 function StructureRelations({ structures, relations, styles }) {
   if (!relations?.length) return null;
   return <View testID="semantic-structure-relations" style={styles.structure}>
@@ -58,7 +68,7 @@ function SemanticMapDiagram({ projection, nodeRefs, colors, styles, choose, comp
         </Svg>
         {layout.nodes.map(node => <Target key={node.node_ref} testID={`semantic-node-${node.node_ref}`}
           {...targetProps('node', node.node_ref, compact ? `${node.title}${choose ? '。読み取りを訂正する' : ''}`
-            : `${node.title}。${node.summary}。詳しい説明を開く`)} style={[styles.node, {
+            : `${node.title}。詳しい説明を開く`)} style={[styles.node, {
             left: node.box.x, top: node.box.y, width: node.box.width, height: node.box.height },
             node.perspective === 'OBSERVED_INTERACTION' ? styles.outsideNode : null]}>
           <Text style={styles.nodeTitle} numberOfLines={3} maxFontSizeMultiplier={1.2}>{node.title}</Text>
@@ -108,16 +118,34 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
   }
   const activeStructure = expandedStructure?.projectionOf === projection.projection_of
     ? structures[expandedStructure.index] : null;
+  const figures = structures.map(({ node_refs }) => {
+    if (!mapSubscriptionTier) return node_refs;
+    const refs = new Set(projection.edges.filter(edge => node_refs.includes(edge.from_ref) && node_refs.includes(edge.to_ref))
+      .flatMap(edge => [edge.from_ref, edge.to_ref]));
+    return node_refs.filter(ref => refs.has(ref));
+  });
   const listedNodeRefs = projection.accessibility_linear_order.filter(ref =>
-    !structures.some(structure => structure.node_refs.includes(ref)));
-  const listedEdges = projection.edges.filter(edge => !structures.some(structure =>
-    structure.node_refs.includes(edge.from_ref) && structure.node_refs.includes(edge.to_ref)));
-  const hasListedItems = !compact && (listedNodeRefs.length > 0 || listedEdges.length > 0);
+    !figures.some(refs => refs.includes(ref)));
+  const listedEdges = projection.edges.filter(edge => !figures.some(refs =>
+    refs.includes(edge.from_ref) && refs.includes(edge.to_ref)));
+  const hasListedItems = !mapSubscriptionTier && (listedNodeRefs.length > 0 || listedEdges.length > 0);
   const listLabel = hasStructures ? 'ほかの項目・関係を読む' : '項目を一覧で読む';
   const chosen = selection?.projectionOf === projection.projection_of
     ? (selection.kind === 'overview' ? projection.overview
       : selection.kind === 'node' ? projection.nodes.find(n => n.node_ref === selection.ref)
       : projection.edges.find(e => e.edge_ref === selection.ref)) : null;
+  let detail = chosen?.explanation;
+  if (selection?.kind === 'overview') detail = chosen?.summary;
+  else if (mapSubscriptionTier && activeStructure) {
+    // Older saved nodes and edges can carry copied record sections in this field.
+    if (!isScopedDetailText(detail, chosen?.title) || detail === chosen?.title || detail === chosen?.label) {
+      detail = activeStructure.description;
+    }
+  }
+  const detailSummary = selection?.kind === 'node' && chosen
+    && (!mapSubscriptionTier || (detail === chosen.explanation && isScopedDetailText(chosen.summary)))
+    && chosen.summary.trim() !== chosen.title.trim() && !detail?.includes(chosen.summary.trim())
+    ? chosen.summary : null;
   const choose = (kind, ref) => {
     pendingAction.current = null;
     setSelection({ projectionOf: projection.projection_of, kind, ref });
@@ -148,27 +176,28 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
   return <View testID="watashi-map-v3" style={styles.root}>
     {structures.map((structure, index) => {
       const expanded = activeStructure === structure;
+      const figure = figures[index];
       const diagramAction = expanded ? '図を閉じる' : '関係する部分を図で見る';
       return <View key={structure.title} style={styles.structure}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>{structure.title}</Text>
         <Text style={styles.body}>{structure.description}</Text>
         {!compact ? <Text style={styles.eyebrow}>{scopeLabels[structure.scope]}</Text> : null}
-        {structure.node_refs.length ? <TouchableOpacity testID={`semantic-structure-toggle-${index}`} accessibilityRole="button"
+        {figure.length ? <TouchableOpacity testID={`semantic-structure-toggle-${index}`} accessibilityRole="button"
           accessibilityLabel={`${diagramAction}。${structure.title}`}
           accessibilityState={{ expanded }} style={styles.structureButton}
           onPress={() => toggleStructure(index, expanded)}>
           <Text style={styles.actionLabel}>{diagramAction}</Text>
         </TouchableOpacity> : null}
-        {expanded && structure.node_refs.length ? <SemanticMapDiagram projection={projection} nodeRefs={structure.node_refs}
+        {expanded && figure.length ? <SemanticMapDiagram projection={projection} nodeRefs={figure}
           styles={styles} colors={colors} compact={compact} choose={compact ? onCorrectMap : choose} /> : null}
       </View>;
     })}
     <StructureRelations structures={structures} relations={projection.overview.structure_relations} styles={styles} />
-    {compact && onCorrectMap ? <TouchableOpacity testID="semantic-overview-correction" accessibilityRole="button"
+    {mapSubscriptionTier && onCorrectMap ? <TouchableOpacity testID="semantic-overview-correction" accessibilityRole="button"
       style={styles.secondaryAction} onPress={() => onCorrectMap('overview', 'overview')}>
       <Text style={styles.actionLabel}>読み取りを訂正する</Text>
     </TouchableOpacity> : null}
-    {!compact ? <View style={hasStructures ? null : styles.intro}>
+    {!mapSubscriptionTier ? <View style={hasStructures ? null : styles.intro}>
       {!hasStructures ? <>
         <Text style={styles.eyebrow}>記録をつないで見えること</Text>
         <Text style={styles.title} accessibilityRole="header">{projection.overview.title}</Text>
@@ -208,17 +237,15 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
           </View>
           <ScrollView key={`${projection.projection_of}:${selection?.kind}:${selection?.ref}`} contentContainerStyle={styles.detailBody}>
             {selection?.kind === 'edge' && chosen ? <Text style={styles.context}>{nodeName(chosen.from_ref)} ／ {nodeName(chosen.to_ref)}</Text> : null}
-            {selection?.kind === 'node' && chosen ? <>
-              <Text style={styles.summary}>{chosen.summary}</Text>
-            </> : null}
-            <Text style={styles.body}>{selection?.kind === 'overview' ? chosen?.summary : chosen?.explanation}</Text>
+            {detailSummary ? <Text style={styles.summary}>{detailSummary}</Text> : null}
+            <Text style={styles.body}>{detail}</Text>
             {selection?.kind === 'overview' && !hasStructures ? <View style={styles.relatedNodes}>
               <Text style={styles.sectionTitle}>地図の項目</Text>
               {projection.accessibility_linear_order.map(ref => <TouchableOpacity key={ref}
                 testID={`semantic-overview-node-${ref}`} accessibilityRole="button" style={styles.detailAction}
                 onPress={() => choose('node', ref)}><Text style={styles.detailActionText}>{nodeName(ref)}</Text></TouchableOpacity>)}
             </View> : null}
-            {selection?.kind === 'node' && chosen?.unknowns.length ? <View style={styles.unknown}>
+            {!mapSubscriptionTier && selection?.kind === 'node' && chosen?.unknowns.length ? <View style={styles.unknown}>
               <Text style={styles.sectionTitle}>この記録では決められないこと</Text>
               {chosen.unknowns.map((item, index) => <Text key={index} style={styles.body}>{item}</Text>)}
             </View> : null}

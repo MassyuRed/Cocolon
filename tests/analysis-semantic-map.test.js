@@ -97,6 +97,7 @@ test('a semantic map without structures opens with an overview and lists explana
   body = JSON.stringify(view.toJSON());
   assert(body.includes(fixture.nodes[0].explanation));
   assert(body.includes(fixture.nodes[0].unknowns[0]));
+  assert(view.root.findByType('ModalContent').findAllByType('Text').some(node => node.props.children === fixture.nodes[0].summary));
   assert(!body.includes('根拠の記録を見る'));
   await act(async () => view.root.findByType('ModalContent').props.onRequestClose());
   assert.equal(view.root.findAllByType('ModalContent').length, 0);
@@ -121,6 +122,7 @@ test('a different artifact cannot keep the previous node explanation open', asyn
 test('a long overview stays three lines and opens fully in the same detail modal', async () => {
   const Map=loadRenderer('android'),p=copy(fixture);
   p.overview.summary='長い全体の読みを省略せずに保存します。'.repeat(60);
+  p.nodes[0].summary = p.nodes[0].explanation;
   let view;await act(async()=>{view=Renderer.create(React.createElement(Map,{contentJson:p}));});
   const initialSummary=view.root.findAllByType('Text').find(n=>n.props.children===p.overview.summary);
   assert.equal(initialSummary.props.numberOfLines,3,'the overview preview is limited to three lines');
@@ -133,7 +135,7 @@ test('a long overview stays three lines and opens fully in the same detail modal
   await act(async()=>chooseNode.props.onPress());
   assert.equal(view.root.findAllByType('ModalContent').length,1,'overview and item share one native modal');
   modal=view.root.findByType('ModalContent');
-  assert(JSON.stringify(modal.toJSON ? modal.toJSON() : view.toJSON()).includes(p.nodes[0].explanation));
+  assert.equal(modal.findAllByType('Text').filter(node => node.props.children === p.nodes[0].explanation).length, 1);
   assert(!JSON.stringify(view.toJSON()).includes('根拠の記録を見る'));
   await act(async()=>view.unmount());
 });
