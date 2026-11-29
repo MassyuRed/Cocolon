@@ -1,3 +1,9 @@
+<a id="watashi-map-merge-worker-restart-20261129"></a>
+
+### 11/29 わたしマップの統合をワーカー交替後に再開
+
+`analysis_model_source.py` で検証を通った統合の計画・項目・関係の応答を、`analysis_job_progress.py` と `astor_job_queue.py` が既存の短期再開用領域へ渡す。`20261129004111_analysis_map_merge_phase_resume.sql` は、既存の本人・元記録と補足の版・期間・モデル・ジョブの処理権の照合を使い、同じ統合要求の応答だけを返す。ワーカーは再開時に依頼内容と応答を照合して各段階を再検証し、不一致の段階は再取得する。既存の失効・完了時の削除を使い、40分の保持は同じ応答の再読で延長しない。今回の配備と隔離検証は[議事録](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-worker-restart-and-context-comparison-20261129)を参照。
+
 <a id="watashi-map-prompt-capacity-recovery-20261126"></a>
 
 ### 11/26 — わたしマップの要求容量と分割・統合

@@ -1,4 +1,6 @@
-> **11/29 JST・わたしマップの統合再試行と最新表示。** 本番API・ワーカーは `a7d5215`。同じワーカーで統合が中断したとき、検証済みの段階を保って続きから再試行する。分析中に新しい通知が届いたときの表示修正はアプリ統合ソース `243fb1a` に反映。EmlisAIの実9B比較10本文は通常採用0件。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-merge-retry-and-read-version-20261129)
+> **11/29 JST・わたしマップはワーカー交替後も統合の途中から再開する。** Supabaseの移行 `20261129004924` とAPI・ワーカー `3342bd9` を本番に反映。受理済みの統合段階を同じ記録版・本人・依頼に結び付けて、交替後も失敗段階から続ける。EmlisAIの新しい実9B比較は通常採用0/10件。本人の二欄と選んだDeepInsight回答を使うPieceの表示修正は隔離検証済みで、実9Bの同一要求での検証が残る。もしもルートの同一本人検証では意向を保存して読み直せるところまで確認した。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-worker-restart-and-context-comparison-20261129)
+
+> **11/29 JST・わたしマップの統合再試行と最新表示。** 当時の本番API・ワーカー `a7d5215` は、同じワーカーで統合が中断したとき、検証済みの段階を保って続きから再試行する。分析中に新しい通知が届いたときの表示修正はアプリ統合ソース `243fb1a` に反映。EmlisAIの実9B比較10本文は通常採用0件だった。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-merge-retry-and-read-version-20261129)
 
 > **11/29 JST・Piece Premiumの4種類の編集を追加。** この時点の本番API・ワーカーは `ec58fab`。行間・段落間隔・余白・上下位置は本番DBで保存できる。対応画面とDeepInsightの通知後の再読をアプリの統合ソースへ反映。アプリの利用は次回ビルドから。わたしマップは別ワーカーでも採用済み区間から再開できる。EmlisAIは実9B 10応答で本文の通常採用0件。 [11/29の議事録と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-premium-typography-and-cmee-followup-20261129)
 
