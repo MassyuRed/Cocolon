@@ -152,8 +152,11 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
   function openPicker(key) {
     let all = nodes(tree());
     if (all.some(node => node.props.testID === `piece-editor-panel-${key}`)) return all;
-    const back = all.find(node => node.props.testID === 'piece-editor-return');
-    if (back) { back.props.onPress(); all = nodes(tree()); }
+    const section = key === 'details' ? 'details' :
+      ['theme_id', 'background_color', 'background_style', 'text_color', 'text_color_id'].includes(key) ? 'colors' :
+        ['aspect_ratio', 'branding_mode', 'content_margin', 'frame_style', 'accent_style'].includes(key) ? 'image' : 'text';
+    all.find(node => node.props.testID === `piece-editor-section-${section}`)?.props.onPress();
+    all = nodes(tree());
     all.find(node => node.props.testID === `piece-editor-tab-${key}`)?.props.onPress();
     return nodes(tree());
   }
@@ -484,8 +487,7 @@ test('visual controls send current values, replace only recipe/revisions, and an
   assert.equal(view.preview.piece_text, original.piece_text); assert.equal(view.preview.expires_at, original.expires_at);
   assert.equal(view.preview.preview_revision, 2); assert.equal(view.hashVerified, true);
   assert.equal(view.canSave, false); assert.equal(view.canExport, false);
-  u.nodes(u.tree()).find(n => n.props.testID === 'piece-editor-return')?.props.onPress();
-  assert.ok(u.nodes(u.tree()).some(n => n.children.includes('画像設定を更新しました。')));
+  assert.ok(u.openPicker('details').some(n => n.children.includes('画像設定を更新しました。')));
   staleControl.props.onPress(); await pieceTick(); assert.equal(u.calls.length, 2, 'obsolete controls cannot mutate a new revision');
   uiButton(u, '画像の比率：9:16').props.onPress(); await u.settleVisual();
   assert.deepEqual(JSON.parse(u.calls[2][1].body), { expected_preview_revision: 2,
@@ -548,23 +550,22 @@ test('visual edits stay interactive and reconcile only the newest pending select
   u.host.componentWillUnmount();
 });
 
-test('closing and reopening the actual input host starts with the setting list and does not resize on picker changes', async () => {
+test('closing and reopening the input host starts in colors, with stable artwork across editor tabs', async () => {
   const u = previewUiHarness();
   u.mount(); u.host.start(); await pieceTick();
   const byId = id => u.nodes(u.tree()).find(node => node.props.testID === id);
   const width = byId('piece-artwork-stage').props.style.width;
-  u.openPicker('theme_id');
   assert.ok(byId('piece-editor-panel-theme_id'));
   assert.equal(byId('piece-artwork-stage').props.style.width, width);
-  byId('piece-editor-return').props.onPress();
+  u.openPicker('aspect_ratio');
+  assert.ok(byId('piece-editor-panel-aspect_ratio'));
   assert.equal(byId('piece-artwork-stage').props.style.width, width);
-  assert.equal(u.calls.length, 1, 'opening and closing settings does not make a request');
-  u.openPicker('theme_id');
+  assert.equal(u.calls.length, 1, 'switching tabs does not make a request');
   uiButton(u, 'Pieceの画面を閉じる').props.onPress();
   dismissPiecePreview(u);
   u.host.start(); await pieceTick();
   assert.ok(byId('piece-editor-toolbar'));
-  assert.equal(byId('piece-editor-panel-theme_id'), undefined);
+  assert.ok(byId('piece-editor-panel-theme_id'));
   assert.equal(byId('piece-artwork-stage').props.style.width, width);
   u.host.componentWillUnmount();
 });

@@ -5,7 +5,7 @@
  * or creates a save key. The current host/admission supplier remains separate.
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, KeyboardAvoidingView, Modal, Platform, View, Text, TextInput, ScrollView, Pressable, ActivityIndicator, findNodeHandle, useWindowDimensions } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, View, Text, TextInput, ScrollView, Pressable, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import PieceVisualCard from './PieceVisualCard';
 import Button from '../CocolonButton';
@@ -41,7 +41,6 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const window = useWindowDimensions();
   const [pickerState, setPickerState] = React.useState(null);
   const [stageBounds, setStageBounds] = React.useState(null);
-  const focusTarget = React.useRef(null);
   const [hexDraft, setHexDraft] = React.useState('');
   if (visible !== true || !display || display.phase === 'hidden') {
     // Keep the same native iOS Modal until its dismissal ACK, with no private
@@ -58,24 +57,15 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const caps = preview?.plan_capabilities;
   const activePicker = pickerState?.previewId === preview?.preview_id ? pickerState?.key : null;
   const openPicker = key => {
-    focusTarget.current = { key: key ? 'return' : activePicker, handled: false };
     setHexDraft('');
-    setPickerState(key ? { previewId: preview.preview_id, key } : null);
-  };
-  const focusControl = key => node => {
-    const request = focusTarget.current;
-    if (!node || request?.key !== key || request.handled) return;
-    request.handled = true;
-    AccessibilityInfo.isScreenReaderEnabled().then(enabled => {
-      const handle = enabled && focusTarget.current === request ? findNodeHandle(node) : null;
-      if (handle != null) AccessibilityInfo.setAccessibilityFocus(handle);
-    }).catch(() => {});
+    setPickerState({ previewId: preview.preview_id, key });
   };
   const sideBySide = window.width >= 540 && window.width > window.height;
   const textScale = Math.max(1, window.fontScale || 1);
   const controlHeight = Math.max(44, Math.ceil(ui.typography.button.lineHeight * textScale + 16));
-  const optionHeight = Math.max(82, Math.ceil((ui.typography.meta.lineHeight + 24) * textScale + 20),
-    caps?.custom_colors === true ? controlHeight * 2 + 6 : 0);
+  const optionHeight = Math.min(Math.ceil(window.height * (textScale > 1.45 ? 0.46 : 0.34)),
+    Math.max(192, controlHeight * 3 + 24));
+  const swatchWidth = sideBySide || window.width < 360 || textScale > 1.25 ? '30%' : '23%';
   const ratio = recipe?.aspect_ratio === '9:16' ? 9 / 16 : 4 / 5;
   // Viewport size is independent of which picker is open. Resizing the mounted
   // drawing would invalidate its native verification even for a UI-only change.
@@ -105,7 +95,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const changeVisual = (field, value) => {
     if (typeof onVisualChange === 'function') {
       onVisualChange({ ...selection, [field]: value }, candidateIdentity, baseDisplay.visualToken, { field, value });
-      openPicker(null);
+      setHexDraft('');
     }
   };
   const optionStyle = selected => ({ minHeight: 44, paddingHorizontal: 12, paddingVertical: 8,
@@ -120,10 +110,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         const disabled = selected || !!display.visualEdit;
         return element(Pressable, { style: optionStyle(selected), key: format, accessibilityRole: 'button',
           accessibilityLabel: `形式：${formats[format]}`, accessibilityState: { selected, disabled },
-          disabled, onPress: () => {
-            openPicker(null);
-            onFormatChange(format, candidateIdentity, display.visualToken);
-          } },
+          disabled, onPress: () => onFormatChange(format, candidateIdentity, display.visualToken) },
           element(Text, { style: { ...ui.typography.button, color: selected ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT } },
             `${selected ? '✓ ' : ''}${formats[format]}`));
       })) : null;
@@ -148,9 +135,10 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const paletteOptions = caps?.theme_ids;
   const visibleThemes = caps?.font_style_ids ? PIECE_STYLE_THEME_IDS : PIECE_THEME_IDS;
   const palettePicker = preview
-    ? element(ScrollView, { testID: 'piece-visual-theme_id', horizontal: true, style: { flex: 1 }, accessibilityLabel: '配色',
-      contentContainerStyle: { gap: 8, alignItems: 'center' } },
-      ...visibleThemes.map(value => {
+    ? element(ScrollView, { testID: 'piece-visual-theme_id', style: { flex: 1 }, accessibilityLabel: '配色',
+      contentContainerStyle: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingBottom: 4 } },
+      ...[...visibleThemes.filter(value => paletteOptions.includes(value)),
+        ...visibleThemes.filter(value => !paletteOptions.includes(value))].map(value => {
           const { canvas, surface, text, border } = PIECE_THEME_COLORS[value];
           const selected = selection.theme_id === value;
           const locked = !paletteOptions.includes(value);
@@ -161,16 +149,16 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
             accessibilityHint: locked ? 'タップすると利用条件の案内を表示します。' : undefined,
             accessibilityState: { selected, disabled }, disabled,
             onPress: () => locked ? showLockedSetting() : changeVisual('theme_id', value),
-            style: { minWidth: 64, minHeight: 44,
-              padding: 4, borderRadius: 18, borderWidth: 2, opacity: locked ? 0.65 : 1,
+            style: { width: swatchWidth, minHeight: 44,
+              padding: 4, borderRadius: 12, borderWidth: 2, opacity: locked ? 0.65 : 1,
               borderColor: selected ? colors.TITLE_GOLD : colors.FIELD_BG, backgroundColor: colors.FIELD_BG } },
             element(View, { testID: `piece-theme-swatch-${value}`, accessible: false,
               accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants',
               style: { paddingHorizontal: 4, backgroundColor: canvas, borderColor: border, borderWidth: 1,
-                borderRadius: 17 } },
+                borderRadius: 8 } },
               element(Text, { allowFontScaling: false, style: { paddingVertical: 1, fontSize: 16, lineHeight: 22,
                 textAlign: 'center', backgroundColor: surface, color: text } }, 'Aa')),
-            element(Text, { style: { ...ui.typography.meta, marginTop: 6, textAlign: 'center',
+            element(Text, { style: { ...ui.typography.meta, marginTop: 3, textAlign: 'center',
               color: selected ? colors.ON_SURFACE_TONAL : colors.TEXT_SUBTLE } }, `${selected ? '✓ ' : ''}${themes[value]}`),
             locked ? element(Text, { testID: `piece-theme-lock-${value}`, accessible: false,
               style: { position: 'absolute', top: 2, right: 2, fontSize: 12, lineHeight: 20,
@@ -308,6 +296,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
       : '画像の書き出し・共有は、保存したPieceの詳細画面から行えます。') : null;
   const details = preview ? element(ScrollView, { testID: 'piece-plan-details', style: { flex: 1, alignSelf: 'stretch' },
     contentContainerStyle: { gap: 8, paddingBottom: 8 } },
+    status,
     element(Text, { style: { ...ui.typography.description, color: colors.TEXT_SUBTLE } },
       [
         PREMIUM_UI_ENABLED || preview.quota.subscription_tier !== 'premium'
@@ -329,38 +318,80 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
       style: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT } }, preview.piece_text),
     preview.content_status === 'adjusted' ? element(Text, { style: { ...ui.typography.description,
       color: colors.TEXT_SUBTLE } }, '伝えたい内容を保ちながら、共有に向けた調整がされています。') : null) : null;
-  const pickerItems = [
-    ['theme_id', '配色', palettePicker],
-    ...(PREMIUM_UI_ENABLED ? [
-      ['text_color', '文字色', caps?.custom_colors === true ? customColorPicker('text_color', '文字色', textSwatches) : null],
-      ['background_color', '背景色', caps?.custom_colors === true ? customColorPicker('background_color', '背景色', backgroundSwatches) : null],
-      layoutPicker('行間', 'line_spacing', spacingLabels),
-      preview?.content_payload.body_blocks.length > 1 ? layoutPicker('段落間隔', 'paragraph_spacing', spacingLabels) : null,
-      layoutPicker('余白', 'content_margin', marginLabels),
-      layoutPicker('上下位置', 'text_position', positionLabels),
-      ['background_style', caps?.custom_colors === true ? '背景の表現' : '背景', backgroundPicker], ['frame_style', '枠', framePicker],
-      ['accent_style', '飾り', accentPicker], ['font_style_id', '書体', fontPicker], ['text_color_id', '文字色', legacyTextColorPicker],
-    ] : []),
-    ['text_size', '文字サイズ', textSizePicker], ['text_alignment', '文字の配置', alignmentPicker],
-    ['aspect_ratio', '比率', aspectPicker], ['branding_mode', 'ロゴ', brandingPicker], ['format', '文章の形式', formatPicker],
-    ['details', '詳細', details],
-  ].filter(item => item?.[2]);
-  const currentPicker = pickerItems.find(([key]) => key === activePicker);
+  const editorSections = [
+    { id: 'colors', label: '配色', items: [
+      ['theme_id', 'テーマ', palettePicker],
+      ...(PREMIUM_UI_ENABLED ? [
+        ['background_color', '背景色', caps?.custom_colors === true ? customColorPicker('background_color', '背景色', backgroundSwatches) : null],
+        ['background_style', '背景の表現', backgroundPicker],
+        ['text_color', '文字色', caps?.custom_colors === true ? customColorPicker('text_color', '文字色', textSwatches) : null],
+        ['text_color_id', '文字色', legacyTextColorPicker],
+      ] : []),
+    ] },
+    { id: 'text', label: '文字', items: [
+      ['text_size', '文字サイズ', textSizePicker],
+      ['text_alignment', '文字の配置', alignmentPicker],
+      ...(PREMIUM_UI_ENABLED ? [
+        ['font_style_id', '書体', fontPicker],
+        layoutPicker('行間', 'line_spacing', spacingLabels),
+        preview?.content_payload.body_blocks.length > 1 ? layoutPicker('段落間隔', 'paragraph_spacing', spacingLabels) : null,
+        layoutPicker('上下位置', 'text_position', positionLabels),
+        ['format', '文章の形式', formatPicker],
+      ] : []),
+    ] },
+    { id: 'image', label: '画像', items: [
+      ['aspect_ratio', '比率', aspectPicker],
+      ['branding_mode', 'ロゴ', brandingPicker],
+      ...(PREMIUM_UI_ENABLED ? [
+        layoutPicker('余白', 'content_margin', marginLabels),
+        ['frame_style', '枠', framePicker],
+        ['accent_style', '飾り', accentPicker],
+      ] : []),
+    ] },
+    { id: 'details', label: '詳細', items: [['details', '詳細', details]] },
+  ].map(section => ({ ...section, items: section.items.filter(item => item?.[2]) }))
+    .filter(section => section.items.length);
+  const currentSection = editorSections.find(section => section.items.some(([key]) => key === activePicker)) ?? editorSections[0];
+  const currentPicker = currentSection?.items.find(([key]) => key === activePicker) ?? currentSection?.items[0];
   const editorBody = caps?.custom_colors === true ? KeyboardAvoidingView : View;
   const keyboardAvoidance = caps?.custom_colors === true && Platform.OS === 'ios'
-    ? { behavior: 'padding', enabled: ['text_color', 'background_color'].includes(activePicker) } : {};
+    ? { behavior: 'padding', enabled: ['text_color', 'background_color'].includes(currentPicker?.[0]) } : {};
+  const sectionTabs = preview ? element(View, { testID: 'piece-editor-toolbar', accessibilityRole: 'tablist',
+    style: { flexDirection: 'row', gap: 4, padding: 3, borderRadius: 12, backgroundColor: colors.FIELD_BG } },
+    ...editorSections.map(({ id, label, items }) => {
+      const selected = id === currentSection.id;
+      return element(Pressable, { key: id, testID: `piece-editor-section-${id}`, accessibilityRole: 'tab',
+        accessibilityState: { selected }, onPress: () => { if (!selected) openPicker(items[0][0]); },
+        style: { flex: 1, minHeight: controlHeight, paddingVertical: 6, alignItems: 'center', justifyContent: 'center',
+          borderRadius: 9, backgroundColor: selected ? colors.SURFACE_TONAL : 'transparent' } },
+        element(Text, { style: { ...ui.typography.button, textAlign: 'center',
+          color: selected ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT } }, label));
+    })) : null;
+  const propertyTabs = currentSection?.items.length > 1 ? element(View, { style: { height: controlHeight + 3 } },
+    element(ScrollView, { key: currentSection.id, testID: 'piece-editor-properties', horizontal: true,
+      accessibilityRole: 'tablist', accessibilityLabel: `${currentSection.label}の設定`,
+      contentContainerStyle: { gap: 6, alignItems: 'center' } },
+      ...currentSection.items.map(([key, label]) => {
+        const selected = currentPicker[0] === key;
+        return element(Pressable, { key, testID: `piece-editor-tab-${key}`, accessibilityRole: 'tab',
+          accessibilityState: { selected }, style: optionStyle(selected), onPress: () => { if (!selected) openPicker(key); } },
+          element(Text, { style: { ...ui.typography.button,
+            color: selected ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT } }, label));
+      }))) : null;
   const actionSize = { minHeight: controlHeight, paddingHorizontal: 12, paddingVertical: 6, shadowOpacity: 0, elevation: 0 };
   // Each CocolonButton press target fills its parent. Bound its item in the
   // horizontal row so the close button and all save actions stay reachable.
   const actionItem = (label, child, width = Math.ceil(30 + Array.from(label).length * ui.typography.button.fontSize * textScale)) =>
     element(View, { key: label, style: { width: Math.max(44, width) } }, child);
   const close = element(Button, { variant: 'secondary', style: { ...actionSize, borderWidth: 0, backgroundColor: colors.BG_SILVER },
-    title: '閉じる', onPress: () => { focusTarget.current = null; onClose?.(); }, accessibilityLabel: 'Pieceの画面を閉じる' },
+    title: '閉じる', onPress: onClose, accessibilityLabel: 'Pieceの画面を閉じる' },
     element(Text, { allowFontScaling: false, accessible: false,
       style: { fontSize: 26, lineHeight: 26, color: colors.TEXT_ON_LIGHT } }, '×'));
   const save = canSave ? element(Button, { variant: 'primary', style: actionSize,
     testID: 'piece-initial-save', title: 'Pieceを保存', accessibilityLabel: 'このPieceを自分用に保存',
     onPress: () => onSave(saveIdentity, saveToken), children: '保存' }) : null;
+  const headerTitle = saving ? 'Pieceの保存' : display.visualEdit || display.loadingKind === 'visual'
+    ? '画像設定を反映中' : 'Pieceのプレビュー';
   return element(Modal, {
     supportedOrientations: MODAL_ORIENTATIONS,
     visible: true, animationType: 'slide', presentationStyle: 'fullScreen', onRequestClose: onClose, onDismiss,
@@ -368,9 +399,10 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     element(SafeAreaView, { edges: ['top', 'right', 'bottom', 'left'], mode: 'padding',
       style: { flex: 1, backgroundColor: colors.BG_SILVER } },
     element(editorBody, { ...keyboardAvoidance, style: { flex: 1, padding: 12, width: '100%', maxWidth: 680, alignSelf: 'center' }, accessibilityViewIsModal: true },
-      element(Text, { accessibilityRole: 'header', accessibilityLabel: saving ? 'Pieceの保存' : 'Pieceのプレビュー',
+      element(Text, { accessibilityRole: 'header', accessibilityLiveRegion: 'polite', accessibilityLabel: headerTitle,
+        numberOfLines: 1,
         style: { ...ui.typography.sectionTitle, color: colors.TEXT_ON_LIGHT, textAlign: 'center', marginBottom: 8 } },
-        saving ? 'Pieceの保存' : 'Pieceのプレビュー'),
+        headerTitle),
       preview ? element(View, { style: { flex: 1, minHeight: 0, flexDirection: sideBySide ? 'row' : 'column' } },
         element(View, { testID: 'piece-artwork-viewport', onLayout: updateStageBounds,
           style: { flex: 1, minHeight: 0, minWidth: 0, justifyContent: 'center', alignItems: 'center' } },
@@ -378,27 +410,12 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
             element(PieceVisualCard, { display: picture, onSaveFitChange: picture === baseDisplay ? onSaveFitChange : null,
               colors, ui, showInspectionLabels: false })) : null),
         element(View, { testID: 'piece-editor-panel-slot',
-          style: { minWidth: 0, height: optionHeight, maxHeight: '100%', ...(sideBySide ? { flex: 1 } : {}) } },
-          element(View, { testID: 'piece-editor-controls', pointerEvents: currentPicker ? 'none' : 'auto',
-            accessibilityElementsHidden: !!currentPicker, importantForAccessibility: currentPicker ? 'no-hide-descendants' : 'auto',
-            style: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0,
-              justifyContent: 'center', opacity: currentPicker ? 0 : 1 } },
-            element(View, { style: { height: controlHeight + 4, maxHeight: '100%' } },
-              element(ScrollView, { testID: 'piece-editor-toolbar', horizontal: true,
-                accessibilityLabel: 'Pieceの画像設定', contentContainerStyle: { gap: 6, alignItems: 'center' } },
-                ...pickerItems.map(([key, label]) => element(Pressable, { key,
-                  ref: focusControl(key), testID: `piece-editor-tab-${key}`, accessibilityRole: 'button', accessibilityLabel: label,
-                  accessibilityState: { expanded: currentPicker?.[0] === key }, style: optionStyle(false), onPress: () => openPicker(key) },
-                  element(Text, { style: { ...ui.typography.button, color: colors.TEXT_ON_LIGHT } }, label))))),
-            status ? element(ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingVertical: 4 } }, status) : null),
-          currentPicker ? element(View, { testID: `piece-editor-panel-${currentPicker[0]}`,
-            style: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 } },
-            element(Pressable, { ref: focusControl('return'), testID: 'piece-editor-return', accessibilityRole: 'button',
-              accessibilityLabel: `${currentPicker[1]}を閉じて設定一覧に戻る`,
-              onPress: () => openPicker(null), style: optionStyle(false) },
-              element(Text, { style: { ...ui.typography.button, color: colors.TEXT_ON_LIGHT } }, '‹')),
-            currentPicker[2],
-          ) : null,
+          style: { minWidth: 0, minHeight: 0, maxHeight: '100%', gap: 6,
+            ...(sideBySide ? { flex: 1, paddingLeft: 10 } : { height: optionHeight }) } },
+          element(View, { testID: `piece-editor-panel-${currentPicker[0]}`, style: { flex: 1, minHeight: 0, gap: 5 } },
+            propertyTabs,
+            currentPicker[2]),
+          sectionTabs,
         ),
       ) : element(ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 24, gap: 8 } },
         status, saveHint, recovery),

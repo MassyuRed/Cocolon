@@ -14,7 +14,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = process.env.PIECE_TEST_ROOT || path.resolve(__dirname, '..');
-const alerts = [], focusEvents = [];
+const alerts = [];
 const source = fs.readFileSync(path.join(root, 'components/piece/PiecePreviewModal.js'), 'utf8');
 // Follow the existing Piece source-test harness: strip only the known
 // single-line imports and the default export. Do not need experimental VM
@@ -23,7 +23,7 @@ const renderPromise = Promise.resolve((() => {
   const imports = source.match(/^import .*;$/gm) || [];
   assert.deepEqual(imports, [
     "import React from 'react';",
-    "import { AccessibilityInfo, Alert, KeyboardAvoidingView, Modal, Platform, View, Text, TextInput, ScrollView, Pressable, ActivityIndicator, findNodeHandle, useWindowDimensions } from 'react-native';",
+    "import { Alert, KeyboardAvoidingView, Modal, Platform, View, Text, TextInput, ScrollView, Pressable, ActivityIndicator, useWindowDimensions } from 'react-native';",
     "import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';",
     "import PieceVisualCard from './PieceVisualCard';",
     "import Button from '../CocolonButton';",
@@ -35,8 +35,6 @@ const renderPromise = Promise.resolve((() => {
   const marker = name => ({ component: name });
   const context = vm.createContext({
     Alert: { alert: (...args) => alerts.push(args) },
-    AccessibilityInfo: { isScreenReaderEnabled: async () => true, setAccessibilityFocus: handle => focusEvents.push(handle) },
-    findNodeHandle: node => node?.tag,
     Platform: { OS: 'ios' },
     useTheme: () => ({ colors: { BG_SILVER: '#F7F1F8', TEXT_ON_LIGHT: '#312436', TEXT_SUBTLE: '#6B5D6E' } }),
     React: { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) },
@@ -102,9 +100,12 @@ async function editor(display, props = {}, viewport = { width: 366, height: 420 
   const lookup = (tree, id) => nodes(tree).find(node => node.props.testID === id);
   lookup(draw(), 'piece-artwork-viewport')?.props.onLayout({ nativeEvent: { layout: viewport } });
   function panel(key) {
+    const section = key === 'details' ? 'details' :
+      ['theme_id', 'background_color', 'background_style', 'text_color', 'text_color_id'].includes(key) ? 'colors' :
+        ['aspect_ratio', 'branding_mode', 'content_margin', 'frame_style', 'accent_style'].includes(key) ? 'image' : 'text';
     const previous = draw();
     if (lookup(previous, `piece-editor-panel-${key}`)) return previous;
-    lookup(previous, 'piece-editor-return')?.props.onPress();
+    lookup(previous, `piece-editor-section-${section}`)?.props.onPress();
     lookup(draw(), `piece-editor-tab-${key}`)?.props.onPress();
     return draw();
   }
@@ -131,7 +132,7 @@ test('every visible state uses its own modal safe area for both the header and f
     const body = safe.children[0], scroll = body.children.find(n => n?.type?.component === 'ScrollView');
     if (phase === 'received') {
       assert.ok(nodes(body).some(n => n.props.testID === 'piece-artwork-viewport'));
-      assert.ok(nodes(body).some(n => n.props.testID === 'piece-editor-toolbar' && n.props.horizontal));
+      assert.ok(nodes(body).some(n => n.props.testID === 'piece-editor-toolbar' && n.props.accessibilityRole === 'tablist'));
     } else {
       assert.equal(scroll.props.style.flex, 1, 'long content scrolls within the available safe height');
     }
@@ -412,11 +413,12 @@ test('launch hides Premium editors and plan name without changing the saved prev
   preview.visual_recipe.font_style = { font_style_id: 'serif_readable', text_color: '#FFFFFF' };
   const original = JSON.stringify(preview);
   const surface = await editor(display, { premiumUiEnabled: false, onFormatChange() {} });
-  const ids = nodes(surface.draw()).map(node => node.props.testID);
+  const ids = [surface.draw(), surface.panel('text_alignment'), surface.panel('branding_mode')]
+    .flatMap(nodes).map(node => node.props.testID);
   for (const field of ['format', 'font_style_id', 'text_color', 'background_color', 'line_spacing', 'background_style', 'frame_style', 'accent_style']) {
     assert(!ids.includes(`piece-editor-tab-${field}`));
   }
-  assert(ids.includes('piece-editor-tab-theme_id'));
+  assert(ids.includes('piece-editor-section-colors'));
   assert(ids.includes('piece-editor-tab-text_alignment'));
   assert(ids.includes('piece-initial-save'));
   assert.doesNotMatch(text(surface.panel('details')), /Premium|選択できる形式/);
@@ -452,7 +454,7 @@ test('Premium text and background colors independently accept swatches, exact he
   assert.equal(lookup(surface.draw(), 'piece-editor-tab-text_color'), undefined);
   assert.equal(lookup(surface.draw(), 'piece-editor-tab-background_color'), undefined);
 });
-test('one compact picker shares a fixed dock with the toolbar and keeps the same artwork and fit input', async () => {
+test('visible color choices and persistent tabs keep the artwork and fit input stable on a compact screen', async () => {
   const display = fixture(), edits = [], onSaveFitChange = () => {};
   const surface = await editor(display, { onVisualChange: (...args) => edits.push(args), onSaveFitChange },
     { width: 296, height: 228 }, { width: 320, height: 568, fontScale: 2.2 });
@@ -462,29 +464,28 @@ test('one compact picker shares a fixed dock with the toolbar and keeps the same
   assert.ok(canvasWidth >= 90 && canvasWidth / (4 / 5) < 228);
   assert.equal(artwork(before).children[0].props.onSaveFitChange, onSaveFitChange);
   assert.ok(lookup(before, 'piece-editor-toolbar'));
-  assert.equal(lookup(before, 'piece-visual-theme_id'), undefined);
+  assert.ok(lookup(before, 'piece-visual-theme_id'));
+  assert.equal(lookup(before, 'piece-editor-section-colors').props.accessibilityState.selected, true);
+  lookup(before, 'piece-theme-option-quiet_night').props.onPress();
+  assert.ok(lookup(surface.draw(), 'piece-visual-theme_id'), 'the palette stays open while trying colors');
 
-  const open = surface.panel('theme_id');
+  const open = surface.panel('aspect_ratio');
   assert.equal(artwork(open).props.style.width, canvasWidth);
   assert.equal(artwork(open).children[0].props.display, display);
   assert.equal(artwork(open).children[0].props.onSaveFitChange, onSaveFitChange);
-  assert.equal(lookup(open, 'piece-editor-controls').props.accessibilityElementsHidden, true);
-  assert.equal(lookup(open, 'piece-editor-controls').props.pointerEvents, 'none');
   assert.equal(lookup(open, 'piece-editor-panel-slot').props.style.height,
     lookup(before, 'piece-editor-panel-slot').props.style.height);
-  assert.equal(lookup(open, 'piece-editor-tab-theme_id').props.accessibilityState.expanded, true);
-  assert.equal(lookup(open, 'piece-visual-aspect_ratio'), undefined);
-  lookup(open, 'piece-theme-option-quiet_night').props.onPress();
-
-  const closed = surface.draw();
-  assert.equal(lookup(closed, 'piece-editor-panel-theme_id'), undefined);
-  assert.equal(lookup(closed, 'piece-editor-controls').props.accessibilityElementsHidden, false);
-  assert.equal(artwork(closed).props.style.width, canvasWidth);
+  assert.equal(lookup(open, 'piece-editor-section-image').props.accessibilityState.selected, true);
+  assert.equal(lookup(open, 'piece-editor-tab-aspect_ratio').props.accessibilityState.selected, true);
+  assert.equal(lookup(open, 'piece-visual-theme_id'), undefined);
+  const backToColors = surface.panel('theme_id');
+  assert.ok(lookup(backToColors, 'piece-editor-panel-theme_id'));
+  assert.equal(artwork(backToColors).props.style.width, canvasWidth);
   assert.equal(edits.length, 1);
   assert.deepEqual(edits[0].slice(2, 3), [display.visualToken]);
 });
 
-test('the small editor fits the tall artwork, and a replaced preview opens with its pickers collapsed', async () => {
+test('the small editor fits tall artwork and a new preview starts on the color palette', async () => {
   const display = fixture(), compact = { width: 272, height: 186 };
   display.preview.visual_recipe.aspect_ratio = '9:16';
   const surface = await editor(display, {}, compact, { width: 320, height: 568, fontScale: 2.4 });
@@ -496,22 +497,21 @@ test('the small editor fits the tall artwork, and a replaced preview opens with 
   surface.update({ display: next });
   const replaced = surface.draw();
   assert.equal(lookup(replaced, 'piece-editor-panel-aspect_ratio'), undefined);
-  assert.equal(lookup(replaced, 'piece-editor-controls').props.accessibilityElementsHidden, false);
+  assert.ok(lookup(replaced, 'piece-editor-panel-theme_id'));
   lookup(replaced, 'piece-artwork-viewport').props.onLayout({ nativeEvent: { layout: { width: 510, height: 342 } } });
   assert.ok(lookup(surface.draw(), 'piece-artwork-stage').props.style.width > width);
 });
 
-test('screen-reader focus enters the open panel and returns to the same setting on selection', async () => {
-  focusEvents.length = 0;
+test('accessible tabs stay available while a setting is selected', async () => {
   const surface = await editor(fixture(), { onVisualChange() {} });
   const lookup = (tree, id) => nodes(tree).find(node => node.props.testID === id);
-  const opened = surface.panel('theme_id');
-  lookup(opened, 'piece-editor-return').props.ref({ tag: 101 });
-  await new Promise(resolve => setImmediate(resolve));
-  lookup(opened, 'piece-theme-option-quiet_night').props.onPress();
-  lookup(surface.draw(), 'piece-editor-tab-theme_id').props.ref({ tag: 102 });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(focusEvents, [101, 102]);
+  const opened = surface.panel('branding_mode');
+  for (const id of ['colors', 'image', 'details']) {
+    assert.equal(lookup(opened, `piece-editor-section-${id}`).props.accessibilityRole, 'tab');
+  }
+  assert.equal(lookup(opened, 'piece-editor-section-image').props.accessibilityState.selected, true);
+  assert.equal(lookup(opened, 'piece-editor-tab-branding_mode').props.accessibilityState.selected, true);
+  assert.equal(lookup(opened, 'piece-editor-tab-aspect_ratio').props.accessibilityState.selected, false);
 });
 
 test('close remains independent of save and retry', async () => {
