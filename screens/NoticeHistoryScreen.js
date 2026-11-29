@@ -15,6 +15,8 @@ import Ionicons from "react-native-vector-icons/Ionicons";
 
 import { useTheme } from "../theme/ThemeContext";
 import { useAuth } from "../AuthContext";
+import { useSubscription } from "../SubscriptionContext";
+import { canOpenDeepInsightRoute, getDeepInsightTier } from "../features/home/deepInsightAccess";
 import { useOwnerRequestScope } from "../hooks/useOwnerRequestScope";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
@@ -26,6 +28,7 @@ import UnreadBadge from "../components/UnreadBadge";
 import { publishNoticeReadChange, subscribeNoticeReadChanges } from "../lib/noticeReadChanges";
 import { NOTICE_UNREAD_POLL_MS } from "../navigation/navigationConstants";
 import {
+  filterNoticeDeepInsightActions,
   getNoticeButtonActions,
   openNoticeAction,
 } from "../lib/noticeActionRuntime";
@@ -72,6 +75,10 @@ function formatNoticeDateTimeLabel(value) {
 
 export default function NoticeHistoryScreen({ navigation, route, fromSettings = false }) {
   const { user, authOwnerGeneration, screenReadCache } = useAuth();
+  const { tier, loading: subscriptionLoading, ownerId: subscriptionOwnerId } = useSubscription();
+  const deepInsightTier = getDeepInsightTier(tier, subscriptionLoading, user?.id, subscriptionOwnerId);
+  const deepInsightTierRef = useRef(null);
+  deepInsightTierRef.current = deepInsightTier;
   const { scope: ownerRequest, isCurrent: isOwnerCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
   const { colors, themeName } = useTheme();
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
@@ -272,7 +279,7 @@ export default function NoticeHistoryScreen({ navigation, route, fromSettings = 
   const openInternalRoute = useCallback((routeName, params = {}) => {
     if (!isOwnerCurrent(ownerRequest)) return false;
     const safeRouteName = String(routeName || "").trim();
-    if (!safeRouteName) return false;
+    if (!safeRouteName || !canOpenDeepInsightRoute(deepInsightTierRef.current, safeRouteName, params)) return false;
     if (fromSettings && INPUT_STACK_ROUTES.has(safeRouteName)) {
       const parent = navigation?.getParent?.();
       if (!parent?.navigate) return false;
@@ -316,7 +323,8 @@ export default function NoticeHistoryScreen({ navigation, route, fromSettings = 
     await load({ append: true, offset: nextOffset });
   }, [hasMore, load, loading, loadingMore, nextOffset]);
 
-  const renderItem = useCallback(({ item }) => {
+  const renderItem = useCallback(({ item: notice }) => {
+    const item = filterNoticeDeepInsightActions(notice, deepInsightTier);
     const noticeId = String(item?.notice_id || "");
     const expanded = expandedId === noticeId;
     const category = String(item?.category || "").trim();
@@ -394,7 +402,7 @@ export default function NoticeHistoryScreen({ navigation, route, fromSettings = 
         ) : null}
       </View>
     );
-  }, [colors.TEXT_SUBTLE, expandedId, handlePressAction, handleToggleItem, styles]);
+  }, [colors.TEXT_SUBTLE, deepInsightTier, expandedId, handlePressAction, handleToggleItem, styles]);
 
   const header = useMemo(() => (
     <View>

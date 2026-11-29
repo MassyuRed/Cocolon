@@ -12,6 +12,7 @@ import { useOwnerRequestScope } from "../hooks/useOwnerRequestScope";
 import { useUnread } from "../UnreadContext";
 import { useSubscription } from "../SubscriptionContext";
 import { getWatashiMapAccess, isWatashiMapSubscriptionRequired } from "../components/selfStructure/watashiMapAccessPolicy";
+import { canOpenDeepInsight, getDeepInsightTier } from "../features/home/deepInsightAccess";
 import { useTutorial } from "../TutorialContext";
 import { useTheme } from "../theme/ThemeContext";
 import { supabase } from "../lib/supabase";
@@ -249,6 +250,11 @@ export default function MainTabs() {
   const [initialInputOwner, setInitialInputOwner] = useState(null);
   const [startupComplete, setStartupComplete] = useState(false);
   const currentOwner = session?.user?.id || null;
+  const deepInsightTier = getDeepInsightTier(tier, subscriptionLoading, currentOwner, subscriptionOwnerId);
+  const deepInsightScope = React.useMemo(() => ({ tier: deepInsightTier }),
+    [currentOwner, authOwnerGeneration, deepInsightTier]);
+  const deepInsightScopeRef = useRef(deepInsightScope);
+  deepInsightScopeRef.current = deepInsightScope;
   const canReadWatashiMap = getWatashiMapAccess(tier, subscriptionLoading, currentOwner, subscriptionOwnerId) === "allowed";
   const mapPollScope = React.useMemo(() => ({}), [currentOwner, authOwnerGeneration, tier, canReadWatashiMap]);
   const mapPollScopeRef = useRef(mapPollScope);
@@ -1045,19 +1051,24 @@ export default function MainTabs() {
         const data = remoteMessage?.data || {};
         if (!isOwnerCurrent(ownerRequest) || AppState.currentState !== "active" || data.user_id !== ownerRequest.owner) return;
         if (typeof INCOMING_PUSH_BANNER_MESSAGES[data.type] === "string") {
-          if (!resolveNotificationTargetRoute(remoteMessage)) return;
+          const target = resolveNotificationTargetRoute(remoteMessage);
+          if (!target) return;
           const isFollowRequest = data.type === "follow_request";
+          const canOpenPush = () => isFollowRequest || (deepInsightScopeRef.current === deepInsightScope
+            && canOpenDeepInsight(deepInsightScope.tier, target.params?.params?.notification?.lane));
+          if (!canOpenPush()) return;
           const notificationKey = `${data.type}:${isFollowRequest ? data.request_id : data.question_id}`;
           if (isFollowRequest) void refreshEmotionLogUnreadState(true);
           const allowed = await hasPushNotificationPermission().catch(() => false);
-          if (!allowed || !isOwnerCurrent(ownerRequest) || AppState.currentState !== "active"
+          if (!allowed || !canOpenPush() || !isOwnerCurrent(ownerRequest) || AppState.currentState !== "active"
             || incomingPushNotifiedRef.current.has(notificationKey)) return;
           incomingPushNotifiedRef.current.add(notificationKey);
-          if (!isFollowRequest) setDeepInsightReady({ scope: ownerRequest, key: notificationKey });
+          if (!isFollowRequest) setDeepInsightReady({ scope: ownerRequest, deepInsightScope, key: notificationKey });
           setIncomingPushBanners((previous) => [...previous.filter((item) => item.type !== data.type), {
             type: data.type,
             remoteMessage,
             scope: ownerRequest,
+            deepInsightScope: isFollowRequest ? null : deepInsightScope,
           }]);
           return;
         }
@@ -1070,7 +1081,7 @@ export default function MainTabs() {
     } catch {
       return undefined; // The existing status check also works without push permission.
     }
-  }, [canReadWatashiMap, isAppActive, mapPollScope, ownerRequest, isOwnerCurrent, refreshSelfStructureLatestStatus, refreshEmotionLogUnreadState]);
+  }, [canReadWatashiMap, deepInsightScope, isAppActive, mapPollScope, ownerRequest, isOwnerCurrent, refreshSelfStructureLatestStatus, refreshEmotionLogUnreadState]);
 
   useEffect(() => {
     if (!canReadWatashiMap || !isAppActive) return undefined;
@@ -1159,20 +1170,21 @@ export default function MainTabs() {
     };
   }, [isAppActive, isTutorialMode, isOwnerCurrent, ownerRequest, setUnread]);
 
-  const visibleIncomingPushBanners = incomingPushBanners.filter(({ scope }) => isOwnerCurrent(scope));
+  const visibleIncomingPushBanners = incomingPushBanners.filter(({ scope, deepInsightScope: pushScope }) =>
+    isOwnerCurrent(scope) && (!pushScope || pushScope === deepInsightScope));
   const showMapBanner = canReadWatashiMap && !currentMapStatus?.accessDenied && selfStructureBanner.visible;
   const notificationBanners = (showMapBanner || visibleIncomingPushBanners.length > 0) ? (
     <View style={{ gap: 8 }}>
       {showMapBanner && (
         <NotificationBanner colors={colors} message="わたしマップが更新されました" onPress={openSelfStructureLatestFromBanner} />
       )}
-      {visibleIncomingPushBanners.map(({ type, remoteMessage, scope }) => (
+      {visibleIncomingPushBanners.map(({ type, remoteMessage, scope, deepInsightScope: pushScope }) => (
         <NotificationBanner
           key={type}
           colors={colors}
           message={INCOMING_PUSH_BANNER_MESSAGES[type]}
           onPress={() => {
-            if (!isOwnerCurrent(scope)) return;
+            if (!isOwnerCurrent(scope) || (pushScope && pushScope !== deepInsightScopeRef.current)) return;
             setIncomingPushBanners((previous) => previous.filter((item) => item.remoteMessage !== remoteMessage));
             requestOpenRouteFromNotification(remoteMessage);
           }}
@@ -1267,7 +1279,8 @@ export default function MainTabs() {
         >
           {(props) => <InputStackNavigator {...props} onInitialInputSettled={onInitialInputSettled}
             appStartupReady={appStartupReady} saveRecovery={saveRecovery}
-            deepInsightReadyKey={deepInsightReady && isOwnerCurrent(deepInsightReady.scope) ? deepInsightReady.key : null} />}
+            deepInsightReadyKey={deepInsightReady?.deepInsightScope === deepInsightScope && isOwnerCurrent(deepInsightReady.scope)
+              ? deepInsightReady.key : null} />}
         </Tab.Screen>
         <Tab.Screen
           name="Analysis"

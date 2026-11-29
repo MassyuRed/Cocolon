@@ -22,9 +22,10 @@ import { useEmlisThread } from "./input/useEmlisThread";
 import { useEmlisQuestionPreference } from "./input/useEmlisQuestionPreference";
 import { useAppRuntime } from "../AppRuntimeContext";
 import EmlisThreadModal from "./input/EmlisThreadModal";
-import { openNoticeAction } from "../lib/noticeActionRuntime";
+import { filterNoticeDeepInsightActions, openNoticeAction } from "../lib/noticeActionRuntime";
 import { useHomeState } from "../features/home/useHomeState";
 import { useHomeActions } from "../features/home/useHomeActions";
+import { canOpenDeepInsight, canOpenDeepInsightRoute, getDeepInsightTier } from "../features/home/deepInsightAccess";
 
 // テーマ
 import { useTheme } from "../theme/ThemeContext";
@@ -144,7 +145,7 @@ export default function InputScreen({ navigation, route, onInitialInputSettled, 
   const { colors, themeName } = useTheme();
   const { setUnread } = useUnread();
   const { session, accountDisplayName, authOwnerGeneration } = useAuth();
-  const { tier: subscriptionTier } = useSubscription();
+  const { tier: subscriptionTier, loading: subscriptionLoading, ownerId: subscriptionOwnerId } = useSubscription();
   const {
     isTutorialMode,
     tutorialFlagsLoaded,
@@ -157,6 +158,10 @@ export default function InputScreen({ navigation, route, onInitialInputSettled, 
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
   const currentUserId = String(session?.user?.id || "").trim();
+  const deepInsightTier = getDeepInsightTier(subscriptionTier, subscriptionLoading, currentUserId, subscriptionOwnerId);
+  const deepInsightAvailable = canOpenDeepInsight(deepInsightTier) && !isTutorialMode;
+  const deepInsightTierRef = useRef(null);
+  deepInsightTierRef.current = deepInsightAvailable ? deepInsightTier : null;
   const { isFeatureEnabled } = useAppRuntime();
   const feedbackOwner = useRef({ id: currentUserId, epoch: 0 });
   if (feedbackOwner.current.id !== currentUserId) feedbackOwner.current = { id: currentUserId, epoch: feedbackOwner.current.epoch + 1 };
@@ -417,6 +422,7 @@ const handleOpenEmotionHistory = useCallback(() => {
 }, [closeStartupPopupWindow, navigation]);
 
 const handleOpenDeepInsight = useCallback(() => {
+  if (!canOpenDeepInsight(deepInsightTierRef.current)) return;
   closeStartupPopupWindow();
   navigation?.navigate?.("DeepInsight");
 }, [closeStartupPopupWindow, navigation]);
@@ -1090,7 +1096,7 @@ ${String(error?.message || error)}`
 
   const openNoticeInternalRoute = useCallback((routeName, params = {}) => {
     const safeRouteName = String(routeName || "").trim();
-    if (!safeRouteName) return false;
+    if (!safeRouteName || !canOpenDeepInsightRoute(deepInsightTierRef.current, safeRouteName, params)) return false;
     try {
       navigation?.navigate?.(safeRouteName, params);
       return true;
@@ -1189,7 +1195,7 @@ ${String(error?.message || error)}`
                     <CocolonPressable accessibilityRole="button" accessibilityLabel="ホームをもう一度読み込む" style={{ minHeight: 44, justifyContent: "center" }} onPress={() => loadHomeState({ force: true, includeStartupCandidate: false })} disabled={noticeLoading}><Text style={{ color: colors.TITLE_GOLD }}>もう一度読み込む</Text></CocolonPressable>
                   </View>
                 ) : null}
-                {!isTutorialMode ? (
+                {deepInsightAvailable ? (
                   <CocolonPressable
                     style={styles.homeQuestionButton}
                     onPress={handleOpenDeepInsight}
@@ -1301,7 +1307,7 @@ ${String(error?.message || error)}`
   isTutorialMode={isTutorialMode}
   noticeFeatureEnabled={noticeFeatureEnabled}
   isNoticeStartupPopupVisible={appStartupReady && isNoticeStartupPopupVisible}
-  noticePopup={noticePopup}
+  noticePopup={filterNoticeDeepInsightActions(noticePopup, deepInsightTierRef.current)}
   noticeLoading={noticeLoading}
   handleDismissNoticeModal={handleDismissNoticeModal}
   handleOpenNoticeHistory={handleOpenNoticeHistory}

@@ -20,6 +20,7 @@ import CocolonButton from "../components/CocolonButton";
 import CocolonPressable from "../components/CocolonPressable";
 import CocolonSwitch from "../components/CocolonSwitch";
 import useDeepInsight, { isUnanswered } from "../features/home/useDeepInsight";
+import { canOpenDeepInsight, getDeepInsightTier } from "../features/home/deepInsightAccess";
 import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
 import { useTheme } from "../theme/ThemeContext";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
@@ -40,51 +41,76 @@ export const DeepInsightReturnCacheContext = createContext(null);
 
 export default function DeepInsightScreen({ navigation, route, readyKey }) {
   const { user, authOwnerGeneration } = useAuth();
-  const { tier, planCode, entitlementStatus, expiresAt } = useSubscription();
+  const { tier, planCode, entitlementStatus, expiresAt, loading, ownerId: subscriptionOwnerId } = useSubscription();
+  const deepInsightTier = getDeepInsightTier(tier, loading, user?.id, subscriptionOwnerId);
   const returnCache = useContext(DeepInsightReturnCacheContext);
   const accessKey = JSON.stringify([user?.id, authOwnerGeneration, tier, planCode, entitlementStatus, expiresAt]);
+  if (!canOpenDeepInsight(deepInsightTier)) return null;
+  const routeNotification = route?.params?.notification;
+  const notification = canOpenDeepInsight(deepInsightTier, routeNotification?.lane) ? routeNotification : null;
+
+  return (
+    <PaidDeepInsightScreen
+      key={accessKey}
+      ownerId={user.id}
+      accessKey={accessKey}
+      returnCache={returnCache}
+      expiresAt={expiresAt}
+      notification={notification}
+      readyKey={readyKey}
+      navigation={navigation}
+    />
+  );
+}
+
+function PaidDeepInsightScreen({ ownerId, accessKey, returnCache, expiresAt, notification, readyKey, navigation }) {
+  const insight = useDeepInsight(ownerId, notification, { accessKey, returnCache, expiresAt, readyKey });
   const { colors, themeName } = useTheme();
   const styles = useMemo(() => createStyles(colors, themeName), [colors, themeName]);
-  const routeNotification = route?.params?.notification;
-  const notification = !PREMIUM_UI_ENABLED && routeNotification?.lane === "records" ? null : routeNotification;
   const scroll = useRef(null);
 
   useEffect(() => {
     if (notification?.lane === "theme") scroll.current?.scrollTo({ y: 0, animated: false });
   }, [notification]);
 
+  useEffect(() => {
+    if (!insight.accessDenied) return undefined;
+    const leave = () => {
+      if (navigation.canGoBack?.()) navigation.goBack();
+    };
+    if (navigation.isFocused?.()) {
+      leave();
+      return undefined;
+    }
+    return navigation.addListener("focus", leave);
+  }, [insight.accessDenied, navigation]);
+
+  if (insight.accessDenied) return null;
+
   return (
     <SafeAreaView edges={["left", "right"]} style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <AnalysisSubHeader title={TITLE} onBack={() => navigation.goBack()} />
-          {user?.id ? (
-            <DeepInsightContent
-              key={accessKey}
-              ownerId={user.id}
-              accessKey={accessKey}
-              returnCache={returnCache}
-              expiresAt={expiresAt}
-              notification={notification}
-              readyKey={readyKey}
-              scroll={scroll}
-              navigation={navigation}
-              styles={styles}
-              colors={colors}
-            />
-          ) : <Text style={styles.body}>利用するにはログインしてください。</Text>}
+          <DeepInsightContent
+            insight={insight}
+            ownerId={ownerId}
+            notification={notification}
+            scroll={scroll}
+            navigation={navigation}
+            styles={styles}
+            colors={colors}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-function DeepInsightContent({ ownerId, accessKey, returnCache, expiresAt, notification, readyKey, scroll, navigation, styles, colors }) {
+function DeepInsightContent({ insight, ownerId, notification, scroll, navigation, styles, colors }) {
   const { data, loadError, notifiedQuestion, notificationReadFailed, themeRefreshError, questionLoads, questionErrors,
     reload, refreshTheme, issueRecords, issueTheme, answer,
-    notificationSaving, notificationError, setThemeNotification } = useDeepInsight(ownerId, notification, {
-      accessKey, returnCache, expiresAt, readyKey,
-    });
+    notificationSaving, notificationError, setThemeNotification } = insight;
   const { isFeatureEnabled } = useAppRuntime();
   const { subscriptionBootstrap, tier } = useSubscription();
   const [theme, setTheme] = useState(null);

@@ -9,19 +9,26 @@ import { UnreadProvider } from "../UnreadContext";
 import { startIapPurchaseObserver, stopIapPurchaseObserver } from "../lib/iap/iapService";
 import { startPushTokenSync, syncPushTokenOnce } from "../lib/pushToken";
 import { captureClientError } from "../lib/monitoring";
-import { setNotificationNavigationOwner, tryOpenRouteIfPending } from "./navigationRef";
+import { setDeepInsightNotificationAccess, setNotificationNavigationOwner, tryOpenRouteIfPending } from "./navigationRef";
+import { getDeepInsightTier } from "../features/home/deepInsightAccess";
 import AppStartupLoadingView from "../runtime/AppStartupLoadingView";
 import MainTabs from "./MainTabs";
 
 export default function RootNavigator() {
   const { session, initializing, recoveryMode, authOwnerGeneration } = useAuth();
-  const { subscriptionBootstrapLoaded } = useSubscription();
+  const { subscriptionBootstrapLoaded, tier, loading, ownerId: subscriptionOwnerId } = useSubscription();
   const { tutorialResetToken } = useTutorial();
+  const ownerId = session?.user?.id;
+  const deepInsightTier = getDeepInsightTier(tier, loading, ownerId, subscriptionOwnerId);
 
   useLayoutEffect(() => {
     setNotificationNavigationOwner(session?.user?.id, !initializing && !recoveryMode);
     return () => setNotificationNavigationOwner(null, false);
   }, [initializing, recoveryMode, session?.user?.id, authOwnerGeneration]);
+
+  useLayoutEffect(() => {
+    setDeepInsightNotificationAccess(ownerId, deepInsightTier);
+  }, [ownerId, deepInsightTier, initializing, recoveryMode, authOwnerGeneration]);
 
   useEffect(() => {
     if (!session || recoveryMode || !subscriptionBootstrapLoaded) {

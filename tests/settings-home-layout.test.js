@@ -246,6 +246,8 @@ function mountGuide(t, params, viewport = { width: 390, fontScale: 1 }, premiumU
           useSafeAreaInsets: () => ({ left: 0, right: 0 }),
         };
         if (name === '@react-navigation/native') return { useNavigation: () => navigation };
+        if (name === '../AuthContext') return { useAuth: () => ({ user: { id: 'A' } }) };
+        if (name === '../SubscriptionContext') return { useSubscription: () => ({ tier: 'free', ownerId: 'A', loading: false }) };
         if (name.endsWith('/Ionicons')) return 'Icon';
         if (name.endsWith('/ThemeContext')) return { useTheme: () => ({ colors, themeName: 'light' }) };
         if (name.endsWith('/CocolonButton')) return 'Button';

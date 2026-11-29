@@ -1,9 +1,11 @@
 import { createNavigationContainerRef } from "@react-navigation/native";
+import { canOpenDeepInsight } from "../features/home/deepInsightAccess";
 
 export const navigationRef = createNavigationContainerRef();
 
 let __pendingOpenRouteFromNotification = null;
 let __notificationOwner = { userId: null, phase: "initializing" };
+let __deepInsightAccess = { userId: null, tier: null };
 
 export function setNotificationNavigationOwner(userId, ready = true) {
   const owner = String(userId || "").trim() || null;
@@ -11,10 +13,16 @@ export function setNotificationNavigationOwner(userId, ready = true) {
     ? "ready"
     : __notificationOwner.phase === "initializing" ? "initializing" : "unavailable";
   __notificationOwner = { userId: ready ? owner : null, phase };
+  if (!ready || __deepInsightAccess.userId !== owner) __deepInsightAccess = { userId: null, tier: null };
   const expected = __pendingOpenRouteFromNotification?.expectedUserId;
   if (expected && (phase === "unavailable" || (phase === "ready" && expected !== owner))) {
     __pendingOpenRouteFromNotification = null;
   }
+  tryOpenRouteIfPending();
+}
+
+export function setDeepInsightNotificationAccess(userId, tier) {
+  __deepInsightAccess = { userId, tier };
   tryOpenRouteIfPending();
 }
 
@@ -51,6 +59,13 @@ export function tryOpenRouteIfPending() {
   if (target.expectedUserId) {
     if (__notificationOwner.phase === "initializing") return;
     if (__notificationOwner.phase !== "ready" || __notificationOwner.userId !== target.expectedUserId) {
+      __pendingOpenRouteFromNotification = null;
+      return;
+    }
+  }
+  if (target.name === "Input" && target.params?.screen === "DeepInsight") {
+    if (__deepInsightAccess.userId !== target.expectedUserId || __deepInsightAccess.tier === null) return;
+    if (!canOpenDeepInsight(__deepInsightAccess.tier, target.params.params?.notification?.lane)) {
       __pendingOpenRouteFromNotification = null;
       return;
     }

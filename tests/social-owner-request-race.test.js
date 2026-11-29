@@ -147,8 +147,9 @@ async function harness(t, file, initialTab = 'following', options = {}) {
         screenReadCache: control.screenReadCache,
         recoveryMode: false, authOwnerGeneration: control.generation }) };
       if (target === 'UnreadContext.js') return { useUnread: () => unread };
-      if (target === 'SubscriptionContext.js') return { useSubscription: () => ({ isPaid: false, loading: false,
-        tier: control.tier ?? 'free', ownerId: control.subscriptionOwnerId ?? control.owner, subscriptionBootstrapLoaded: true, subscriptionBootstrapLoading: false }) };
+      if (target === 'SubscriptionContext.js') return { useSubscription: () => ({ isPaid: false, loading: !!control.subscriptionLoading,
+        tier: control.tier ?? (file === 'screens/DeepInsightScreen.js' ? 'plus' : 'free'),
+        ownerId: control.subscriptionOwnerId ?? control.owner, subscriptionBootstrapLoaded: true, subscriptionBootstrapLoading: false }) };
       if (target === 'TutorialContext.js') return { useTutorial: () => ({ isTutorialMode: false, tutorialStep: 0, tutorialPieces,
         tutorialFlagsLoaded: true, tutorialCompleted: true, ensureTutorialPiecesSeed: noop, setTutorialStep: noop }) };
       if (target === 'AppRuntimeContext.js') return { useAppRuntime: () => ({
@@ -168,7 +169,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       if (target === 'screens/AnalysisMenuCommon.js') return { AnalysisSubHeader: 'Header' };
       if (target === 'components/GlobalFrameLayout.js') return { __esModule: true, FRAME_BORDER_WIDTH: 0,
         default: props => React.createElement('GlobalFrameLayout', props, props.headerBottomSlot, props.children) };
-      if (target === 'lib/noticeActionRuntime.js') return { getNoticeButtonActions: () => [{ label: 'リンクを開く' }],
+      if (target === 'lib/noticeActionRuntime.js') return { ...load(target), getNoticeButtonActions: () => [{ label: 'リンクを開く' }],
         openNoticeAction: async (_action, { openInternalRoute }) => openInternalRoute(control.noticeActionRoute || 'Account') };
       if (target === 'components/TutorialOverlay.js') return { __esModule: true, default: 'TutorialOverlay',
         syncTutorialSpotlightTarget: async () => null, waitForTutorialFrames: async () => {} };
@@ -1700,6 +1701,7 @@ function notificationNavigationHarness(premiumUiEnabled) {
     const module = { exports: {} };
     Function('require', 'module', 'exports', code)(name => {
       if (name === '@react-navigation/native') return { createNavigationContainerRef: () => ref };
+      if (name === 'react-native') return { Linking: {} };
       if (name.endsWith('legacyWireContracts')) return { ANALYSIS_WIRE: { routes: { reportType: 'analysis' } } };
       if (name.endsWith('subscriptionUiAvailability') && typeof premiumUiEnabled === 'boolean') {
         return { PREMIUM_UI_ENABLED: premiumUiEnabled };
@@ -1709,7 +1711,7 @@ function notificationNavigationHarness(premiumUiEnabled) {
     }, module, module.exports);
     modules.set(relative, module.exports); return module.exports;
   }
-  return { routes, nav: load('navigation/navigationRef.js'), routing: load('navigation/notificationRouting.js'),
+  return { routes, nav: load('navigation/navigationRef.js'), routing: load('navigation/notificationRouting.js'), load,
     ready: value => { ready = value; } };
 }
 
@@ -1783,6 +1785,7 @@ test('DeepInsight notifications open the right entry only for the intended owner
   h.ready(true); h.nav.setNotificationNavigationOwner('B', true);
   assert.deepEqual(h.routes, []);
   h.nav.setNotificationNavigationOwner('A', true);
+  h.nav.setDeepInsightNotificationAccess('A', 'premium');
   h.routing.requestOpenRouteFromNotification({ data: { ...data, question_id: '' } });
   assert.deepEqual(h.routes, []);
   h.routing.requestOpenRouteFromNotification({ data });
@@ -1799,6 +1802,7 @@ test('release DeepInsight notification taps ignore the record lane and still ope
   h.routing.requestOpenRouteFromNotification({ data });
   h.ready(true);
   h.nav.setNotificationNavigationOwner('A', true);
+  h.nav.setDeepInsightNotificationAccess('A', 'plus');
   assert.deepEqual(h.routes, []);
   h.routing.requestOpenRouteFromNotification({ data: { ...data, type: 'deep_insight_theme_ready' } });
   assert.deepEqual(h.routes, [
@@ -1806,8 +1810,51 @@ test('release DeepInsight notification taps ignore the record lane and still ope
   ]);
 });
 
+test('a cold DeepInsight tap waits for the receiving owner’s paid plan and discards Free taps', () => {
+  const h = notificationNavigationHarness(true);
+  const data = { type: 'deep_insight_theme_ready', target: 'deep_insight', user_id: 'A', question_id: 'theme-5' };
+  h.routing.requestOpenRouteFromNotification({ data });
+  h.ready(true);
+  h.nav.setNotificationNavigationOwner('A', true);
+  h.nav.setDeepInsightNotificationAccess('B', 'plus');
+  assert.deepEqual(h.routes, []);
+  h.nav.setDeepInsightNotificationAccess('A', 'free');
+  h.nav.setDeepInsightNotificationAccess('A', 'plus');
+  assert.deepEqual(h.routes, [], 'a blocked Free tap is not replayed after upgrading');
+  h.routing.requestOpenRouteFromNotification({ data: { ...data, type: 'deep_insight_record_ready' } });
+  assert.deepEqual(h.routes, [], 'Plus does not open the Premium record lane');
+  h.nav.setDeepInsightNotificationAccess('A', null);
+  h.routing.requestOpenRouteFromNotification({ data });
+  assert.deepEqual(h.routes, []);
+  h.nav.setDeepInsightNotificationAccess('A', 'plus');
+  assert.equal(h.routes.length, 1);
+  assert.equal(h.routes[0][1].params.notification.lane, 'theme');
+});
+
+test('general notices keep other links while DeepInsight actions follow the confirmed subscription', () => {
+  const { load } = notificationNavigationHarness(true);
+  const { filterNoticeDeepInsightActions } = load('lib/noticeActionRuntime.js');
+  const ordinary = { kind: 'url', label: '別のお知らせ', url: 'https://example.com', key: 'regular' };
+  const theme = { kind: 'internal_route', label: 'テーマから考える', route: 'DeepInsight', key: 'theme' };
+  const records = { kind: 'internal_route', label: '記録をふりかえる', route: 'Input', key: 'records',
+    params: { screen: 'DeepInsight', params: { notification: { lane: 'records' } } } };
+  const segments = [theme, records, ordinary].map(action => ({ type: 'action', text: action.label, action_key: action.key }));
+  const notice = { actions: [theme, records, ordinary], body_segments: segments, body: segments.map(segment => segment.text).join('') };
+  for (const tier of [null, 'free']) {
+    const visible = filterNoticeDeepInsightActions(notice, tier);
+    assert.deepEqual(visible.actions.map(action => action.key), ['regular']);
+    assert.equal(visible.body, ordinary.label);
+    assert.deepEqual(visible.body_segments, [segments[2]]);
+    const legacy = filterNoticeDeepInsightActions({ body: 'お知らせ本文', cta: theme }, tier);
+    assert.equal(legacy.cta, null);
+    assert.equal(legacy.body, 'お知らせ本文');
+  }
+  assert.deepEqual(filterNoticeDeepInsightActions(notice, 'plus').actions.map(action => action.key), ['theme', 'regular']);
+  assert.equal(filterNoticeDeepInsightActions(notice, 'premium'), notice);
+});
+
 test('release foreground DeepInsight shows only the theme notification', async t => {
-  const h = await harness(t, 'navigation/MainTabs.js');
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'plus' });
   const record = { type: 'deep_insight_record_ready', target: 'deep_insight', user_id: 'A', question_id: 'record-4' };
   const banners = () => h.root.root.findAllByType('Text')
     .map(text => text.props.children).filter(text => typeof text === 'string' && text.includes('新しい'));
@@ -1820,7 +1867,7 @@ test('release foreground DeepInsight shows only the theme notification', async t
 });
 
 test('foreground DeepInsight notifications display once and open the selected private route', async t => {
-  const h = await harness(t, 'navigation/MainTabs.js', 'following', { premiumUiEnabled: true });
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { premiumUiEnabled: true, tier: 'premium' });
   const record = { type: 'deep_insight_record_ready', target: 'deep_insight', user_id: 'A', question_id: 'record-4' };
   const theme = { ...record, type: 'deep_insight_theme_ready', question_id: 'theme-5' };
   const recordLabel = 'わたしを知る問いに新しいふりかえりの問いが届きました';
@@ -1863,12 +1910,36 @@ test('foreground DeepInsight notifications display once and open the selected pr
 test('pending foreground notification permission cannot cross an account switch', async t => {
   const permission = deferred();
   const h = await harness(t, 'navigation/MainTabs.js', 'following', {
-    pushPermission: () => permission.promise, premiumUiEnabled: true,
+    pushPermission: () => permission.promise, premiumUiEnabled: true, tier: 'premium',
   });
   await h.push({ type: 'deep_insight_record_ready', target: 'deep_insight', user_id: 'A', question_id: 'record-4' });
   await h.switchTo('B');
   await act(async () => permission.resolve(1));
   assert.doesNotMatch(JSON.stringify(h.root.toJSON()), /新しいふりかえりの問い/);
+});
+
+test('foreground DeepInsight hides Free and drops old banners and permission work on downgrade', async t => {
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'free' });
+  const data = { type: 'deep_insight_theme_ready', target: 'deep_insight', user_id: 'A', question_id: 'theme-5' };
+  const bannerLabel = 'わたしを知る問いで新しいテーマの問いを受け取れます';
+  const banners = () => h.root.root.findAllByType('TouchableOpacity')
+    .filter(node => node.findAllByType('Text').some(text => text.props.children === bannerLabel));
+  await h.push(data);
+  assert.equal(banners().length, 0);
+  h.control.tier = 'plus';
+  await h.update();
+  await h.push(data);
+  assert.equal(banners().length, 1);
+  const pressOldBanner = banners()[0].props.onPress;
+  const permission = deferred();
+  h.control.pushPermission = () => permission.promise;
+  await h.push({ ...data, question_id: 'theme-6' });
+  h.control.tier = 'free';
+  await h.update();
+  await act(async () => { permission.resolve(1); pressOldBanner(); });
+  assert.equal(banners().length, 0);
+  assert.equal(h.root.root.findByType('InputStackNavigator').props.deepInsightReadyKey, null);
+  assert.deepEqual(h.routes, []);
 });
 
 test('foreground follow push refreshes the approval badge and shows one owner-bound banner', async t => {
@@ -2011,7 +2082,7 @@ test('DeepInsight keeps themes first and scrolls to a current reflection when a 
     issued_on: '2026-11-22', answered_at: null };
   const scrolls = [];
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    premiumUiEnabled: true,
+    premiumUiEnabled: true, tier: 'premium',
     deepInsightState: { can_use_theme: true, can_use_records: true, record_available_today: false,
       theme_available_today: true, records: current, theme: null, history: [] },
     screenParams: { notification: { lane: 'records', questionId: current.id } },
@@ -2037,7 +2108,7 @@ test('an old reflection notification opens its own question and answer outside r
   const questionPath = '/deep-insight/questions/older-record';
   const scrolls = [];
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    premiumUiEnabled: true,
+    premiumUiEnabled: true, tier: 'premium',
     deepInsightState, notifiedQuestion,
     screenParams: { notification: { lane: 'records', questionId: notifiedQuestion.id } },
     failRead: (call) => call.path === questionPath,
@@ -2062,6 +2133,42 @@ test('an old reflection notification opens its own question and answer outside r
 const deepInsightReturnData = (answer) => ({ can_use_theme: true, can_use_records: true,
   record_available_today: false, theme_available_today: true, records: null, theme: null,
   history: [{ id: 'saved-answer', lane: 'theme', question_text: '質問', answer_text: answer, answered_at: '2026-11-26' }] });
+
+test('Free or unresolved subscription never opens a direct DeepInsight screen or reads its data', async t => {
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    tier: 'free', deepInsightState: deepInsightReturnData('本人の保存済みの回答'),
+  });
+  assert.equal(h.root.toJSON(), null);
+  assert.deepEqual(h.calls, []);
+  h.control.tier = 'plus';
+  h.control.subscriptionLoading = true;
+  await h.update();
+  assert.equal(h.root.toJSON(), null);
+  assert.deepEqual(h.calls, []);
+  h.control.subscriptionLoading = false;
+  await h.update();
+  assert.match(JSON.stringify(h.root.toJSON()), /本人の保存済みの回答/);
+  assert.deepEqual(h.calls.map(call => call.path), ['/deep-insight']);
+});
+
+test('canonical locked DeepInsight clears cached content and does not read a notified record', async t => {
+  const returnCache = { snapshot: null, foregroundRevision: 0 };
+  const notification = { lane: 'records', questionId: 'saved-record' };
+  const saved = { id: 'saved-record', lane: 'records', question_text: '保存した記録の問い' };
+  let dismissed = 0;
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    tier: 'premium', premiumUiEnabled: true, returnCache, screenParams: { notification },
+    noticeNavigation: { canGoBack: () => true, goBack: () => { dismissed++; } },
+    deepInsightState: { ...deepInsightReturnData('以前表示した回答'), records: saved },
+  });
+  assert.match(JSON.stringify(h.root.toJSON()), /以前表示した回答/);
+  h.control.deepInsightState = { can_use_theme: false, can_use_records: false, history: [] };
+  await h.changeRecords('A');
+  assert.equal(h.root.toJSON(), null);
+  assert.equal(returnCache.snapshot.data, undefined);
+  assert.equal(dismissed, 1);
+  assert.deepEqual(h.calls.map(call => call.path), ['/deep-insight', '/deep-insight']);
+});
 
 test('DeepInsight reuses a successful read on ordinary focus and across stack reopen', async t => {
   const cache = { snapshot: null, foregroundRevision: 0 };
@@ -2127,13 +2234,18 @@ test('DeepInsight refreshes on a confirmed owner input update and fences plan, o
   assert.equal(reads().length, 2);
   assert.match(display(), /新しい記録のあとに取得した回答/);
 
-  h.control.tier = 'free';
   h.control.holdRead = call => call.path === '/deep-insight';
+  await h.changeRecords('A');
+  const stale = reads().at(-1);
+  assert.equal(typeof stale.resolve, 'function');
+  h.control.tier = 'free';
   await h.update();
-  assert.doesNotMatch(display(), /新しい記録のあとに取得した回答/);
-  await h.resolve(reads().at(-1), deepInsightReturnData('参照権更新後の回答'));
-  assert.match(display(), /参照権更新後の回答/);
+  assert.equal(h.root.toJSON(), null);
+  await h.resolve(stale, deepInsightReturnData('失効後に届いた回答'));
+  assert.equal(h.root.toJSON(), null);
+  assert.equal(reads().length, 3);
 
+  h.control.tier = 'premium';
   h.control.screenParams = { notification: { lane: 'records', questionId: 'older' } };
   h.control.notifiedQuestion = { id: 'older', lane: 'records', question_text: '通知の固有質問', answered_at: null };
   await h.update();
@@ -2141,8 +2253,12 @@ test('DeepInsight refreshes on a confirmed owner input update and fences plan, o
   await h.resolve(reads().at(-1), deepInsightReturnData('参照権更新後の回答'));
   assert.match(display(), /通知の固有質問/);
 
+  h.control.subscriptionOwnerId = 'A';
   await h.switchTo('B');
-  assert.doesNotMatch(display(), /通知の固有質問|参照権更新後の回答/);
+  assert.equal(h.root.toJSON(), null);
+  assert.equal(reads().at(-1).owner, 'A');
+  h.control.subscriptionOwnerId = 'B';
+  await h.update();
   assert.equal(reads().at(-1).owner, 'B');
 });
 
@@ -2172,7 +2288,7 @@ test('DeepInsight preserves a saved answer when a concurrent older fetch complet
 test('DeepInsight first record auto-issue is preserved without repeating it on return', async t => {
   const question = { id: 'new-record', lane: 'records', question_text: '記録からの問い', answered_at: null };
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    premiumUiEnabled: true,
+    premiumUiEnabled: true, tier: 'premium',
     returnCache: { snapshot: null, foregroundRevision: 0 },
     deepInsightState: { ...deepInsightReturnData('以前の回答'), record_available_today: true },
     writeResponse: path => path === '/deep-insight/questions' ? { question, status: 'issued' } : null,

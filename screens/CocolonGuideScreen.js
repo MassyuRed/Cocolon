@@ -11,6 +11,9 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme } from "../theme/ThemeContext";
+import { useAuth } from "../AuthContext";
+import { useSubscription } from "../SubscriptionContext";
+import { canOpenDeepInsight, getDeepInsightTier } from "../features/home/deepInsightAccess";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 
@@ -24,6 +27,9 @@ import { getGuideTerm } from "../guide/termsJa";
 const guideScreenIds = Object.keys(guidesJa).filter((id) => id !== "unknown");
 
 export default function CocolonGuideScreen({ route } = {}) {
+  const { user } = useAuth();
+  const { tier, loading, ownerId: subscriptionOwnerId } = useSubscription();
+  const canReadDeepInsight = canOpenDeepInsight(getDeepInsightTier(tier, loading, user?.id, subscriptionOwnerId));
   const { colors, themeName } = useTheme();
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
@@ -46,7 +52,8 @@ export default function CocolonGuideScreen({ route } = {}) {
   }, [initialScreenId]);
 
   const content = getGuideContent(screenId);
-  const activeTerm = getGuideTerm(activeTermId);
+  const resolveTerm = useCallback(termId => getGuideTerm(termId, { canReadDeepInsight }), [canReadDeepInsight]);
+  const activeTerm = resolveTerm(activeTermId);
 
   const handleOpenTerm = useCallback((termId) => {
     const nextId = String(termId || "").trim();
@@ -112,7 +119,7 @@ export default function CocolonGuideScreen({ route } = {}) {
       <GuideTermModal
         visible={!!activeTerm}
         term={activeTerm}
-        resolveTerm={getGuideTerm}
+        resolveTerm={resolveTerm}
         onClose={handleCloseTerm}
         onSelectRelatedTerm={handleOpenTerm}
       />

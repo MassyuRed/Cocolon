@@ -7,6 +7,8 @@ import EmlisTutorialScreen from "../screens/EmlisTutorialScreen";
 import AnalysisHistoryScreen from "../screens/AnalysisHistoryScreen";
 import DeepInsightScreen, { DeepInsightReturnCacheContext } from "../screens/DeepInsightScreen";
 import { useAuth } from "../AuthContext";
+import { useSubscription } from "../SubscriptionContext";
+import { canOpenDeepInsight, getDeepInsightTier } from "../features/home/deepInsightAccess";
 import CocolonGuideScreen from "../screens/CocolonGuideScreen";
 import NoticeHistoryScreen from "../screens/NoticeHistoryScreen";
 import AccountScreen from "../screens/AccountScreen";
@@ -18,7 +20,10 @@ const InputStack = createNativeStackNavigator();
 export default function InputStackNavigator({ onInitialInputSettled, appStartupReady, saveRecovery, deepInsightReadyKey }) {
   const { user, authOwnerGeneration } = useAuth();
   const ownerId = user?.id;
-  const deepInsightCache = useMemo(() => ({ snapshot: null, foregroundRevision: 0 }), [ownerId, authOwnerGeneration]);
+  const { tier, loading, ownerId: subscriptionOwnerId } = useSubscription();
+  const deepInsightTier = getDeepInsightTier(tier, loading, ownerId, subscriptionOwnerId);
+  const deepInsightCache = useMemo(() => ({ snapshot: null, foregroundRevision: 0 }),
+    [ownerId, authOwnerGeneration, deepInsightTier]);
   const historyReadSnapshot = useMemo(() => ({ current: null }), [ownerId, authOwnerGeneration]);
   useEffect(() => {
     let previous = AppState.currentState;
@@ -36,9 +41,9 @@ export default function InputStackNavigator({ onInitialInputSettled, appStartupR
         {(props) => <InputScreen {...props} onInitialInputSettled={onInitialInputSettled}
           appStartupReady={appStartupReady} saveRecovery={saveRecovery} />}
       </InputStack.Screen>
-      <InputStack.Screen name="DeepInsight">
+      {canOpenDeepInsight(deepInsightTier) && <InputStack.Screen name="DeepInsight">
         {(props) => <DeepInsightScreen {...props} readyKey={deepInsightReadyKey} />}
-      </InputStack.Screen>
+      </InputStack.Screen>}
       <InputStack.Screen name="TutorialIntro" component={EmlisTutorialScreen} options={{ gestureEnabled: false }} />
       <InputStack.Screen
         name="InputHistory"

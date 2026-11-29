@@ -320,7 +320,7 @@ test('startup covers the mounted home until subscription I/O and home/draft sett
     React.useEffect(()=>{mounts++;},[]);
     return React.createElement('Input',{draft,ready:props.appStartupReady,saveRecovery:props.saveRecovery});
   }
-  const subscription={tier:'plus',isPaid:true,loading:false,subscriptionBootstrapLoaded:true,subscriptionBootstrapLoading:true};
+  const subscription={tier:'plus',get ownerId(){return owner;},isPaid:true,loading:false,subscriptionBootstrapLoaded:true,subscriptionBootstrapLoading:true};
   const tutorial={isTutorialMode:false,tutorialFlagsLoaded:true,tutorialCompleted:true};
   const unread={getScopeUnread:no,getFeatureUnread:no,setUnread:no,setUnreadGroup:no,getPrefetchEntryFresh:no,setPrefetch:no,applyStartupSnapshot:no};
   function Navigator(props){return React.createElement('Navigator',props,React.Children.toArray(props.children)
@@ -331,6 +331,7 @@ test('startup covers the mounted home until subscription I/O and home/draft sett
       .matchAll(/from ["'](\.\.\/screens\/[^"']+)["']/g), match => [match[1], () => null]));
     return load(file, { ...screenMocks, ...screen, 'react-native': native,
       '../AuthContext': { useAuth: () => ({ user: { id: owner }, authOwnerGeneration: owner }) },
+      '../SubscriptionContext': { useSubscription: () => subscription },
       '../screens/DeepInsightScreen': { default: () => null, DeepInsightReturnCacheContext: React.createContext(null) },
       '@react-navigation/native-stack': { createNativeStackNavigator: () => ({
       Navigator: ({ children }) => React.Children.toArray(children).find(child => ['Input', 'PieceCreate'].includes(child.props.name)),

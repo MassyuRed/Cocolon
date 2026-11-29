@@ -26,9 +26,13 @@ function pastExpiry(snapshot, expiresAt) {
 }
 
 function themeUnlockDue(snapshot) {
-  const next = snapshot?.data.theme_next_available_at;
-  return snapshot && !snapshot.data.theme_available_today && snapshot.checkedThemeUnlock !== next
+  const next = snapshot?.data?.theme_next_available_at;
+  return snapshot?.data && !snapshot.data.theme_available_today && snapshot.checkedThemeUnlock !== next
     && Date.parse(next) <= Date.now();
+}
+
+function paidPlanRequired(error) {
+  return error?.status === 403 && error.body?.detail === "deep_insight_paid_plan_required";
 }
 
 function reusableSnapshot(cache, accessKey, notification, expiresAt) {
@@ -58,15 +62,28 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     setView(next);
   }, [isCurrent]);
 
+  const denyAccess = useCallback((request) => {
+    if (!isCurrent(request)) return;
+    request.autoIssueRecords = false;
+    request.writes += 1;
+    publish(request, {
+      accessDenied: true,
+      accessKey: request.accessKey,
+      notification: request.notification,
+      readAt: Date.now(),
+      stamp: readStamp(request),
+    });
+  }, [isCurrent, publish]);
+
   const changeData = useCallback((request, transform) => {
-    if (!isCurrent(request) || !request.view) return;
+    if (!isCurrent(request) || !request.view?.data) return;
     request.writes += 1;
     publish(request, transform(request.view));
   }, [isCurrent, publish]);
 
   const issue = useCallback(async (request, lane, theme) => {
     if (lane === "records" && !PREMIUM_UI_ENABLED) return;
-    if (!request || !isCurrent(request) || request.lanes.has(lane)) return;
+    if (!request || !isCurrent(request) || request.view?.accessDenied || request.lanes.has(lane)) return;
     request.lanes.add(lane);
     setQuestionLoads((prev) => ({ ...prev, [lane]: true }));
     setQuestionErrors((prev) => ({ ...prev, [lane]: false }));
@@ -88,7 +105,8 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         },
       }));
     } catch (error) {
-      if (isCurrent(request) && error?.name !== "AccountChangedError") {
+      if (paidPlanRequired(error)) denyAccess(request);
+      else if (isCurrent(request) && error?.name !== "AccountChangedError") {
         setQuestionErrors((prev) => ({ ...prev, [lane]: true }));
         if (lane === "records" && request.view) publish(request, { ...request.view, stamp: null });
       }
@@ -96,7 +114,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       request.lanes.delete(lane);
       if (isCurrent(request)) setQuestionLoads((prev) => ({ ...prev, [lane]: false }));
     }
-  }, [changeData, isCurrent, publish]);
+  }, [changeData, denyAccess, isCurrent, publish]);
 
   const issueIfAvailable = useCallback((request) => {
     if (!request.focused || !request.autoIssueRecords || request.notifiedQuestionId) return;
@@ -120,6 +138,10 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     try {
       const result = await getDeepInsight(request.options);
       if (!isCurrent(request)) return;
+      if (result?.can_use_theme === false && result.can_use_records === false) {
+        denyAccess(request);
+        return;
+      }
       let notifiedQuestion = null;
       let notificationReadFailed = false;
       const questionId = request.notifiedQuestionId;
@@ -133,6 +155,10 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
           notificationReadFailed = !notifiedQuestion;
         } catch (error) {
           if (!isCurrent(request) || error?.name === "AccountChangedError") return;
+          if (paidPlanRequired(error)) {
+            denyAccess(request);
+            return;
+          }
           notificationReadFailed = true;
         }
       }
@@ -143,7 +169,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         return;
       }
       const previous = request.view;
-      if (themeOnly && previous) {
+      if (themeOnly && previous?.data) {
         const history = result.history || [];
         const refreshedNotification = history.find((question) =>
           question.lane === "records" && question.id === previous.notifiedQuestion?.id);
@@ -177,7 +203,8 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         && result.record_available_today && !isUnanswered(result.records);
       issueIfAvailable(request);
     } catch (error) {
-      if (isCurrent(request) && error?.name !== "AccountChangedError") {
+      if (paidPlanRequired(error)) denyAccess(request);
+      else if (isCurrent(request) && error?.name !== "AccountChangedError") {
         if (themeOnly) setThemeRefreshError(true);
         else if (!request.view) setLoadError(true);
       }
@@ -193,7 +220,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         void read(request, true);
       }
     }
-  }, [isCurrent, issueIfAvailable, publish]);
+  }, [denyAccess, isCurrent, issueIfAvailable, publish]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -301,7 +328,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
   const answer = useCallback(async (question, text) => {
     if (question.lane === "records" && !PREMIUM_UI_ENABLED) return;
     const request = current.current;
-    if (!request || !isCurrent(request) || request.answers.has(question.id)) return;
+    if (!request || !isCurrent(request) || request.view?.accessDenied || request.answers.has(question.id)) return;
     request.answers.add(question.id);
     try {
       const result = await saveDeepInsightAnswer(question.id, text, request.options);
@@ -317,14 +344,20 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         },
       }));
       return saved;
+    } catch (error) {
+      if (paidPlanRequired(error)) {
+        denyAccess(request);
+        return;
+      }
+      throw error;
     } finally {
       request.answers.delete(question.id);
     }
-  }, [changeData, isCurrent]);
+  }, [changeData, denyAccess, isCurrent]);
 
   const setThemeNotification = useCallback(async (enabled) => {
     const request = current.current;
-    if (!request || !isCurrent(request) || request.savingNotification) return;
+    if (!request || !isCurrent(request) || request.view?.accessDenied || request.savingNotification) return;
     request.savingNotification = true;
     setNotificationSaving(true);
     setNotificationError(false);
@@ -335,15 +368,17 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         ...previous, data: { ...previous.data, theme_notification_enabled: saved },
       }));
     } catch (error) {
-      if (isCurrent(request) && error?.name !== "AccountChangedError") setNotificationError(true);
+      if (paidPlanRequired(error)) denyAccess(request);
+      else if (isCurrent(request) && error?.name !== "AccountChangedError") setNotificationError(true);
     } finally {
       request.savingNotification = false;
       if (isCurrent(request)) setNotificationSaving(false);
     }
-  }, [changeData, isCurrent]);
+  }, [changeData, denyAccess, isCurrent]);
 
   return {
     data,
+    accessDenied: savedView?.accessDenied === true,
     loadError,
     notifiedQuestion: savedView?.notifiedQuestion,
     notificationReadFailed: savedView?.notificationReadFailed,

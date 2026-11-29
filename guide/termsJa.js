@@ -104,7 +104,7 @@ export const guideTermsJa = Object.freeze({
     reading: "わたしをしるとい",
     shortDef: "Emlisの問いを通じて、自分の考えや判断をふりかえる機能です。",
     longDef: [
-      `「テーマから考える」は全プランで使えます。初回はすぐに、次回は前の問いを受け取ってからFreeは7日後、${PREMIUM_UI_ENABLED ? "Plus・Premium" : "Plus"}は24時間後に、新しい問いを受け取れます。`,
+      `「テーマから考える」は${PREMIUM_UI_ENABLED ? "Plus・Premium" : "Plus"}で使えます。初回はすぐに、次回は前の問いを受け取ってから24時間後に、新しい問いを受け取れます。`,
       PREMIUM_UI_ENABLED
         ? "「記録をふりかえる」はPremiumで使え、Emlisが記録や過去の回答から確かめたいことを見つけたときに問いが届きます。"
         : "",
@@ -290,9 +290,10 @@ export const guideTermsJa = Object.freeze({
   
 });
 
-export function getGuideTerm(termId) {
+export function getGuideTerm(termId, { canReadDeepInsight = false } = {}) {
   if (!termId) return null;
   const normalizedId = String(termId).trim();
   if (!normalizedId) return null;
+  if (normalizedId === "deep_insight" && !canReadDeepInsight) return null;
   return guideTermsJa[normalizedId] || null;
 }

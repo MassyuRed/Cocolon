@@ -31,6 +31,11 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(ROOT, 'screens/i
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText, { module: inputOptionsModule, exports: inputOptionsModule.exports });
 const inputOptions = inputOptionsModule.exports;
+const deepInsightAccessModule = { exports: {} };
+vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(ROOT, 'features/home/deepInsightAccess.js'), 'utf8'), {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText, { module: deepInsightAccessModule, exports: deepInsightAccessModule.exports,
+  require: () => ({ PREMIUM_UI_ENABLED: false }) });
 function pieceFixture(send) {
   const file = path.join(__dirname, 'piece-v2-saved-input-host.test.js');
   const prefix = fs.readFileSync(file, 'utf8').split('for (const pre of [false, true]) test(')[0];
@@ -105,7 +110,10 @@ function harness(options = {}) {
       Pressable: 'Pressable', ScrollView: 'ScrollView', StatusBar: 'StatusBar', StyleSheet: { create: x => x },
       Text: 'Text', TouchableWithoutFeedback: 'TouchableWithoutFeedback', View: 'View', useWindowDimensions: () => ({ height: 800 }) };
     if (name === '../AuthContext') return { useAuth: () => ({ session: { user: { id: control.owner } } }) };
-    if (name === '../SubscriptionContext') return { useSubscription: () => ({ tier: control.subscriptionTier ?? 'free' }) };
+    if (name === '../SubscriptionContext') return { useSubscription: () => ({
+      tier: control.subscriptionTier ?? 'free', ownerId: control.subscriptionOwner ?? control.owner,
+      loading: control.subscriptionLoading ?? false,
+    }) };
     if (name === '../AppRuntimeContext') return { useAppRuntime: () => screenRuntime };
     if (name === '../UnreadContext') return { useUnread: () => ({ setUnread: noop }) };
     if (name === '../TutorialContext') return { useTutorial: () => ({ isTutorialMode: control.tutorial,
@@ -127,7 +135,8 @@ function harness(options = {}) {
       ['previewEmotionPiece','publishEmotionPiece','cancelEmotionPiece'].map(name => [name, async (...args) => {
         legacyCalls.push({ name, args }); return { preview_id: 'old-preview' };
       }]));
-    if (name === '../lib/noticeActionRuntime') return { openNoticeAction: noop };
+    if (name === '../features/home/deepInsightAccess') return deepInsightAccessModule.exports;
+    if (name === '../lib/noticeActionRuntime') return { openNoticeAction: noop, filterNoticeDeepInsightActions: notice => notice };
     if (name === '../lib/analysisHomeSummaryRefreshSignal') return { markAnalysisHomeSummaryDirty: async () => {} };
     if (name === '../lib/compat/legacyWireContracts') return { EMOTION_NOTIFICATION_WIRE: { submitField: 'send_emotion_notification' } };
     if (name === '../tutorial/tutorialScenarioData') return { getTutorialEmlisReplyText: () => 'TUTORIAL_ONLY',
