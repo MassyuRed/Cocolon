@@ -148,7 +148,7 @@ test('today uses the same weighted donut and time-band records from the API', as
   assert.doesNotMatch(h.text(), /こころ温度|原因|性格|アドバイス/);
 });
 
-test('the today donut and every wrapped legend row are centered inside the summary panel', async t => {
+test('the today donut is centered above a three-item and a two-item legend row', async t => {
   const h = await mount(t);
   const composition = h.root.root.findAllByType('View').find(node =>
     node.props.style?.backgroundColor === h.colors.SURFACE_TONAL && node.props.style.borderRadius === 22);
@@ -156,10 +156,14 @@ test('the today donut and every wrapped legend row are centered inside the summa
   assert.equal(style.flexDirection ?? 'column', 'column');
   assert.equal(style.alignItems, 'center');
   assert.ok(style.paddingHorizontal > 0);
-  const legend = composition.findAllByType('View').find(node => h.flatten(node.props.style).flexWrap === 'wrap');
-  assert.equal(legend.children.length, 5);
-  assert.equal(h.flatten(legend.props.style).alignSelf, 'stretch');
-  assert.equal(h.flatten(legend.props.style).justifyContent, 'center');
+  const rows = composition.findAllByType('View').filter(node => {
+    const row = h.flatten(node.props.style);
+    return row.flexDirection === 'row' && row.justifyContent === 'center';
+  });
+  assert.deepEqual(rows.map(row => row.children.map(item => item.findAllByType('Text')[0].props.children)),
+    [['喜び', '悲しみ', '怒り'], ['不安', '平穏']]);
+  assert.equal(h.flatten(rows[0].parent.props.style).alignSelf, 'stretch');
+  assert.ok(rows.every(row => h.flatten(row.props.style).flexWrap === 'nowrap'));
 });
 
 test('day rings and week and month marks use the emotion notification colors', async t => {
@@ -206,6 +210,11 @@ test('week shows seven dates and the five emotions as presence, retaining the se
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
     borderWidth: 1, borderColor: h.colors.SECTION_BORDER, borderRadius: scroller.parent.props.style.borderRadius,
   });
+  const selectedEdge = h.flatten(h.byId('day-8').findByType('AnimatedView').props.style);
+  const gridFrame = scroller.parent.props.style;
+  assert.equal(selectedEdge.borderColor, h.colors.TITLE_GOLD);
+  assert.ok(gridFrame.padding > outline.props.style.borderWidth);
+  assert.ok(selectedEdge.borderRadius + gridFrame.padding >= gridFrame.borderRadius);
   for (const key of ['joy', 'anger', 'anxiety', 'calm']) assert.ok(h.byId(`emotion-${key}-8`), key);
   assert.equal(h.byId('emotion-sadness-8'), undefined);
   assert.equal(h.byId('emotion-calm-7'), undefined);

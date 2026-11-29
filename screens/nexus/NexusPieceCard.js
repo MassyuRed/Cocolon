@@ -8,11 +8,12 @@ import { useTheme } from "../../theme/ThemeContext";
 import { makeUiTokens } from "../../ui/uiTokens";
 import { applyTypographyTokens } from "../../ui/applyTypographyTokens";
 import { readShareCode } from "../../lib/compat/legacyWireContracts";
-import { isPieceResonated, isPieceV2Post, readPieceViewerState } from "./nexusHistoryModel";
+import { isPieceNew, isPieceResonated, isPieceV2Post } from "./nexusHistoryModel";
 import { formatDateLabel } from "./nexusNormalize";
 
 export default function NexusPieceCard({
   item,
+  onLayout,
   onPressOwner,
   onPressResonance,
   onPressDelete,
@@ -30,8 +31,7 @@ export default function NexusPieceCard({
   const body = String(item?.body || "").trim();
   const title = String(item?.question?.title || "").trim();
   const publishedPiece = isPieceV2Post(item);
-  const viewerState = readPieceViewerState(item);
-  const isNew = viewerState?.is_new === true || viewerState?.isNew === true;
+  const isNew = isPieceNew(item);
   const isResonated = isPieceResonated(item);
   const resonances = Number(item?.metrics?.resonances ?? item?.resonances ?? 0) || 0;
   const countLabel = `${resonances}件`;
@@ -48,7 +48,7 @@ export default function NexusPieceCard({
   );
 
   return (
-    <View style={styles.card}>
+    <View style={styles.card} onLayout={onLayout}>
       <View style={styles.headerRow} testID="nexus-piece-card-header">
         {onPressOwner ? (
           <CocolonPressable

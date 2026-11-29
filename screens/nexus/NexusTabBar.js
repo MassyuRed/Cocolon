@@ -17,56 +17,34 @@ export default function NexusTabBar({
     <View style={styles.tabBar}>
       {TABS.map((tab) => {
         const isActive = activeTab === tab.key;
-        const content = (
-          <CocolonPressable
-            style={styles.tabItem}
-            onPress={() => setActiveTab(tab.key)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: isActive }}
-          >
-            <View
-              style={[
-                styles.tabLabelWrap,
-                isActive && styles.tabLabelWrapActive,
-              ]}
-            >
-              <View style={styles.tabLabelRow}>
-                <Text
-                  style={[
-                    styles.tabLabelText,
-                    isActive && styles.tabLabelTextActive,
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-                <ScreenUnreadBadge
-                  visible={
-                    (tab.key === "piece" && pieceTabUnread) ||
-                    (tab.key === "emotion_log" && emotionLogTabUnread)
-                  }
-                  style={styles.tabUnreadBadge}
-                />
-              </View>
-            </View>
-          </CocolonPressable>
-        );
-
-        if (tab.key === "piece") {
-          return (
-            <View
-              key={tab.key}
-              ref={pieceTabRef}
-              collapsable={false}
-              style={styles.tabItemWrap}
-            >
-              {content}
-            </View>
-          );
-        }
-
         return (
-          <View key={tab.key} style={styles.tabItemWrap}>
-            {content}
+          <View
+            key={tab.key}
+            ref={tab.key === "piece" ? pieceTabRef : undefined}
+            collapsable={false}
+            style={styles.tabItemWrap}
+          >
+            <CocolonPressable
+              style={[styles.tabItem, isActive && styles.tabItemActive]}
+              onPress={() => setActiveTab(tab.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isActive }}
+            >
+              <View style={styles.tabLabelWrap}>
+                <View style={styles.tabLabelRow}>
+                  <Text style={[styles.tabLabelText, isActive && styles.tabLabelTextActive]}>
+                    {tab.label}
+                  </Text>
+                  <ScreenUnreadBadge
+                    visible={
+                      (tab.key === "piece" && pieceTabUnread) ||
+                      (tab.key === "emotion_log" && emotionLogTabUnread)
+                    }
+                    style={styles.tabUnreadBadge}
+                  />
+                </View>
+              </View>
+            </CocolonPressable>
           </View>
         );
       })}

@@ -1572,12 +1572,12 @@ test('Piece RN surfaces preserve entry routing, read-side feed, tutorial pieces,
 
   assertIncludes(nexus, [
     'getNexusPieces',
-    'getNexusPiecesUnreadStatus',
+    'markNexusPieceRead',
     'getNexusResonancePieces',
     'TUTORIAL_TOTAL_STEPS',
     'tutorialPieces',
     'ensureTutorialPiecesSeed',
-    'setUnread("Piece", "piecesNew"',
+    'pieceUnreadStatus',
     'reconcileResonanceHistory',
     'activeTab === "history"',
   ], 'NexusScreen.js');
@@ -1721,8 +1721,8 @@ test('AccountScreen offers the follow approval choice only for the signed-in own
 
   assertIncludes(accountIdSearchHook, [
     'export function useAccountIdSearch',
-    'buildPublicProfileByShareCodePath',
-    'apiGet(buildPublicProfileByShareCodePath(code), { auth: false })',
+    'buildAccountIdSearchPath',
+    'apiGet(buildAccountIdSearchPath(code), { expectedUserId: scope.owner, signal })',
     'navigation.navigate("Account"',
     'viewedUserId: normalizedUserId',
   ], 'useAccountIdSearch.js');

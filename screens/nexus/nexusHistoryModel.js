@@ -9,6 +9,18 @@ export function readPieceViewerState(item) {
   return state && typeof state === "object" ? state : {};
 }
 
+export function isPieceNew(item) {
+  const viewer = readPieceViewerState(item);
+  return (viewer.is_new ?? viewer.isNew) === true;
+}
+
+export function clearPieceUnread(item) {
+  return {
+    ...item,
+    viewer_state: { ...readPieceViewerState(item), is_new: false },
+  };
+}
+
 export function isPieceResonated(item) {
   const viewer = readPieceViewerState(item);
   return (viewer.is_resonated ?? viewer.isResonated ?? item?.is_resonated ?? item?.isResonated) === true;

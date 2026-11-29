@@ -65,6 +65,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
     if (p.startsWith('/deep-insight/questions/')) return control.notifiedQuestion;
     if (p === '/self-structure/latest/status') return control.mapStatus || { version_key: null, has_visible_content: false };
     if (p === '/nexus/pieces') return { items: control.pieceFeedItems || [] };
+    if (p === '/nexus/pieces/unread-status') return control.pieceUnreadStatus ?? { has_unread: false };
     if (p === '/piece/resonances/pieces' || p === '/nexus/history/resonances') return { items: control.resonanceHistoryItems || [] };
     if (p.startsWith('/nexus/pieces/')) return control.legacyPieceDetail || {};
     if (p === '/notices/history') return control.noticesHistory?.(new URL(url)) ?? { items: [notice], unread_count: 1 };
@@ -163,6 +164,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       if (target === 'components/UnreadBadge.js') return { __esModule: true, default: 'UnreadBadge', BottomTabUnreadBadge: 'UnreadBadge', ScreenUnreadBadge: 'UnreadBadge' };
       if (control.realFeedCards && ['screens/nexus/NexusPieceFeedSection.js', 'screens/nexus/NexusPieceCard.js',
         'screens/nexus/NexusHistorySection.js'].includes(target)) return load(target);
+      if (control.realNexusTabs && target === 'screens/nexus/NexusTabBar.js') return load(target);
       if (target.startsWith('components/') || target.startsWith('runtime/') || /navigation\/.*StackNavigator\.js$/.test(target) ||
           /screens\/nexus\/Nexus/.test(target)) return { __esModule: true, default: path.basename(target, '.js'), BottomTabUnreadBadge: 'UnreadBadge' };
       if (name.startsWith('.')) return load(target);
@@ -223,6 +225,10 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       for (const entry of timers.filter(item => item.active && item.ms === 20000)) entry.callback();
       await tick();
     }); },
+    async pollPieceStatus() { await act(async () => {
+      for (const entry of timers.filter(item => item.active && item.ms === 30000)) entry.callback();
+      await tick();
+    }); },
     async push(data) { await act(async () => {
       for (const listener of [...pushListeners]) listener({ data }); await tick();
     }); },
@@ -250,6 +256,9 @@ test('own follower menu shows independent saved defaults and changes only the se
     await act(async () => { control.props.onPress(); await tick(); });
   };
   const switches = () => h.root.root.findAllByType('CocolonSwitch');
+  const profile = h.root.root.findByProps({ accessibilityLabel: 'C-nameのアカウントを開く' });
+  const settings = h.root.root.findByProps({ accessibilityLabel: 'C-nameのフォロー設定' });
+  assert.deepEqual(settings.parent.children, [profile, settings]);
   await press('C-nameのフォロー設定');
   assert.deepEqual(switches().map(node => [node.props.accessibilityLabel, node.props.value]), [['ピース投稿', true], ['感情通知', true]]);
   await act(async () => { switches()[0].props.onValueChange(false); await tick(); });
@@ -286,11 +295,11 @@ test('follower permission reads cannot reopen an obsolete owner menu', async t =
   assert.equal(h.mutations().length, 0);
 });
 
-test('following row puts its only settings button first and changes receipt from within the menu', async t => {
+test('following row puts its only settings button at the trailing edge and changes receipt from within the menu', async t => {
   const h = await harness(t, 'screens/FollowListScreen.js', 'following');
   const settings = h.root.root.findByProps({ accessibilityLabel: 'C-nameのフォロー設定' });
   const profile = h.root.root.findByProps({ accessibilityLabel: 'C-nameのアカウントを開く' });
-  assert.deepEqual(settings.parent.children, [settings, profile]);
+  assert.deepEqual(settings.parent.children, [profile, settings]);
   assert.equal(settings.parent.props.style.at(-1).flexDirection, 'row');
   assert.equal(settings.props.style.width, 44);
   assert.equal(settings.props.style.height, 44);
@@ -946,24 +955,156 @@ test('Nexus tab group uses a full frame in each theme', async t => {
   }
 });
 
-test('Nexus shares outstanding and settled unread requests within the current owner scope', async t => {
-  const endpoints = ['/nexus/pieces/unread-status', '/emotion-log/unread-status'];
+test('all three Nexus tab selections paint the same rounded native control', async t => {
+  const h = await harness(t, 'screens/NexusScreen.js', undefined, {
+    realNexusTabs: true, colors: { GOLD_BUTTON: '#521425' },
+  });
+  const tabs = () => h.root.root.findAllByType('CocolonPressable')
+    .filter(element => element.props.accessibilityRole === 'tab');
+  assert.equal(tabs().length, 3);
+  for (let index = 0; index < 3; index += 1) {
+    await act(async () => { tabs()[index].props.onPress(); await tick(); });
+    const selected = tabs()[index];
+    assert.deepEqual(tabs().map(tab => tab.props.accessibilityState.selected),
+      Array.from({ length: 3 }, (_, i) => i === index));
+    assert.equal(selected.parent.props.collapsable, false);
+    assert.equal(selected.props.style[0].borderRadius, 20);
+    assert.equal(selected.props.style[0].overflow, 'hidden');
+    assert.equal(selected.props.style[1].backgroundColor, '#521425');
+  }
+});
+
+test('Nexus shares outstanding and settled emotion unread requests within the current owner scope', async t => {
+  const endpoints = ['/emotion-log/unread-status'];
   const h = await harness(t, 'screens/NexusScreen.js', undefined, {
     holdRead: call => endpoints.includes(call.path),
   });
   const pending = h.calls.filter(call => endpoints.includes(call.path));
   await h.navigationEvent('focus');
-  assert.equal(h.calls.filter(call => endpoints.includes(call.path)).length, 2);
+  assert.equal(h.calls.filter(call => endpoints.includes(call.path)).length, 1);
   await h.switchTo('B');
   const next = h.calls.filter(call => endpoints.includes(call.path) && call.owner === 'B');
-  assert.equal(next.length, 2);
+  assert.equal(next.length, 1);
   const previousEffects = h.events.filter(event => event[0] === 'unread').length;
   for (const old of pending) await h.resolve(old, { feed_unread: true, has_unread: true });
   assert.equal(h.events.filter(event => event[0] === 'unread').length, previousEffects);
   for (const current of next) await h.resolve(current, { feed_unread: false, has_unread: false });
   h.control.holdRead = null;
   await h.navigationEvent('focus');
-  assert.equal(h.calls.filter(call => endpoints.includes(call.path) && call.owner === 'B').length, 2);
+  assert.equal(h.calls.filter(call => endpoints.includes(call.path) && call.owner === 'B').length, 1);
+});
+
+test('MainTabs discovers new posts before entry and keeps refreshing while active', async t => {
+  const h = await harness(t, 'navigation/MainTabs.js', undefined,
+    { pieceUnreadStatus: { has_unread: true, latest_post_id: 'newest' } });
+  const piece = () => h.find('PieceStackNavigator').props;
+  assert.equal(piece().pieceUnreadStatus.hasUnread, true);
+  assert.equal(h.calls.some(call => call.path === '/nexus/pieces'), false);
+  const statusCall = h.calls.find(call => call.path === '/nexus/pieces/unread-status');
+  assert.equal(new URL(statusCall.url).searchParams.get('include_piece_v2'), 'true');
+
+  h.control.pieceUnreadStatus = { has_unread: true, latest_post_id: 'later' };
+  await h.pollPieceStatus();
+  assert.equal(piece().pieceUnreadStatus.latestPostId, 'later');
+  h.control.failRead = call => call.path === '/nexus/pieces/unread-status';
+  await h.pollPieceStatus();
+  assert.equal(piece().pieceUnreadStatus.latestPostId, 'later');
+
+  h.control.failRead = null;
+  h.control.pieceUnreadStatus = { has_unread: false, latest_post_id: 'later' };
+  await act(async () => { piece().onPieceRead(); await tick(); });
+  assert.equal(piece().pieceUnreadStatus.hasUnread, false);
+
+  const callCount = h.calls.filter(call => call.path === '/nexus/pieces/unread-status').length;
+  await h.background('background');
+  await h.pollPieceStatus();
+  assert.equal(h.calls.filter(call => call.path === '/nexus/pieces/unread-status').length, callCount);
+  await h.background('active');
+  assert.equal(h.calls.filter(call => call.path === '/nexus/pieces/unread-status').length, callCount + 1);
+});
+
+test('Nexus acknowledges only posts actually displayed in the scroll viewport', async t => {
+  const unread = id => ({ ...nexusItem(id), viewer_state: { is_new: true } });
+  const own = { ...unread('own'), owner: { user_id: 'A' } };
+  const fresh = unread('fresh');
+  const below = unread('below');
+  const onPieceRead = [];
+  const h = await harness(t, 'screens/NexusScreen.js', undefined, {
+    pieceFeedItems: [own, fresh, below],
+    screenProps: { pieceUnreadStatus: { hasUnread: true }, onPieceRead: () => onPieceRead.push(true) },
+    writeResponse: path => ({ status: 'ok', q_instance_id: path.split('/').at(-2), is_new: false }),
+  });
+  const acknowledge = () => h.mutations().filter(call => call.path.endsWith('/read'));
+  const feed = () => h.find('NexusPieceFeedSection').props;
+  const scroll = () => h.find('ScrollView').props;
+  const tabContentStyle = h.find('NexusTabBar').props.styles.tabContent;
+  const tabContent = h.root.root.findByProps({ style: tabContentStyle });
+  const layout = (y, height) => ({ nativeEvent: { layout: { y, height } } });
+  assert.equal(acknowledge().length, 0);
+  assert.equal(feed().pieceState.items[0].viewer_state.is_new, false);
+  await act(async () => {
+    scroll().onLayout(layout(0, 500));
+    tabContent.props.onLayout(layout(80, 1000));
+    feed().onPieceLayout('fresh', { y: 60, height: 200 });
+    feed().onPieceLayout('below', { y: 600, height: 200 });
+  });
+  await h.fireTimers();
+  assert.deepEqual(acknowledge().map(call => call.path), ['/nexus/pieces/fresh/read']);
+  assert.equal(feed().pieceState.items[1].viewer_state.is_new, false);
+  assert.equal(feed().pieceState.items[2].viewer_state.is_new, true);
+
+  await act(async () => { scroll().onScroll({ nativeEvent: { contentOffset: { y: 500 } } }); });
+  await h.fireTimers();
+  assert.deepEqual(acknowledge().map(call => call.path), ['/nexus/pieces/fresh/read', '/nexus/pieces/below/read']);
+  assert.equal(feed().pieceState.items[2].viewer_state.is_new, false);
+  assert.equal(onPieceRead.length, 2);
+});
+
+test('Nexus silently refreshes an open feed when another post arrives with NEW already present', async t => {
+  const first = { ...nexusItem('first'), viewer_state: { is_new: true } };
+  const screenProps = { pieceUnreadStatus: { hasUnread: true, latestPostId: 'first' } };
+  const h = await harness(t, 'screens/NexusScreen.js', undefined, { screenProps, pieceFeedItems: [first] });
+  const feedCalls = () => h.calls.filter(call => call.path === '/nexus/pieces');
+  assert.equal(feedCalls().length, 1);
+  assert.equal(new URL(feedCalls()[0].url).searchParams.get('include_piece_read_state'), 'true');
+  assert.deepEqual(nexusRowIds(h, 'piece'), ['first']);
+
+  screenProps.pieceUnreadStatus = { hasUnread: true, latestPostId: 'later' };
+  h.control.holdRead = call => call.path === '/nexus/pieces';
+  await h.update();
+  assert.equal(feedCalls().length, 2);
+  assert.deepEqual(nexusRowIds(h, 'piece'), ['first']);
+  assert.equal(h.find('NexusPieceFeedSection').props.pieceState.loading, false);
+  await h.resolve(feedCalls().at(-1), { items: [nexusItem('later'), first] });
+  assert.deepEqual(nexusRowIds(h, 'piece'), ['later', 'first']);
+
+  h.control.holdRead = null;
+  h.control.pieceFeedItems = [nexusItem('later'), { ...first, viewer_state: { is_new: false } }];
+  screenProps.pieceUnreadStatus = { hasUnread: false, latestPostId: 'later' };
+  await h.update();
+  assert.equal(feedCalls().length, 3);
+  assert.equal(h.find('NexusPieceFeedSection').props.pieceState.items[1].viewer_state.is_new, false);
+});
+
+test('Nexus leaves an unread card pending on background or a superseded feed layout', async t => {
+  const post = { ...nexusItem('post'), viewer_state: { is_new: true } };
+  const h = await harness(t, 'screens/NexusScreen.js', undefined, { pieceFeedItems: [post] });
+  const feed = () => h.find('NexusPieceFeedSection').props;
+  const scroll = h.find('ScrollView').props;
+  await act(async () => {
+    scroll.onLayout({ nativeEvent: { layout: { height: 500 } } });
+    feed().onPieceLayout('post', { y: 60, height: 200 });
+  });
+  await h.background('background');
+  await h.fireTimers();
+  assert.equal(h.mutations().filter(call => call.path.endsWith('/read')).length, 0);
+  await h.background('active');
+
+  const oldLayout = feed().onPieceLayout;
+  await act(async () => { feed().handleSetPieceOrder('oldest'); await tick(); });
+  await act(async () => { oldLayout('post', { y: 60, height: 200 }); });
+  await h.fireTimers();
+  assert.equal(h.mutations().filter(call => call.path.endsWith('/read')).length, 0);
 });
 
 test('MainTabs prefetches existing Piece data without requesting recommended users', async t => {

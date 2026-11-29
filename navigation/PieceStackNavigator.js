@@ -17,7 +17,8 @@ import FollowListScreen from "../screens/FollowListScreen";
 
 const PieceStack = createNativeStackNavigator();
 
-export default function PieceStackNavigator({ linkPayload, onConsumeLinkPayload, onEmotionLogDisplayed, saveRecovery }) {
+export default function PieceStackNavigator({ linkPayload, onConsumeLinkPayload, onEmotionLogDisplayed, saveRecovery,
+  pieceUnreadStatus, onPieceRead }) {
   return (
     <PieceStack.Navigator initialRouteName="Piece" screenOptions={{ headerShown: false }}>
       <PieceStack.Screen name="Piece">
@@ -26,6 +27,8 @@ export default function PieceStackNavigator({ linkPayload, onConsumeLinkPayload,
             {...navProps}
             linkPayload={linkPayload}
             onConsumeLinkPayload={onConsumeLinkPayload}
+            pieceUnreadStatus={pieceUnreadStatus}
+            onPieceRead={onPieceRead}
             onOpenSubscription={() => {
               try {
                 navProps?.navigation?.navigate("SubscriptionSelect");

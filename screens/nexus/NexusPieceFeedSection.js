@@ -121,6 +121,7 @@ export default function NexusPieceFeedSection({
   handlePressPieceResonance,
   pieceDeleteSubmittingIds,
   handlePressPieceDelete,
+  onPieceLayout,
 }) {
   if (isTutorialMode) {
     if (!tutorialPieceItems.length) {
@@ -164,6 +165,7 @@ export default function NexusPieceFeedSection({
         <NexusPieceCard
           key={String(qInstanceId || Math.random())}
           item={item}
+          onLayout={qInstanceId ? (event) => onPieceLayout?.(qInstanceId, event.nativeEvent.layout) : undefined}
           onPressOwner={() => handleOpenOwner(item?.owner?.user_id)}
           canResonate={canResonatePiece(item)}
           resonanceSubmitting={!!resonanceSubmittingIds[qInstanceId]}

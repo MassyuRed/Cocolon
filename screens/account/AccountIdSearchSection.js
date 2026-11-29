@@ -36,7 +36,6 @@ export default function AccountIdSearchSection({
           autoCorrect={false}
           returnKeyType="search"
           onSubmitEditing={searchUserById}
-          editable={!idSearchLoading}
         />
         <CocolonButton variant="primary" title="検索" loading={idSearchLoading}
           style={[styles.idSearchButton, idSearchLoading && styles.idSearchButtonDisabled]}

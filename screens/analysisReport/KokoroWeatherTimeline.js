@@ -40,12 +40,19 @@ function WeatherRing({ item, size = 130, colors, styles, compact = false }) {
 }
 
 function Legend({ item, styles, centered = false }) {
+  const rows = centered
+    ? [WEATHER_EMOTIONS.slice(0, 3), WEATHER_EMOTIONS.slice(3)]
+    : [WEATHER_EMOTIONS];
   return <View style={[styles.legend, centered && styles.centeredLegend]}>
-    {WEATHER_EMOTIONS.map(emotion => <View key={emotion.key} style={styles.legendRow}>
-      <View style={[styles.dot, { backgroundColor: emotion.color }]} />
-      <Text style={styles.body}>{emotion.label}</Text>
-      {item ? <Text style={styles.percent}>{item.emotion_share_pct?.[emotion.key] || 0}%</Text> : null}
-    </View>)}
+    {rows.map(emotions => (
+      <View key={emotions[0].key} style={[styles.legendRow, centered && styles.centeredLegendRow]}>
+        {emotions.map(emotion => <View key={emotion.key} style={styles.legendItem}>
+          <View style={[styles.dot, { backgroundColor: emotion.color }]} />
+          <Text style={styles.body}>{emotion.label}</Text>
+          {item ? <Text style={styles.percent}>{item.emotion_share_pct?.[emotion.key] || 0}%</Text> : null}
+        </View>)}
+      </View>
+    ))}
   </View>;
 }
 
@@ -179,9 +186,13 @@ function createStyles(colors, ui) {
     meta: { color: colors.TEXT_SUBTLE }, note: { color: colors.TEXT_SUBTLE, marginVertical: 12 },
     count: { fontSize: 30, fontWeight: "600", color: colors.TEXT_ON_LIGHT },
     composition: { gap: 20, alignItems: "center", paddingVertical: 12, paddingHorizontal: 12, borderRadius: 22, backgroundColor: colors.SURFACE_TONAL },
-    legend: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 9, marginVertical: 8, flexShrink: 1, maxWidth: "100%" },
-    centeredLegend: { alignSelf: "stretch", justifyContent: "center" },
-    legendRow: { flexDirection: "row", alignItems: "center", gap: 5 }, dot: { width: 8, height: 8, borderRadius: 4 }, percent: { color: colors.TEXT_ON_LIGHT },
+    legend: { gap: 9, marginVertical: 8, flexShrink: 1, maxWidth: "100%" },
+    centeredLegend: { alignSelf: "stretch" },
+    legendRow: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 9 },
+    centeredLegendRow: { flexWrap: "nowrap", justifyContent: "center" },
+    legendItem: { flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 },
+    dot: { width: 8, height: 8, borderRadius: 4 },
+    percent: { color: colors.TEXT_ON_LIGHT, flexShrink: 1 },
     section: { color: colors.TEXT_ON_LIGHT, marginBottom: 10, flexShrink: 1 },
     bands: { flexDirection: "row", gap: 5, marginBottom: 16 },
     bandSlot: { flex: 1, minWidth: 0 }, band: { width: "100%", alignItems: "center", borderRadius: 20, paddingVertical: 12, borderWidth: 1, borderColor: frame?.borderWidth ? frame.borderColor : "transparent", backgroundColor: colors.FIELD_BG },

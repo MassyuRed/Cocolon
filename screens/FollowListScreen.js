@@ -915,6 +915,16 @@ export default function FollowListScreen({ navigation, route }) {
     if (isRelationshipTab) {
       return (
         <View style={[styles.row, styles.relationshipRow]}>
+          <TouchableOpacity
+            style={styles.relationshipProfile}
+            activeOpacity={0.75}
+            onPress={() => openProfile(item?.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`${name}のアカウントを開く`}
+          >
+            <Text style={styles.rowName} numberOfLines={1} ellipsizeMode="tail">{name}</Text>
+          </TouchableOpacity>
+          {isSelf ? <Text style={styles.selfTag}>あなた</Text> : null}
           {canManageRelationship && !isSelf && item?.id ? (
             <TouchableOpacity
               style={styles.iconPill}
@@ -931,16 +941,6 @@ export default function FollowListScreen({ navigation, route }) {
               <Ionicons name="settings-outline" size={18} color={colors.TEXT_ON_LIGHT} />
             </TouchableOpacity>
           ) : null}
-          <TouchableOpacity
-            style={styles.relationshipProfile}
-            activeOpacity={0.75}
-            onPress={() => openProfile(item?.id)}
-            accessibilityRole="button"
-            accessibilityLabel={`${name}のアカウントを開く`}
-          >
-            <Text style={styles.rowName} numberOfLines={1} ellipsizeMode="tail">{name}</Text>
-          </TouchableOpacity>
-          {isSelf ? <Text style={styles.selfTag}>あなた</Text> : null}
         </View>
       );
     }

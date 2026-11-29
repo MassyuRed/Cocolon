@@ -1,24 +1,46 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { useAuth } from "../../AuthContext";
+import { useOwnerRequestScope } from "../../hooks/useOwnerRequestScope";
 import { apiGet } from "../../lib/apiClient";
-import { buildPublicProfileByShareCodePath } from "../../lib/compat/legacyWireContracts";
+import { buildAccountIdSearchPath } from "../../lib/compat/legacyWireContracts";
 import { normalizeDisplayName } from "./accountModel";
 
 export function useAccountIdSearch({ navigation, user }) {
   const [idSearchQuery, setIdSearchQuery] = useState("");
   const [idSearchLoading, setIdSearchLoading] = useState(false);
-  const [idSearchResult, setIdSearchResult] = useState(null);
+  const [searchResult, setSearchResult] = useState(null);
   const [idSearchError, setIdSearchError] = useState("");
+  const requestRef = useRef(null);
+  const { authOwnerGeneration } = useAuth();
+  const { scope, isCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
+  const idSearchResult = searchResult?.owner === scope.owner && searchResult?.generation === scope.generation
+    ? searchResult.value
+    : null;
+
+  useEffect(() => {
+    setIdSearchLoading(false);
+    return () => requestRef.current?.abort();
+  }, [scope]);
+
+  useEffect(() => {
+    setIdSearchQuery("");
+    setSearchResult(null);
+    setIdSearchError("");
+  }, [scope.owner, scope.generation]);
 
   const onChangeIdSearchQuery = (value) => {
+    requestRef.current?.abort();
+    requestRef.current = null;
     setIdSearchQuery(value);
-    if (idSearchResult) setIdSearchResult(null);
-    if (idSearchError) setIdSearchError("");
+    setIdSearchLoading(false);
+    setSearchResult(null);
+    setIdSearchError("");
   };
 
   const navigateToAccount = (nextUserId) => {
     const normalizedUserId = String(nextUserId || "").trim();
-    if (!normalizedUserId || !navigation?.navigate) return;
+    if (!isCurrent(scope) || normalizedUserId !== idSearchResult?.userId || !navigation?.navigate) return;
 
     navigation.navigate("Account", {
       viewedUserId: normalizedUserId,
@@ -28,54 +50,53 @@ export function useAccountIdSearch({ navigation, user }) {
   };
 
   const searchUserById = async () => {
-    if (idSearchLoading) return;
+    if (!isCurrent(scope) || (requestRef.current && !requestRef.current.signal.aborted)) return;
 
-    const code = String(idSearchQuery || "").trim();
+    const code = idSearchQuery.trim();
     if (!code) {
-      setIdSearchResult(null);
+      setSearchResult(null);
       setIdSearchError("ユーザーIDを入力してください。");
       return;
     }
 
+    const controller = new AbortController();
+    requestRef.current = controller;
+    const { signal } = controller;
+    const isFresh = () => isCurrent(scope) && requestRef.current === controller && !signal.aborted;
     setIdSearchLoading(true);
-    setIdSearchResult(null);
+    setSearchResult(null);
     setIdSearchError("");
 
     try {
-      const json = await apiGet(buildPublicProfileByShareCodePath(code), { auth: false });
-      const resolvedUserId = String(
-        json?.user_id || json?.target_user_id || json?.id || ""
-      ).trim();
+      const json = await apiGet(buildAccountIdSearchPath(code), { expectedUserId: scope.owner, signal });
+      if (!isFresh()) return;
+      const resolvedUserId = String(json?.user_id || "").trim();
 
       if (!resolvedUserId) {
         throw new Error("user_id not found");
       }
 
-      let resolvedDisplayName = normalizeDisplayName(json?.display_name || "");
-
-      if (user) {
-        try {
-          const profileJson = await apiGet(
-            `/account/profile?target_user_id=${encodeURIComponent(resolvedUserId)}`
-          );
-          resolvedDisplayName =
-            normalizeDisplayName(profileJson?.display_name || resolvedDisplayName) ||
-            resolvedDisplayName;
-        } catch (profileError) {
-          console.warn("AccountScreen: ID search profile fetch failed", profileError);
-        }
-      }
-
-      setIdSearchResult({
-        userId: resolvedUserId,
-        displayName: resolvedDisplayName || "（ユーザー名未設定）",
+      setSearchResult({
+        owner: scope.owner,
+        generation: scope.generation,
+        value: {
+          userId: resolvedUserId,
+          displayName: normalizeDisplayName(json?.display_name) || "（ユーザー名未設定）",
+        },
       });
     } catch (e) {
-      console.warn("AccountScreen: ID search failed", e);
-      setIdSearchResult(null);
-      setIdSearchError("該当するユーザーが見つかりませんでした。");
+      if (!isFresh()) return;
+      if (e?.status === 404) {
+        setIdSearchError("該当するユーザーが見つかりませんでした。ユーザーIDを確認してください。");
+      } else if (e?.name !== "AccountChangedError") {
+        console.warn("AccountScreen: ID search failed", e?.name, e?.status);
+        setIdSearchError("検索できませんでした。時間をおいてもう一度お試しください。");
+      }
     } finally {
-      setIdSearchLoading(false);
+      if (requestRef.current === controller) {
+        if (isFresh()) setIdSearchLoading(false);
+        requestRef.current = null;
+      }
     }
   };
 

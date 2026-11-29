@@ -3,6 +3,8 @@ import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-n
 import CocolonPressable from "../../components/CocolonPressable";
 
 const WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日"];
+const WEEK_FRAME_RADIUS = 14;
+const WEEK_FRAME_INSET = 2;
 const DAY_STATUS = {
   no_observation: { label: "記録なし", mark: "—" },
   future: { label: "これから", mark: "…", weekLabel: "今後" },
@@ -182,8 +184,8 @@ function createStyles(colors, ui, fontScale) {
     label: { ...ui.typography?.meta, color: primary },
     date: { ...ui.typography?.meta, color: primary, fontWeight: "600", fontVariant: ["tabular-nums"] },
     subtleDate: { color: colors.TEXT_SUBTLE },
-    weekGrid: { flexDirection: "row", padding: 1, borderRadius: 14, overflow: "hidden" },
-    weekFrame: { ...StyleSheet.absoluteFillObject, borderWidth: 1, borderColor: frame, borderRadius: 14 },
+    weekGrid: { flexDirection: "row", padding: WEEK_FRAME_INSET, borderRadius: WEEK_FRAME_RADIUS, overflow: "hidden" },
+    weekFrame: { ...StyleSheet.absoluteFillObject, borderWidth: 1, borderColor: frame, borderRadius: WEEK_FRAME_RADIUS },
     weekLabels: { alignSelf: "stretch", minWidth: Math.ceil(44 * scale), paddingHorizontal: 4, paddingTop: 1 },
     weekHeader: { height: Math.ceil(56 * scale), alignItems: "center", justifyContent: "center" },
     weekStatus: { ...ui.typography?.meta, color: colors.TEXT_SUBTLE, fontSize: 10 },
@@ -192,7 +194,8 @@ function createStyles(colors, ui, fontScale) {
     weekScroller: { flex: 1, minWidth: 0 },
     weekColumns: { flexGrow: 1, flexDirection: "row" },
     weekDaySlot: { flex: 1, minWidth: Math.ceil(32 * scale) },
-    weekDay: { flex: 1, borderRadius: 8, borderWidth: 1, borderColor: "transparent" },
+    // Match the frame's inner curve when a selected day reaches the right edge.
+    weekDay: { flex: 1, borderRadius: WEEK_FRAME_RADIUS - WEEK_FRAME_INSET, borderWidth: 1, borderColor: "transparent" },
     selectedDay: { backgroundColor: colors.SURFACE_TONAL, borderColor: colors.TITLE_GOLD },
     unavailable: { backgroundColor: colors.PANEL_BG },
     marker: { width: 10, height: 10, borderRadius: 5, backgroundColor: "transparent" },

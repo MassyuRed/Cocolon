@@ -14,10 +14,12 @@ import { useSubscription } from "../SubscriptionContext";
 import { useTutorial } from "../TutorialContext";
 import { useTheme } from "../theme/ThemeContext";
 import { supabase } from "../lib/supabase";
-import { ANALYSIS_WIRE, PIECE_WIRE, SELF_STRUCTURE_WIRE, buildSelfStructureReportHistoryPath, deleteWireSectionKeys, readWireSectionObject, withWatashiMapRetainedRead } from "../lib/compat/legacyWireContracts";
+import { ANALYSIS_WIRE, SELF_STRUCTURE_WIRE, buildSelfStructureReportHistoryPath, deleteWireSectionKeys, readWireSectionObject, withWatashiMapRetainedRead } from "../lib/compat/legacyWireContracts";
 import { getCurrentUserId } from "../lib/user";
 import { API_BASE_URL, apiFetch, apiGet, apiPost } from "../lib/apiClient";
-import { getNexusPiecesAsQnaList } from "../lib/nexusApi";
+import { getNexusPiecesAsQnaList, getNexusPiecesUnreadStatus } from "../lib/nexusApi";
+import { subscribeNexusFeedChanges } from "../lib/nexusFeedChanges";
+import { subscribeToFollowChanges } from "../screens/account/followChanges";
 import { hasPushNotificationPermission } from "../lib/pushToken";
 import { BottomTabUnreadBadge } from "../components/UnreadBadge";
 import GlobalFrameLayout, { FRAME_BORDER_WIDTH } from "../components/GlobalFrameLayout";
@@ -37,6 +39,7 @@ import {
   EMOTION_LOG_UNREAD_POLL_MS,
   HIDDEN_SCREENS,
   MAIN_TAB_ROUTES,
+  PIECE_UNREAD_POLL_MS,
   PIECE_SUB_ROUTES,
   SCREEN_PREFETCH_DEFER_MS,
   SCREEN_PREFETCH_MIN_INTERVAL_MS,
@@ -46,6 +49,7 @@ import {
 } from "./navigationConstants";
 
 const Tab = createBottomTabNavigator();
+const INITIAL_PIECE_UNREAD = Object.freeze({ hasUnread: false });
 const INCOMING_PUSH_BANNER_MESSAGES = {
   deep_insight_theme_ready: "わたしを知る問いで新しいテーマの問いを受け取れます",
   deep_insight_record_ready: "わたしを知る問いに新しいふりかえりの問いが届きました",
@@ -246,6 +250,12 @@ export default function MainTabs() {
   const [startupComplete, setStartupComplete] = useState(false);
   const currentOwner = session?.user?.id || null;
   const { scope: ownerRequest, isCurrent: isOwnerCurrent } = useOwnerRequestScope(currentOwner, authOwnerGeneration);
+  const pieceUnreadScope = React.useMemo(() => ({}), [currentOwner, authOwnerGeneration, isTutorialMode]);
+  const pieceUnreadScopeRef = useRef(pieceUnreadScope);
+  pieceUnreadScopeRef.current = pieceUnreadScope;
+  const pieceUnreadPoll = React.useMemo(() => ({}), [ownerRequest, pieceUnreadScope]);
+  const [pieceUnreadResult, setPieceUnreadResult] = useState(null);
+  const pieceUnreadStatus = pieceUnreadResult?.scope === pieceUnreadScope ? pieceUnreadResult : INITIAL_PIECE_UNREAD;
   const mapReadSnapshot = React.useMemo(() => ({ current: null }), [ownerRequest, subscriptionLoading, tier, isAppActive]);
   const currentMapStatus = selfStructureStatus?.scope === ownerRequest ? selfStructureStatus : null;
   const [pieceSaveScope, setPieceSaveScope] = useState(() => ({ owner: currentOwner,
@@ -331,14 +341,14 @@ export default function MainTabs() {
     (routeName) => {
       if (routeName === "Piece") {
         return !!(
-          (!isTutorialMode && getFeatureUnread("Piece", "piecesNew")) ||
+          pieceUnreadStatus.hasUnread ||
           getFeatureUnread("EmotionLog", "feed")
         );
       }
       if (routeName === "Analysis") return !!getFeatureUnread("Analysis", "selfStructure");
       return !!getScopeUnread(routeName);
     },
-    [getFeatureUnread, getScopeUnread, isTutorialMode]
+    [getFeatureUnread, getScopeUnread, pieceUnreadStatus.hasUnread]
   );
 
   const handleMainTabPress = React.useCallback(
@@ -527,23 +537,59 @@ export default function MainTabs() {
     } catch {}
   }, [ownerRequest, isOwnerCurrent]);
 
-  const refreshPieceUnreadBadge = React.useCallback(async () => {
-    if (!isOwnerCurrent(ownerRequest)) return;
-    try {
-      if (isTutorialMode) {
-        setUnread("Piece", "piecesNew", false);
-        
-        return;
-      }
-      const json = await apiGet(PIECE_WIRE.routes.publicUnreadStatus, ownerRequest.options);
-      if (!isOwnerCurrent(ownerRequest)) return;
-      const hasUnread = typeof json?.has_unread === "boolean" ? json.has_unread : typeof json?.hasUnread === "boolean" ? json.hasUnread : false;
-      setUnread("Piece", "piecesNew", !!hasUnread);
-    } catch {
-      if (!isOwnerCurrent(ownerRequest)) return;
-      setUnread("Piece", "piecesNew", false);
+  const refreshPieceUnreadBadge = React.useCallback(async (afterChange = false) => {
+    const canApply = () => !isTutorialMode && (AppState.currentState || "active") === "active" &&
+      isOwnerCurrent(ownerRequest) &&
+      pieceUnreadScopeRef.current === pieceUnreadScope;
+    if (!canApply()) return;
+    if (pieceUnreadPoll.pending) {
+      if (afterChange) pieceUnreadPoll.refreshAgain = true;
+      return;
     }
-  }, [isTutorialMode, setUnread, ownerRequest, isOwnerCurrent]);
+
+    pieceUnreadPoll.pending = true;
+    do {
+      pieceUnreadPoll.refreshAgain = false;
+      try {
+        const json = await getNexusPiecesUnreadStatus({ ...ownerRequest.options, includePieceV2: true });
+        if (!canApply() || pieceUnreadPoll.refreshAgain) continue;
+        const hasUnread = json?.has_unread ?? json?.hasUnread;
+        if (typeof hasUnread !== "boolean") continue;
+        const latestPostId = json.latest_post_id === null || typeof json.latest_post_id === "string"
+          ? json.latest_post_id : undefined;
+        setPieceUnreadResult(previous => previous?.scope === pieceUnreadScope &&
+          previous.hasUnread === hasUnread && previous.latestPostId === latestPostId ? previous
+          : { scope: pieceUnreadScope, hasUnread, latestPostId });
+        if (pieceUnreadScope.lastAnnounced !== hasUnread) {
+          pieceUnreadScope.lastAnnounced = hasUnread;
+          setUnread("Piece", "piecesNew", hasUnread);
+        }
+      } catch {
+        // Keep the last valid badge during a temporary connection failure.
+      }
+    } while (pieceUnreadPoll.refreshAgain && canApply());
+    pieceUnreadPoll.pending = false;
+  }, [isTutorialMode, isOwnerCurrent, ownerRequest, pieceUnreadPoll, pieceUnreadScope, setUnread]);
+
+  const refreshPieceUnreadAfterChange = React.useCallback(() => {
+    void refreshPieceUnreadBadge(true);
+  }, [refreshPieceUnreadBadge]);
+
+  useEffect(() => {
+    if (!isAppActive || isTutorialMode || !currentOwner) return undefined;
+    void refreshPieceUnreadBadge();
+    const timer = setInterval(refreshPieceUnreadBadge, PIECE_UNREAD_POLL_MS);
+    const unsubscribeFollow = subscribeToFollowChanges(currentOwner, authOwnerGeneration, currentOwner,
+      null, refreshPieceUnreadAfterChange);
+    const unsubscribeNexus = subscribeNexusFeedChanges((ownerId, tabs) => {
+      if (ownerId === currentOwner && tabs.includes("piece")) refreshPieceUnreadAfterChange();
+    });
+    return () => {
+      clearInterval(timer);
+      unsubscribeFollow();
+      unsubscribeNexus();
+    };
+  }, [isAppActive, isTutorialMode, currentOwner, authOwnerGeneration, refreshPieceUnreadBadge, refreshPieceUnreadAfterChange]);
 
   const getAnalysisSelfStructureLatestSeenStorageKey = React.useCallback(async () => {
     return isOwnerCurrent(ownerRequest)
@@ -895,7 +941,6 @@ export default function MainTabs() {
 
     const tasks = [
       refreshEmotionLogUnreadState,
-      refreshPieceUnreadBadge,
       warmAnalysisUnreadAtStartup,
     ];
 
@@ -917,7 +962,6 @@ export default function MainTabs() {
   }, [
     pingActivityLogin,
     refreshEmotionLogUnreadState,
-    refreshPieceUnreadBadge,
     warmAnalysisUnreadAtStartup,
     runAllScreenPrefetch,
     ownerRequest, isOwnerCurrent,
@@ -1277,6 +1321,8 @@ export default function MainTabs() {
             <PieceStackNavigator
               {...tabProps}
               saveRecovery={saveRecovery}
+              pieceUnreadStatus={pieceUnreadStatus}
+              onPieceRead={refreshPieceUnreadAfterChange}
               linkPayload={pieceLinkPayload}
               onConsumeLinkPayload={() => setPieceLinkPayload(null)}
               onEmotionLogDisplayed={async (lastSeenCreatedAt) => {

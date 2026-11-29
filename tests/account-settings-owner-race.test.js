@@ -10,15 +10,15 @@ const strip = source => source.replace(/^import\s[\s\S]*?;\r?\n/gm, '').replace(
 function harness(file, exportName, args = {}) {
   let owner = 'A', generation = 0, cursor = 0, dirty = false, value, sessionWait = null, writeWait = null;
   let now = 1_000;
-  const slots = [], effects = [], gets = [], writes = [], alerts = [], signouts = [], users = new Map();
+  const slots = [], effects = [], gets = [], writes = [], alerts = [], signouts = [], destinations = [], users = new Map();
   const navigationListeners = new Map();
-  const navigation = { addListener(name, listener) {
+  const navigation = { navigate: (...args) => destinations.push(args), addListener(name, listener) {
     navigationListeners.set(name, listener);
     return () => { navigationListeners.delete(name); };
   } };
   const currentUser = () => { if (!owner) return null; if (!users.has(owner)) users.set(owner, {id:owner}); return users.get(owner); };
   const slot = fn => { const i = cursor++; if (!(i in slots)) slots[i] = fn(); return i; };
-  const response = body => ({ ok: true, status: 200, text: async () => JSON.stringify(body), json: async () => body });
+  const response = (body, status = 200) => ({ ok: status < 300, status, text: async () => JSON.stringify(body), json: async () => body });
   const auth = { getSession: async () => {
     if (sessionWait) await sessionWait.promise;
     return { data: { session: owner ? { user: { id: owner }, access_token: 'synthetic-' + owner } : null } };
@@ -27,8 +27,9 @@ function harness(file, exportName, args = {}) {
     if (opts.signal?.aborted) throw Object.assign(new Error('cancelled'), { name: 'AbortError' });
     const target = String(opts.headers.Authorization || '').replace('Bearer synthetic-', '');
     if (opts.method === 'GET') {
-      const pending = deferred(); gets.push({ ...pending, url, owner: target, signal: opts.signal });
-      return pending.promise.then(response);
+      const pending = deferred();
+      gets.push({ resolve: (body, status) => pending.resolve(response(body, status)), url, owner: target, signal: opts.signal });
+      return pending.promise;
     }
     const body = JSON.parse(opts.body); writes.push({ url, owner: target, body });
     if (writeWait) await writeWait.promise;
@@ -39,7 +40,9 @@ function harness(file, exportName, args = {}) {
   const client = Function(...Object.keys(cb), strip(read('lib/apiClient.js')) + '\nreturn {apiGet,apiPatch,apiPost,apiFetch};')(...Object.values(cb));
   const model = Function(strip(read('screens/account/accountModel.js')) + '\nreturn {normalizeDisplayName,DISPLAY_NAME_MAX_LENGTH,DISPLAY_NAME_TAKEN_MESSAGE,mapDisplayNameConflictMessage,readAccountStatusValue};')();
   const followChanges = Function(strip(read('screens/account/followChanges.js')) + '\nreturn {subscribeToFollowChanges,publishFollowChange};')();
-  const bindings = { ...client, ...model, ...followChanges, AbortController, Date: { now: () => now },
+  const buildAccountIdSearchPath = Function(strip(read('lib/compat/legacyWireContracts.js')) + '\nreturn buildAccountIdSearchPath;')();
+  const bindings = { ...client, ...model, ...followChanges, buildAccountIdSearchPath, AbortController, Date: { now: () => now },
+    AppState: { currentState: 'active' },
     useAuth: () => ({ user: currentUser(), authOwnerGeneration: generation, screenReadCache: args.screenReadCache,
       authLoading: false, signOut: async opts => signouts.push(opts) }),
     useTheme: () => ({ colors: {}, themeName: 'default' }), useAnalysisMenuStyles: () => ({ ui: {} }),
@@ -56,11 +59,13 @@ function harness(file, exportName, args = {}) {
     useState: initial => { const i = slot(() => typeof initial === 'function' ? initial() : initial); return [slots[i], next => {
       const v = typeof next === 'function' ? next(slots[i]) : next;
       if (!Object.is(v, slots[i])) { slots[i] = v; dirty = true; }
-    }]; }, useMemo: fn => fn(), useEffect: (fn, deps) => {
+    }]; }, useMemo: fn => fn(), useCallback: fn => fn, useEffect: (fn, deps) => {
       const i = slot(() => null), before = slots[i];
       if (!before || deps.some((v,j) => !Object.is(v,before.deps[j]))) { slots[i] = { deps }; effects.push(() => { before?.cleanup?.(); slots[i].cleanup = fn(); }); }
     },
   };
+  bindings.useLayoutEffect = bindings.useEffect;
+  bindings.useOwnerRequestScope = Function(...Object.keys(bindings), strip(read('hooks/useOwnerRequestScope.js')) + '\nreturn useOwnerRequestScope;')(...Object.values(bindings));
   let source = read(file);
   if (exportName.startsWith('Settings')) {
     source = source.slice(source.indexOf('export default function ' + exportName));
@@ -70,7 +75,7 @@ function harness(file, exportName, args = {}) {
   const Component = Function(...Object.keys(bindings), strip(source) + '\nreturn ' + exportName + ';')(...Object.values(bindings));
   const render = () => { cursor = 0; dirty = false; value = Component({ user: currentUser(), targetUserId: owner, isSelf: true, navigation, ...args }); while (effects.length) effects.shift()(); return value; };
   render();
-  return { gets, writes, alerts, signouts, render, get value() { return value; },
+  return { gets, writes, alerts, signouts, destinations, render, get value() { return value; },
     reopen() { slots.forEach(entry => entry?.cleanup?.()); slots.length = 0; render(); },
     emitNavigation(name) { navigationListeners.get(name)?.(); },
     advanceClock(ms) { now += ms; },
@@ -135,6 +140,78 @@ test('viewing someone else does not persist their profile after leaving', async 
   assert.equal(p.value.displayName, '');
   assert.equal(p.value.loading, true);
   assert.equal(cache.ownProfile, undefined);
+});
+
+test('ID search uses the signed-in lookup and opens the returned account', async () => {
+  const p = harness('screens/account/useAccountIdSearch.js', 'useAccountIdSearch');
+  p.value.onChangeIdSearchQuery('　ａｂｃ１２ｄｅｆ３４　');
+  p.render();
+  const search = p.value.searchUserById();
+  await p.settle();
+  assert.equal(p.gets[0].url, 'https://example.test/account/id-search?code=' + encodeURIComponent('ａｂｃ１２ｄｅｆ３４'));
+  assert.equal(p.gets[0].owner, 'A');
+  p.gets[0].resolve({ user_id: 'B', display_name: '検索結果' });
+  await search;
+  await p.settle();
+  assert.equal(p.gets.length, 1);
+  assert.deepEqual(p.value.idSearchResult, { userId: 'B', displayName: '検索結果' });
+  p.value.navigateToAccount(p.value.idSearchResult.userId);
+  assert.deepEqual(p.destinations, [['Account', { viewedUserId: 'B', userId: 'B', user_id: 'B' }]]);
+});
+
+test('ID search distinguishes a missing account from a service failure', async () => {
+  const p = harness('screens/account/useAccountIdSearch.js', 'useAccountIdSearch');
+  p.value.onChangeIdSearchQuery('ABC12DEF34');
+  p.render();
+  for (const [status, message] of [
+    [404, '該当するユーザーが見つかりませんでした。ユーザーIDを確認してください。'],
+    [502, '検索できませんでした。時間をおいてもう一度お試しください。'],
+  ]) {
+    const search = p.value.searchUserById();
+    await p.settle();
+    p.gets.at(-1).resolve({ detail: 'synthetic' }, status);
+    await search;
+    await p.settle();
+    assert.equal(p.value.idSearchError, message);
+    assert.equal(p.value.idSearchLoading, false);
+  }
+});
+
+test('ID search drops results after an account switch', async () => {
+  const p = harness('screens/account/useAccountIdSearch.js', 'useAccountIdSearch');
+  p.value.onChangeIdSearchQuery('ABC12DEF34');
+  p.render();
+  const search = p.value.searchUserById();
+  await p.settle();
+  const lookup = p.gets[0];
+  assert.equal(lookup.owner, 'A');
+  p.switchTo('B');
+  assert.equal(lookup.signal.aborted, true);
+  lookup.resolve({ user_id: 'C', display_name: '検索結果' });
+  await search;
+  await p.settle();
+  assert.equal(p.value.idSearchResult, null);
+  assert.equal(p.value.idSearchQuery, '');
+});
+
+test('editing an ID cancels the old request and lets the new search finish first', async () => {
+  const p = harness('screens/account/useAccountIdSearch.js', 'useAccountIdSearch');
+  p.value.onChangeIdSearchQuery('ABC12DEF34');
+  p.render();
+  const first = p.value.searchUserById();
+  await p.settle();
+  p.value.onChangeIdSearchQuery('ABC12DEF35');
+  p.render();
+  const second = p.value.searchUserById();
+  await p.settle();
+  assert.equal(p.gets[0].signal.aborted, true);
+  p.gets[1].resolve({ user_id: 'B', display_name: '新しい結果' });
+  await second;
+  p.gets[0].resolve({ user_id: 'C', display_name: '古い結果' });
+  await first;
+  await p.settle();
+  assert.deepEqual(p.value.idSearchResult, { userId: 'B', displayName: '新しい結果' });
+  assert.equal(p.value.idSearchLoading, false);
 });
 
 for (const hook of ['useAccountVisibility','useAccountFollowState']) {
