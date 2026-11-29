@@ -49,6 +49,20 @@ export function resolveNotificationTargetRoute(remoteMessage) {
   const type = String(data?.type || "").trim().toLowerCase();
   const screen = String(data?.screen || "").trim();
 
+  if (type === "follow_request") {
+    const expectedUserId = String(data?.user_id || "").trim();
+    if (!expectedUserId || !String(data?.request_id || "").trim()) return null;
+    return {
+      name: "Settings",
+      expectedUserId,
+      params: {
+        screen: "FollowListScreen",
+        initial: false,
+        params: { initialTab: "requests", followRequestNotificationAt: Date.now() },
+      },
+    };
+  }
+
   if (type === "deep_insight_theme_ready" || type === "deep_insight_record_ready") {
     const expectedUserId = String(data?.user_id || "").trim();
     const questionId = String(data?.question_id || "").trim();

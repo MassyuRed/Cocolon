@@ -46,6 +46,11 @@ import {
 } from "./navigationConstants";
 
 const Tab = createBottomTabNavigator();
+const INCOMING_PUSH_BANNER_MESSAGES = {
+  deep_insight_theme_ready: "わたしを知る問いで新しいテーマの問いを受け取れます",
+  deep_insight_record_ready: "わたしを知る問いに新しいふりかえりの問いが届きました",
+  follow_request: "フォロー申請が届きました",
+};
 
 async function resolveCurrentUserId() {
   try {
@@ -214,9 +219,9 @@ export default function MainTabs() {
   const [isAppActive, setIsAppActive] = useState(() => (AppState?.currentState || "active") === "active");
   const [selfStructureBanner, setSelfStructureBanner] = useState({ visible: false, reportMode: "standard" });
   const [selfStructureStatus, setSelfStructureStatus] = useState(null);
-  const [deepInsightBanners, setDeepInsightBanners] = useState([]);
+  const [incomingPushBanners, setIncomingPushBanners] = useState([]);
   const [deepInsightReady, setDeepInsightReady] = useState(null);
-  const deepInsightNotifiedRef = useRef(new Set());
+  const incomingPushNotifiedRef = useRef(new Set());
   const selfStructureBannerHideTimerRef = useRef(null);
   const selfStructureLatestVersionRef = useRef(null);
   const selfStructureLatestInitializedRef = useRef(false);
@@ -1007,8 +1012,8 @@ export default function MainTabs() {
 
   useEffect(() => {
     hideSelfStructureBanner();
-    deepInsightNotifiedRef.current.clear();
-    setDeepInsightBanners([]);
+    incomingPushNotifiedRef.current.clear();
+    setIncomingPushBanners([]);
     setDeepInsightReady(null);
     selfStructureLatestInitializedRef.current = false;
     selfStructureLatestVersionRef.current = null;
@@ -1018,10 +1023,10 @@ export default function MainTabs() {
   }, [hideSelfStructureBanner, currentOwner, authOwnerGeneration]);
 
   useEffect(() => {
-    if (!deepInsightBanners.length) return undefined;
-    const timer = setTimeout(() => setDeepInsightBanners([]), SELF_STRUCTURE_BANNER_AUTO_HIDE_MS);
+    if (!incomingPushBanners.length) return undefined;
+    const timer = setTimeout(() => setIncomingPushBanners([]), SELF_STRUCTURE_BANNER_AUTO_HIDE_MS);
     return () => clearTimeout(timer);
-  }, [deepInsightBanners]);
+  }, [incomingPushBanners]);
 
   const refreshSelfStructureLatestStatus = React.useCallback(async () => {
     if (!isAppActive || !isOwnerCurrent(ownerRequest)) return;
@@ -1073,15 +1078,17 @@ export default function MainTabs() {
       return messaging().onMessage(async (remoteMessage) => {
         const data = remoteMessage?.data || {};
         if (!isOwnerCurrent(ownerRequest) || AppState.currentState !== "active" || data.user_id !== ownerRequest.owner) return;
-        if (data.type === "deep_insight_theme_ready" || data.type === "deep_insight_record_ready") {
+        if (typeof INCOMING_PUSH_BANNER_MESSAGES[data.type] === "string") {
           if (!resolveNotificationTargetRoute(remoteMessage)) return;
-          const notificationKey = `${data.type}:${data.question_id}`;
+          const isFollowRequest = data.type === "follow_request";
+          const notificationKey = `${data.type}:${isFollowRequest ? data.request_id : data.question_id}`;
+          if (isFollowRequest) refreshEmotionLogUnreadState().catch(() => null);
           const allowed = await hasPushNotificationPermission().catch(() => false);
           if (!allowed || !isOwnerCurrent(ownerRequest) || AppState.currentState !== "active"
-            || deepInsightNotifiedRef.current.has(notificationKey)) return;
-          deepInsightNotifiedRef.current.add(notificationKey);
-          setDeepInsightReady({ scope: ownerRequest, key: notificationKey });
-          setDeepInsightBanners((previous) => [...previous.filter((item) => item.type !== data.type), {
+            || incomingPushNotifiedRef.current.has(notificationKey)) return;
+          incomingPushNotifiedRef.current.add(notificationKey);
+          if (!isFollowRequest) setDeepInsightReady({ scope: ownerRequest, key: notificationKey });
+          setIncomingPushBanners((previous) => [...previous.filter((item) => item.type !== data.type), {
             type: data.type,
             remoteMessage,
             scope: ownerRequest,
@@ -1097,7 +1104,7 @@ export default function MainTabs() {
     } catch {
       return undefined; // The existing status check also works without push permission.
     }
-  }, [isAppActive, ownerRequest, isOwnerCurrent, refreshSelfStructureLatestStatus]);
+  }, [isAppActive, ownerRequest, isOwnerCurrent, refreshSelfStructureLatestStatus, refreshEmotionLogUnreadState]);
 
   useEffect(() => {
     if (!isAppActive) return undefined;
@@ -1139,22 +1146,20 @@ export default function MainTabs() {
     };
   }, [refreshEmotionLogUnreadState]);
 
-  const visibleDeepInsightBanners = deepInsightBanners.filter(({ scope }) => isOwnerCurrent(scope));
-  const notificationBanners = (selfStructureBanner.visible || visibleDeepInsightBanners.length > 0) ? (
+  const visibleIncomingPushBanners = incomingPushBanners.filter(({ scope }) => isOwnerCurrent(scope));
+  const notificationBanners = (selfStructureBanner.visible || visibleIncomingPushBanners.length > 0) ? (
     <View style={{ gap: 8 }}>
       {selfStructureBanner.visible && (
         <NotificationBanner colors={colors} message="わたしマップが更新されました" onPress={openSelfStructureLatestFromBanner} />
       )}
-      {visibleDeepInsightBanners.map(({ type, remoteMessage, scope }) => (
+      {visibleIncomingPushBanners.map(({ type, remoteMessage, scope }) => (
         <NotificationBanner
           key={type}
           colors={colors}
-          message={type === "deep_insight_theme_ready"
-            ? "わたしを知る問いで新しいテーマの問いを受け取れます"
-            : "わたしを知る問いに新しいふりかえりの問いが届きました"}
+          message={INCOMING_PUSH_BANNER_MESSAGES[type]}
           onPress={() => {
             if (!isOwnerCurrent(scope)) return;
-            setDeepInsightBanners((previous) => previous.filter((item) => item.remoteMessage !== remoteMessage));
+            setIncomingPushBanners((previous) => previous.filter((item) => item.remoteMessage !== remoteMessage));
             requestOpenRouteFromNotification(remoteMessage);
           }}
         />

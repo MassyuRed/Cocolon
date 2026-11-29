@@ -1327,7 +1327,7 @@ test('a status response received in the background does not consume the foregrou
 function notificationNavigationHarness() {
   const routes = [], modules = new Map();
   let ready = false;
-  const ref = { isReady: () => ready, getRootState: () => ({ routes: [{ name: 'Analysis' }, { name: 'Input' }, { name: 'Piece' }] }),
+  const ref = { isReady: () => ready, getRootState: () => ({ routes: [{ name: 'Analysis' }, { name: 'Input' }, { name: 'Piece' }, { name: 'Settings' }] }),
     navigate: (...args) => routes.push(args) };
   function load(relative) {
     if (modules.has(relative)) return modules.get(relative);
@@ -1358,6 +1358,26 @@ test('cold map notification waits for the restored same owner and opens the curr
   assert.equal(h.routes[0][1].screen, 'Analysis');
   assert.equal(h.routes[0][1].params.openSelfReportLatest, true);
   h.nav.tryOpenRouteIfPending(); assert.equal(h.routes.length, 1);
+});
+
+test('follow request notification waits for the receiving account and opens its approval tab', () => {
+  const message = { data: { type: 'follow_request', user_id: 'A', request_id: 'request-1' } };
+  const h = notificationNavigationHarness();
+  h.routing.requestOpenRouteFromNotification(message);
+  h.ready(true); h.nav.tryOpenRouteIfPending();
+  assert.deepEqual(h.routes, []);
+  h.nav.setNotificationNavigationOwner('B', true);
+  h.nav.setNotificationNavigationOwner('A', true);
+  assert.deepEqual(h.routes, [], 'a pending notification opened under the wrong account is discarded');
+  h.routing.requestOpenRouteFromNotification({ data: { ...message.data, request_id: '' } });
+  assert.deepEqual(h.routes, [], 'a malformed request does not navigate to a fallback screen');
+  h.routing.requestOpenRouteFromNotification(message);
+  assert.equal(h.routes.length, 1);
+  assert.equal(h.routes[0][0], 'Settings');
+  assert.equal(h.routes[0][1].screen, 'FollowListScreen');
+  assert.equal(h.routes[0][1].initial, false);
+  assert.equal(h.routes[0][1].params.initialTab, 'requests');
+  assert.ok(Number.isFinite(h.routes[0][1].params.followRequestNotificationAt));
 });
 
 test('signed-out, switched-owner and superseded-generation pending map taps never open a later account', () => {
@@ -1455,6 +1475,29 @@ test('pending foreground notification permission cannot cross an account switch'
   await h.switchTo('B');
   await act(async () => permission.resolve(1));
   assert.doesNotMatch(JSON.stringify(h.root.toJSON()), /新しいふりかえりの問い/);
+});
+
+test('foreground follow push refreshes the approval badge and shows one owner-bound banner', async t => {
+  const h = await harness(t, 'navigation/MainTabs.js');
+  const request = { type: 'follow_request', user_id: 'A', request_id: 'request-1' };
+  const unreadReads = () => h.calls.filter(call => call.path === '/emotion-log/unread-status').length;
+  const banners = () => h.root.root.findAllByType('TouchableOpacity')
+    .filter(node => node.findAllByType('Text').some(text => text.props.children === 'フォロー申請が届きました'));
+  const initialReads = unreadReads();
+  await h.push({ ...request, user_id: 'B' });
+  assert.equal(unreadReads(), initialReads);
+  assert.equal(banners().length, 0);
+  await h.push(request);
+  assert.equal(unreadReads(), initialReads + 1);
+  assert.equal(banners().length, 1);
+  assert.equal(h.root.root.findByType('InputStackNavigator').props.deepInsightReadyKey, null);
+  await act(async () => banners()[0].props.onPress());
+  assert.equal(h.routes.length, 1);
+  assert.equal(h.routes[0].name, 'Settings');
+  assert.equal(h.routes[0].expectedUserId, 'A');
+  assert.equal(h.routes[0].params.params.initialTab, 'requests');
+  await h.push(request);
+  assert.equal(banners().length, 0);
 });
 
 test('theme cooldown read recovers after failure without creating a question', async t => {
