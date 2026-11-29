@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   StatusBar,
   StyleSheet,
@@ -610,6 +611,17 @@ export default function FollowListScreen({ navigation, route }) {
       source: selectionRef.current === selection ? followChangeSource : null });
   };
 
+  const confirmFollowRequestChange = (message, confirmLabel, onConfirm) => {
+    Alert.alert("フォロー申請", message, [
+      { text: "キャンセル", style: "cancel" },
+      { text: confirmLabel, style: "destructive", onPress: () => {
+        if (isMenuRequestCurrent(ownerRequest) && navigation?.isFocused?.() !== false) {
+          return onConfirm();
+        }
+      } },
+    ], { cancelable: true });
+  };
+
   const removeFollowLink = async (targetId) => {
     if (!targetId) return;
 
@@ -1020,9 +1032,11 @@ export default function FollowListScreen({ navigation, route }) {
                 ]}
                 activeOpacity={0.8}
                 accessibilityRole="button" accessibilityLabel={`${name}：拒否`} accessibilityState={{ disabled: requestDisabled, busy: !!requestActionLoadingId && String(requestActionLoadingId) === String(item?._follow_request_id || "") }}
-                onPress={() =>
-                  actOnFollowRequest(item?._follow_request_id, "reject")
-                }
+                onPress={() => confirmFollowRequestChange(
+                  `${name}からのフォロー申請を拒否しますか？`,
+                  "拒否する",
+                  () => actOnFollowRequest(item?._follow_request_id, "reject")
+                )}
                 disabled={!item?._follow_request_id || !!requestActionLoadingId}
               >
                 {String(requestActionLoadingId || "") ===
@@ -1048,12 +1062,14 @@ export default function FollowListScreen({ navigation, route }) {
               style={[styles.qnaBtn, { backgroundColor: outgoingDisabled ? colors.FIELD_BG : colors.ERROR_BG, borderColor: outgoingDisabled ? colors.CARD_BORDER : colors.ERROR }]}
               activeOpacity={0.8}
                 accessibilityRole="button" accessibilityLabel={`${name}：取消`} accessibilityState={{ disabled: outgoingDisabled, busy: !!requestActionLoadingId && String(requestActionLoadingId) === String(item?._follow_request_id || "") }}
-              onPress={() =>
-                cancelOutgoingFollowRequest(
+              onPress={() => confirmFollowRequestChange(
+                `${name}へのフォロー申請を取り消しますか？`,
+                "申請を取り消す",
+                () => cancelOutgoingFollowRequest(
                   item?._request_target_user_id || item?.id,
                   item?._follow_request_id
                 )
-              }
+              )}
               disabled={!item?.id || !!requestActionLoadingId}
             >
               {String(requestActionLoadingId || "") ===
@@ -1187,6 +1203,7 @@ export default function FollowListScreen({ navigation, route }) {
           ownerRequest={ownerRequest}
           isOwnerCurrent={isMenuRequestCurrent}
           onClose={() => setSharingTarget(null)}
+          isFollowing={tab === TAB_FOLLOWING}
           allowVisibility={canManageSharing}
           receiveNotifications={tab === TAB_FOLLOWING ? {
             enabled: emotionNotifMap?.[activeSharingTarget.id] !== false,

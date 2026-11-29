@@ -21,12 +21,13 @@ function requireFollowerSettings(value, followerId) {
 }
 
 export default function FollowerVisibilityMenu({
-  follower, ownerRequest, isOwnerCurrent, onClose, allowVisibility, receiveNotifications, onRemove, colors, ui,
+  follower, ownerRequest, isOwnerCurrent, onClose, isFollowing, allowVisibility, receiveNotifications, onRemove, colors, ui,
 }) {
   const [settings, setSettings] = useState(null);
   const [busy, setBusy] = useState(allowVisibility ? "load" : null);
   const [error, setError] = useState("");
   const [removeError, setRemoveError] = useState(false);
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   const activeRequest = useRef(null);
   const followerId = follower.id;
 
@@ -127,7 +128,22 @@ export default function FollowerVisibilityMenu({
   };
 
   const mutating = busy === "save" || busy === "delete" || receiveNotifications?.busy;
-  const close = () => { if (!mutating) onClose(); };
+  const close = () => {
+    if (mutating) return;
+    if (confirmingRemoval) {
+      setConfirmingRemoval(false);
+      setRemoveError(false);
+    } else {
+      onClose();
+    }
+  };
+  const removeLabel = isFollowing ? "フォローを解除" : "フォロワーから削除";
+  const confirmLabel = isFollowing ? "解除する" : "削除する";
+  const removalQuestion = isFollowing
+    ? `${follower.name}へのフォローを解除しますか？`
+    : `${follower.name}をフォロワーから削除しますか？`;
+  const receptionSettings = confirmingRemoval ? null : receiveNotifications;
+  const showVisibilitySettings = !confirmingRemoval && allowVisibility;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close} supportedOrientations={MODAL_ORIENTATIONS}>
       <SafeAreaProvider>
@@ -138,25 +154,25 @@ export default function FollowerVisibilityMenu({
                 accessibilityRole="header"
                 style={[styles.title, ui?.typography?.sectionTitle, { color: colors.TEXT_ON_LIGHT }]}
               >
-                {follower.name}のフォロー設定
+                {confirmingRemoval ? removalQuestion : `${follower.name}のフォロー設定`}
               </Text>
-              {receiveNotifications ? (
+              {receptionSettings ? (
                 <View style={styles.option}>
                   <View style={styles.optionText}>
                     <Text style={[ui?.typography?.body, { color: colors.TEXT_ON_LIGHT }]}>感情通知を受け取る</Text>
                     <Text style={[ui?.typography?.meta, { color: colors.TEXT_SUBTLE }]}>
-                      {receiveNotifications.enabled ? "ON" : "OFF"}
+                      {receptionSettings.enabled ? "ON" : "OFF"}
                     </Text>
                   </View>
                   <CocolonSwitch
-                    accessibilityLabel={`${follower.name}からの感情通知を${receiveNotifications.enabled ? "オフ" : "オン"}にする`}
-                    disabled={receiveNotifications.disabled || !!busy}
-                    value={receiveNotifications.enabled}
+                    accessibilityLabel={`${follower.name}からの感情通知を${receptionSettings.enabled ? "オフ" : "オン"}にする`}
+                    disabled={receptionSettings.disabled || !!busy}
+                    value={receptionSettings.enabled}
                     onValueChange={setReception}
                   />
                 </View>
               ) : null}
-              {allowVisibility && settings ? sharingOptions.map(({ key, label }) => (
+              {showVisibilitySettings && settings ? sharingOptions.map(({ key, label }) => (
                 <View key={key} style={styles.option}>
                   <View style={styles.optionText}>
                     <Text style={[ui?.typography?.body, { color: colors.TEXT_ON_LIGHT }]}>{label}</Text>
@@ -173,13 +189,13 @@ export default function FollowerVisibilityMenu({
                   />
                 </View>
               )) : null}
-              {allowVisibility && (busy === "load" || busy === "save") ? (
+              {showVisibilitySettings && (busy === "load" || busy === "save") ? (
                 <ActivityIndicator color={colors.TITLE_GOLD} accessibilityLabel={busy === "save" ? "公開範囲を保存中" : "公開範囲を確認中"} />
               ) : null}
-              {(allowVisibility || receiveNotifications) && error ? (
+              {(showVisibilitySettings || receptionSettings) && error ? (
                 <>
                   <Text accessibilityRole="alert" style={[ui?.typography?.body, { color: colors.ERROR }]}>{error}</Text>
-                  {allowVisibility ? <CocolonButton variant="secondary" title="公開範囲を読み直す" onPress={loadSettings} /> : null}
+                  {showVisibilitySettings ? <CocolonButton variant="secondary" title="公開範囲を読み直す" onPress={loadSettings} /> : null}
                 </>
               ) : null}
               {removeError ? (
@@ -188,17 +204,23 @@ export default function FollowerVisibilityMenu({
                 </Text>
               ) : null}
             </ScrollView>
+            {confirmingRemoval ? (
+              <CocolonButton variant="secondary" title="キャンセル" disabled={mutating} onPress={close} />
+            ) : null}
             <CocolonButton
+              key={confirmingRemoval ? "confirm-removal" : "request-removal"}
               variant="secondary"
-              title="削除"
-              accessibilityLabel={`${follower.name}：フォロー関係を削除`}
+              title={confirmingRemoval ? confirmLabel : removeLabel}
+              accessibilityLabel={confirmingRemoval ? undefined : `${follower.name}：${removeLabel}`}
               disabled={!!busy || receiveNotifications?.busy}
               loading={busy === "delete"}
-              onPress={remove}
+              onPress={confirmingRemoval ? remove : () => setConfirmingRemoval(true)}
               style={{ backgroundColor: colors.ERROR_BG, borderColor: colors.ERROR }}
               textStyle={{ color: colors.ERROR }}
             />
-            <CocolonButton variant="secondary" title="閉じる" disabled={mutating} onPress={close} />
+            {!confirmingRemoval ? (
+              <CocolonButton variant="secondary" title="閉じる" disabled={mutating} onPress={close} />
+            ) : null}
           </View>
         </SafeAreaView>
       </SafeAreaProvider>

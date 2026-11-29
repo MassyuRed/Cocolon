@@ -22,6 +22,7 @@ export function useAccountFollowState({
   const followReadSequence = useRef(0);
   const statusReadSequence = useRef(0);
   const followChangeSource = useRef(null);
+  const followActionRef = useRef(null);
   const [followingCount, setFollowingCount] = useState(0);
   const [followerCount, setFollowerCount] = useState(0);
   const [followCountLoading, setFollowCountLoading] = useState(false);
@@ -39,6 +40,7 @@ export function useAccountFollowState({
   useEffect(() => {
     const controller = new AbortController();
     ownerRequestRef.current = { expectedUserId: user?.id, signal: controller.signal };
+    followActionRef.current = null;
     setFollowingCount(0);
     setFollowerCount(0);
     setFollowCountLoading(false);
@@ -158,8 +160,7 @@ export function useAccountFollowState({
   }, [user?.id, targetUserId, authOwnerGeneration]);
 
   const onToggleFollow = async () => {
-    if (followActionLoading) return;
-
+    if (followActionRef.current) return;
     if (!user) {
       Alert.alert("ログインが必要です", "フォローするにはログインが必要です。");
       return;
@@ -176,30 +177,55 @@ export function useAccountFollowState({
 
     const request = ownerRequestRef.current;
     if (request?.expectedUserId !== user.id || request.signal.aborted) return;
-    setFollowActionLoading(true);
-    try {
-      const endpoint = isFollowing ? FOLLOW_WIRE.routes.delete : FOLLOW_WIRE.routes.create;
-      const body = code
-        ? { connect_code: code }
-        : { owner_user_id: targetUserId };
-      const json = await apiPost(endpoint, body, request);
-      if (request.signal.aborted) return;
-      const nextFollowing = !!json?.is_following;
-      const nextRequested = !!json?.is_follow_requested && !nextFollowing;
+    const action = { started: false };
+    followActionRef.current = action;
 
-      setIsFollowing(nextFollowing);
-      setIsFollowRequested(nextRequested);
+    const releaseAction = () => {
+      if (followActionRef.current === action) followActionRef.current = null;
+    };
+    const changeFollow = async () => {
+      if (followActionRef.current !== action || action.started || request.signal.aborted) return;
+      action.started = true;
+      setFollowActionLoading(true);
+      try {
+        const endpoint = isFollowing ? FOLLOW_WIRE.routes.delete : FOLLOW_WIRE.routes.create;
+        const body = code
+          ? { connect_code: code }
+          : { owner_user_id: targetUserId };
+        const json = await apiPost(endpoint, body, request);
+        if (request.signal.aborted) return;
+        const nextFollowing = !!json?.is_following;
+        const nextRequested = !!json?.is_follow_requested && !nextFollowing;
 
-      publishFollowChange({ owner: user.id, generation: authOwnerGeneration, target: targetUserId,
-        source: followChangeSource });
-      await Promise.all([refreshFollowState({ quiet: true }), refreshAccountStatus({ quiet: true })]);
-    } catch (e) {
-      if (request.signal.aborted || e?.name === "AccountChangedError") return;
-      console.warn("toggle follow error:", e);
-      Alert.alert("操作に失敗しました", String(e?.message || e));
-    } finally {
-      if (!request.signal.aborted) setFollowActionLoading(false);
+        setIsFollowing(nextFollowing);
+        setIsFollowRequested(nextRequested);
+
+        publishFollowChange({ owner: user.id, generation: authOwnerGeneration, target: targetUserId,
+          source: followChangeSource });
+        await Promise.all([refreshFollowState({ quiet: true }), refreshAccountStatus({ quiet: true })]);
+      } catch (e) {
+        if (request.signal.aborted || e?.name === "AccountChangedError") return;
+        console.warn("toggle follow error:", e);
+        Alert.alert("操作に失敗しました", String(e?.message || e));
+      } finally {
+        releaseAction();
+        if (!request.signal.aborted) setFollowActionLoading(false);
+      }
+    };
+
+    if (!isFollowing) {
+      await changeFollow();
+      return;
     }
+
+    const dismiss = () => { if (!action.started) releaseAction(); };
+    Alert.alert("フォローを解除しますか？", "このアカウントへのフォローを解除します。", [
+      { text: "キャンセル", style: "cancel", onPress: dismiss },
+      { text: "解除する", style: "destructive", onPress: () => {
+        if (navigation?.isFocused?.() === false) return dismiss();
+        return changeFollow();
+      } },
+    ], { cancelable: true, onDismiss: dismiss });
   };
 
   const openFollowList = (initialTab) => {

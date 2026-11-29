@@ -339,6 +339,43 @@ test('normal follow state keeps both counts and sends the selected connect code'
   assert.equal(p.writes[0].owner,'A'); assert.deepEqual(p.writes[0].body,{connect_code:'C-code'});
 });
 
+test('profile unfollow writes once after confirmation and keeps the relationship after cancellation', async () => {
+  const p = harness('screens/account/useAccountFollowState.js', 'useAccountFollowState', { targetUserId: 'C' });
+  await p.settle();
+  await p.resolveAllGets({ follower_count: 4, is_following: true });
+  await p.value.onToggleFollow();
+  await p.value.onToggleFollow();
+  assert.equal(p.alerts.length, 1);
+  assert.equal(p.writes.length, 0);
+  p.alerts[0][2].find(button => button.style === 'cancel').onPress();
+  assert.equal(p.value.isFollowing, true);
+  assert.equal(p.writes.length, 0);
+
+  await p.value.onToggleFollow();
+  const confirm = p.alerts[1][2].find(button => button.style === 'destructive').onPress;
+  const work = confirm();
+  await confirm();
+  await p.settle();
+  await p.resolveAllGets({ follower_count: 3, is_following: false });
+  await work;
+  assert.equal(p.value.isFollowing, false);
+  assert.deepEqual(p.writes.map(({ owner, url, body }) => [owner, url, body]), [
+    ['A', 'https://example.test/follow/delete', { owner_user_id: 'C' }],
+  ]);
+});
+
+test('unfollow confirmation cannot outlive the authenticated account', async () => {
+  const p = harness('screens/account/useAccountFollowState.js', 'useAccountFollowState', { targetUserId: 'C' });
+  await p.settle();
+  await p.resolveAllGets({ is_following: true });
+  await p.value.onToggleFollow();
+  const confirm = p.alerts[0][2].find(button => button.style === 'destructive').onPress;
+  p.switchTo('B');
+  await confirm();
+  await p.settle();
+  assert.equal(p.writes.length, 0);
+});
+
 test('account return preserves loaded status and counts until its session changes a follow relation', async () => {
   const p = harness('screens/account/useAccountFollowState.js','useAccountFollowState',{targetUserId:'C'});
   await p.settle();

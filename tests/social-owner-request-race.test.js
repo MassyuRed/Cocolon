@@ -140,6 +140,9 @@ async function harness(t, file, initialTab = 'following', options = {}) {
         Screen: props => typeof props.children === 'function' ? props.children({ navigation }) : null,
       }), BottomTabBar: 'BottomTabBar' };
       const target = name.startsWith('.') ? path.relative(ROOT, path.resolve(path.dirname(filename), name)) + '.js' : name;
+      if (target === 'lib/subscriptionUiAvailability.js' && typeof options.premiumUiEnabled === 'boolean') {
+        return { PREMIUM_UI_ENABLED: options.premiumUiEnabled };
+      }
       if (target === 'AuthContext.js') return { useAuth: () => ({ user: session()?.user, session: session(), initializing: false,
         screenReadCache: control.screenReadCache,
         recoveryMode: false, authOwnerGeneration: control.generation }) };
@@ -259,6 +262,10 @@ async function openFollowSettings(h, name = 'C-name') {
   await act(async () => { button.props.onPress(); await tick(); });
 }
 
+function followButton(h, title) {
+  return h.root.root.findAllByType('CocolonButton').find(node => node.props.title === title);
+}
+
 test('own follower menu shows independent saved defaults and changes only the selected permission', async t => {
   const defaults = follower_user_id => ({ follower_user_id, can_view_pieces: true, can_receive_emotion_notifications: true });
   const h = await harness(t, 'screens/FollowListScreen.js', 'followers', {
@@ -288,8 +295,15 @@ test('own follower menu shows independent saved defaults and changes only the se
   assert.deepEqual(switches().map(node => node.props.value), [false, true]);
   await act(async () => { switches()[1].props.onValueChange(false); await tick(); });
   assert.deepEqual(JSON.parse(h.mutations()[1].options.body), { can_receive_emotion_notifications: false });
-  const deleteFollower = h.root.root.findByProps({ accessibilityLabel: 'D-name：フォロー関係を削除' });
-  await act(async () => { await deleteFollower.props.onPress(); });
+  const deleteFollower = () => h.root.root.findByProps({ accessibilityLabel: 'D-name：フォロワーから削除' });
+  await act(async () => { deleteFollower().props.onPress(); });
+  assert.ok(h.root.root.findByProps({ children: 'D-nameをフォロワーから削除しますか？' }));
+  assert.equal(h.mutations().length, 2);
+  await act(async () => { followButton(h, 'キャンセル').props.onPress(); });
+  assert.equal(h.mutations().length, 2);
+  assert.deepEqual(switches().map(node => node.props.value), [false, false]);
+  await act(async () => { deleteFollower().props.onPress(); });
+  await act(async () => { await followButton(h, '削除する').props.onPress(); });
   assert.equal(h.mutations()[2].path, '/follow/remove-follower');
   assert.deepEqual(JSON.parse(h.mutations()[2].options.body), { viewer_user_id: 'D' });
   assert.deepEqual(h.find('List').props.data.map(row => row.id), ['C']);
@@ -318,7 +332,7 @@ test('following row puts its only settings button at the trailing edge and chang
   assert.equal(settings.props.style.width, 44);
   assert.equal(settings.props.style.height, 44);
   assert.equal(profile.findByType('Text').props.numberOfLines, 1);
-  assert.equal(h.root.root.findAllByProps({ accessibilityLabel: 'C-name：フォロー関係を削除' }).length, 0);
+  assert.equal(h.root.root.findAllByProps({ accessibilityLabel: 'C-name：フォローを解除' }).length, 0);
   await act(async () => { profile.props.onPress(); });
   assert.equal(h.routes.at(-1)[1].viewedUserId, 'C');
   await openFollowSettings(h);
@@ -332,8 +346,12 @@ test('following row puts its only settings button at the trailing edge and chang
     assert.deepEqual(JSON.parse(write.options.body), { is_enabled: enabled });
     assert.equal(switchFor(enabled).props.value, enabled);
   }
-  const deleteFollowing = h.root.root.findByProps({ accessibilityLabel: 'C-name：フォロー関係を削除' });
-  await act(async () => { await deleteFollowing.props.onPress(); });
+  const deleteFollowing = h.root.root.findByProps({ accessibilityLabel: 'C-name：フォローを解除' });
+  const beforeUnfollow = h.mutations().length;
+  await act(async () => { deleteFollowing.props.onPress(); });
+  assert.ok(h.root.root.findByProps({ children: 'C-nameへのフォローを解除しますか？' }));
+  assert.equal(h.mutations().length, beforeUnfollow);
+  await act(async () => { await followButton(h, '解除する').props.onPress(); });
   assert.equal(h.mutations().at(-1).path, '/follow/delete');
   assert.deepEqual(JSON.parse(h.mutations().at(-1).options.body), { owner_user_id: 'C' });
 });
@@ -429,21 +447,32 @@ for (const [tab, label] of [['following', 'フォロー中'], ['followers', 'フ
 
 const followActions = [
   ['following', 'C-nameからの感情通知をオフにする'],
-  ['following', 'C-name：フォロー関係を削除'],
-  ['followers', 'C-name：フォロー関係を削除'],
+  ['following', 'C-name：フォローを解除', '解除する'],
+  ['followers', 'C-name：フォロワーから削除', '削除する'],
   ['requests', 'C-name：承認'],
-  ['requests', 'C-name：拒否'],
-  ['requested', 'C-name：取消'],
+  ['requests', 'C-name：拒否', '拒否する'],
+  ['requested', 'C-name：取消', '申請を取り消す'],
 ];
-async function followAction(h, tab, label) {
+async function followAction(h, tab, label, confirmLabel) {
   if (tab === 'following' || tab === 'followers') await openFollowSettings(h);
   const control = h.root.root.findByProps({ accessibilityLabel: label });
+  if (confirmLabel) {
+    const before = h.mutations().length;
+    await act(async () => { control.props.onPress(); });
+    assert.equal(h.mutations().length, before);
+    const button = followButton(h, confirmLabel);
+    if (button) return button.props.onPress;
+    const [, message, buttons] = h.alerts.at(-1);
+    assert.match(message, /C-name/);
+    assert.equal(buttons.find(button => button.style === 'cancel').text, 'キャンセル');
+    return buttons.find(button => button.text === confirmLabel).onPress;
+  }
   return control.props.onPress ?? (() => control.props.onValueChange(false));
 }
-for (const [tab, label] of followActions) for (const next of ['B', null, 'ABA', 'ABA-hidden']) {
+for (const [tab, label, confirmLabel] of followActions) for (const next of ['B', null, 'ABA', 'ABA-hidden']) {
   test(`follow ${label}/${tab} cannot write after ${next || 'logout'}`, async t => {
     const h = await harness(t, 'screens/FollowListScreen.js', tab);
-    const callback = await followAction(h, tab, label);
+    const callback = await followAction(h, tab, label, confirmLabel);
     const before = h.mutations().length, gate = h.holdAuth();
     let work; await act(async () => { work = callback(); await tick(); });
     if (next === 'ABA') { await h.switchTo('B'); await h.switchTo('A'); }
@@ -453,14 +482,24 @@ for (const [tab, label] of followActions) for (const next of ['B', null, 'ABA', 
     assert.equal(h.mutations().slice(before).filter(call => !call.path.endsWith('/read')).length, 0);
   });
 }
-for (const [tab, label] of followActions) test(`same-owner follow ${label}/${tab} keeps its original write`, async t => {
+for (const [tab, label, confirmLabel] of followActions) test(`same-owner follow ${label}/${tab} keeps its original write`, async t => {
   const h = await harness(t, 'screens/FollowListScreen.js', tab);
-  const callback = await followAction(h, tab, label);
+  const callback = await followAction(h, tab, label, confirmLabel);
   const before = h.mutations().length;
   await act(async () => { await callback(); });
   assert.equal(h.mutations().length, before + 1);
   assert.equal(h.mutations().at(-1).owner, 'A');
 });
+
+for (const [tab, label, confirmLabel] of followActions.filter(action => action[2])) {
+  test(`an open ${tab} confirmation cannot change an obsolete owner's follow relationship`, async t => {
+    const h = await harness(t, 'screens/FollowListScreen.js', tab);
+    const confirm = await followAction(h, tab, label, confirmLabel);
+    await h.switchTo('B');
+    await act(async () => { await confirm(); });
+    assert.equal(h.mutations().length, 0);
+  });
+}
 
 for (const next of ['B', null, 'ABA', 'ABA-hidden']) test(`Nexus resonance authentication cannot cross ${next || 'logout'}`, async t => {
   const h = await harness(t, 'screens/NexusScreen.js');
@@ -1637,7 +1676,7 @@ test('a status response received in the background does not consume the foregrou
   assert.equal(h.bannerCount(), 1, 'resuming still announces the current visible version');
 });
 
-function notificationNavigationHarness() {
+function notificationNavigationHarness(premiumUiEnabled) {
   const routes = [], modules = new Map();
   let ready = false;
   const ref = { isReady: () => ready, getRootState: () => ({ routes: [{ name: 'Analysis' }, { name: 'Input' }, { name: 'Piece' }, { name: 'Settings' }] }),
@@ -1651,6 +1690,9 @@ function notificationNavigationHarness() {
     Function('require', 'module', 'exports', code)(name => {
       if (name === '@react-navigation/native') return { createNavigationContainerRef: () => ref };
       if (name.endsWith('legacyWireContracts')) return { ANALYSIS_WIRE: { routes: { reportType: 'analysis' } } };
+      if (name.endsWith('subscriptionUiAvailability') && typeof premiumUiEnabled === 'boolean') {
+        return { PREMIUM_UI_ENABLED: premiumUiEnabled };
+      }
       if (name.startsWith('.')) return load(path.relative(ROOT, path.resolve(path.dirname(filename), name)) + '.js');
       throw new Error('unexpected navigation dependency: ' + name);
     }, module, module.exports);
@@ -1724,7 +1766,7 @@ test('warm map taps require their owner while generic Home and report notificati
 });
 
 test('DeepInsight notifications open the right entry only for the intended owner', () => {
-  const h = notificationNavigationHarness();
+  const h = notificationNavigationHarness(true);
   const data = { type: 'deep_insight_record_ready', target: 'deep_insight', user_id: 'A', question_id: 'record-4' };
   h.routing.requestOpenRouteFromNotification({ data });
   h.ready(true); h.nav.setNotificationNavigationOwner('B', true);
@@ -1740,8 +1782,34 @@ test('DeepInsight notifications open the right entry only for the intended owner
   ]);
 });
 
-test('foreground DeepInsight notifications display once and open the selected private route', async t => {
+test('release DeepInsight notification taps ignore the record lane and still open theme', () => {
+  const h = notificationNavigationHarness();
+  const data = { type: 'deep_insight_record_ready', target: 'deep_insight', user_id: 'A', question_id: 'record-4' };
+  h.routing.requestOpenRouteFromNotification({ data });
+  h.ready(true);
+  h.nav.setNotificationNavigationOwner('A', true);
+  assert.deepEqual(h.routes, []);
+  h.routing.requestOpenRouteFromNotification({ data: { ...data, type: 'deep_insight_theme_ready' } });
+  assert.deepEqual(h.routes, [
+    ['Input', { screen: 'DeepInsight', initial: false, params: { notification: { lane: 'theme' } } }],
+  ]);
+});
+
+test('release foreground DeepInsight shows only the theme notification', async t => {
   const h = await harness(t, 'navigation/MainTabs.js');
+  const record = { type: 'deep_insight_record_ready', target: 'deep_insight', user_id: 'A', question_id: 'record-4' };
+  const banners = () => h.root.root.findAllByType('Text')
+    .map(text => text.props.children).filter(text => typeof text === 'string' && text.includes('新しい'));
+  await h.push(record);
+  assert.equal(h.root.root.findByType('InputStackNavigator').props.deepInsightReadyKey, null);
+  assert.deepEqual(banners(), []);
+  await h.push({ ...record, type: 'deep_insight_theme_ready', question_id: 'theme-5' });
+  assert.equal(h.root.root.findByType('InputStackNavigator').props.deepInsightReadyKey, 'deep_insight_theme_ready:theme-5');
+  assert.deepEqual(banners(), ['わたしを知る問いで新しいテーマの問いを受け取れます']);
+});
+
+test('foreground DeepInsight notifications display once and open the selected private route', async t => {
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { premiumUiEnabled: true });
   const record = { type: 'deep_insight_record_ready', target: 'deep_insight', user_id: 'A', question_id: 'record-4' };
   const theme = { ...record, type: 'deep_insight_theme_ready', question_id: 'theme-5' };
   const recordLabel = 'わたしを知る問いに新しいふりかえりの問いが届きました';
@@ -1783,7 +1851,9 @@ test('foreground DeepInsight notifications display once and open the selected pr
 
 test('pending foreground notification permission cannot cross an account switch', async t => {
   const permission = deferred();
-  const h = await harness(t, 'navigation/MainTabs.js', 'following', { pushPermission: () => permission.promise });
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', {
+    pushPermission: () => permission.promise, premiumUiEnabled: true,
+  });
   await h.push({ type: 'deep_insight_record_ready', target: 'deep_insight', user_id: 'A', question_id: 'record-4' });
   await h.switchTo('B');
   await act(async () => permission.resolve(1));
