@@ -15,14 +15,16 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import CocolonBackButton from "../components/CocolonBackButton";
+import { ScreenUnreadBadge } from "../components/UnreadBadge";
 import { apiGet, apiPost } from "../lib/apiClient";
-import { ANALYSIS_WIRE, SELF_STRUCTURE_WIRE, buildSelfStructureReportDetailPath, buildSelfStructureReportHistoryPath } from "../lib/compat/legacyWireContracts";
+import { SELF_STRUCTURE_WIRE, buildSelfStructureReportDetailPath, buildSelfStructureReportHistoryPath } from "../lib/compat/legacyWireContracts";
 import { useTheme } from "../theme/ThemeContext";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import { useSubscription } from "../SubscriptionContext";
 import { useAuth } from '../AuthContext';
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from '../lib/emotionRecordChanges';
+import { fetchMapReadIds } from "../lib/api/reportReadsApi";
 import {
   canExportWatashiMapPdf,
   canViewWatashiMapHistory,
@@ -196,27 +198,14 @@ async function exportTextToPdf(title, text) {
 // === Read/Unread (report_reads) ===
 // Analysis と同じ既読管理テーブルを利用する。
 // 既読の判定は report_id で行う（Analysis / Self Structure の report family をまたいでも uuid は衝突しない想定）。
-async function fetchReadReportIdSet(reportIds) {
-  try {
-    const ids = Array.isArray(reportIds) ? reportIds.filter(Boolean) : [];
-    if (ids.length === 0) return new Set();
-    const query = ids.map((id) => `report_ids=${encodeURIComponent(String(id))}`).join("&");
-    const json = await apiGet(`/report-reads/status?${query}`);
-    const readIds = Array.isArray(json?.read_ids) ? json.read_ids : [];
-    return new Set(readIds.map((r) => String(r || "")).filter(Boolean));
-  } catch {
-    return new Set();
-  }
-}
-
-async function markReportAsRead(reportId) {
+async function markReportAsRead(reportId, owner) {
   if (!reportId) return false;
   try {
     await apiPost("/report-reads/mark", {
       report_id: String(reportId),
       report_table: SELF_STRUCTURE_WIRE.reportFamily.table,
       report_scope: SELF_STRUCTURE_WIRE.reportFamily.scope,
-    });
+    }, { expectedUserId: owner });
     return true;
   } catch {
     return false;
@@ -231,6 +220,9 @@ export default function SelfStructureReportHistoryScreen({
   onOpenSubscription,
   historyReadSnapshot,
   currentMapStatus,
+  onHistoryLoaded,
+  onReportSeen,
+  readStatus,
 }) {
   const { themeName, colors } = useTheme();
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
@@ -314,13 +306,14 @@ export default function SelfStructureReportHistoryScreen({
         appendPage = false;
       }
       const baseRows = Array.isArray(json?.items) ? json.items : [];
-      const readSet = await fetchReadReportIdSet(baseRows.filter(r => r.source_profile !== 'cumulative.v1').map((r) => r.id));
+      const readSet = onHistoryLoaded ? null : await fetchMapReadIds(baseRows.map(r => r.id), { expectedUserId: owner }).catch(() => null);
       if (!active()) return;
       const mapped = baseRows.map((r) => ({
         ...r,
         title: r.source_profile === 'cumulative.v1' ? `${String(r.snapshot_month).slice(0, 4)}年${Number(String(r.snapshot_month).slice(5, 7))}月のわたしマップ` : sanitizeSelfStructureHistoryTitle(r?.title, r?.report_mode),
         report_mode_label: r.source_profile === 'cumulative.v1' ? '' : formatWatashiMapReportModeLabel(r?.report_mode),
-        isRead: readSet.has(r.id),
+        isRead: readSet?.has(r.id) || false,
+        readStatusConfirmed: readSet !== null,
       }));
       const priorRows = appendPage && confirmedPageRef.current?.key === scopeKey ? confirmedPageRef.current.rows : [];
       const rowKey = r => `${r.snapshot_month || ''}:${r.id}`;
@@ -342,6 +335,7 @@ export default function SelfStructureReportHistoryScreen({
       setLoadedAccess(page);
       setHasMore(page.hasMore);
       setNextOffset(page.nextOffset);
+      if (!appendPage) onHistoryLoaded?.();
     } catch (e) {
       if (!active()) return;
       if (historyReadSnapshot?.current?.key === scopeKey) historyReadSnapshot.current = null;
@@ -355,7 +349,7 @@ export default function SelfStructureReportHistoryScreen({
         else setLoading(false);
       }
     }
-  }, [historyAccessible, reportType, scopeKey, owner, viewerTier, historyReadSnapshot]);
+  }, [historyAccessible, reportType, scopeKey, owner, viewerTier, historyReadSnapshot, onHistoryLoaded]);
 
   useEffect(() => {
     if (subscriptionLoading) return;
@@ -425,8 +419,9 @@ export default function SelfStructureReportHistoryScreen({
         };
 
         try {
-          const ok = data.source_profile === 'cumulative.v1' ? false : await markReportAsRead(id);
+          const ok = data.source_profile === 'cumulative.v1' ? false : await markReportAsRead(id, owner);
           if (ok) {
+            onReportSeen?.(id);
             setRows((prev) =>
               (prev || []).map((r) =>
                 r.id === id ? { ...r, isRead: true } : r
@@ -442,7 +437,7 @@ export default function SelfStructureReportHistoryScreen({
         if (stillSelected()) Alert.alert("エラー", String(e?.message || e));
       }
     },
-    [historyAccessible, onOpenLatest, onOpenReport, scopeKey, session?.user?.id]
+    [historyAccessible, onOpenLatest, onOpenReport, onReportSeen, scopeKey, owner, session?.user?.id]
   );
 
   const handleExport = useCallback(
@@ -574,40 +569,44 @@ export default function SelfStructureReportHistoryScreen({
               </Text>
             ) : null
           }
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              style={[styles.row, themed.row, item.isRead && styles.rowRead]}
-              accessibilityRole="button"
-              onPress={() => handleOpen(item)}
-              activeOpacity={0.85}
-            >
-              <View style={{ flex: 1 }}>
-                {item.isRead ? <Text style={[styles.rowMeta, { color: colors.TITLE_GOLD }]}>既読</Text> : null}
-                <View style={styles.rowTitleLine}>
-                  <Text style={[styles.rowTitle, themed.rowTitle]}>
-                    {item.snapshot_month ? `${item.snapshot_month.slice(0, 4)}年${Number(item.snapshot_month.slice(5, 7))}月` : item.title || title}
-                  </Text>
-                  {item.report_mode_label ? (
-                    <Text style={[styles.modeBadge, themed.rowMeta]}>{item.report_mode_label}</Text>
+          renderItem={({ item }) => {
+            const isRead = readStatus?.get(item.id) ?? item.isRead;
+            return (
+              <TouchableOpacity
+                style={[styles.row, themed.row, isRead && styles.rowRead]}
+                accessibilityRole="button"
+                onPress={() => handleOpen(item)}
+                activeOpacity={0.85}
+              >
+                <View style={{ flex: 1 }}>
+                  {isRead ? <Text style={[styles.rowMeta, { color: colors.TITLE_GOLD }]}>既読</Text> : null}
+                  <View style={styles.rowTitleLine}>
+                    <ScreenUnreadBadge visible={(readStatus?.has(item.id) || item.readStatusConfirmed) && !isRead} />
+                    <Text style={[styles.rowTitle, themed.rowTitle]}>
+                      {item.snapshot_month ? `${item.snapshot_month.slice(0, 4)}年${Number(item.snapshot_month.slice(5, 7))}月` : item.title || title}
+                    </Text>
+                    {item.report_mode_label ? (
+                      <Text style={[styles.modeBadge, themed.rowMeta]}>{item.report_mode_label}</Text>
+                    ) : null}
+                  </View>
+                  {formatRangeJP(item.period_start, item.period_end, reportType) ? (
+                    <Text style={[styles.rowSub, themed.rowSub]}>
+                      {formatRangeJP(item.period_start, item.period_end, reportType)}
+                    </Text>
                   ) : null}
-                </View>
-                {formatRangeJP(item.period_start, item.period_end, reportType) ? (
-                  <Text style={[styles.rowSub, themed.rowSub]}>
-                    {formatRangeJP(item.period_start, item.period_end, reportType)}
+                  <Text style={[styles.rowMeta, themed.rowMeta]}>
+                    保存: {formatDateJP(item.captured_at || item.generated_at || item.updated_at || item.period_end)}
                   </Text>
-                ) : null}
-                <Text style={[styles.rowMeta, themed.rowMeta]}>
-                  保存: {formatDateJP(item.captured_at || item.generated_at || item.updated_at || item.period_end)}
-                </Text>
-              </View>
+                </View>
 
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={ui?.text?.description ?? colors.TEXT_SUBTLE}
-              />
-            </TouchableOpacity>
-          )}
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={ui?.text?.description ?? colors.TEXT_SUBTLE}
+                />
+              </TouchableOpacity>
+            );
+          }}
           ListFooterComponent={
             loadingMore ? (
               <View style={styles.listFooter}>

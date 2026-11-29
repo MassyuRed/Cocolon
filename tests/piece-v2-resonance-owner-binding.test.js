@@ -25,7 +25,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 const clone = value => JSON.parse(JSON.stringify(value));
 
 function harness({ already = false, tutorial = false, holdAuth = false, holdResponse = false, viewedUserId = 'target-A' } = {}) {
-  const calls = [], states = [], alerts = [], feedChanges = [], authGate = deferred(), responseGate = deferred();
+  const calls = [], states = [], alerts = [], feedChanges = [], resonanceChanges = [], authGate = deferred(), responseGate = deferred();
   const session = { current: { user: { id: 'owner-A' }, access_token: 'token-A' } };
   const context = {
     user: { id: 'owner-A' }, ownerRequestRef: { current: null }, AbortController,
@@ -41,6 +41,7 @@ function harness({ already = false, tutorial = false, holdAuth = false, holdResp
     setPrefetch: (...args) => states.push(['cache', args]),
     setUnread: (...args) => states.push(['unread', args]),
     onTabUnreadChange: value => states.push(['tabUnread', value]),
+    onResonanceChanged: (...args) => resonanceChanges.push(args),
     buildFollowListPath: () => '/follow/list',
   };
   for (const name of ['setResonanceSubmitting', 'setResonanceDeleting', 'setResonanceSubmitError', 'setSelected', 'setQnaItems',
@@ -81,7 +82,7 @@ function harness({ already = false, tutorial = false, holdAuth = false, holdResp
     'resolveTargetUserId', 'buildListParams']
     .map(name => [name, vm.runInNewContext('(' + callbackCode(name) + ')', context)]));
   Object.assign(context, callbacks);
-  return { ...callbacks, calls, states, alerts, feedChanges, session, authGate, responseGate, cleanup, context };
+  return { ...callbacks, calls, states, alerts, feedChanges, resonanceChanges, session, authGate, responseGate, cleanup, context };
 }
 
 test('mark-viewed detail keeps the normal owner and public Piece identity', async () => {
@@ -168,6 +169,7 @@ for (const action of actions) {
     assert.equal(call.url.endsWith(action.already ? '/delete' : '/submit'), true);
     if (!action.already) assert.deepEqual(call.body, { q_instance_id: 'public-piece', q_key: 'canonical-key', strength: action.strength, memo: action.memo });
     assert.deepEqual(h.feedChanges, [['owner-A', ['piece', 'history']]]);
+    assert.deepEqual(h.resonanceChanges, [['public-piece', !action.already]]);
     h.cleanup();
   });
   for (const next of ['other owner', 'logout', 'same owner new generation']) {
@@ -180,6 +182,7 @@ for (const action of actions) {
       h.authGate.resolve(); await settle();
       assert.equal(h.calls.length, 0);
       assert.deepEqual(h.feedChanges, []);
+      assert.deepEqual(h.resonanceChanges, []);
       assert.equal(h.states.length, before, 'old async completion cannot write screen state');
     });
   }
@@ -191,6 +194,7 @@ for (const action of actions) {
     h.responseGate.resolve(); await settle();
     assert.equal(h.states.length, before);
     assert.deepEqual(h.feedChanges, []);
+    assert.deepEqual(h.resonanceChanges, []);
   });
 }
 for (const action of actions.filter(a => a.alert)) {

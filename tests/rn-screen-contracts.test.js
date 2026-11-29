@@ -96,10 +96,12 @@ test('App root wires providers through Phase 9 navigation/runtime split modules'
     '<AuthProvider initialSceneURL={initialSceneURL}>',
     '<SubscriptionProvider>',
     '<TutorialProvider>',
-    '<UnreadProvider>',
     '<NavigationContainer',
     '<RootNavigator />',
   ], 'App.js Phase 9 provider shell');
+  assertIncludes(rootNavigator, [
+    '<UnreadProvider key={`${session.user.id}:${authOwnerGeneration}`}>',
+  ], 'RootNavigator.js owner-scoped unread state');
 
   assertIncludes(constants, [
     'export const MAIN_TAB_ROUTES = new Set(["Input", "Analysis", "Piece", "Settings"]);',
@@ -155,7 +157,7 @@ test('App root wires providers through Phase 9 navigation/runtime split modules'
     'GlobalFrameLayout',
     'buildAnalysisRootNavigationParams',
     'BottomTabUnreadBadge',
-    'setUnread("EmotionLog", "feed"',
+    'setUnreadGroup("EmotionLog", { feed: hasUnread, requests:',
     'setUnread("Piece", "piecesNew"',
   ], 'MainTabs.js');
 
@@ -1238,7 +1240,8 @@ test('AnalysisScreen redirects old emotion report links to the live graph and ke
     'setGraphOpenRequest({ period: { daily: "today", weekly: "week", monthly: "month" }[nextReportType] })',
     'graphOpenRequest={graphOpenRequest}',
     'from "./analysis/useAnalysisRouteState";',
-    'from "./analysis/useAnalysisUnreadBadges";',
+    'markSelfStructureLatestSeen',
+    'onGraphSeen={markGraphSeen}',
     'from "./analysis/useAnalysisReportActions";',
     'from "./analysis/useAnalysisSelfStructureActions";',
     'from "./analysis/useAnalysisTutorialOverlay";',
@@ -1264,8 +1267,9 @@ test('AnalysisScreen redirects old emotion report links to the live graph and ke
 
   assertIncludes(analysisUnreadBadges, [
     'export function useAnalysisUnreadBadges',
-    'getFeatureUnread("Analysis", "selfStructure")',
-    'refreshUnreadBadges',
+    '?revisions_only=true',
+    'refreshHistoryUnread',
+    'markGraphSeen',
     'markSelfStructureLatestSeen',
   ], 'useAnalysisUnreadBadges.js');
   assertNotIncludes(analysisUnreadBadges, [
@@ -1416,7 +1420,8 @@ test('Giant screen pre-split guards cover PieceLibrary, Nexus, and AnalysisRepor
     'historyState',
     'historyOrder',
     'getNexusResonancePieces',
-    'setUnread("EmotionLog", "feed"',
+    'onEmotionLogDisplayed',
+    'onResonanceHistoryRead',
     'activeTab === "history"',
     'TUTORIAL_TOTAL_STEPS',
   ], 'NexusScreen.js split guard');
@@ -2891,9 +2896,10 @@ test('Watashi Map Phase 3 updates top UI labels and keeps Free latest entry open
   ], 'SelfStructureReportGenerateScreen.js watashi map labels and light mode');
 
   assertIncludes(unread, [
-    'if (subscriptionLoading) return false;',
-    '!!(selfStructureLatestUnread || (isPaid && selfStructureHistoryUnread))',
-  ], 'Self Structure unread latest can surface for Free while history stays paid');
+    'const selfStructureLatestUnread = Boolean(!subscriptionLoading',
+    'const selfStructureHistoryUnread = Boolean(historyReadStatus',
+    'reportType: "monthly"',
+  ], 'Watashi Map unread uses current and monthly visibility for every plan');
 
   assertIncludes(guide + terms + iap + tutorial, [
     'わたしマップでは、あなたがどんな場面でどんな役割になりやすいか、そしてそのとき選びやすい行動を見ていきます。',

@@ -24,7 +24,7 @@ import usePieceHomeTutorial, { TUTORIAL_TOTAL_STEPS } from "./piece/usePieceHome
 
 const PANEL_MIN_HEIGHT = 690;
 
-export default function PieceScreen({ route } = {}) {
+export default function PieceScreen({ route, pieceUnreadStatus, emotionLogUnreadStatus } = {}) {
   const { colors, themeName } = useTheme();
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
@@ -49,8 +49,9 @@ export default function PieceScreen({ route } = {}) {
     null;
   const targetUserId = initialViewedUserId ? String(initialViewedUserId) : null;
 
-  const unreadPieces = !(tutorialSurfaceEnabled && isTutorialMode) && !!getFeatureUnread("Piece", "piecesNew");
-  const unreadEmotionLog = !!getFeatureUnread("EmotionLog", "feed");
+  const unreadPieces = !isTutorialMode && (pieceUnreadStatus?.hasUnread ?? getFeatureUnread("Piece", "piecesNew"));
+  const unreadEmotionLog = isTutorialMode ? getFeatureUnread("EmotionLog", "tutorialFeed")
+    : emotionLogUnreadStatus?.hasUnread ?? getFeatureUnread("EmotionLog", "feed");
 
   const {
     globalPieceCount,

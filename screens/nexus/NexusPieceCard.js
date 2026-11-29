@@ -13,6 +13,7 @@ import { formatDateLabel } from "./nexusNormalize";
 
 export default function NexusPieceCard({
   item,
+  isUnread,
   onLayout,
   onPressOwner,
   onPressResonance,
@@ -31,7 +32,7 @@ export default function NexusPieceCard({
   const body = String(item?.body || "").trim();
   const title = String(item?.question?.title || "").trim();
   const publishedPiece = isPieceV2Post(item);
-  const isNew = isPieceNew(item);
+  const isNew = isUnread ?? isPieceNew(item);
   const isResonated = isPieceResonated(item);
   const resonances = Number(item?.metrics?.resonances ?? item?.resonances ?? 0) || 0;
   const countLabel = `${resonances}件`;

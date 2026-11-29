@@ -1,14 +1,12 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
-import { useAuth } from "../AuthContext";
 import { useTutorial } from "../TutorialContext";
+import { useUnread } from "../UnreadContext";
 import CocolonScreenIntro from "../components/CocolonScreenIntro";
 import CocolonPressable from "../components/CocolonPressable";
 import { ScreenUnreadBadge } from "../components/UnreadBadge";
-import { useOwnerRequestScope } from "../hooks/useOwnerRequestScope";
-import { getNoticesCurrent } from "../lib/noticeApi";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import { AnalysisMenuScroll, useAnalysisMenuStyles } from "./AnalysisMenuCommon";
 import SettingsAppSettingsScreen from "./SettingsAppSettingsScreen";
@@ -90,27 +88,10 @@ function SettingsMenuRow({ item, styles, colors, first, last }) {
 export function SettingsHomeContent({ navigation, subscription }) {
   const { colors, ui } = useAnalysisMenuStyles();
   const styles = useMemo(() => createLocalStyles(colors, ui), [colors, ui]);
-  const { user, authOwnerGeneration } = useAuth();
   const { isTutorialMode } = useTutorial();
-  const { scope: ownerRequest, isCurrent: isOwnerCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
-  const [unreadNoticeScope, setUnreadNoticeScope] = useState(null);
-
-  useFocusEffect(useCallback(() => {
-    if (isTutorialMode || !isOwnerCurrent(ownerRequest)) return;
-    let focused = true;
-    getNoticesCurrent({}, ownerRequest.options).then((notices) => {
-      if (!focused || !isOwnerCurrent(ownerRequest)) return;
-      const hasUnread = notices?.feature_enabled !== false && Number(notices?.unread_count) > 0;
-      setUnreadNoticeScope(hasUnread ? ownerRequest : null);
-    }).catch((error) => {
-      if (focused && isOwnerCurrent(ownerRequest)) {
-        console.warn("SettingsScreen: notice status load failed", error);
-      }
-    });
-    return () => { focused = false; };
-  }, [isTutorialMode, isOwnerCurrent, ownerRequest]));
-
-  const hasUnreadNotice = !isTutorialMode && unreadNoticeScope === ownerRequest;
+  const { getFeatureUnread } = useUnread();
+  const hasUnreadNotice = !isTutorialMode && getFeatureUnread("Settings", "notices");
+  const hasUnreadFollowRequests = !isTutorialMode && getFeatureUnread("EmotionLog", "requests");
   const planName = subscription.loading ? null : subscription.currentLabel.replace(/プラン$/, "");
   const planDescription = PLAN_DESCRIPTIONS[subscription.tier];
   const openPlans = () => { if (!subscription.actionBusy) navigation.navigate("SubscriptionSelect"); };
@@ -163,7 +144,7 @@ export function SettingsHomeContent({ navigation, subscription }) {
         styles={styles} colors={colors} first
       />
       <SettingsMenuRow
-        item={{ label: "アカウント", accessibilityLabel: "アカウントを開く", icon: "person-outline", onPress: () => navigation.navigate("Account") }}
+        item={{ label: "アカウント", accessibilityLabel: "アカウントを開く", icon: "person-outline", unread: hasUnreadFollowRequests, onPress: () => navigation.navigate("Account") }}
         styles={styles} colors={colors}
       />
       <SettingsMenuRow

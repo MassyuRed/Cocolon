@@ -30,7 +30,7 @@ function isWeather(data, period) {
         Array.isArray(record.emotions) && record.emotions.every(emotion => EMOTIONS.includes(emotion.key) && isCount(emotion.weight) && emotion.weight > 0)));
 }
 
-export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = true, active = true) {
+export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = true, active = true, expectedRevision = null) {
   const { user, authOwnerGeneration } = useAuth();
   const { scope, isCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
   const { tier, planCode, entitlementStatus, expiresAt } = useSubscription();
@@ -41,10 +41,13 @@ export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = 
   const recordsRevision = useSyncExternalStore(subscribeEmotionRecordChanges, () => getEmotionRecordRevision(scope.owner));
   const [day, setDay] = useState(() => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
   const reads = useMemo(() => new Map(), [scope, tier, planCode, entitlementStatus, expiresAt, day, recordsRevision, refreshRevision]);
-  const read = useMemo(() => ({ period, anchor, key: `${period}:${anchor ?? ""}` }), [reads, period, anchor, attempt, enabled]);
+  const read = useMemo(() => ({ period, anchor, key: `${period}:${anchor ?? ""}` }),
+    [reads, period, anchor, attempt, enabled, expectedRevision]);
   const current = enabled && isCurrent(scope);
   const visible = current && active && focused;
-  const cachedData = current ? reads.get(read.key) ?? null : null;
+  const saved = current ? reads.get(read.key) : null;
+  const cachedData = saved && (!expectedRevision || saved.revision === expectedRevision.revision ||
+    Date.parse(saved.read_at) >= Date.parse(expectedRevision.read_at)) ? saved : null;
   const status = visible && result?.read === read ? result : null;
   useEffect(() => {
     if (!enabled) return undefined;
@@ -57,7 +60,7 @@ export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = 
     const currentSequence = ++sequence.current;
     let disposed = false;
     const fresh = () => !disposed && sequence.current === currentSequence && isCurrent(scope);
-    if (!enabled || !active || !focused || !isCurrent(scope) || reads.has(read.key)) return undefined;
+    if (!enabled || !active || !focused || !isCurrent(scope) || cachedData) return undefined;
     // A previous successful response must not mask a failed refresh or deletion.
     setResult({ read, loading: true, error: false });
     (async () => {

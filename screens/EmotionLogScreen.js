@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Alert,
-  FlatList,
   Modal,
   Pressable,
   ScrollView,
@@ -27,6 +27,7 @@ import { useTutorial } from "../TutorialContext";
 
 import CocolonBackButton from "../components/CocolonBackButton";
 import CocolonPressable from "../components/CocolonPressable";
+import { ScreenUnreadBadge } from "../components/UnreadBadge";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import TutorialOverlay, {
   syncTutorialSpotlightTarget,
@@ -36,6 +37,7 @@ import { apiGet } from "../lib/apiClient";
 import { useAuth } from "../AuthContext";
 import { useOwnerRequestScope } from "../hooks/useOwnerRequestScope";
 import { emotionTint } from "../ui/emotionColors";
+import { isNewerUnreadDate, isUnreadRowVisible } from "./nexus/nexusHistoryModel";
 
 // 🔧 ここを変えると感情ログ画面のパネル高さが変わる
 const PANEL_MIN_HEIGHT = 695;
@@ -126,7 +128,7 @@ export default function EmotionLogScreen(props) {
   const isFocused = useIsFocused();
   const feedRequestRef = useRef(0);
   const [feedScope, setFeedScope] = useState(null);
-  const { navigation, onEmotionLogDisplayed } = props || {};
+  const { navigation, onEmotionLogDisplayed, emotionLogUnreadStatus } = props || {};
   const { height: windowHeight } = useWindowDimensions();
   const safeInsets = useSafeAreaInsets();
   const screenRootRef = useRef(null);
@@ -419,7 +421,6 @@ export default function EmotionLogScreen(props) {
       }
 
       try {
-        setUnread?.("EmotionLog", "feed", true);
         setUnread?.("EmotionLog", "tutorialFeed", true);
       } catch {
         // noop
@@ -478,13 +479,6 @@ export default function EmotionLogScreen(props) {
       }));
 
       setFeed(mapped);
-
-      const latestDisplayedCreatedAt = mapped.find((item) => item?.createdAt)?.createdAt || null;
-      if (latestDisplayedCreatedAt && typeof onEmotionLogDisplayed === "function") {
-        Promise.resolve(onEmotionLogDisplayed(latestDisplayedCreatedAt)).catch((callbackError) => {
-          console.warn("EmotionLogScreen: failed to mark displayed feed as read", callbackError);
-        });
-      }
     } catch (e) {
       if (!isCurrent()) return;
       console.error("emotion log feed load error:", e);
@@ -492,7 +486,7 @@ export default function EmotionLogScreen(props) {
     } finally {
       if (isCurrent()) setLoading(false);
     }
-  }, [isTutorialMode, isOwnerCurrent, onEmotionLogDisplayed, ownerRequest]);
+  }, [isTutorialMode, isOwnerCurrent, ownerRequest]);
 
   useLayoutEffect(() => {
     if (isTutorialMode || !isFocused || !ownerRequest.foreground) return undefined;
@@ -502,6 +496,42 @@ export default function EmotionLogScreen(props) {
       setFeedScope(null);
     };
   }, [isTutorialMode, isFocused, loadFeed, ownerRequest]);
+
+  const previousHead = useRef(emotionLogUnreadStatus?.headCreatedAt);
+  useEffect(() => {
+    const head = emotionLogUnreadStatus?.headCreatedAt;
+    if (head !== undefined && head !== previousHead.current && isFocused && !isTutorialMode) void loadFeed();
+    previousHead.current = head;
+  }, [emotionLogUnreadStatus?.headCreatedAt, isFocused, isTutorialMode, loadFeed]);
+
+  const layouts = useMemo(() => new Map(), [ownerRequest, feed]);
+  const layoutsRef = useRef(layouts);
+  layoutsRef.current = layouts;
+  const viewport = useRef({ top: 0, height: 0 });
+  const timer = useRef(null);
+  const scheduleVisibleRead = useCallback(() => {
+    if (layoutsRef.current !== layouts) return;
+    clearTimeout(timer.current);
+    if (!isFocused || isTutorialMode || !emotionLogUnreadStatus?.hasUnread || loading || errorMsg ||
+        feedScope !== ownerRequest || !isOwnerCurrent(ownerRequest)) return;
+    timer.current = setTimeout(() => {
+      if (layoutsRef.current !== layouts || !isOwnerCurrent(ownerRequest) || navigation?.isFocused?.() === false ||
+          (AppState.currentState || "active") !== "active") return;
+      const { top, height } = viewport.current;
+      let date = emotionLogUnreadStatus.lastReadAt;
+      for (const row of feed) {
+        if (isUnreadRowVisible(layouts.get(row.id), top, tutorialScrollYRef.current, height) &&
+            isNewerUnreadDate(row.createdAt, date)) date = row.createdAt;
+      }
+      if (date !== emotionLogUnreadStatus.lastReadAt) void onEmotionLogDisplayed?.(date);
+    }, 350);
+  }, [emotionLogUnreadStatus, errorMsg, feed, feedScope, isFocused, isOwnerCurrent, isTutorialMode, layouts,
+    loading, navigation, onEmotionLogDisplayed, ownerRequest]);
+
+  useEffect(() => {
+    scheduleVisibleRead();
+    return () => clearTimeout(timer.current);
+  }, [scheduleVisibleRead]);
 
   const handleOpenFollowList = useCallback(async () => {
     if (isTutorialMode) {
@@ -571,10 +601,17 @@ export default function EmotionLogScreen(props) {
   const renderFeedItem = ({ item }) => {
     const items = item.items || [];
     return (
-      <View style={styles.row}>
+      <View style={styles.row} onLayout={event => {
+        layouts.set(item.id, event.nativeEvent.layout);
+        scheduleVisibleRead();
+      }}>
         <View style={styles.feedItemHeaderRow}>
           <Text style={styles.name}>{item.ownerName}</Text>
-          <Text style={styles.time}>{item.timeLabel}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Text style={styles.time}>{item.timeLabel}</Text>
+            <ScreenUnreadBadge visible={!isTutorialMode && emotionLogUnreadStatus?.hasUnread === true &&
+              isNewerUnreadDate(item.createdAt, emotionLogUnreadStatus.lastReadAt)} />
+          </View>
         </View>
 
         <View style={styles.emotionArea}>
@@ -631,7 +668,14 @@ export default function EmotionLogScreen(props) {
             style={styles.panelScroll}
             contentContainerStyle={styles.panelScrollContent}
             showsVerticalScrollIndicator={false}
-            onScroll={handleTutorialScroll}
+            onLayout={event => {
+              viewport.current.height = event.nativeEvent.layout.height;
+              scheduleVisibleRead();
+            }}
+            onScroll={event => {
+              handleTutorialScroll(event);
+              scheduleVisibleRead();
+            }}
             scrollEventThrottle={16}
           >
           <View style={styles.panelHeader}>
@@ -728,7 +772,10 @@ export default function EmotionLogScreen(props) {
             ) : null}
 
             {/* フィードカード */}
-            <View ref={tutorialFeedCardRef} collapsable={false} style={styles.card}>
+            <View ref={tutorialFeedCardRef} collapsable={false} style={styles.card} onLayout={event => {
+              viewport.current.top = event.nativeEvent.layout.y;
+              scheduleVisibleRead();
+            }}>
               {effectiveErrorMsg ? (
                 <View style={styles.centerBox}>
                   <Text style={styles.errorText}>取得エラー: {effectiveErrorMsg}</Text>
@@ -760,13 +807,12 @@ export default function EmotionLogScreen(props) {
                   </Text>
                 </View>
               ) : (
-                <FlatList
-                  data={effectiveFeed}
-                  keyExtractor={(item) => String(item.id)}
-                  renderItem={renderFeedItem}
-                  ItemSeparatorComponent={() => <View style={styles.separator} />}
-                  scrollEnabled={false} // パネル全体は ScrollView がスクロール担当
-                />
+                effectiveFeed.map((item, index) => (
+                  <React.Fragment key={item.id}>
+                    {index > 0 ? <View style={styles.separator} /> : null}
+                    {renderFeedItem({ item })}
+                  </React.Fragment>
+                ))
               )}
             </View>
 

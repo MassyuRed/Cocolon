@@ -62,7 +62,6 @@ import {
   ROUTE_SELF_STRUCTURE,
 } from "./analysis/analysisRouteModel";
 import { useAnalysisRouteState } from "./analysis/useAnalysisRouteState";
-import { useAnalysisUnreadBadges } from "./analysis/useAnalysisUnreadBadges";
 import { useAnalysisReportActions } from "./analysis/useAnalysisReportActions";
 import { useAnalysisSelfStructureActions } from "./analysis/useAnalysisSelfStructureActions";
 import { useAnalysisTutorialOverlay } from "./analysis/useAnalysisTutorialOverlay";
@@ -75,9 +74,9 @@ function useThemedStyles() {
   return { styles, colors, themeName, isDark, ui };
 }
 
-export default function AnalysisScreen({ navigation, onRefreshTabUnread, mapReadSnapshot, currentMapStatus,
+export default function AnalysisScreen({ navigation, analysisUnread = {}, mapReadSnapshot, currentMapStatus,
   route: screenRoute, tabRoute }) {
-  const { ensurePaid, isPaid, loading: subscriptionLoading } = useSubscription();
+  const { ensurePaid } = useSubscription();
   const { isTutorialMode, tutorialStep, setTutorialStep } = useTutorial();
   const screenRootRef = useRef(null);
   const [graphOpenRequest, setGraphOpenRequest] = useState(null);
@@ -106,17 +105,24 @@ export default function AnalysisScreen({ navigation, onRefreshTabUnread, mapRead
   } = useAnalysisReportActions(isTutorialMode);
 
   const {
-    selfStructureUnreadResolved,
     selfStructureLatestUnread,
     selfStructureHistoryUnread,
-    selfStructureUnread,
-    refreshUnreadBadges,
+    historyReadStatus,
     markSelfStructureLatestSeen,
-  } = useAnalysisUnreadBadges({
-    isPaid,
-    subscriptionLoading,
-    onRefreshTabUnread,
-  });
+    markSelfStructureHistorySeen,
+    graphUnread,
+    graphPeriods,
+    markGraphSeen,
+    refreshHistoryUnread,
+  } = analysisUnread;
+  const onHistoryReportSeen = useCallback(id => {
+    markSelfStructureHistorySeen?.(id);
+    const savedPage = mapHistoryReadSnapshot.current;
+    if (savedPage?.rows?.some(row => row.id === id)) {
+      mapHistoryReadSnapshot.current = { ...savedPage,
+        rows: savedPage.rows.map(row => row.id === id ? { ...row, isRead: true, readStatusConfirmed: true } : row) };
+    }
+  }, [markSelfStructureHistorySeen, mapHistoryReadSnapshot]);
 
   const {
     openSelfReportLatest,
@@ -345,22 +351,14 @@ export default function AnalysisScreen({ navigation, onRefreshTabUnread, mapRead
 
     if (!shouldRefreshMenuState) return undefined;
 
-    let cancelled = false;
     (async () => {
       try {
         await refreshHomeSummaries();
-        if (!cancelled) {
-          await refreshUnreadBadges();
-        }
       } catch (e) {
         console.warn("AnalysisScreen: failed to refresh menu state", e);
       }
     })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [route, refreshUnreadBadges, refreshHomeSummaries]);
+  }, [route, refreshHomeSummaries]);
 
   const selfStructureUpdateLabel = formatLatestUpdateLabel(entryMeta.selfStructureLatestDate);
   // Keep the graph's authorized data and selected period across Analysis subroutes.
@@ -388,16 +386,8 @@ export default function AnalysisScreen({ navigation, onRefreshTabUnread, mapRead
             onBack={() => setRoute(ROUTE_HOME)}
             onOpenLatestReport={() => openSelfReportLatest("light", ROUTE_SELF_STRUCTURE)}
             onOpenHistory={() => openSelfReportHistory(ROUTE_SELF_STRUCTURE)}
-            unreadLatest={
-              selfStructureUnreadResolved && !subscriptionLoading
-                ? selfStructureLatestUnread
-                : false
-            }
-            unreadHistory={
-              selfStructureUnreadResolved && !subscriptionLoading && isPaid
-                ? selfStructureHistoryUnread
-                : false
-            }
+            unreadLatest={selfStructureLatestUnread}
+            unreadHistory={selfStructureHistoryUnread}
           />
         </View>
       ) : route === ROUTE_SELF_REPORT_HISTORY ? (
@@ -407,20 +397,21 @@ export default function AnalysisScreen({ navigation, onRefreshTabUnread, mapRead
           currentMapStatus={currentMapStatus}
           onBack={() => {
             setRoute(selfReportHistoryBackRoute || ROUTE_SELF_STRUCTURE);
-            refreshUnreadBadges();
             refreshHomeSummaries();
           }}
           onOpenReport={openSelfReportView}
+          onHistoryLoaded={refreshHistoryUnread}
+          onReportSeen={onHistoryReportSeen}
+          readStatus={historyReadStatus}
           onOpenLatest={() => openSelfReportLatest("light", ROUTE_SELF_STRUCTURE)}
           onOpenSubscription={openSubscriptionSelect}
         />
       ) : route === ROUTE_SELF_REPORT_VIEW ? (
         <SelfStructureReportViewerScreen
           report={selectedSelfReport}
-          onBack={() => {
-            setRoute(ROUTE_SELF_REPORT_HISTORY);
-            refreshUnreadBadges();
-          }}
+          onBack={() => setRoute(ROUTE_SELF_REPORT_HISTORY)}
+          onReportSeen={onHistoryReportSeen}
+          onLatestSeenVersion={markSelfStructureLatestSeen}
           onOpenSubscription={openSubscriptionSelect}
         />
       ) : route === ROUTE_SELF_REPORT_GENERATE ? (
@@ -444,13 +435,12 @@ export default function AnalysisScreen({ navigation, onRefreshTabUnread, mapRead
           tutorialRefs={tutorialRefs}
           onOpenGuide={openGuide}
           graphOpenRequest={graphOpenRequest}
+          graphUnread={graphUnread}
+          graphPeriods={graphPeriods}
+          onGraphSeen={markGraphSeen}
           selfStructureUpdateLabel={selfStructureUpdateLabel}
-          unreadSelfStructure={selfStructureUnread}
-          unreadSelfStructureHistory={
-            selfStructureUnreadResolved && !subscriptionLoading && isPaid
-              ? selfStructureHistoryUnread
-              : false
-          }
+          unreadSelfStructure={selfStructureLatestUnread || selfStructureHistoryUnread}
+          unreadSelfStructureHistory={selfStructureHistoryUnread}
           onOpenSelfHistory={() => openSelfReportHistory(ROUTE_HOME)}
           onOpenSubscription={openSubscriptionSelect}
           onLatestSeenVersion={markSelfStructureLatestSeen}

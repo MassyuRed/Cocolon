@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useIsFocused } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import CocolonBackButton from "../components/CocolonBackButton";
@@ -26,6 +27,8 @@ import FollowerVisibilityMenu from "./follow/FollowerVisibilityMenu";
 import { publishFollowChange, subscribeToFollowChanges } from "./account/followChanges";
 import { apiFetch, apiPost } from "../lib/apiClient";
 import { notifyNexusFeedChange } from "../lib/nexusFeedChanges";
+import { publishFollowRequestReadChange } from "../lib/followRequestReadChanges";
+import { EMOTION_LOG_UNREAD_POLL_MS } from "../navigation/navigationConstants";
 import { CONNECT_WIRE, EMOTION_NOTIFICATION_WIRE, FOLLOW_WIRE, buildFollowListPath, buildFollowRequestsPath, buildFollowStatsPath, readEmotionNotificationOwnerId, readRelatedConnectCode } from "../lib/compat/legacyWireContracts";
 
 const EMOTION_NOTIFICATION_SETTINGS_ENDPOINT = EMOTION_NOTIFICATION_WIRE.routes.settings;
@@ -47,6 +50,7 @@ const TAB_FOLLOWING = "following";
 const TAB_FOLLOWERS = "followers";
 const TAB_REQUESTS = "requests";
 const TAB_REQUESTED = "requested";
+const REQUEST_VIEWABILITY = { itemVisiblePercentThreshold: 50 };
 
 const FOLLOW_TABS = [
   { key: TAB_FOLLOWING, label: "フォロー中" },
@@ -137,13 +141,14 @@ function resolveAccountRouteName(navigation) {
 }
 
 export default function FollowListScreen({ navigation, route }) {
+  const isFocused = useIsFocused();
   const { colors, themeName } = useTheme();
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
 
   const { user, authOwnerGeneration } = useAuth();
   const { scope: ownerRequest, isCurrent: isOwnerCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
-  const { getFeatureUnread, setUnread } = useUnread();
+  const { getFeatureUnread } = useUnread();
   const { isFeatureEnabled } = useAppRuntime();
 
   const viewedUserId =
@@ -231,26 +236,27 @@ export default function FollowListScreen({ navigation, route }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSelfList, tab]);
 
+  const [visibleRequestIds, setVisibleRequestIds] = useState([]);
+  const requestReads = useMemo(() => new Set(), [ownerRequest]);
+  const handleViewableRequests = useCallback(({ viewableItems }) => {
+    setVisibleRequestIds(viewableItems.filter(item => item.isViewable && item.item?._follow_request_id)
+      .map(item => item.item._follow_request_id));
+  }, []);
+
   useEffect(() => {
-    if (!isSelfList || tab !== TAB_REQUESTS || !isOwnerCurrent(ownerRequest)) return;
-
-    let cancelled = false;
-
-    (async () => {
-      try {
-        await apiPost(FOLLOW_WIRE.routes.requestsRead, {}, ownerRequest.options);
-        if (!cancelled && isOwnerCurrent(ownerRequest)) {
-          setUnread("EmotionLog", "requests", false);
-        }
-      } catch (e) {
-        console.warn("FollowListScreen mark requests read error:", e);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isSelfList, setUnread, tab, ownerRequest, isOwnerCurrent, followRequestRefresh]);
+    if (!requestsUnread || !isFocused || tab !== TAB_REQUESTS || !isOwnerCurrent(ownerRequest)) return;
+    const latestVisible = shownRows.find(row => visibleRequestIds.includes(row._follow_request_id));
+    const requestId = latestVisible?._follow_request_id;
+    if (!requestId || requestReads.has(requestId)) return;
+    requestReads.add(requestId);
+    void apiPost(FOLLOW_WIRE.routes.requestsRead, { request_id: requestId }, ownerRequest.options)
+      .then(() => {
+        if (isOwnerCurrent(ownerRequest)) publishFollowRequestReadChange(ownerRequest.owner, ownerRequest.generation);
+      }).catch(error => {
+        requestReads.delete(requestId);
+        if (isOwnerCurrent(ownerRequest)) console.warn("FollowListScreen mark requests read error:", error);
+      });
+  }, [requestsUnread, isFocused, tab, isOwnerCurrent, ownerRequest, shownRows, visibleRequestIds, requestReads]);
 
   const refreshCounts = useCallback(async ({ quiet = false } = {}) => {
     if (!viewedUserId || !isOwnerCurrent(ownerRequest)) return;
@@ -350,14 +356,16 @@ export default function FollowListScreen({ navigation, route }) {
     }
   }, [viewedUserId, user, isSelfList, ownerRequest, isOwnerCurrent, countScope]);
 
-  const loadList = useCallback(async () => {
+  const loadList = useCallback(async ({ quiet = false } = {}) => {
     if (!viewedUserId || !isOwnerCurrent(ownerRequest)) return;
     const sequence = ++listRequestSeq.current;
     const isFresh = () => isOwnerCurrent(ownerRequest) && selectionRef.current === selection &&
       listRequestSeq.current === sequence;
 
-    setLoading(true);
-    setErrorText("");
+    if (!quiet) {
+      setLoading(true);
+      setErrorText("");
+    }
 
     try {
       // Supabase RLS の影響を避けるため、一覧は MashOS API 経由で取得する
@@ -464,6 +472,7 @@ export default function FollowListScreen({ navigation, route }) {
       const json = await res.json().catch(() => ({}));
       if (!isFresh()) return;
 
+      setErrorText("");
       if (tab === TAB_REQUESTS) {
         const reqs = Array.isArray(json?.requests) ? json.requests : [];
         const total = Number(json?.total_items);
@@ -495,6 +504,7 @@ export default function FollowListScreen({ navigation, route }) {
     } catch (e) {
       if (!isFresh()) return;
       console.warn("FollowListScreen loadList error:", e);
+      if (quiet && shownRowsScope.current === selection) return;
       setRows([]);
       setErrorText(String(e?.message || e));
     } finally {
@@ -510,6 +520,12 @@ export default function FollowListScreen({ navigation, route }) {
   useEffect(() => {
     loadList();
   }, [loadList, followRequestRefresh]);
+
+  useEffect(() => {
+    if (!isFocused || !isSelfList || tab !== TAB_REQUESTS || !ownerRequest.foreground) return;
+    const timer = setInterval(() => { void loadList({ quiet: true }); }, EMOTION_LOG_UNREAD_POLL_MS);
+    return () => clearInterval(timer);
+  }, [isFocused, isSelfList, tab, ownerRequest.foreground, loadList]);
 
   useEffect(() => {
     if (!ownerRequest.owner || !viewedUserId) return undefined;
@@ -1110,6 +1126,7 @@ export default function FollowListScreen({ navigation, route }) {
                 onPress={() => setTab(tabItem.key)}
                 accessibilityLabel={accessibilityLabel}
                 accessibilityRole="tab" accessibilityState={{ selected: isActive }}
+                accessibilityValue={tabItem.key === TAB_REQUESTS && requestsUnread ? { text: "未読あり" } : undefined}
               >
                 <View
                   style={[
@@ -1149,6 +1166,8 @@ export default function FollowListScreen({ navigation, route }) {
 
 </View>}
           data={shownRows}
+          viewabilityConfig={REQUEST_VIEWABILITY}
+          onViewableItemsChanged={handleViewableRequests}
           refreshing={loading && shownRows.length > 0}
           onRefresh={() => { void refreshCounts({ quiet: true }); void loadList(); }}
           keyExtractor={(item) => String(item?.id)}

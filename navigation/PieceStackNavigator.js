@@ -18,7 +18,8 @@ import FollowListScreen from "../screens/FollowListScreen";
 const PieceStack = createNativeStackNavigator();
 
 export default function PieceStackNavigator({ linkPayload, onConsumeLinkPayload, onEmotionLogDisplayed, saveRecovery,
-  pieceUnreadStatus, onPieceRead }) {
+  pieceUnreadStatus, onPieceRead, emotionLogUnreadStatus, resonanceUnreadStatus, onResonanceHistoryRead,
+  onResonanceChanged }) {
   return (
     <PieceStack.Navigator initialRouteName="Piece" screenOptions={{ headerShown: false }}>
       <PieceStack.Screen name="Piece">
@@ -29,6 +30,11 @@ export default function PieceStackNavigator({ linkPayload, onConsumeLinkPayload,
             onConsumeLinkPayload={onConsumeLinkPayload}
             pieceUnreadStatus={pieceUnreadStatus}
             onPieceRead={onPieceRead}
+            emotionLogUnreadStatus={emotionLogUnreadStatus}
+            onEmotionLogDisplayed={onEmotionLogDisplayed}
+            resonanceUnreadStatus={resonanceUnreadStatus}
+            onResonanceHistoryRead={onResonanceHistoryRead}
+            onResonanceChanged={onResonanceChanged}
             onOpenSubscription={() => {
               try {
                 navProps?.navigation?.navigate("SubscriptionSelect");
@@ -38,14 +44,19 @@ export default function PieceStackNavigator({ linkPayload, onConsumeLinkPayload,
         )}
       </PieceStack.Screen>
 
-      <PieceStack.Screen name="PieceLibrary" component={PieceLibraryScreen} />
+      <PieceStack.Screen name="PieceLibrary">
+        {navProps => <PieceLibraryScreen {...navProps} onResonanceChanged={onResonanceChanged} />}
+      </PieceStack.Screen>
       <PieceStack.Screen name="TutorialFlow" component={TutorialFlowScreen} />
       <PieceStack.Screen name="PieceHistory" component={PieceHistoryMenuScreen} />
       <PieceStack.Screen name="PieceOwnerHistory" component={PieceOwnerHistoryScreen} />
       <PieceStack.Screen name="PieceCreate">
         {navProps => <PieceCreateScreen {...navProps} saveRecovery={saveRecovery} />}
       </PieceStack.Screen>
-      <PieceStack.Screen name="ResonanceHistoryList" component={ResonanceHistoryListScreen} />
+      <PieceStack.Screen name="ResonanceHistoryList">
+        {navProps => <ResonanceHistoryListScreen {...navProps} resonanceUnreadStatus={resonanceUnreadStatus}
+          onResonanceHistoryRead={onResonanceHistoryRead} />}
+      </PieceStack.Screen>
       <PieceStack.Screen name="ResonanceHistoryDetail" component={ResonanceHistoryDetailScreen} />
       <PieceStack.Screen name="EmotionLog">
         {(navProps) => (
@@ -53,6 +64,7 @@ export default function PieceStackNavigator({ linkPayload, onConsumeLinkPayload,
             {...navProps}
             screenMode="log"
             onEmotionLogDisplayed={onEmotionLogDisplayed}
+            emotionLogUnreadStatus={emotionLogUnreadStatus}
           />
         )}
       </PieceStack.Screen>

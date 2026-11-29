@@ -8,7 +8,6 @@ import { AppRuntimeProvider } from "./AppRuntimeContext";
 import { AuthProvider } from "./AuthContext";
 import { SubscriptionProvider } from "./SubscriptionContext";
 import { TutorialProvider } from "./TutorialContext";
-import { UnreadProvider } from "./UnreadContext";
 import AppRuntimeBootstrapGate from "./runtime/AppRuntimeBootstrapGate";
 import RootNavigator from "./navigation/RootNavigator";
 import { appLinking } from "./navigation/linkingRuntime";
@@ -62,19 +61,17 @@ export default function App({ initialSceneURL } = {}) {
           <AuthProvider initialSceneURL={initialSceneURL}>
             <SubscriptionProvider>
               <TutorialProvider>
-                <UnreadProvider>
-                  <AppRuntimeBootstrapGate>
-                    <NavigationContainer
-                      ref={navigationRef}
-                      linking={linking}
-                      onReady={() => {
-                        tryOpenRouteIfPending();
-                      }}
-                    >
-                      <RootNavigator />
-                    </NavigationContainer>
-                  </AppRuntimeBootstrapGate>
-                </UnreadProvider>
+                <AppRuntimeBootstrapGate>
+                  <NavigationContainer
+                    ref={navigationRef}
+                    linking={linking}
+                    onReady={() => {
+                      tryOpenRouteIfPending();
+                    }}
+                  >
+                    <RootNavigator />
+                  </NavigationContainer>
+                </AppRuntimeBootstrapGate>
               </TutorialProvider>
             </SubscriptionProvider>
           </AuthProvider>

@@ -20,8 +20,10 @@ import { useAuth } from "../AuthContext";
 import { getHistoryRetentionLabel } from "../lib/historyRetentionLabel";
 import CocolonBackButton from "../components/CocolonBackButton";
 import CocolonPressable from "../components/CocolonPressable";
+import { ScreenUnreadBadge } from "../components/UnreadBadge";
 import { apiFetch, API_BASE_URL } from "../lib/apiClient";
 import { PIECE_WIRE } from "../lib/compat/legacyWireContracts";
+import { isNewerUnreadDate } from "./nexus/nexusHistoryModel";
 
 const API_BASE = API_BASE_URL;
 
@@ -71,7 +73,12 @@ function resolvePieceLibraryRouteName(navigation) {
   return "PieceLibrary";
 }
 
-export default function ResonanceHistoryListScreen({ navigation }) {
+function isResonanceUnread(item, status) {
+  return status?.hasUnread && !status.localIds.has(item?.q_instance_id) &&
+    isNewerUnreadDate(item?.saved_at, status.seenAt);
+}
+
+export default function ResonanceHistoryListScreen({ navigation, resonanceUnreadStatus, onResonanceHistoryRead }) {
   const { user, authOwnerGeneration } = useAuth();
   const ownerKey = `${user?.id || ""}:${authOwnerGeneration}`;
   const latestOwnerKeyRef = useRef(ownerKey);
@@ -97,6 +104,26 @@ export default function ResonanceHistoryListScreen({ navigation }) {
   const [errorText, setErrorText] = useState("");
 
   const abortRef = useRef(null);
+  const readConfig = useRef({ itemVisiblePercentThreshold: 50, minimumViewTime: 350 });
+  const visibleHistory = useRef([]);
+  const acknowledgeRef = useRef(null);
+  acknowledgeRef.current = itemsInView => {
+    if (latestOwnerKeyRef.current !== ownerKey || navigation?.isFocused?.() === false ||
+        (AppState?.currentState || "active") !== "active") return;
+    let newest = null;
+    for (const item of itemsInView) {
+      if (items.includes(item) && isResonanceUnread(item, resonanceUnreadStatus) &&
+          isNewerUnreadDate(item.saved_at, newest)) newest = item.saved_at;
+    }
+    if (newest) void onResonanceHistoryRead?.(newest);
+  };
+  const onViewableItemsChanged = useCallback(({ viewableItems }) => {
+    visibleHistory.current = viewableItems.map(entry => entry.item);
+    acknowledgeRef.current(visibleHistory.current);
+  }, []);
+  useEffect(() => {
+    acknowledgeRef.current(visibleHistory.current);
+  }, [resonanceUnreadStatus]);
 
   useEffect(() => {
     setItems([]);
@@ -168,6 +195,16 @@ export default function ResonanceHistoryListScreen({ navigation }) {
       if (latestOwnerKeyRef.current === ownerKey) setLoading(false);
     }
   }, [fetchPage, order, ownerKey]);
+
+  const previousHead = useRef(resonanceUnreadStatus?.latestSavedAt);
+  useEffect(() => {
+    const head = resonanceUnreadStatus?.latestSavedAt;
+    const changed = previousHead.current !== undefined && previousHead.current !== head;
+    previousHead.current = head;
+    if (head === undefined || !changed || navigation?.isFocused?.() === false ||
+        (AppState?.currentState || "active") !== "active") return;
+    void fetchPage({ nextOrder: order, nextOffset: 0, append: false }).catch(() => null);
+  }, [fetchPage, navigation, order, resonanceUnreadStatus?.latestSavedAt]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -272,10 +309,11 @@ export default function ResonanceHistoryListScreen({ navigation }) {
           <Text style={styles.metaValue}>
             {savedAt}
           </Text>
+          <ScreenUnreadBadge visible={isResonanceUnread(item, resonanceUnreadStatus) === true} />
         </View>
       </CocolonPressable>
     );
-  }, [openPieceDetail, styles]);
+  }, [openPieceDetail, resonanceUnreadStatus, styles]);
 
   return (
     <SafeAreaView edges={["left", "right"]} style={styles.container}>
@@ -302,6 +340,7 @@ export default function ResonanceHistoryListScreen({ navigation }) {
         </View>
 
         <FlatList
+            key={ownerKey}
             ListHeaderComponent={<View>        {showHistoryRetentionLabel ? (
           <Text style={styles.historyRetentionText}>{historyRetentionLabel}</Text>
         ) : null}
@@ -356,6 +395,8 @@ export default function ResonanceHistoryListScreen({ navigation }) {
               String(item?.q_instance_id || index).replace(/\s/g, "")
             }
             renderItem={renderItem}
+            viewabilityConfig={readConfig.current}
+            onViewableItemsChanged={onViewableItemsChanged}
             contentContainerStyle={[
               styles.listContent,
               items?.length ? null : styles.emptyContent,

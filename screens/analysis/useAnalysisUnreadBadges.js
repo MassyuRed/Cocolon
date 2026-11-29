@@ -1,162 +1,168 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { useUnread } from "../../UnreadContext";
 import { apiGet } from "../../lib/apiClient";
-import { supabase } from "../../lib/supabase";
-import { SELF_STRUCTURE_WIRE, withWatashiMapRetainedRead } from "../../lib/compat/legacyWireContracts";
+import { ANALYSIS_WIRE, buildSelfStructureReportHistoryPath } from "../../lib/compat/legacyWireContracts";
+import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from "../../lib/emotionRecordChanges";
 import {
-  REPORT_READ_STATUS_CHUNK_SIZE,
-  SELF_STRUCTURE_HISTORY_FETCH_LIMIT,
-  SELF_STRUCTURE_LATEST_SEEN_VERSION_KEY,
-} from "./analysisRouteModel";
+  ANALYSIS_KOKORO_SEEN_REVISIONS_KEY,
+  ANALYSIS_SELF_STRUCTURE_LATEST_SEEN_VERSION_KEY,
+} from "../../lib/accountLocalCleanup";
+import { fetchMapReadIds } from "../../lib/api/reportReadsApi";
+import { SELF_STRUCTURE_HISTORY_FETCH_LIMIT } from "./analysisRouteModel";
 
-export function useAnalysisUnreadBadges({
-  isPaid,
-  subscriptionLoading,
-  onRefreshTabUnread,
-}) {
-  const { getFeatureUnread } = useUnread();
-  const unreadRefreshSeqRef = useRef(0);
-  const [selfStructureUnreadResolved, setSelfStructureUnreadResolved] = useState(false);
-  const [selfStructureLatestUnread, setSelfStructureLatestUnread] = useState(false);
-  const [selfStructureHistoryUnread, setSelfStructureHistoryUnread] = useState(false);
+const PERIODS = ["today", "week", "month"];
+const GRAPH_STATUS_POLL_MS = 30000;
+const HISTORY_STATUS_POLL_MS = 60000;
 
-  const fetchReportReadIdSet = useCallback(async (reportIds) => {
-    const ids = Array.from(
-      new Set(
-        (Array.isArray(reportIds) ? reportIds : [])
-          .map((id) => String(id || "").trim())
-          .filter(Boolean)
-      )
-    );
-    if (ids.length === 0) return new Set();
+function isGraphRevision(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value?.start_date || "") &&
+    /^[a-f0-9]{64}$/.test(value?.revision || "");
+}
 
-    const readSet = new Set();
-    for (let i = 0; i < ids.length; i += REPORT_READ_STATUS_CHUNK_SIZE) {
-      const chunk = ids.slice(i, i + REPORT_READ_STATUS_CHUNK_SIZE);
-      if (chunk.length === 0) continue;
-      const query = chunk
-        .map((id) => `report_ids=${encodeURIComponent(id)}`)
-        .join("&");
-      const json = await apiGet(`/report-reads/status?${query}`);
-      const readIds = Array.isArray(json?.read_ids) ? json.read_ids : [];
-      readIds.forEach((id) => {
-        const normalized = String(id || "").trim();
-        if (normalized) readSet.add(normalized);
-      });
-    }
-    return readSet;
-  }, []);
+function revisionKey(value) {
+  return `${value.start_date}:${value.revision}`;
+}
 
-  const getSelfStructureLatestSeenStorageKey = useCallback(async () => {
-    try {
-      const { data } = await supabase.auth.getSession();
-      const userId = String(data?.session?.user?.id || "").trim();
-      return userId
-        ? `${SELF_STRUCTURE_LATEST_SEEN_VERSION_KEY}:${userId}`
-        : SELF_STRUCTURE_LATEST_SEEN_VERSION_KEY;
-    } catch {
-      return SELF_STRUCTURE_LATEST_SEEN_VERSION_KEY;
-    }
-  }, []);
+export function useAnalysisUnreadBadges({ scope, isCurrent, active, tier, subscriptionLoading, currentMapStatus }) {
+  const { owner, generation } = scope;
+  const ownerReads = useMemo(() => ({
+    graph: {}, latest: null, graphWritten: new Set(), latestWritten: false, historySeen: new Set(),
+  }), [owner, generation]);
+  const [seenReady, setSeenReady] = useState(null);
+  const [graphStatus, setGraphStatus] = useState(null);
+  const [historyStatus, setHistoryStatus] = useState(null);
+  const [, renderSeen] = useState(0);
+  const recordsRevision = useSyncExternalStore(subscribeEmotionRecordChanges, () => getEmotionRecordRevision(owner));
+  const graphStorageKey = `${ANALYSIS_KOKORO_SEEN_REVISIONS_KEY}:${owner}`;
+  const latestStorageKey = `${ANALYSIS_SELF_STRUCTURE_LATEST_SEEN_VERSION_KEY}:${owner}`;
 
-  const fetchSelfStructureLatestUnread = useCallback(async () => {
-    if (subscriptionLoading) return false;
+  useEffect(() => {
+    if (!active || !isCurrent(scope)) return undefined;
+    let stopped = false;
+    Promise.all([
+      AsyncStorage.getItem(latestStorageKey),
+      ...PERIODS.map(period => AsyncStorage.getItem(`${graphStorageKey}:${period}`)),
+    ])
+      .then(([storedLatest, ...storedGraph]) => {
+        if (stopped || !isCurrent(scope)) return;
+        PERIODS.forEach((period, index) => {
+          if (!ownerReads.graphWritten.has(period)) ownerReads.graph[period] = storedGraph[index];
+        });
+        if (!ownerReads.latestWritten) ownerReads.latest = storedLatest;
+        setSeenReady(ownerReads);
+      })
+      .catch(() => {});
+    return () => { stopped = true; };
+  }, [active, isCurrent, scope, ownerReads, graphStorageKey, latestStorageKey]);
 
-    const storageKey = await getSelfStructureLatestSeenStorageKey();
-    const [statusJson, seenVersionKey] = await Promise.all([
-      apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, withWatashiMapRetainedRead()),
-      AsyncStorage.getItem(storageKey),
-    ]);
-
-    const versionKey = String(statusJson?.version_key || "").trim();
-    const hasVisibleContent = !!statusJson?.has_visible_content;
-    const seenKey = String(seenVersionKey || "").trim();
-
-    if (!versionKey || !hasVisibleContent) return false;
-    return versionKey !== seenKey;
-  }, [getSelfStructureLatestSeenStorageKey, subscriptionLoading]);
-
-  const fetchSelfStructureHistoryUnread = useCallback(async () => {
-    if (subscriptionLoading || !isPaid) return false;
-
-    const historyJson = await apiGet(
-      `${SELF_STRUCTURE_WIRE.routes.reportsHistoryBase}?report_type=monthly&limit=${SELF_STRUCTURE_HISTORY_FETCH_LIMIT}&offset=0`
-    );
-    const items = Array.isArray(historyJson?.items) ? historyJson.items : [];
-    const ids = items
-      .map((item) => String(item?.id || "").trim())
-      .filter(Boolean);
-
-    if (ids.length === 0) return false;
-
-    const readSet = await fetchReportReadIdSet(ids);
-    return ids.some((id) => !readSet.has(id));
-  }, [fetchReportReadIdSet, isPaid, subscriptionLoading]);
-
-  const requestParentTabUnreadRefresh = useCallback(async () => {
-    try {
-      await onRefreshTabUnread?.();
-    } catch (e) {
-      console.warn("AnalysisScreen: failed to request parent Analysis unread refresh", e);
-    }
-  }, [onRefreshTabUnread]);
-
-  const markSelfStructureLatestSeen = useCallback(
-    async (versionKey) => {
-      const normalized = String(versionKey || "").trim();
-      if (!normalized) return;
-
+  useEffect(() => {
+    if (!active || subscriptionLoading || !isCurrent(scope)) return undefined;
+    let disposed = false;
+    let request = 0;
+    const refresh = async () => {
+      const sequence = ++request;
       try {
-        const storageKey = await getSelfStructureLatestSeenStorageKey();
-        await AsyncStorage.setItem(storageKey, normalized);
-      } catch {
-        // noop
+        const result = await apiGet(`${ANALYSIS_WIRE.routes.kokoroWeather}?revisions_only=true`, scope.options);
+        if (disposed || sequence !== request || !isCurrent(scope)) return;
+        if (result?.version !== "kokoro.weather.revisions.v1" || !Number.isFinite(Date.parse(result.read_at)) || !PERIODS.every(period => {
+          const value = result.periods?.[period];
+          return isGraphRevision(value) && typeof value.has_records === "boolean";
+        })) return;
+        setGraphStatus(previous => {
+          const before = previous?.ownerReads === ownerReads ? previous.periods : null;
+          const sameRevision = period => before && revisionKey(before[period]) === revisionKey(result.periods[period]);
+          if (PERIODS.every(sameRevision)) return previous;
+          return {
+            ownerReads,
+            periods: Object.fromEntries(PERIODS.map(period => [period, sameRevision(period)
+              ? before[period] : { ...result.periods[period], read_at: result.read_at }])),
+          };
+        });
+      } catch {}
+    };
+    refresh();
+    const timer = setInterval(refresh, GRAPH_STATUS_POLL_MS);
+    return () => { disposed = true; clearInterval(timer); };
+  }, [active, subscriptionLoading, tier, isCurrent, scope, ownerReads, recordsRevision]);
+
+  const historyView = useMemo(() => ({ ownerReads, tier }), [ownerReads, tier]);
+  const refreshHistoryUnread = useCallback(async () => {
+    if (!active || subscriptionLoading || !isCurrent(scope)) return;
+    const sequence = (historyView.request || 0) + 1;
+    historyView.request = sequence;
+    const current = () => historyView.request === sequence && isCurrent(scope);
+    try {
+      const ids = [];
+      let offset = 0;
+      while (current()) {
+        const json = await apiGet(
+          buildSelfStructureReportHistoryPath({ reportType: "monthly", limit: SELF_STRUCTURE_HISTORY_FETCH_LIMIT, offset }),
+          scope.options,
+        );
+        if (!current() || !Array.isArray(json?.items)) return;
+        ids.push(...json.items.map(item => String(item?.id || "")).filter(Boolean));
+        if (!json.has_more) break;
+        if (!Number.isInteger(json.next_offset) || json.next_offset <= offset) return;
+        offset = json.next_offset;
       }
+      if (!current()) return;
+      const read = await fetchMapReadIds(ids, scope.options);
+      if (current()) setHistoryStatus({ view: historyView, idSet: new Set(ids), read });
+    } catch {}
+  }, [active, subscriptionLoading, isCurrent, scope, historyView]);
 
-      setSelfStructureLatestUnread(false);
-      await requestParentTabUnreadRefresh();
-    },
-    [getSelfStructureLatestSeenStorageKey, requestParentTabUnreadRefresh]
-  );
+  useEffect(() => {
+    if (!active || subscriptionLoading) return undefined;
+    refreshHistoryUnread();
+    const timer = setInterval(refreshHistoryUnread, HISTORY_STATUS_POLL_MS);
+    return () => { historyView.request = (historyView.request || 0) + 1; clearInterval(timer); };
+  }, [active, subscriptionLoading, historyView, refreshHistoryUnread, currentMapStatus?.versionKey]);
 
-  const refreshUnreadBadges = useCallback(async () => {
-    const refreshSeq = ++unreadRefreshSeqRef.current;
-    const isStale = () => refreshSeq !== unreadRefreshSeqRef.current;
+  const markGraphSeen = useCallback((period, displayed) => {
+    if (!active || !isCurrent(scope) || !PERIODS.includes(period) || !isGraphRevision(displayed)) return;
+    const key = revisionKey(displayed);
+    if (ownerReads.graph[period] === key) return;
+    ownerReads.graphWritten.add(period);
+    ownerReads.graph[period] = key;
+    renderSeen(value => value + 1);
+    AsyncStorage.setItem(`${graphStorageKey}:${period}`, key).catch(() => {});
+  }, [active, isCurrent, scope, ownerReads, graphStorageKey]);
 
-    const [latestUnread, historyUnread] = await Promise.all([
-      fetchSelfStructureLatestUnread().catch((error) => {
-        console.warn("AnalysisScreen: failed to refresh latest self-structure unread badge", error);
-        return false;
-      }),
-      fetchSelfStructureHistoryUnread().catch((error) => {
-        console.warn("AnalysisScreen: failed to refresh self-structure history unread badge", error);
-        return false;
-      }),
-    ]);
+  const markSelfStructureLatestSeen = useCallback(version => {
+    if (!active || !isCurrent(scope) || !version || ownerReads.latest === version) return;
+    ownerReads.latestWritten = true;
+    ownerReads.latest = version;
+    renderSeen(value => value + 1);
+    AsyncStorage.setItem(latestStorageKey, version).catch(() => {});
+  }, [active, isCurrent, scope, ownerReads, latestStorageKey]);
 
-    if (isStale()) return;
-    setSelfStructureLatestUnread(latestUnread);
-    setSelfStructureHistoryUnread(historyUnread);
-    setSelfStructureUnreadResolved(true);
-    await requestParentTabUnreadRefresh();
-  }, [fetchSelfStructureHistoryUnread, fetchSelfStructureLatestUnread, requestParentTabUnreadRefresh]);
+  const markSelfStructureHistorySeen = useCallback(id => {
+    if (!active || !isCurrent(scope) || !id || ownerReads.historySeen.has(id)) return;
+    ownerReads.historySeen.add(id);
+    renderSeen(value => value + 1);
+  }, [active, isCurrent, scope, ownerReads]);
 
-  const selfStructureUnread = (() => {
-    if (subscriptionLoading) return false;
-    if (selfStructureUnreadResolved) {
-      return !!(selfStructureLatestUnread || (isPaid && selfStructureHistoryUnread));
-    }
-    return !!getFeatureUnread("Analysis", "selfStructure");
-  })();
-
+  const graphPeriods = graphStatus?.ownerReads === ownerReads ? graphStatus.periods : null;
+  const graphUnread = Object.fromEntries(PERIODS.map(period => {
+    const value = graphPeriods?.[period];
+    return [period, Boolean(seenReady === ownerReads && value?.has_records && revisionKey(value) !== ownerReads.graph[period])];
+  }));
+  const selfStructureLatestUnread = Boolean(!subscriptionLoading && seenReady === ownerReads
+    && currentMapStatus?.hasContent && currentMapStatus.versionKey && currentMapStatus.versionKey !== ownerReads.latest);
+  const historyReadStatus = historyStatus?.view === historyView && !subscriptionLoading
+    ? new Map([...historyStatus.idSet].map(id => [id, historyStatus.read.has(id) || ownerReads.historySeen.has(id)]))
+    : null;
+  const selfStructureHistoryUnread = Boolean(historyReadStatus && [...historyReadStatus.values()].some(value => !value));
   return {
-    selfStructureUnreadResolved,
+    graphPeriods,
+    graphUnread,
     selfStructureLatestUnread,
     selfStructureHistoryUnread,
-    selfStructureUnread,
-    refreshUnreadBadges,
+    historyReadStatus,
+    markGraphSeen,
     markSelfStructureLatestSeen,
+    markSelfStructureHistorySeen,
+    refreshHistoryUnread,
   };
 }

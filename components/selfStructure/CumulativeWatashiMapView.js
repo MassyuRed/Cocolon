@@ -59,7 +59,8 @@ function canReuseCurrentMap(saved, key, recordRevision, status) {
 }
 
 export default function CumulativeWatashiMapView({ reportId = null, month = null, onBack, onLatestSeenVersion,
-  renderLatestUpdateLabel, mapReadSnapshot, currentMapStatus, embedded = false, hideHeader = false, onOpenGuide }) {
+  renderLatestUpdateLabel, mapReadSnapshot, currentMapStatus, embedded = false, hideHeader = false, onOpenGuide,
+  onReportSeen }) {
   const { session, authOwnerGeneration } = useAuth();
   const { tier, loading: planLoading } = useSubscription();
   const focused = useIsFocused();
@@ -78,6 +79,8 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
   const seenCallback = useRef(onLatestSeenVersion);
   seenCallback.current = onLatestSeenVersion;
   const lastSeen = useRef(null);
+  const lastReportSeen = useRef(null);
+  const lastComparisonSeen = useRef(null);
   const localSnapshot = useRef(null);
   const snapshot = mapReadSnapshot || localSnapshot;
   const statusRef = useRef(currentMapStatus);
@@ -351,9 +354,19 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
   useEffect(() => {
     if (state.key !== key || state.semanticRestorePending || !state.row || planLoading || !focused || !appActive) return;
     if (reportId) {
-      apiPost('/report-reads/mark', { report_id: state.row.id,
-        report_table: 'analysis_observed_artifacts', report_scope: 'myprofile' },
-      { expectedUserId: owner }).catch(() => {});
+      if (lastReportSeen.current !== key) {
+        lastReportSeen.current = key;
+        apiPost('/report-reads/mark', { report_id: state.row.id,
+          report_table: 'analysis_observed_artifacts', report_scope: 'myprofile' },
+        { expectedUserId: owner }).then(() => onReportSeen?.(state.row.id)).catch(() => {
+          if (lastReportSeen.current === key) lastReportSeen.current = null;
+        });
+      }
+      const currentVersion = compare ? state.now?.content_json?.watashiMap?.projection_of : null;
+      if (currentVersion && lastComparisonSeen.current !== currentVersion && typeof seenCallback.current === 'function') {
+        lastComparisonSeen.current = currentVersion;
+        try { Promise.resolve(seenCallback.current(currentVersion)).catch(() => {}); } catch {}
+      }
     } else if (typeof seenCallback.current === 'function') {
       const version = state.row.content_json.watashiMap.projection_of;
       const saved = snapshot.current;
@@ -365,7 +378,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
       try { Promise.resolve(seenCallback.current(version)).catch(() => {}); } catch {}
     }
   }, [state.key, state.semanticRestorePending, state.row, state.recordRevision, key, reportId, owner, planLoading,
-    focused, appActive, snapshot, recordRevision]);
+    focused, appActive, snapshot, recordRevision, onReportSeen, compare, state.now]);
 
   const coverage = (value, isSemantic = false) => value ? <View style={styles.notice}>
     <Text style={[styles.bodyText, { color: ink }]}>{isSemantic

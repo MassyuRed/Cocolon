@@ -11,6 +11,7 @@ export default function NexusTabBar({
   pieceTabRef,
   pieceTabUnread,
   emotionLogTabUnread,
+  resonanceTabUnread,
   styles,
 }) {
   return (
@@ -38,7 +39,8 @@ export default function NexusTabBar({
                   <ScreenUnreadBadge
                     visible={
                       (tab.key === "piece" && pieceTabUnread) ||
-                      (tab.key === "emotion_log" && emotionLogTabUnread)
+                      (tab.key === "emotion_log" && emotionLogTabUnread) ||
+                      (tab.key === "history" && resonanceTabUnread)
                     }
                     style={styles.tabUnreadBadge}
                   />

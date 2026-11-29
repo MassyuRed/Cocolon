@@ -5,6 +5,7 @@ import { useAuth } from "../AuthContext";
 import AuthScreen from "../AuthScreen";
 import { useSubscription } from "../SubscriptionContext";
 import { useTutorial } from "../TutorialContext";
+import { UnreadProvider } from "../UnreadContext";
 import { startIapPurchaseObserver, stopIapPurchaseObserver } from "../lib/iap/iapService";
 import { startPushTokenSync, syncPushTokenOnce } from "../lib/pushToken";
 import { captureClientError } from "../lib/monitoring";
@@ -72,5 +73,9 @@ export default function RootNavigator() {
 
   if (recoveryMode) return <AuthScreen />;
   if (!session) return <AuthScreen />;
-  return <MainTabs key={`main-tabs-${session.user.id}-${tutorialResetToken || 0}`} />;
+  return (
+    <UnreadProvider key={`${session.user.id}:${authOwnerGeneration}`}>
+      <MainTabs key={`main-tabs-${session.user.id}-${tutorialResetToken || 0}`} />
+    </UnreadProvider>
+  );
 }

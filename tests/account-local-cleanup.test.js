@@ -39,10 +39,18 @@ test('deleted account cleanup removes its question preference after in-flight wr
     './emlisQuestionPreferenceStorage': preference,
   });
   const writing = preference.saveEmlisQuestionPreference('A', false);
+  for (const owner of ['A', 'B']) {
+    values.set(`${cleanup.RESONANCE_HISTORY_SEEN_KEY}:${owner}`, 'synthetic-cursor');
+    values.set(`${cleanup.ANALYSIS_KOKORO_SEEN_REVISIONS_KEY}:${owner}:week`, 'synthetic-graph');
+  }
   const deleting = cleanup.clearDeletedAccountLocalState('A');
   finish(); await Promise.all([writing, deleting]);
   assert.equal(values.has(key('A')), false);
   assert.equal(values.get(key('B')), 'false');
+  for (const [key, suffix] of [[cleanup.RESONANCE_HISTORY_SEEN_KEY, ''], [cleanup.ANALYSIS_KOKORO_SEEN_REVISIONS_KEY, ':week']]) {
+    assert.equal(values.has(`${key}:A${suffix}`), false);
+    assert.equal(values.has(`${key}:B${suffix}`), true);
+  }
   assert.deepEqual(calls.filter(c => c[1] === key('A')), [['set', key('A')], ['remove', key('A')]]);
   assert.equal(await preference.loadEmlisQuestionPreference('A'), true);
 });

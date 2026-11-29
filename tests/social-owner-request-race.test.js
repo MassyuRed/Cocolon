@@ -66,9 +66,13 @@ async function harness(t, file, initialTab = 'following', options = {}) {
     if (p === '/self-structure/latest/status') return control.mapStatus || { version_key: null, has_visible_content: false };
     if (p === '/nexus/pieces') return { items: control.pieceFeedItems || [] };
     if (p === '/nexus/pieces/unread-status') return control.pieceUnreadStatus ?? { has_unread: false };
-    if (p === '/piece/resonances/pieces' || p === '/nexus/history/resonances') return { items: control.resonanceHistoryItems || [] };
+    if (p === '/piece/resonances/pieces' || p === '/nexus/history/resonances') {
+      const limit = Number(new URL(url).searchParams.get('limit')) || 20;
+      return { items: (control.resonanceHistoryItems || []).slice(0, limit) };
+    }
     if (p.startsWith('/nexus/pieces/')) return control.legacyPieceDetail || {};
     if (p === '/notices/history') return control.noticesHistory?.(new URL(url)) ?? { items: [notice], unread_count: 1 };
+    if (p === '/notices/current') return { feature_enabled: true, unread_count: control.noticeCount ?? 0 };
     if (p === '/follow/list') return { rows: [{ id: 'C', display_name: 'C-name' }, { id: 'D', display_name: 'D-name' }] };
     if (p === '/follow/stats') return { following_count: 2, follower_count: 0 };
     if (p.includes('/follow/requests')) return { requests: [{ request_id: 'request', requester_user_id: 'C', requester_display_name: 'C-name',
@@ -77,6 +81,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
     if (p === '/nexus/emotion-log') return { items: control.emotionLogItems || [
       { id: 'notification', owner_user_id: 'C', created_at: '2026-11-07T00:00:00Z', emotions: ['不安'] },
     ] };
+    if (p === '/emotion-log/unread-status') return control.emotionUnreadStatus ?? { feed_unread: false, requests_unread: false };
     if (p.endsWith('/unread-status')) return { feed_unread: true, has_unread: false };
     return { items: [] };
   }
@@ -108,7 +113,10 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       if (name === 'react-native') return native;
       if (name === 'react-native-vector-icons/Ionicons') return 'Icon';
       if (name === 'react-native-safe-area-context') return { SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
-      if (name === '@react-native-async-storage/async-storage') return { getItem: async () => null };
+      if (name === '@react-native-async-storage/async-storage') return {
+        getItem: async key => control.storage?.[key] ?? null,
+        setItem: async (key, value) => { (control.storage ??= {})[key] = value; },
+      };
       if (name === '@react-native-firebase/messaging') return Object.assign(
         () => ({
           onMessage: listener => {
@@ -204,6 +212,12 @@ async function harness(t, file, initialTab = 'following', options = {}) {
     }); },
     async publishNexusFeedChange(owner, tabs) { await act(async () => {
       load('lib/nexusFeedChanges.js').notifyNexusFeedChange(owner, tabs);
+      await tick();
+    }); },
+    async publishNoticeReadChange(ownerId, unreadCount, generation = control.generation, noticeIds = []) { await act(async () => {
+      load('lib/noticeReadChanges.js').publishNoticeReadChange({
+        ownerId, generation, unreadCount, noticeIds, readAt: '2026-11-29T12:00:00Z',
+      });
       await tick();
     }); },
     async switchTo(owner, generationDelta = 1) { control.owner = owner; control.generation += generationDelta;
@@ -334,13 +348,24 @@ test('another account’s follow rows remain one-line profile links with no sett
   assert.equal(h.mutations().length, 0);
 });
 
-test('the approval tab reloads and marks arrivals read when another follow request is opened', async t => {
-  const h = await harness(t, 'screens/FollowListScreen.js', 'requests');
-  const readsAndReceipts = () => h.calls.filter(call => call.path.includes('/follow/requests')).length;
-  const before = readsAndReceipts();
+test('the approval tab reloads but waits for a visible row before marking that request read', async t => {
+  const h = await harness(t, 'screens/FollowListScreen.js', 'requests', {
+    featureUnread: { EmotionLog: { requests: true } },
+  });
+  const incomingReads = () => h.calls.filter(call => call.path === '/follow/requests/incoming').length;
+  const before = incomingReads();
+  assert.equal(h.mutations().length, 0);
   await h.updateParams({ followRequestNotificationAt: 42 });
-  assert.equal(readsAndReceipts(), before + 2);
+  assert.equal(incomingReads(), before + 1);
+  assert.equal(h.mutations().length, 0);
   assert.ok(h.root.root.findByProps({ accessibilityLabel: 'C-name：承認' }));
+  const list = h.find('List');
+  await act(async () => list.props.onViewableItemsChanged({ viewableItems: [
+    { item: list.props.data[0], isViewable: true },
+  ] }));
+  assert.equal(h.mutations().length, 1);
+  assert.equal(h.mutations()[0].path, '/follow/requests/read');
+  assert.deepEqual(JSON.parse(h.mutations()[0].options.body), { request_id: 'request' });
 });
 
 test('FollowList centers its themed title and reuses the visible list on focus', async t => {
@@ -883,21 +908,34 @@ test('Nexus reopens only the list changed by a confirmed same-owner update on an
 });
 
 test('Nexus refreshes lists signaled by new unread items and only marks the newly displayed notification', async t => {
+  const observed = [];
+  const screenProps = { emotionLogUnreadStatus: { hasUnread: false, headCreatedAt: null, lastReadAt: null },
+    onEmotionLogDisplayed: date => observed.push(date) };
   const h = await harness(t, 'screens/NexusScreen.js', undefined, {
     featureUnread: { EmotionLog: { feed: false } },
     emotionLogItems: [nexusItem('older')],
+    screenProps,
   });
   await selectNexusTab(h, 'history');
   await selectNexusTab(h, 'emotion_log');
   assert.deepEqual(nexusReadCounts(h), [1, 1, 1]);
   const createdAt = '2026-11-07T01:30:00Z';
-  h.control.emotionLogItems = [{ ...nexusItem('new'), created_at: createdAt }];
-  h.control.featureUnread.EmotionLog.feed = true;
+  const later = '2026-11-07T02:30:00Z';
+  h.control.emotionLogItems = [{ ...nexusItem('later'), created_at: later },
+    { ...nexusItem('new'), created_at: createdAt }];
+  screenProps.emotionLogUnreadStatus = { hasUnread: true, headCreatedAt: later, lastReadAt: null };
   await h.update();
   assert.deepEqual(nexusReadCounts(h), [1, 2, 1]);
-  assert.deepEqual(nexusRowIds(h, 'emotion_log'), ['new']);
-  const marks = h.mutations().filter(call => call.path === '/emotion-log/unread/read-feed');
-  assert.deepEqual(marks.map(call => JSON.parse(call.options.body).last_seen_created_at), [createdAt]);
+  assert.deepEqual(nexusRowIds(h, 'emotion_log'), ['later', 'new']);
+  const section = h.find('NexusEmotionLogSection').props;
+  await act(async () => {
+    h.find('ScrollView').props.onLayout({ nativeEvent: { layout: { height: 500 } } });
+    section.onRowLayout('later', { y: 0, height: 90 });
+    section.onRowLayout('new', { y: 520, height: 100 });
+    h.find('ScrollView').props.onScroll({ nativeEvent: { contentOffset: { y: 400 } } });
+  });
+  await h.fireTimers();
+  assert.deepEqual(observed, [createdAt]);
 
   h.control.pieceFeedItems = [{ ...nexusItem('new-post'), viewer_state: { is_new: true } }];
   h.control.featureUnread.Piece = { piecesNew: true };
@@ -974,21 +1012,23 @@ test('all three Nexus tab selections paint the same rounded native control', asy
   }
 });
 
-test('Nexus shares outstanding and settled emotion unread requests within the current owner scope', async t => {
+test('MainTabs coalesces outstanding emotion unread and drops the previous owner response', async t => {
   const endpoints = ['/emotion-log/unread-status'];
-  const h = await harness(t, 'screens/NexusScreen.js', undefined, {
+  const h = await harness(t, 'navigation/MainTabs.js', undefined, {
     holdRead: call => endpoints.includes(call.path),
   });
   const pending = h.calls.filter(call => endpoints.includes(call.path));
-  await h.navigationEvent('focus');
+  await h.pollPieceStatus();
   assert.equal(h.calls.filter(call => endpoints.includes(call.path)).length, 1);
   await h.switchTo('B');
   const next = h.calls.filter(call => endpoints.includes(call.path) && call.owner === 'B');
   assert.equal(next.length, 1);
-  const previousEffects = h.events.filter(event => event[0] === 'unread').length;
-  for (const old of pending) await h.resolve(old, { feed_unread: true, has_unread: true });
-  assert.equal(h.events.filter(event => event[0] === 'unread').length, previousEffects);
-  for (const current of next) await h.resolve(current, { feed_unread: false, has_unread: false });
+  const updates = () => h.events.filter(event => event[0] === 'unreadGroup' && event[1] === 'EmotionLog');
+  const previousEffects = updates().length;
+  for (const old of pending) await h.resolve(old, { feed_unread: true, requests_unread: true });
+  assert.equal(updates().length, previousEffects);
+  for (const current of next) await h.resolve(current, { feed_unread: false, requests_unread: false });
+  assert.deepEqual(updates().at(-1), ['unreadGroup', 'EmotionLog', { feed: false, requests: false }]);
   h.control.holdRead = null;
   await h.navigationEvent('focus');
   assert.equal(h.calls.filter(call => endpoints.includes(call.path) && call.owner === 'B').length, 1);
@@ -1021,6 +1061,90 @@ test('MainTabs discovers new posts before entry and keeps refreshing while activ
   assert.equal(h.calls.filter(call => call.path === '/nexus/pieces/unread-status').length, callCount);
   await h.background('active');
   assert.equal(h.calls.filter(call => call.path === '/nexus/pieces/unread-status').length, callCount + 1);
+});
+
+test('MainTabs detects later resonance activity before entry and persists the displayed history cursor', async t => {
+  const old = { q_instance_id: 'baseline', saved_at: '2026-11-07T00:00:00Z' };
+  const remote = { q_instance_id: 'other-device', saved_at: '2026-11-07T00:00:01Z' };
+  const local = { q_instance_id: 'this-device', saved_at: '2026-11-07T00:00:02Z' };
+  const h = await harness(t, 'navigation/MainTabs.js', undefined, { resonanceHistoryItems: [old] });
+  const piece = () => h.find('PieceStackNavigator').props;
+  assert.equal(piece().resonanceUnreadStatus.hasUnread, false);
+  assert.equal(h.control.storage['resonanceHistorySeenAt:A'], old.saved_at);
+  const query = new URL(h.calls.find(call => call.path === '/nexus/history/resonances').url).searchParams;
+  assert.equal(query.get('limit'), '1');
+  assert.equal(query.get('status_only'), 'true');
+
+  h.control.resonanceHistoryItems = [remote, old];
+  await h.pollPieceStatus();
+  assert.equal(piece().resonanceUnreadStatus.hasUnread, true);
+  h.control.resonanceHistoryItems = [local, remote, old];
+  await act(async () => { piece().onResonanceChanged(local.q_instance_id, true); await tick(); });
+  assert.equal(piece().resonanceUnreadStatus.hasUnread, true);
+  assert.equal(piece().resonanceUnreadStatus.localIds.has(local.q_instance_id), true);
+  await act(async () => { await piece().onResonanceHistoryRead(remote.saved_at); await tick(); });
+  assert.equal(piece().resonanceUnreadStatus.hasUnread, false);
+  assert.equal(h.control.storage['resonanceHistorySeenAt:A'], local.saved_at);
+  await h.reopen();
+  assert.equal(piece().resonanceUnreadStatus.hasUnread, false);
+});
+
+test('MainTabs keeps a later emotion notification unread when an earlier display receipt arrives', async t => {
+  const old = '2026-11-07T00:00:01Z';
+  const later = '2026-11-07T00:00:02Z';
+  const endpoint = '/emotion-log/unread-status';
+  const h = await harness(t, 'navigation/MainTabs.js', undefined, {
+    emotionUnreadStatus: { feed_unread: true, requests_unread: true, feed_head_created_at: old },
+    writeResponse: route => route.endsWith('/read-feed') ? { status: 'ok', last_read_at: old } : undefined,
+  });
+  const piece = () => h.find('PieceStackNavigator').props;
+  assert.equal(piece().emotionLogUnreadStatus.hasUnread, true);
+  h.control.holdRead = call => call.path === endpoint;
+  await h.pollPieceStatus();
+  const obsolete = h.calls.findLast(call => call.path === endpoint);
+  h.control.holdRead = null;
+  h.control.emotionUnreadStatus = { feed_unread: true, requests_unread: true, feed_head_created_at: later, feed_last_read_at: old };
+  await act(async () => { await piece().onEmotionLogDisplayed(old); await tick(); });
+  await h.resolve(obsolete, { feed_unread: false, requests_unread: false, feed_head_created_at: old, feed_last_read_at: old });
+  assert.equal(piece().emotionLogUnreadStatus.headCreatedAt, later);
+  assert.equal(piece().emotionLogUnreadStatus.hasUnread, true);
+  assert.equal(piece().emotionLogUnreadStatus.lastReadAt, old);
+  h.control.failRead = call => call.path === endpoint;
+  await h.pollPieceStatus();
+  assert.equal(piece().emotionLogUnreadStatus.hasUnread, true);
+});
+
+test('MainTabs discovers notices off-screen and ignores status fetched before an exact read receipt', async t => {
+  const endpoint = '/notices/current';
+  const h = await harness(t, 'navigation/MainTabs.js', undefined, { noticeCount: 1 });
+  const changes = () => h.events.filter(event => event[0] === 'unread' && event[1] === 'Settings' && event[2] === 'notices');
+  assert.deepEqual(changes().at(-1), ['unread', 'Settings', 'notices', true]);
+  assert.equal(h.calls.some(call => call.path === '/notices/history'), false);
+
+  h.control.holdRead = call => call.path === endpoint;
+  await h.pollPieceStatus();
+  const stale = h.calls.filter(call => call.path === endpoint).at(-1);
+  await h.publishNoticeReadChange('A', 0);
+  assert.deepEqual(changes().at(-1), ['unread', 'Settings', 'notices', false]);
+  const before = changes().length;
+  await h.resolve(stale, { feature_enabled: true, unread_count: 1 });
+  await h.publishNoticeReadChange('A', 1, h.control.generation - 1);
+  assert.equal(changes().length, before);
+
+  h.control.holdRead = null;
+  h.control.failRead = call => call.path === endpoint;
+  await h.pollPieceStatus();
+  assert.equal(changes().length, before);
+  h.control.failRead = null;
+  await h.pollPieceStatus();
+  assert.deepEqual(changes().at(-1), ['unread', 'Settings', 'notices', true]);
+
+  const requestCount = h.calls.filter(call => call.path === endpoint).length;
+  await h.background('background');
+  await h.pollPieceStatus();
+  assert.equal(h.calls.filter(call => call.path === endpoint).length, requestCount);
+  await h.background('active');
+  assert.equal(h.calls.filter(call => call.path === endpoint).length, requestCount + 1);
 });
 
 test('Nexus acknowledges only posts actually displayed in the scroll viewport', async t => {
@@ -1137,6 +1261,19 @@ test('notice read is confirmed only by a same-owner receipt and a valid link sti
   assert.ok(h.mutations().every(call => call.owner === 'A'));
 });
 
+test('a Home receipt clears only the corresponding notice in an already-open history', async t => {
+  const h = await harness(t, 'screens/NoticeHistoryScreen.js', undefined, {
+    noticesHistory: () => ({ items: ['first', 'second'].map(notice_id => ({ notice_id, title: notice_id, is_read: false })),
+      unread_count: 2 }),
+  });
+  const readFlags = () => h.find('List').props.data.map(item => item.is_read);
+  await h.publishNoticeReadChange('B', 1, h.control.generation, ['first']);
+  assert.deepEqual(readFlags(), [false, false]);
+  await h.publishNoticeReadChange('A', 1, h.control.generation, ['first']);
+  assert.deepEqual(readFlags(), [true, false]);
+  assert.equal(h.mutations().length, 0);
+});
+
 test('notice history keeps added pages on return and loads a new Home notice only when it is missing', async t => {
   const notice = id => ({ notice_id: id, title: id, body: '確認本文', is_read: true });
   const h = await harness(t, 'screens/NoticeHistoryScreen.js', undefined, {
@@ -1245,20 +1382,32 @@ test('a stale Settings notice refresh cannot undo a read receipt and a forbidden
 });
 
 test('Nexus automatic feed read stops on background and resumes only from a fresh foreground load', async t => {
-  const h = await harness(t, 'screens/NexusScreen.js');
+  const observed = [];
+  const createdAt = '2026-11-07T00:00:00Z';
+  const h = await harness(t, 'screens/NexusScreen.js', undefined, { screenProps: {
+    emotionLogUnreadStatus: { hasUnread: true, headCreatedAt: createdAt, lastReadAt: null },
+    onEmotionLogDisplayed: date => observed.push(date),
+  } });
   h.control.holdRead = call => call.path === '/nexus/emotion-log';
   await act(async () => { h.find('NexusTabBar').props.setActiveTab('emotion_log'); await tick(); });
   const feed = h.calls.findLast(call => call.path === '/nexus/emotion-log');
   assert.ok(feed.resolve);
   const gate = h.holdAuth();
-  await h.resolve(feed, { items: [{ id: 'feed', created_at: '2026-11-07T00:00:00Z', items: [{ type: '不安', strength: 'strong' }] }] });
+  const row = { id: 'notification', created_at: createdAt, items: [{ type: '不安', strength: 'strong' }] };
+  await h.resolve(feed, { items: [row] });
+  const layout = async () => act(async () => {
+    h.find('ScrollView').props.onLayout({ nativeEvent: { layout: { height: 500 } } });
+    h.find('NexusEmotionLogSection').props.onRowLayout('notification', { y: 60, height: 100 });
+  });
+  await layout();
   await h.background('background'); await h.releaseAuth(gate);
-  assert.equal(h.mutations().length, 0);
+  await h.fireTimers();
+  assert.deepEqual(observed, []);
   h.control.holdRead = null;
   await h.background('active'); await h.flush();
-  const reads = h.mutations().filter(call => call.path === '/emotion-log/unread/read-feed');
-  assert.equal(reads.length, 1); assert.equal(reads[0].owner, 'A');
-  assert.deepEqual(JSON.parse(reads[0].options.body), { last_seen_created_at: '2026-11-07T00:00:00Z' });
+  await layout();
+  await h.fireTimers();
+  assert.deepEqual(observed, [createdAt]);
 });
 
 for (const [index, [tab, { path, fixture }]] of Object.entries(nexusLists).entries()) {

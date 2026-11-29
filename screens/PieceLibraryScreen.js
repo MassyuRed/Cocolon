@@ -94,7 +94,7 @@ function formatMetricCount(value) {
 }
 
 // navigation の state を再帰的に探索して、指定 routeName が存在するか確認
-export default function PieceLibraryScreen({ route, onOpenSubscription, onTabUnreadChange } = {}) {
+export default function PieceLibraryScreen({ route, onOpenSubscription, onTabUnreadChange, onResonanceChanged } = {}) {
   const { colors, themeName } = useTheme();
   const { user, authOwnerGeneration } = useAuth();
   const ownerRequestRef = useRef(null);
@@ -843,7 +843,7 @@ useEffect(() => {
       if (!user?.id || ownerRequest?.expectedUserId !== user.id || ownerRequest.signal.aborted) return false;
 
       try {
-        const json = await getNexusPiecesUnreadStatus(ownerRequest);
+        const json = await getNexusPiecesUnreadStatus({ ...ownerRequest, includePieceV2: true });
         if (ownerRequest.signal.aborted) return false;
         const hasUnread =
           typeof json?.has_unread === "boolean"
@@ -866,20 +866,7 @@ useEffect(() => {
         }
         return !!hasUnread;
       } catch {
-        if (ownerRequest.signal.aborted) return false;
-        try {
-          setUnread("Piece", "piecesNew", false);
-                  } catch {
-          // noop
-        }
-        try {
-          if (typeof onTabUnreadChange === "function") {
-            onTabUnreadChange(false);
-          }
-        } catch {
-          // noop
-        }
-        return false;
+        return null;
       }
     },
     [isTutorialMode, onTabUnreadChange, setUnread, user?.id, authOwnerGeneration]
@@ -1244,6 +1231,7 @@ useEffect(() => {
         );
 
         if (shouldRefreshUnread) {
+          notifyNexusFeedChange(ownerRequest.expectedUserId, ["piece"]);
           Promise.resolve(refreshPieceUnread()).catch(() => null);
         }
       } catch (e) {
@@ -1404,10 +1392,10 @@ useEffect(() => {
                     const msg = json?.detail || json?.message || `HTTP ${res.status}`;
                     throw new Error(String(msg));
                   }
-                  notifyNexusFeedChange(ownerRequest.expectedUserId, ["piece", "history"]);
-
                   const nextResonated =
                     typeof json?.resonated === "boolean" ? json.resonated : false;
+                  onResonanceChanged?.(qidNow, nextResonated);
+                  notifyNexusFeedChange(ownerRequest.expectedUserId, ["piece", "history"]);
                   const nextResonances =
                     typeof json?.resonances === "number"
                       ? json.resonances
@@ -1520,10 +1508,10 @@ useEffect(() => {
         const msg = json?.detail || json?.message || `HTTP ${res.status}`;
         throw new Error(String(msg));
       }
+      onResonanceChanged?.(qidNow, typeof json?.resonated === "boolean" ? json.resonated : json?.is_resonated !== false);
       notifyNexusFeedChange(ownerRequest.expectedUserId, ["piece", "history"]);
 
       if (resetSeq !== resetSeqRef.current) return;
-
       const nextResonances =
         typeof json?.resonances === "number"
           ? json.resonances
@@ -1564,7 +1552,7 @@ useEffect(() => {
     } finally {
       if (isTutorialMode || !ownerRequest.signal.aborted) setResonanceSubmitting(false);
     }
-  }, [isTutorialMode, selected, updateTutorialPiece, user?.id]);
+  }, [isTutorialMode, selected, updateTutorialPiece, onResonanceChanged, user?.id]);
 
   const submitResonance = useCallback(async () => {
     if (!selected?.q_instance_id) return;
@@ -1656,6 +1644,7 @@ useEffect(() => {
         const msg = json?.detail || json?.message || `HTTP ${res.status}`;
         throw new Error(String(msg));
       }
+      onResonanceChanged?.(qidNow, typeof json?.resonated === "boolean" ? json.resonated : json?.is_resonated !== false);
       notifyNexusFeedChange(ownerRequest.expectedUserId, ["piece", "history"]);
 
       // Resonance送信が成功した時点で「共鳴確定」される（サーバ側で+1）
@@ -1709,6 +1698,7 @@ useEffect(() => {
     resonanceMemo,
     closeResonanceModal,
     updateTutorialPiece,
+    onResonanceChanged,
     user?.id,
   ]);
 
@@ -1832,6 +1822,7 @@ useEffect(() => {
                 ) {
                   throw new Error("サーバー応答が不正です（resonated/resonances）");
                 }
+                onResonanceChanged?.(qidNow, json?.resonated === true);
                 notifyNexusFeedChange(ownerRequest.expectedUserId, ["piece", "history"]);
 
                 const nextResonated = json.resonated;
@@ -1871,7 +1862,7 @@ useEffect(() => {
         },
       ]
     );
-  }, [isTutorialMode, selected, closeResonanceModal, updateTutorialPiece, user?.id]);
+  }, [isTutorialMode, selected, closeResonanceModal, updateTutorialPiece, onResonanceChanged, user?.id]);
 
   const isDark = themeName === "dark";
 

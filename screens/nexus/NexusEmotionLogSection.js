@@ -1,10 +1,11 @@
 import React from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 
+import { ScreenUnreadBadge } from "../../components/UnreadBadge";
 import { emotionTint } from "../../ui/emotionColors";
 import { STRENGTH_LABEL } from "./nexusNormalize";
 
-export default function NexusEmotionLogSection({ emotionLogState, styles, colors, ui }) {
+export default function NexusEmotionLogSection({ emotionLogState, unreadRows, onRowLayout, styles, colors, ui }) {
   if (emotionLogState.loading) {
     return <ActivityIndicator style={styles.loader} color={colors.TITLE_GOLD} />;
   }
@@ -18,10 +19,13 @@ export default function NexusEmotionLogSection({ emotionLogState, styles, colors
     <View style={styles.emotionLogCard}>
       {emotionLogState.items.map((row, rowIndex) => (
         <React.Fragment key={row.id}>
-          <View style={styles.emotionLogRow}>
+          <View style={styles.emotionLogRow} onLayout={event => onRowLayout?.(row.id, event.nativeEvent.layout)}>
             <View style={styles.emotionLogHeaderRow}>
               <Text style={styles.emotionLogName}>{row.ownerName}</Text>
-              <Text style={styles.emotionLogTime}>{row.timeLabel}</Text>
+              <View style={styles.emotionLogTimeRow}>
+                <Text style={styles.emotionLogTime}>{row.timeLabel}</Text>
+                <ScreenUnreadBadge visible={unreadRows?.has(row.id) === true} />
+              </View>
             </View>
             <View style={styles.emotionLogBadgeArea}>
               {(row.items || []).length === 0 ? (

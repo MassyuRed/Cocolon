@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import CocolonPressable from "../../components/CocolonPressable";
+import { ScreenUnreadBadge } from "../../components/UnreadBadge";
 import { useKokoroWeather } from "../analysis/useKokoroWeather";
 import { applyTypographyTokens } from "../../ui/applyTypographyTokens";
 import { EMOTION_COLORS as WEATHER_EMOTIONS } from "../../ui/emotionColors";
@@ -59,6 +60,7 @@ function Legend({ item, styles, centered = false }) {
 export default function KokoroWeatherTimeline({
   colors, ui, refreshRevision = 0, period: controlledPeriod, onPeriodChange, sampleData, active = true,
   selectedDate, onDateSelect, requireDateSelection = false, testIDPrefix, openRevision = 0,
+  periodUnread, currentPeriodRevisions, onPeriodSeen,
 }) {
   const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
   const [localPeriod, setPeriod] = useState("today");
@@ -68,8 +70,14 @@ export default function KokoroWeatherTimeline({
   const localSelection = position?.revision === openRevision ? position.selection : null;
   const selection = period !== "today" && selectedDate !== undefined ? selectedDate : localSelection;
   const isSample = sampleData !== undefined;
-  const live = useKokoroWeather(period, anchor, refreshRevision, !isSample, active);
+  const currentRevision = currentPeriodRevisions?.[period];
+  const showsCurrentRange = !anchor || anchor === currentRevision?.start_date;
+  const observedRevision = showsCurrentRange ? currentRevision : null;
+  const live = useKokoroWeather(period, anchor, refreshRevision, !isSample, active, observedRevision);
   const { data, loading, error, retry } = isSample ? { data: sampleData } : live;
+  useEffect(() => {
+    if (active && !isSample && showsCurrentRange && data?.revision) onPeriodSeen?.(period, data);
+  }, [active, isSample, showsCurrentRange, data, onPeriodSeen, period]);
   const selectPeriod = next => { setPeriod(next); setPosition(null); onPeriodChange?.(next); };
   const setSelection = next => setPosition({ revision: openRevision, anchor, selection: next });
   const selectDate = date => {
@@ -107,6 +115,7 @@ export default function KokoroWeatherTimeline({
         style={[styles.tab, item.key === period && styles.activeTab]} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: item.key === period }}
         testID={testIDPrefix ? `${testIDPrefix}-period-${item.key}` : undefined}>
         <Text style={[styles.tabText, item.key === period && styles.activeText]}>{item.label}</Text>
+        {periodUnread?.[item.key] && !isSample ? <ScreenUnreadBadge visible style={styles.periodBadge} /> : null}
       </CocolonPressable>)}</View>
       {data && !isSample ? <View style={styles.rangeRow}>
         <CocolonPressable onPress={() => move(data.previous_anchor)} disabled={!data.previous_anchor} style={styles.arrow} accessibilityLabel="前の期間" accessibilityState={{ disabled: !data.previous_anchor }}>
@@ -178,6 +187,7 @@ function createStyles(colors, ui) {
     periodRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", marginBottom: 16, gap: 4 },
     tabs: { flexDirection: "row", borderRadius: 24, padding: 3, backgroundColor: colors.FIELD_BG, ...frame },
     tab: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 10, borderRadius: 22 },
+    periodBadge: { position: "absolute", top: 6, right: 4 },
     activeTab: { backgroundColor: colors.GOLD_BUTTON }, tabText: { color: colors.TEXT_ON_LIGHT }, activeText: { color: colors.ACCENT_TEXT },
     rangeRow: { flexDirection: "row", alignItems: "center" }, arrow: { width: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
     card: { backgroundColor: colors.FIELD_BG, borderRadius: 26, padding: 18, marginBottom: 16, ...frame },

@@ -686,17 +686,22 @@ test('legacy history opens only the most recently selected month',async()=>{
 
 test('opening cumulative history performs one owner-bound detail read in the viewer', async () => {
   const stored = row('2026-10-01');
-  const h = harness(async url => url.includes('/history') ? { items: [stored], has_more: false } : { item: stored });
+  const h = harness(async url => url.includes('/history') ? { items: [stored], has_more: false }
+    : url.includes('/report-reads/status') ? { read_ids: [] } : { item: stored });
   const History = h.load('screens/SelfStructureReportHistoryScreen.js').default;
   const Viewer = h.load('screens/SelfStructureReportViewerScreen.js').default;
+  const { ScreenUnreadBadge } = h.load('components/UnreadBadge.js');
   const opened = [];
+  const seen = [];
   function Host() {
     const [report, setReport] = React.useState(null);
-    return report ? React.createElement(Viewer, { report })
+    return report ? React.createElement(Viewer, { report, onReportSeen: id => seen.push(id) })
       : React.createElement(History, { onOpenReport: item => { opened.push(item); setReport(item); } });
   }
   let view;
   await act(async () => { view = Renderer.create(React.createElement(Host)); });
+  assert.equal(view.root.findByType(ScreenUnreadBadge).props.visible, true);
+  assert(!h.calls.some(([, url]) => url === '/report-reads/mark'));
   await act(async () => button(view, '2026年10月').props.onPress());
   assert.deepEqual(opened, [{ id: stored.id, source_profile: 'cumulative.v1', snapshot_month: stored.snapshot_month }]);
   const detailReads = h.calls.filter(([method, url]) => method === 'GET' && url.includes('/reports/') && url.includes('month='));
@@ -705,6 +710,8 @@ test('opening cumulative history performs one owner-bound detail read in the vie
   assert.equal(detailReads[0][2].expectedUserId, owner);
   assert.equal(requestedRenderer(detailReads[0][2]), 'semantic.v3');
   assert(JSON.stringify(view.toJSON()).includes(projection.nodes[0].visible_label));
+  assert.deepEqual(seen, [stored.id]);
+  assert.equal(h.calls.filter(([method, url]) => method === 'POST' && url === '/report-reads/mark').length, 1);
   await act(async () => view.unmount());
 });
 
@@ -713,6 +720,7 @@ test('history pagination replaces the list when the server changes membership ti
   const after = row('2026-10-01');
   let originReads = 0;
   const h = harness(async url => {
+    if (url.includes('/report-reads/status')) return { read_ids: [] };
     if (url.includes('offset=1')) return { items: [], has_more: false, subscription_tier: 'free' };
     if (++originReads === 1) return { items: [before], has_more: true, next_offset: 1, subscription_tier: 'premium' };
     return { items: [after], has_more: false, subscription_tier: 'free' };
@@ -733,7 +741,7 @@ test('history pagination replaces the list when the server changes membership ti
 test('returning from a monthly map keeps the verified history and already opened pages', async () => {
   const first = row('2026-10-01');
   const second = row('2026-09-01');
-  const h = harness(async url => url.includes('offset=1')
+  const h = harness(async url => url.includes('/report-reads/status') ? { read_ids: [] } : url.includes('offset=1')
     ? { items: [second], has_more: false, subscription_tier: 'plus' }
     : { items: [first], has_more: true, next_offset: 1, subscription_tier: 'plus' });
   h.plan.tier = 'plus';
@@ -746,21 +754,21 @@ test('returning from a monthly map keeps the verified history and already opened
   const footer = view.root.findByType('FlatList').props.ListFooterComponent;
   await act(async () => footer.props.onPress());
   assert(button(view, '2026年9月'));
-  assert.equal(h.calls.length, 3);
+  assert.equal(h.calls.length, 5);
   await act(async () => view.unmount());
   await act(async () => { view = Renderer.create(element(before)); });
   assert(button(view, '2026年10月'));
   assert(button(view, '2026年9月'));
-  assert.equal(h.calls.length, 3);
-  await act(async () => view.update(element({ ...before, versionKey: 'map-after' })));
   assert.equal(h.calls.length, 5);
+  await act(async () => view.update(element({ ...before, versionKey: 'map-after' })));
+  assert.equal(h.calls.length, 8);
   assert.equal(h.calls.filter(([method]) => method === 'POST').length, 2);
   assert(!button(view, '2026年9月'));
   await act(async () => h.load('lib/emotionRecordChanges.js').notifyEmotionRecordsChanged(owner));
-  assert.equal(h.calls.length, 7);
+  assert.equal(h.calls.length, 11);
   h.plan.tier = 'free';
   await act(async () => view.update(element({ ...before, versionKey: 'map-after' })));
-  assert.equal(h.calls.length, 9);
+  assert.equal(h.calls.length, 14);
   await act(async () => view.unmount());
 });
 

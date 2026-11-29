@@ -108,10 +108,7 @@ test('the Piece heading comes before the owner history without header shortcuts'
 function mount(t, changes = {}, initialUnreadCount = 0, theme = { colors, ui }) {
   const navigated = [], actions = [];
   let unreadCount = initialUnreadCount;
-  let focusGeneration = 0;
-  const requests = [];
-  const noticeScope = { options: { expectedUserId: 'owner' } };
-  const isCurrent = (candidate) => candidate === noticeScope;
+  let requestsUnread = false;
   const subscription = { loading:false, tier:'free', currentLabel:'Freeプラン', actionBusy:false,
     restoreLoading:false, restoreEnabled:true, manageEnabled:false, links:{ terms_url:'https://test/terms', privacy_url:'https://test/privacy', support_url:'https://test/support' },
     onRestorePurchases:()=>actions.push('restore'), onOpenManageSubscription:()=>actions.push('manage'), openExternalPage:(url)=>actions.push(url), ...changes };
@@ -119,16 +116,11 @@ function mount(t, changes = {}, initialUnreadCount = 0, theme = { colors, ui }) 
   const dependencies = name => {
     if(name==='react') return React;
     if(name==='react-native') return native;
-    if(name==='@react-navigation/native') return {
-      useFocusEffect: effect => React.useEffect(effect, [effect, focusGeneration]),
-    };
-    if(name==='../AuthContext') return {useAuth:()=>({user:{id:'owner'},authOwnerGeneration:0})};
     if(name==='../TutorialContext') return {useTutorial:()=>({isTutorialMode:false})};
-    if(name==='../hooks/useOwnerRequestScope') return {useOwnerRequestScope:()=>({scope:noticeScope,isCurrent})};
-    if(name==='../lib/noticeApi') return {getNoticesCurrent:async (_params, options) => {
-      requests.push(options.expectedUserId);
-      return { feature_enabled: true, unread_count: unreadCount };
-    }};
+    if(name==='../UnreadContext') return {useUnread:()=>({
+      getFeatureUnread: (scope, key) => (scope === 'Settings' && key === 'notices' && unreadCount > 0) ||
+        (scope === 'EmotionLog' && key === 'requests' && requestsUnread),
+    })};
     if(name==='../components/UnreadBadge') return {ScreenUnreadBadge:'UnreadBadge'};
     if(name.includes('Ionicons')) return 'Icon';
     if(name.includes('CocolonPressable')) return {__esModule:true,default:'Pressable'};
@@ -142,10 +134,10 @@ function mount(t, changes = {}, initialUnreadCount = 0, theme = { colors, ui }) 
   const render = () => React.createElement(SettingsHomeContent, { subscription, navigation });
   let root; Renderer.act(()=>{root=Renderer.create(render());});
   t.after(()=>Renderer.act(()=>root.unmount()));
-  return {root,actions,navigated,subscription,requests,button:label=>root.root.findAllByType('Pressable').find(x=>x.props.accessibilityLabel===label),
-    async refocus(nextUnreadCount) {
+  return {root,actions,navigated,subscription,button:label=>root.root.findAllByType('Pressable').find(x=>x.props.accessibilityLabel===label),
+    async updateUnread(nextUnreadCount, nextRequestsUnread) {
       unreadCount = nextUnreadCount;
-      focusGeneration += 1;
+      requestsUnread = nextRequestsUnread;
       await Renderer.act(async () => root.update(render()));
     }};
 }
@@ -183,8 +175,10 @@ test('settings opens notices above the existing account access', async t=>{
   h.button('アカウントを開く').props.onPress();
   h.button('アプリの使い方').props.onPress();
   assert.deepEqual(h.navigated, ['NoticeHistory', 'Account', 'CocolonGuide']);
-  await h.refocus(0);
-  assert.deepEqual(h.requests, ['owner', 'owner']);
+  await h.updateUnread(0, true);
+  assert.equal(h.button('お知らせを開く').props.accessibilityValue, undefined);
+  assert.deepEqual(h.button('アカウントを開く').props.accessibilityValue, { text: '未読あり' });
+  await h.updateUnread(0, false);
   assert.equal(h.root.root.findAllByType('UnreadBadge').length, 0);
 
   const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');

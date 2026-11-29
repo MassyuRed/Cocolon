@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useFocusEffect } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import { useTheme } from "../theme/ThemeContext";
@@ -22,6 +23,8 @@ import CocolonButton from "../components/CocolonButton";
 import CocolonPressable from "../components/CocolonPressable";
 import NoticeRichText from "../components/NoticeRichText";
 import UnreadBadge from "../components/UnreadBadge";
+import { publishNoticeReadChange, subscribeNoticeReadChanges } from "../lib/noticeReadChanges";
+import { NOTICE_UNREAD_POLL_MS } from "../navigation/navigationConstants";
 import {
   getNoticeButtonActions,
   openNoticeAction,
@@ -119,6 +122,25 @@ export default function NoticeHistoryScreen({ navigation, route, fromSettings = 
     setLoadedHistory(next);
   }, [ownerRequest.owner, ownerRequest.generation, returnCache]);
 
+  const applyReadReceipt = useCallback(change => {
+    if (change.ownerId !== ownerRequest.owner || change.generation !== ownerRequest.generation ||
+        !isOwnerCurrent(ownerRequest)) return;
+    const ids = new Set(change.noticeIds);
+    ids.forEach(id => wasRead.set(id, change.readAt));
+    const latest = snapshotRef.current;
+    if (!latest) return;
+    const nextItems = latest.items.map(item => ids.has(String(item.notice_id)) && !item.is_read
+      ? { ...item, is_read: true, read_at: item.read_at || change.readAt }
+      : item);
+    const updatedRows = nextItems.filter((item, index) => item !== latest.items[index]).length;
+    const nextCount = Number.isInteger(change.unreadCount) ? change.unreadCount : latest.unreadCount - updatedRows;
+    if (updatedRows || latest.unreadCount !== nextCount) {
+      saveSnapshot({ ...latest, items: nextItems, unreadCount: Math.max(0, nextCount) });
+    }
+  }, [isOwnerCurrent, ownerRequest, saveSnapshot, wasRead]);
+
+  useEffect(() => subscribeNoticeReadChanges(applyReadReceipt), [applyReadReceipt]);
+
   const load = useCallback(async ({ append = false, offset = 0, quiet = false } = {}) => {
     if (!isOwnerCurrent(ownerRequest)) return;
     const sequence = ++loadSequenceRef.current;
@@ -173,6 +195,14 @@ export default function NoticeHistoryScreen({ navigation, route, fromSettings = 
     }
   }, [mergeRows, ownerRequest, isOwnerCurrent, returnCache, saveSnapshot, wasRead]);
 
+  useFocusEffect(useCallback(() => {
+    if (!isOwnerCurrent(ownerRequest)) return undefined;
+    const timer = setInterval(() => {
+      if (!readInProgress.current) void load({ quiet: true });
+    }, NOTICE_UNREAD_POLL_MS);
+    return () => clearInterval(timer);
+  }, [isOwnerCurrent, ownerRequest, load]));
+
   useEffect(() => {
     const previous = historyRequestRef.current;
     const newScope = previous?.scope !== ownerRequest;
@@ -200,22 +230,22 @@ export default function NoticeHistoryScreen({ navigation, route, fromSettings = 
     const targetUnreadIds = ids.filter((id) => unreadBefore.has(id));
     if (!targetUnreadIds.length) return;
 
-    const fallbackUnreadCount = Math.max(0, unreadCount - targetUnreadIds.length);
     const readAt = new Date().toISOString();
     try {
       const res = await markNoticesRead({ notice_ids: targetUnreadIds }, ownerRequest.options);
       if (!isOwnerCurrent(ownerRequest)) return;
-      targetUnreadIds.forEach(id => wasRead.set(id, readAt));
-      const latest = snapshotRef.current;
-      if (!latest) return;
-      saveSnapshot({ ...latest, items: latest.items.map(item => targetUnreadIds.includes(String(item.notice_id)) && !item.is_read
-        ? { ...item, is_read: true, read_at: item.read_at || readAt } : item),
-        unreadCount: typeof res?.unread_count === "number" ? Math.max(0, res.unread_count) : fallbackUnreadCount });
+      publishNoticeReadChange({
+        ownerId: ownerRequest.owner,
+        generation: ownerRequest.generation,
+        noticeIds: targetUnreadIds,
+        unreadCount: res?.unread_count,
+        readAt,
+      });
     } catch (e) {
       if (!isOwnerCurrent(ownerRequest)) return;
       console.warn("NoticeHistoryScreen: mark read failed", e);
     }
-  }, [items, unreadCount, ownerRequest, isOwnerCurrent, saveSnapshot, wasRead]);
+  }, [items, ownerRequest, isOwnerCurrent]);
 
   useEffect(() => {
     if (!requestedOpenId || !requestedOpenKey) return;
@@ -234,14 +264,10 @@ export default function NoticeHistoryScreen({ navigation, route, fromSettings = 
     if (!isOwnerCurrent(ownerRequest)) return;
     const noticeId = String(item?.notice_id || "").trim();
     if (!noticeId) return;
-    setExpandedId((prev) => {
-      const next = prev === noticeId ? null : noticeId;
-      if (next === noticeId && !item?.is_read) {
-        void markReadForIds([noticeId]);
-      }
-      return next;
-    });
-  }, [markReadForIds, ownerRequest, isOwnerCurrent]);
+    const next = expandedId === noticeId ? null : noticeId;
+    setExpandedId(next);
+    if (next && !item?.is_read) void markReadForIds([noticeId]);
+  }, [expandedId, markReadForIds, ownerRequest, isOwnerCurrent]);
 
   const openInternalRoute = useCallback((routeName, params = {}) => {
     if (!isOwnerCurrent(ownerRequest)) return false;

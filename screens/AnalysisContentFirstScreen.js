@@ -159,6 +159,9 @@ export default function AnalysisContentFirstScreen({
   onTutorialScroll,
   tutorialRefs,
   graphOpenRequest,
+  graphUnread,
+  graphPeriods,
+  onGraphSeen,
   selfStructureUpdateLabel,
   unreadSelfStructure = false,
   unreadSelfStructureHistory = false,
@@ -282,7 +285,7 @@ export default function AnalysisContentFirstScreen({
             label: tab.label,
             icon: tab.key === "emotion" ? "bar-chart-outline" : "git-network-outline",
             active: activeAnalysisTab === tab.key,
-            badgeVisible: tab.key === "self" && unreadSelfStructure,
+            badgeVisible: tab.key === "self" ? unreadSelfStructure : Object.values(graphUnread || {}).some(Boolean),
             onPress: () => setActiveAnalysisTab(tab.key),
             targetRef: tab.key === "emotion" ? tutorialRefs?.emotionRef : tutorialRefs?.selfStructureRef,
           })
@@ -298,6 +301,9 @@ export default function AnalysisContentFirstScreen({
           onPeriodChange={setGraphPeriod}
           sampleData={isTutorialMode ? (tutorialGraphData?.[graphPeriod] ?? null) : undefined}
           active={active && showGraph}
+          periodUnread={graphUnread}
+          currentPeriodRevisions={graphPeriods}
+          onPeriodSeen={onGraphSeen}
         />
       </View>
       {active && !showGraph ? (

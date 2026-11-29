@@ -36,12 +36,10 @@ import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import {
   getNexusResonancePieces,
   getNexusEmotionLog,
-  getNexusEmotionLogUnreadStatus,
   getNexusFollowingUsers,
   deleteNexusPiece,
   getNexusPieces,
   markNexusPieceRead,
-  markNexusEmotionLogFeedRead,
   postNexusPieceResonance,
   setPublishedPieceResonance,
 } from "../lib/nexusApi";
@@ -75,6 +73,8 @@ import {
   isPieceV2Post,
   isPieceNew,
   clearPieceUnread,
+  isNewerUnreadDate,
+  isUnreadRowVisible,
   isPieceResonated,
   readPieceViewerState,
   resolvePieceOwnerUserId,
@@ -92,6 +92,7 @@ const LOADING_HISTORY = { loading: true, loadedModes: {}, order: null, resonance
 const HISTORY_LIMIT = 20;
 const NEXUS_FRESHNESS_MS = 2 * 60 * 1000;
 const PIECE_VISIBLE_DWELL_MS = 350;
+const VISIBLE_READ_RETRY_MS = 10 * 1000;
 const FOLLOW_DEPENDENT_READS = ["piece", "emotion_log", "history", "owners"];
 
 function isFreshRead(read) {
@@ -107,9 +108,10 @@ function keepAfterReadFailure(previous, scope, error) {
   return (status === 0 || status >= 500) && hasSettledList(previous, scope);
 }
 
-export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead }) {
+export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead, emotionLogUnreadStatus,
+  onEmotionLogDisplayed, resonanceUnreadStatus, onResonanceHistoryRead, onResonanceChanged }) {
   const { colors, themeName } = useTheme();
-  const { getFeatureUnread, setUnread } = useUnread();
+  const { getFeatureUnread } = useUnread();
   const { user, initializing: authInitializing, authOwnerGeneration } = useAuth();
   const { tier, entitlementStatus } = useSubscription();
   const { isFeatureEnabled } = useAppRuntime();
@@ -209,9 +211,6 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
       order: pieceOrder, tutorial: isTutorialMode, access, revision: revisions.piece };
   }
   const pieceReadScope = pieceReadScopeRef.current;
-  const pieceLayouts = useMemo(() => new Map(), [pieceReadScope, activeTab]);
-  const pieceLayoutsRef = useRef(pieceLayouts);
-  pieceLayoutsRef.current = pieceLayouts;
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
   const historyReadScopeRef = useRef(null);
@@ -224,13 +223,15 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
   const historyReadScope = historyReadScopeRef.current;
   const emotionLogReadScope = useMemo(() => ({}), [ownerRequest, isTutorialMode, access, revisions.emotion_log]);
   const ownerOptionsScope = useMemo(() => ({}), [ownerRequest, isTutorialMode, revisions.owners]);
-  const unreadRead = useMemo(() => ({}), [ownerRequest, isTutorialMode, revisions.owners]);
+  const layoutScope = activeTab === "piece" ? pieceReadScope
+    : activeTab === "emotion_log" ? emotionLogReadScope : historyReadScope;
+  const rowLayouts = useMemo(() => new Map(), [layoutScope]);
+  const rowLayoutsRef = useRef(rowLayouts);
+  rowLayoutsRef.current = rowLayouts;
   const emotionLogScopeRef = useRef(emotionLogReadScope);
   emotionLogScopeRef.current = emotionLogReadScope;
   const ownerOptionsScopeRef = useRef(ownerOptionsScope);
   ownerOptionsScopeRef.current = ownerOptionsScope;
-  const unreadReadScopeRef = useRef(unreadRead);
-  unreadReadScopeRef.current = unreadRead;
   const resonanceActivity = useMemo(() => ({ feedRead: null, historyRead: null, submitting: new Set() }), [ownerRequest]);
   const pieceReads = useMemo(() => ({ confirmed: new Set(), pending: new Set() }), [ownerRequest, isTutorialMode]);
 
@@ -340,66 +341,30 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
   const latestPiecePostId = pieceUnreadStatus?.latestPostId;
   const currentPieceUnreadRef = useRef(null);
   currentPieceUnreadRef.current = { hasUnread: prefetchedPieceUnread, latestPostId: latestPiecePostId };
-  const prefetchedEmotionLogUnread = !!getFeatureUnread("EmotionLog", "feed");
+  const prefetchedEmotionLogUnread = emotionLogUnreadStatus?.hasUnread ?? getFeatureUnread("EmotionLog", "feed");
+  const emotionLogHead = emotionLogUnreadStatus?.headCreatedAt;
+  const latestResonanceSavedAt = resonanceUnreadStatus?.latestSavedAt;
+  const currentOtherHeads = useRef({});
+  currentOtherHeads.current = { emotionLogHead, latestResonanceSavedAt };
   const unreadPieceIds = useMemo(() => pieceState.items.filter(isPieceNew).map(resolvePieceQInstanceId).filter(Boolean), [pieceState.items]);
   const pieceTabUnread = !isTutorialMode && prefetchedPieceUnread;
-  const emotionLogTabUnread = prefetchedEmotionLogUnread;
-
-  const latestEmotionLogCreatedAt = useMemo(() => {
-    if (!Array.isArray(emotionLogState.items) || emotionLogState.items.length <= 0) {
-      return null;
-    }
-
-    let latest = null;
-    let latestTime = -Infinity;
-
-    emotionLogState.items.forEach((item) => {
-      const raw = String(item?.createdAt || "").trim();
-      if (!raw) return;
-      const date = new Date(raw);
-      if (Number.isNaN(date.getTime())) return;
-      const time = date.getTime();
-      if (time > latestTime) {
-        latestTime = time;
-        latest = raw;
-      }
-    });
-
-    return latest;
-  }, [emotionLogState.items]);
-
-  const refreshEmotionLogUnreadState = useCallback(async () => {
-    if (!isOwnerCurrent(ownerRequest)) return null;
-    if (isTutorialMode) {
-      setUnread("EmotionLog", "feed", false);
-      setUnread("EmotionLog", "requests", false);
-      return { feed: false, requests: false };
-    }
-
-    try {
-      const json = await getNexusEmotionLogUnreadStatus(ownerRequest.options);
-      if (!isOwnerCurrent(ownerRequest) || unreadReadScopeRef.current !== unreadRead) return null;
-      const nextFeed = !!json?.feed_unread;
-      const nextRequests = !!json?.requests_unread;
-      setUnread("EmotionLog", "feed", nextFeed);
-      setUnread("EmotionLog", "requests", nextRequests);
-      return { feed: nextFeed, requests: nextRequests };
-    } catch (e) {
-      console.warn("NexusScreen: refreshEmotionLogUnreadState failed", e);
-      return null;
-    }
-  }, [isTutorialMode, setUnread, ownerRequest, isOwnerCurrent, unreadRead]);
-
-  const refreshNexusUnreadState = useCallback(async () => {
-    if (!isOwnerCurrent(ownerRequest) || authInitializing || unreadRead.pending || isFreshRead(unreadRead)) return;
-    unreadRead.pending = true;
-    try {
-      const result = await refreshEmotionLogUnreadState();
-      if (result != null) unreadRead.settledAt = Date.now();
-    } finally {
-      unreadRead.pending = false;
-    }
-  }, [isOwnerCurrent, ownerRequest, authInitializing, unreadRead, refreshEmotionLogUnreadState]);
+  const emotionLogTabUnread = !isTutorialMode && prefetchedEmotionLogUnread;
+  const resonanceTabUnread = !isTutorialMode && resonanceUnreadStatus?.hasUnread === true;
+  const unreadEmotionRows = useMemo(() => new Map(
+    emotionLogTabUnread && emotionLogUnreadStatus && !emotionLogState.loading && !emotionLogState.error
+      ? emotionLogState.items
+        .filter(row => isNewerUnreadDate(row.createdAt, emotionLogUnreadStatus.lastReadAt))
+        .map(row => [row.id, row.createdAt])
+      : []
+  ), [emotionLogState, emotionLogTabUnread, emotionLogUnreadStatus]);
+  const unreadResonanceRows = useMemo(() => new Map(
+    resonanceTabUnread && !historyState.loading && !historyState.error
+      ? historyState.resonances
+        .filter(row => !resonanceUnreadStatus.localIds.has(resolvePieceQInstanceId(row)) &&
+          isNewerUnreadDate(row.savedAt, resonanceUnreadStatus.seenAt))
+        .map(row => [resolvePieceQInstanceId(row), row.savedAt])
+      : []
+  ), [historyState, resonanceTabUnread, resonanceUnreadStatus]);
 
   const loadOwnerOptions = useCallback(async () => {
     if (!isOwnerCurrent(ownerRequest) || isTutorialMode || authInitializing ||
@@ -525,46 +490,58 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
     }
   }, [isOwnerCurrent, onPieceRead, ownerRequest, pieceReads]);
 
-  const canReadVisiblePieces = !isTutorialMode && !authInitializing && activeTab === "piece" &&
+  const canReadVisibleRows = !isTutorialMode && !authInitializing &&
     !ownerPickerVisible && ownerRequest.foreground;
-  const visibleReadsAllowedRef = useRef(canReadVisiblePieces);
-  visibleReadsAllowedRef.current = canReadVisiblePieces;
-  const checkVisiblePieces = useCallback(() => {
+  const visibleReadsAllowedRef = useRef(canReadVisibleRows);
+  visibleReadsAllowedRef.current = canReadVisibleRows;
+  const checkVisibleRows = useCallback(() => {
     pieceVisibilityTimerRef.current = null;
     if (!visibleReadsAllowedRef.current || (AppState.currentState || "active") !== "active" ||
         !isOwnerCurrent(ownerRequest) || navigation?.isFocused?.() === false ||
-        pieceLayoutsRef.current !== pieceLayouts) return;
+        rowLayoutsRef.current !== rowLayouts) return;
     const { height, sectionTop } = pieceViewportRef.current;
     if (!height) return;
     const viewportTop = currentScrollYRef.current;
-    for (const id of unreadPieceIds) {
-      const layout = pieceLayouts.get(id);
-      if (!layout?.height) continue;
-      const top = sectionTop + layout.y;
-      const visible = Math.min(viewportTop + height, top + layout.height) - Math.max(viewportTop, top);
-      if (visible >= Math.min(height, layout.height) / 2) void markVisiblePieceRead(id);
+    const inView = id => isUnreadRowVisible(rowLayouts.get(id), sectionTop, viewportTop, height);
+    if (activeTab === "piece") {
+      const visible = unreadPieceIds.filter(inView);
+      for (const id of visible) void markVisiblePieceRead(id);
+      if (visible.length) pieceVisibilityTimerRef.current = setTimeout(checkVisibleRows, VISIBLE_READ_RETRY_MS);
+      return;
     }
-  }, [isOwnerCurrent, markVisiblePieceRead, navigation, ownerRequest,
-    pieceLayouts, unreadPieceIds]);
+    const timedRows = activeTab === "emotion_log" ? unreadEmotionRows : unreadResonanceRows;
+    let newestVisibleDate = null;
+    for (const [id, date] of timedRows) {
+      if (inView(id) && isNewerUnreadDate(date, newestVisibleDate)) newestVisibleDate = date;
+    }
+    if (newestVisibleDate) {
+      if (activeTab === "emotion_log") void onEmotionLogDisplayed?.(newestVisibleDate);
+      else void onResonanceHistoryRead?.(newestVisibleDate);
+      pieceVisibilityTimerRef.current = setTimeout(checkVisibleRows, VISIBLE_READ_RETRY_MS);
+    }
+  }, [activeTab, isOwnerCurrent, markVisiblePieceRead, navigation, ownerRequest, rowLayouts, unreadPieceIds,
+    unreadEmotionRows, unreadResonanceRows, onEmotionLogDisplayed, onResonanceHistoryRead]);
 
-  const scheduleVisiblePieceCheck = useCallback(() => {
-    if (pieceLayoutsRef.current !== pieceLayouts) return;
+  const activeUnreadCount = activeTab === "piece" ? unreadPieceIds.length :
+    activeTab === "emotion_log" ? unreadEmotionRows.size : unreadResonanceRows.size;
+  const scheduleVisibleRowCheck = useCallback(() => {
+    if (rowLayoutsRef.current !== rowLayouts) return;
     clearTimeout(pieceVisibilityTimerRef.current);
-    if (canReadVisiblePieces && unreadPieceIds.length > 0) {
-      pieceVisibilityTimerRef.current = setTimeout(checkVisiblePieces, PIECE_VISIBLE_DWELL_MS);
+    if (canReadVisibleRows && activeUnreadCount > 0) {
+      pieceVisibilityTimerRef.current = setTimeout(checkVisibleRows, PIECE_VISIBLE_DWELL_MS);
     }
-  }, [canReadVisiblePieces, checkVisiblePieces, pieceLayouts, unreadPieceIds.length]);
+  }, [activeUnreadCount, canReadVisibleRows, checkVisibleRows, rowLayouts]);
 
   useEffect(() => {
-    scheduleVisiblePieceCheck();
+    scheduleVisibleRowCheck();
     return () => clearTimeout(pieceVisibilityTimerRef.current);
-  }, [focusRevision, scheduleVisiblePieceCheck]);
+  }, [focusRevision, scheduleVisibleRowCheck]);
 
-  const handlePieceLayout = useCallback((id, layout) => {
-    if (pieceLayoutsRef.current !== pieceLayouts) return;
-    pieceLayouts.set(id, layout);
-    scheduleVisiblePieceCheck();
-  }, [pieceLayouts, scheduleVisiblePieceCheck]);
+  const handleVisibleRowLayout = useCallback((id, layout) => {
+    if (rowLayoutsRef.current !== rowLayouts) return;
+    rowLayouts.set(id, layout);
+    scheduleVisibleRowCheck();
+  }, [rowLayouts, scheduleVisibleRowCheck]);
 
   const loadEmotionLog = useCallback(async (force = false) => {
     if (!isOwnerCurrent(ownerRequest) || isTutorialMode || authInitializing ||
@@ -573,6 +550,7 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
 
     emotionLogReadScope.pending = true;
     emotionLogReadScope.settledAt = null;
+    emotionLogReadScope.headAtStart = currentOtherHeads.current.emotionLogHead;
     setEmotionLogState(previous => hasSettledList(previous, emotionLogReadScope)
       ? previous : { ...LOADING_EMOTION_LOG, scope: emotionLogReadScope });
     try {
@@ -596,8 +574,13 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
       });
     } finally {
       emotionLogReadScope.pending = false;
+      if (emotionLogReadScope.reloadAfterRead && isCurrentRead()) {
+        emotionLogReadScope.reloadAfterRead = false;
+        emotionLogReadScope.settledAt = null;
+        if (activeTabRef.current === "emotion_log" && navigation?.isFocused?.() !== false) void loadEmotionLog(true);
+      }
     }
-  }, [authInitializing, isTutorialMode, ownerRequest, isOwnerCurrent, emotionLogReadScope]);
+  }, [authInitializing, isTutorialMode, ownerRequest, isOwnerCurrent, emotionLogReadScope, navigation]);
 
   const loadHistory = useCallback(
     async (force = false) => {
@@ -614,6 +597,7 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
       }));
       historyReadScope.pending = true;
       historyReadScope.settledAt = null;
+      historyReadScope.headAtStart = currentOtherHeads.current.latestResonanceSavedAt;
       setHistoryState(previous => hasSettledList(previous, historyReadScope)
         ? previous : { ...LOADING_HISTORY, scope: historyReadScope });
       try {
@@ -652,9 +636,14 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
       } finally {
         historyReadScope.pending = false;
         if (resonanceActivity.historyRead === receipts) resonanceActivity.historyRead = null;
+        if (historyReadScope.reloadAfterRead && isCurrentRead()) {
+          historyReadScope.reloadAfterRead = false;
+          historyReadScope.settledAt = null;
+          if (activeTabRef.current === "history" && navigation?.isFocused?.() !== false) void loadHistory(true);
+        }
       }
     },
-    [authInitializing, historyOrder, isTutorialMode, ownerRequest, isOwnerCurrent, historyReadScope, resonanceActivity]
+    [authInitializing, historyOrder, isTutorialMode, ownerRequest, isOwnerCurrent, historyReadScope, resonanceActivity, navigation]
   );
 
   useEffect(() => {
@@ -720,18 +709,21 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
 
   useEffect(() => {
     if (navigation?.isFocused?.() === false) return;
-    void refreshNexusUnreadState();
     void loadOwnerOptions();
-  }, [focusRevision, loadOwnerOptions, navigation, refreshNexusUnreadState]);
+  }, [focusRevision, loadOwnerOptions, navigation]);
 
   const unreadSignal = useMemo(() => ({}), [ownerRequest, isTutorialMode]);
   useEffect(() => {
     const previousPieceUnread = unreadSignal.pieces;
     const previousPiecePostId = unreadSignal.latestPiecePostId;
     const previousEmotionUnread = unreadSignal.emotions;
+    const previousEmotionHead = unreadSignal.emotionHead;
+    const previousResonanceHead = unreadSignal.resonanceHead;
     unreadSignal.pieces = prefetchedPieceUnread;
     unreadSignal.latestPiecePostId = latestPiecePostId;
     unreadSignal.emotions = prefetchedEmotionLogUnread;
+    unreadSignal.emotionHead = emotionLogHead;
+    unreadSignal.resonanceHead = latestResonanceSavedAt;
     const newPiecePost = latestPiecePostId !== undefined && latestPiecePostId !== previousPiecePostId &&
       latestPiecePostId !== pieceReadScope.unreadAtStart?.latestPostId;
     const newPieceUnread = previousPieceUnread === false && prefetchedPieceUnread &&
@@ -745,43 +737,25 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
         else void loadPieces(true);
       }
     }
-    if (previousEmotionUnread === false && prefetchedEmotionLogUnread && emotionLogReadScope.settledAt != null) {
-      emotionLogReadScope.settledAt = null;
-      invalidateReads(["emotion_log"]);
-    }
-  }, [activeTab, emotionLogReadScope, invalidateReads, latestPiecePostId, loadPieces, navigation, ownerFilterMode,
-      pieceOrder, pieceReadScope, prefetchedEmotionLogUnread, prefetchedPieceUnread, unreadPieceIds.length, unreadSignal]);
-
-  useEffect(() => {
-    if (activeTab !== "emotion_log" || navigation?.isFocused?.() === false || !isOwnerCurrent(ownerRequest)) return;
-    if (!isFreshRead(emotionLogReadScope) || !emotionLogState.loaded || emotionLogState.loading || emotionLogState.error) return;
-    if (!prefetchedEmotionLogUnread || !latestEmotionLogCreatedAt) return;
-    let cancelled = false;
-
-    (async () => {
-      try {
-        await markNexusEmotionLogFeedRead(latestEmotionLogCreatedAt, ownerRequest.options);
-        if (cancelled || !isOwnerCurrent(ownerRequest) || emotionLogScopeRef.current !== emotionLogReadScope ||
-            navigation?.isFocused?.() === false) return;
-        setUnread("EmotionLog", "feed", false);
-      } catch (e) {
-        console.warn("NexusScreen: failed to mark emotion log feed read", e);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
+    const refreshChangedHead = (changed, readScope, tab, load) => {
+      if (!changed || (readScope.settledAt == null && !readScope.pending)) return;
+      readScope.settledAt = null;
+      if (activeTab !== tab || navigation?.isFocused?.() === false) return;
+      if (readScope.pending) readScope.reloadAfterRead = true;
+      else void load(true);
     };
-  }, [
-    activeTab,
-    emotionLogState.error,
-    emotionLogState.loaded,
-    emotionLogState.loading,
-    latestEmotionLogCreatedAt,
-    prefetchedEmotionLogUnread,
-    setUnread,
-    emotionLogReadScope, focusRevision, ownerRequest, isOwnerCurrent, navigation,
-  ]);
+    const newEmotionHead = emotionLogHead !== undefined && emotionLogHead !== previousEmotionHead &&
+      emotionLogHead !== emotionLogReadScope.headAtStart;
+    const emotionUnreadWithoutHead = emotionLogHead === undefined &&
+      previousEmotionUnread === false && prefetchedEmotionLogUnread;
+    refreshChangedHead(newEmotionHead || emotionUnreadWithoutHead, emotionLogReadScope, "emotion_log", loadEmotionLog);
+    if (latestResonanceSavedAt !== undefined && latestResonanceSavedAt !== previousResonanceHead &&
+        latestResonanceSavedAt !== historyReadScope.headAtStart) {
+      refreshChangedHead(true, historyReadScope, "history", loadHistory);
+    }
+  }, [activeTab, emotionLogHead, emotionLogReadScope, historyReadScope, latestPiecePostId, latestResonanceSavedAt,
+    loadEmotionLog, loadHistory, loadPieces, navigation, ownerFilterMode, pieceOrder, pieceReadScope,
+    prefetchedEmotionLogUnread, prefetchedPieceUnread, unreadPieceIds.length, unreadSignal]);
 
   const handleRefreshTab = useCallback(async () => {
     if (refreshing || navigation?.isFocused?.() === false) return;
@@ -951,6 +925,7 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
             : normalizeDetailResonanceCount(result.resonances),
           views: result?.views == null ? null : normalizeDetailResonanceCount(result.views),
         };
+        onResonanceChanged?.(qInstanceId, resonated);
         resonanceActivity.feedRead?.set(qInstanceId, receipt);
         resonanceActivity.historyRead?.set(qInstanceId, receipt);
 
@@ -998,7 +973,7 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
         }
       }
     },
-    [canResonatePiece, ownerRequest, isOwnerCurrent, invalidateReads, resonanceActivity]
+    [canResonatePiece, ownerRequest, isOwnerCurrent, invalidateReads, resonanceActivity, onResonanceChanged]
   );
 
   const handlePressPieceDelete = useCallback(
@@ -1197,6 +1172,8 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
         return (
           <NexusEmotionLogSection
             emotionLogState={emotionLogState}
+            unreadRows={unreadEmotionRows}
+            onRowLayout={handleVisibleRowLayout}
             styles={styles}
             colors={colors}
             ui={ui}
@@ -1216,6 +1193,8 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
             canResonatePiece={canResonatePiece}
             resonanceSubmittingIds={resonanceSubmittingIds}
             handlePressPieceResonance={handlePressPieceResonance}
+            unreadRows={unreadResonanceRows}
+            onRowLayout={handleVisibleRowLayout}
           />
         );
       case "piece":
@@ -1243,7 +1222,7 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
             handlePressPieceResonance={handlePressPieceResonance}
             pieceDeleteSubmittingIds={pieceDeleteSubmittingIds}
             handlePressPieceDelete={handlePressPieceDelete}
-            onPieceLayout={handlePieceLayout}
+            onPieceLayout={handleVisibleRowLayout}
           />
         );
     }
@@ -1265,12 +1244,12 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
         scrollEventThrottle={16}
         onLayout={(event) => {
           pieceViewportRef.current.height = event.nativeEvent.layout.height;
-          scheduleVisiblePieceCheck();
+          scheduleVisibleRowCheck();
         }}
         onScroll={(e) => {
           currentScrollYRef.current =
             e?.nativeEvent?.contentOffset?.y ?? currentScrollYRef.current;
-          scheduleVisiblePieceCheck();
+          scheduleVisibleRowCheck();
         }}
       >
         <NexusHeader
@@ -1288,12 +1267,13 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
           pieceTabRef={pieceTabRef}
           pieceTabUnread={pieceTabUnread}
           emotionLogTabUnread={emotionLogTabUnread}
+          resonanceTabUnread={resonanceTabUnread}
           styles={styles}
         />
 
         <View style={styles.tabContent} onLayout={(event) => {
           pieceViewportRef.current.sectionTop = event.nativeEvent.layout.y;
-          scheduleVisiblePieceCheck();
+          scheduleVisibleRowCheck();
         }}>{renderActiveTab()}</View>
         <CocolonButton variant="secondary" style={styles.guideFooter} title="ピースについて" onPress={handlePressGuide} />
       </ScrollView>
@@ -1528,6 +1508,11 @@ function createStyles(COLORS, ui) {
       minWidth: 0,
       paddingRight: 0,
       color: COLORS.TEXT_ON_LIGHT,
+    },
+        emotionLogTimeRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
     },
         emotionLogBadgeArea: {
       marginTop: 12,

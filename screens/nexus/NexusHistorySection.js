@@ -44,6 +44,8 @@ export default function NexusHistorySection({
   canResonatePiece,
   resonanceSubmittingIds,
   handlePressPieceResonance,
+  unreadRows,
+  onRowLayout,
 }) {
   const historyOrderLoaded = historyState.order === historyOrder && !!historyState.loadedModes?.[historyLoadedModeKey];
   let content = null;
@@ -61,6 +63,8 @@ export default function NexusHistorySection({
         <NexusPieceCard
           key={String(qInstanceId)}
           item={item}
+          isUnread={unreadRows?.has(qInstanceId) === true}
+          onLayout={event => onRowLayout?.(qInstanceId, event.nativeEvent.layout)}
           onPressOwner={() => handleOpenOwner(ownerUserId)}
           canResonate={canResonatePiece(item)}
           resonanceSubmitting={!!resonanceSubmittingIds[qInstanceId]}

@@ -1287,10 +1287,12 @@ test('Piece displays only the three available tabs in one equally spaced row', (
     assert.ok(n.find(section));
     const selected = nodes(n.tabBar()).filter(node => node.props.accessibilityRole === 'tab' && node.props.accessibilityState.selected);
     assert.deepEqual(selected.map(button => texts(button)[0]), [texts(tabButtons[index])[0]]);
-    assert.equal(selected[0].children[0].props.style[1].backgroundColor, n.colors.GOLD_BUTTON);
+    assert.equal(selected[0].props.style[1].backgroundColor, n.colors.GOLD_BUTTON);
+    assert.ok(selected[0].props.style[0].borderRadius > 0);
+    assert.equal(selected[0].props.style[0].overflow, 'hidden');
     assert.equal(nodes(selected[0]).find(node => node.type === 'Text').props.style[1].color, n.colors.ACCENT_TEXT);
     for (const button of nodes(n.tabBar()).filter(node => node.props.accessibilityRole === 'tab' && !node.props.accessibilityState.selected)) {
-      assert.equal(button.children[0].props.style[1], false);
+      assert.equal(button.props.style[1], false);
       assert.equal(nodes(button).find(node => node.type === 'Text').props.style[0].color, n.colors.TEXT_ON_LIGHT);
     }
   }

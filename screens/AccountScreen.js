@@ -11,9 +11,12 @@ import {
 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../AuthContext";
+import { useTutorial } from "../TutorialContext";
+import { useUnread } from "../UnreadContext";
 import { useTheme } from "../theme/ThemeContext";
 import CocolonBackButton from "../components/CocolonBackButton";
 import CocolonPressable from "../components/CocolonPressable";
+import { ScreenUnreadBadge } from "../components/UnreadBadge";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import { readShareCodePublic } from "../lib/compat/legacyWireContracts";
@@ -37,9 +40,12 @@ export default function AccountScreen({ navigation, route, viewedUserId }) {
   const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
 
   const { user } = useAuth();
+  const { isTutorialMode } = useTutorial();
+  const { getFeatureUnread } = useUnread();
   const routeViewedUserId = route?.params?.viewedUserId;
   const targetUserId = viewedUserId || routeViewedUserId || user?.id || null;
   const isSelf = !!user && String(targetUserId || "") === String(user.id);
+  const requestsUnread = isSelf && !isTutorialMode && getFeatureUnread("EmotionLog", "requests");
   const isDark = themeName === "dark";
 
   const profile = useAccountProfile({ user, targetUserId, isSelf });
@@ -124,6 +130,17 @@ export default function AccountScreen({ navigation, route, viewedUserId }) {
               <Text style={styles.sectionLabel} accessibilityRole="header">
                 フォロー申請
               </Text>
+              {requestsUnread ? (
+                <CocolonPressable
+                  style={styles.unreadRequestsRow}
+                  accessibilityRole="button"
+                  accessibilityValue={{ text: "未読あり" }}
+                  onPress={() => followState.openFollowList("requests")}
+                >
+                  <Text style={styles.followApprovalOptionText}>承認待ちの申請を見る</Text>
+                  <ScreenUnreadBadge />
+                </CocolonPressable>
+              ) : null}
               <View style={styles.followApprovalOptions}>
                 {[true, false].map((required) => {
                   const selected = followApprovalRequired === required;
@@ -264,6 +281,13 @@ function createStyles(COLORS, ui) {
     },
     followApprovalCard: {
       marginTop: 18,
+      gap: 8,
+    },
+    unreadRequestsRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      minHeight: 44,
       gap: 8,
     },
     followApprovalOptions: {

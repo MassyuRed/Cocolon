@@ -29,9 +29,10 @@ function anchoredToday(date) {
   return data;
 }
 
-async function mount(t, { hold = false, hookOnly = false, parent = false, analysisRoute = false, themeName = 'light' } = {}) {
+async function mount(t, { hold = false, hookOnly = false, parent = false, analysisRoute = false, unread = false, themeName = 'light' } = {}) {
   const control = { owner: 'A', generation: 0, tier: 'free', focused: true, period: 'today', anchor: null, revision: 0, hold };
   const calls = [], listeners = new Set(), modules = new Map(), events = [];
+  const storage = new Map();
   const native = Object.fromEntries(['View', 'Text', 'ActivityIndicator', 'Pressable', 'ScrollView', 'StatusBar'].map(name => [name, name]));
   const noop = async () => {};
   native.useWindowDimensions = () => ({ width: 390, height: 844, fontScale: 1 });
@@ -54,7 +55,10 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
       if (name === 'react') return React;
       if (name === 'react-native') return native;
       if (name === 'react-native-svg') return { __esModule: true, default: 'Svg', Circle: 'Circle', G: 'G' };
-      if (name === '@react-native-async-storage/async-storage') return {};
+      if (name === '@react-native-async-storage/async-storage') return {
+        getItem: async key => storage.get(key) || null,
+        setItem: async (key, value) => { storage.set(key, value); },
+      };
       if (name === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({}) };
       if (name.includes('Ionicons')) return 'Icon';
       if (name === '@react-navigation/native') return { useIsFocused: () => control.focused };
@@ -65,7 +69,6 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
       }) };
       if (target === 'TutorialContext.js') return { useTutorial: () => ({ isTutorialMode: false }) };
       if (target === 'screens/analysis/useAnalysisReportActions.js') return { useAnalysisReportActions: () => ({ entryMeta: {}, refreshHomeSummaries: noop }) };
-      if (target === 'screens/analysis/useAnalysisUnreadBadges.js') return { useAnalysisUnreadBadges: () => ({ refreshUnreadBadges: noop }) };
       if (target === 'screens/analysis/useAnalysisTutorialOverlay.js') return { useAnalysisTutorialOverlay: () => ({}) };
       if (target === 'screens/SelfStructureReportHistoryScreen.js') return { __esModule: true, default: 'MapHistory' };
       if (target === 'screens/SelfStructureReportViewerScreen.js') return { __esModule: true, default: 'MapDetail' };
@@ -107,9 +110,18 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
   let output;
   function Host() { output = useKokoroWeather(control.period, control.anchor, control.revision); return null; }
   const Timeline = load('screens/analysisReport/KokoroWeatherTimeline.js').default;
+  function UnreadHost() {
+    const { useOwnerRequestScope } = load('hooks/useOwnerRequestScope.js');
+    const { useAnalysisUnreadBadges } = load('screens/analysis/useAnalysisUnreadBadges.js');
+    const { scope, isCurrent } = useOwnerRequestScope(control.owner, control.generation);
+    output = useAnalysisUnreadBadges({ scope, isCurrent, active: true, tier: control.tier,
+      subscriptionLoading: false, currentMapStatus: control.mapStatus });
+    return control.open ? React.createElement(Timeline, { colors, ui,
+      currentPeriodRevisions: output.graphPeriods, onPeriodSeen: output.markGraphSeen, periodUnread: output.graphUnread }) : null;
+  }
   const Content = parent ? load('screens/AnalysisContentFirstScreen.js').default : null;
   const Analysis = analysisRoute ? load('screens/AnalysisScreen.js').default : null;
-  const element = () => React.createElement(analysisRoute ? Analysis : parent ? Content : hookOnly ? Host : Timeline, { colors, ui, period: control.timelinePeriod,
+  const element = () => React.createElement(unread ? UnreadHost : analysisRoute ? Analysis : parent ? Content : hookOnly ? Host : Timeline, { colors, ui, period: control.timelinePeriod,
     testIDPrefix: CHART_ID,
     onPeriodChange: value => events.push(value), graphOpenRequest: control.graphOpenRequest,
     tabRoute: control.tabRoute,
@@ -117,7 +129,7 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
   let root;
   await Renderer.act(async () => { root = Renderer.create(element()); await tick(); });
   t.after(async () => { await Renderer.act(async () => root.unmount()); });
-  const h = { root, calls, control, events, colors, flatten, load, get output() { return output; },
+  const h = { root, calls, control, events, colors, flatten, load, storage, get output() { return output; },
     async update(values) { Object.assign(control, values); await Renderer.act(async () => { root.update(element()); await tick(); }); },
     async answer(index, data) { await Renderer.act(async () => { calls[index].resolve(clone(data)); await tick(); }); },
     async fail(index) { await Renderer.act(async () => { calls[index].reject(new Error('synthetic failure')); await tick(); }); },
@@ -146,6 +158,48 @@ test('today uses the same weighted donut and time-band records from the API', as
   assert.match(h.text(), /喜び・中　不安・弱/);
   assert.equal(h.calls.length, 1);
   assert.doesNotMatch(h.text(), /こころ温度|原因|性格|アドバイス/);
+});
+
+test('background Analysis finds unread graph and Free maps; only a displayed graph revision clears its period', async t => {
+  const h = await mount(t, { hold: true, unread: true });
+  const seen = period => h.storage.get(`cocolon:kokoroGraphSeen:v1:A:${period}`);
+  const statuses = (day, week, month) => ({
+    version: 'kokoro.weather.revisions.v1', read_at: fixtures.today.read_at,
+    periods: Object.fromEntries(Object.entries({ today: day, week, month }).map(([period, revision]) =>
+      [period, { start_date: fixtures[period].start_date, revision, has_records: true }])),
+  });
+  const first = 'a'.repeat(64), next = 'b'.repeat(64);
+  const revisionsIndex = h.calls.findIndex(call => call.url.includes('revisions_only'));
+  const historyIndex = h.calls.findIndex(call => call.url.includes('/reports/history'));
+  assert.notEqual(revisionsIndex, -1);
+  assert.notEqual(historyIndex, -1);
+  assert(!h.calls.some(call => call.url.includes('?period=')));
+  await h.answer(revisionsIndex, statuses(first, first, first));
+  await h.answer(historyIndex, { items: [{ id: 'snapshot-1' }], has_more: false });
+  await h.answer(h.calls.findIndex(call => call.url.includes('report-reads/status')), { read_ids: [] });
+  await h.update({ mapStatus: { hasContent: true, versionKey: 'map-1' } });
+  assert.deepEqual(h.output.graphUnread, { today: true, week: true, month: true });
+  assert.equal(h.output.selfStructureHistoryUnread, true);
+  assert.equal(h.output.selfStructureLatestUnread, true);
+  await Renderer.act(async () => { h.output.markSelfStructureHistorySeen('snapshot-1'); });
+  assert.equal(h.output.selfStructureHistoryUnread, false);
+  assert.equal(h.output.selfStructureLatestUnread, true);
+  await Renderer.act(async () => { h.output.markSelfStructureLatestSeen('map-1'); });
+  assert.equal(h.output.selfStructureLatestUnread, false);
+  await h.update({ mapStatus: { hasContent: true, versionKey: 'map-2' } });
+  assert.equal(h.output.selfStructureLatestUnread, true);
+
+  await h.update({ open: true, focused: false });
+  assert(!h.calls.some(call => call.url.includes('?period=')));
+  await h.update({ focused: true });
+  await h.answer(h.calls.findIndex(call => call.url.includes('?period=today')), { ...fixtures.today, revision: first });
+  assert.deepEqual(h.output.graphUnread, { today: false, week: true, month: true });
+  assert.equal(seen('today'), `${fixtures.today.start_date}:${first}`);
+  await h.update({ focused: false });
+  await h.recordsChanged('A');
+  await h.answer(h.calls.findLastIndex(call => call.url.includes('revisions_only')), statuses(next, next, next));
+  assert.equal(h.output.graphUnread.today, true);
+  assert.equal(seen('today'), `${fixtures.today.start_date}:${first}`);
 });
 
 test('the today donut is centered above a three-item and a two-item legend row', async t => {

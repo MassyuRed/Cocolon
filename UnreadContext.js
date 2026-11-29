@@ -321,6 +321,7 @@ export function UnreadProvider({ children, initialState, initialPrefetch }) {
     setUnreadState((prev) => {
       const prevScope =
         prev && prev[s] && typeof prev[s] === "object" ? prev[s] : {};
+      if (prevScope[k] === v) return prev;
       const nextScope = { ...prevScope, [k]: v };
       return { ...(prev || {}), [s]: nextScope };
     });
@@ -343,6 +344,7 @@ export function UnreadProvider({ children, initialState, initialPrefetch }) {
         nextScope[k] = !!patch[k0];
       });
 
+      if (Object.keys(nextScope).every((key) => nextScope[key] === prevScope[key])) return prev;
       return { ...(prev || {}), [s]: nextScope };
     });
   }, []);

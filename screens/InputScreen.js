@@ -382,6 +382,8 @@ const {
   markCurrentNoticePopupSeen,
   markCurrentNoticeRead,
 } = useHomeActions({
+  ownerId: currentUserId,
+  authOwnerGeneration,
   noticePopup,
   rememberDismissedNotice,
   setNoticePopup,

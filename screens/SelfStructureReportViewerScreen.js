@@ -31,7 +31,9 @@ import CumulativeWatashiMapView from '../components/selfStructure/CumulativeWata
 
 export default function SelfStructureReportViewerScreen(props) {
   if (props.report?.source_profile === 'cumulative.v1') {
-    return <CumulativeWatashiMapView reportId={props.report.snapshot_month ? props.report.id : null} month={props.report.snapshot_month} onBack={props.onBack} />;
+    return <CumulativeWatashiMapView reportId={props.report.snapshot_month ? props.report.id : null}
+      month={props.report.snapshot_month} onBack={props.onBack} onReportSeen={props.onReportSeen}
+      onLatestSeenVersion={props.onLatestSeenVersion} />;
   }
   return <LegacySelfStructureReportViewerScreen {...props} />;
 }

@@ -14,12 +14,19 @@ import { useSubscription } from "../SubscriptionContext";
 import { useTutorial } from "../TutorialContext";
 import { useTheme } from "../theme/ThemeContext";
 import { supabase } from "../lib/supabase";
-import { ANALYSIS_WIRE, SELF_STRUCTURE_WIRE, buildSelfStructureReportHistoryPath, deleteWireSectionKeys, readWireSectionObject, withWatashiMapRetainedRead } from "../lib/compat/legacyWireContracts";
+import { ANALYSIS_WIRE, PIECE_WIRE, SELF_STRUCTURE_WIRE, deleteWireSectionKeys, withWatashiMapRetainedRead } from "../lib/compat/legacyWireContracts";
 import { getCurrentUserId } from "../lib/user";
+import { RESONANCE_HISTORY_SEEN_KEY } from "../lib/accountLocalCleanup";
 import { API_BASE_URL, apiFetch, apiGet, apiPost } from "../lib/apiClient";
-import { getNexusPiecesAsQnaList, getNexusPiecesUnreadStatus } from "../lib/nexusApi";
+import { getNexusEmotionLogUnreadStatus, getNexusPiecesAsQnaList, getNexusPiecesUnreadStatus,
+  getNexusResonancePieces, markNexusEmotionLogFeedRead } from "../lib/nexusApi";
 import { subscribeNexusFeedChanges } from "../lib/nexusFeedChanges";
+import { subscribeFollowRequestReadChanges } from "../lib/followRequestReadChanges";
+import { isNewerUnreadDate, resolvePieceQInstanceId } from "../screens/nexus/nexusHistoryModel";
+import { getNoticesCurrent } from "../lib/noticeApi";
+import { subscribeNoticeReadChanges } from "../lib/noticeReadChanges";
 import { subscribeToFollowChanges } from "../screens/account/followChanges";
+import { useAnalysisUnreadBadges } from "../screens/analysis/useAnalysisUnreadBadges";
 import { hasPushNotificationPermission } from "../lib/pushToken";
 import { BottomTabUnreadBadge } from "../components/UnreadBadge";
 import GlobalFrameLayout, { FRAME_BORDER_WIDTH } from "../components/GlobalFrameLayout";
@@ -31,14 +38,12 @@ import PieceStackNavigator from "./PieceStackNavigator";
 import AppStartupLoadingView from "../runtime/AppStartupLoadingView";
 import SettingsStackNavigator from "./SettingsStackNavigator";
 import {
-  ANALYSIS_REPORT_READ_STATUS_CHUNK_SIZE,
-  ANALYSIS_SELF_STRUCTURE_HISTORY_FETCH_LIMIT,
-  ANALYSIS_SELF_STRUCTURE_LATEST_SEEN_VERSION_KEY,
   ANALYSIS_STARTUP_REVALIDATE_DELAY_MS,
   ANALYSIS_STARTUP_WARMUP_MIN_INTERVAL_MS,
   EMOTION_LOG_UNREAD_POLL_MS,
   HIDDEN_SCREENS,
   MAIN_TAB_ROUTES,
+  NOTICE_UNREAD_POLL_MS,
   PIECE_UNREAD_POLL_MS,
   PIECE_SUB_ROUTES,
   SCREEN_PREFETCH_DEFER_MS,
@@ -49,7 +54,7 @@ import {
 } from "./navigationConstants";
 
 const Tab = createBottomTabNavigator();
-const INITIAL_PIECE_UNREAD = Object.freeze({ hasUnread: false });
+const RESONANCE_UNREAD_WINDOW = 20;
 const INCOMING_PUSH_BANNER_MESSAGES = {
   deep_insight_theme_ready: "わたしを知る問いで新しいテーマの問いを受け取れます",
   deep_insight_record_ready: "わたしを知る問いに新しいふりかえりの問いが届きました",
@@ -232,13 +237,6 @@ export default function MainTabs() {
   const selfStructureStatusSequenceRef = useRef(0);
   const selfStructurePushVersionRef = useRef(null);
   const selfStructureNotifiedVersionRef = useRef(null);
-  const analysisUnreadRefreshSeqRef = useRef(0);
-  const analysisUnreadStateRef = useRef({
-    daily: false,
-    weekly: false,
-    monthly: false,
-    selfStructure: false,
-  });
   const analysisStartupWarmupLastRunAtRef = useRef(0);
   const analysisStartupWarmupTimerRef = useRef(null);
   const analysisStartupWarmupSeqRef = useRef(0);
@@ -250,14 +248,23 @@ export default function MainTabs() {
   const [startupComplete, setStartupComplete] = useState(false);
   const currentOwner = session?.user?.id || null;
   const { scope: ownerRequest, isCurrent: isOwnerCurrent } = useOwnerRequestScope(currentOwner, authOwnerGeneration);
-  const pieceUnreadScope = React.useMemo(() => ({}), [currentOwner, authOwnerGeneration, isTutorialMode]);
+  const pieceUnreadScope = React.useMemo(() => ({ localResonances: new Set() }),
+    [currentOwner, authOwnerGeneration, isTutorialMode]);
   const pieceUnreadScopeRef = useRef(pieceUnreadScope);
   pieceUnreadScopeRef.current = pieceUnreadScope;
   const pieceUnreadPoll = React.useMemo(() => ({}), [ownerRequest, pieceUnreadScope]);
   const [pieceUnreadResult, setPieceUnreadResult] = useState(null);
-  const pieceUnreadStatus = pieceUnreadResult?.scope === pieceUnreadScope ? pieceUnreadResult : INITIAL_PIECE_UNREAD;
+  const pieceUnreadStatus = pieceUnreadResult?.scope === pieceUnreadScope ? pieceUnreadResult : null;
+  const [resonanceUnreadResult, setResonanceUnreadStatus] = useState(null);
+  const resonanceUnreadStatus = resonanceUnreadResult?.scope === pieceUnreadScope ? resonanceUnreadResult : null;
+  const [emotionLogUnreadResult, setEmotionLogUnreadStatus] = useState(null);
+  const emotionLogUnreadStatus = emotionLogUnreadResult?.scope === pieceUnreadScope ? emotionLogUnreadResult : null;
   const mapReadSnapshot = React.useMemo(() => ({ current: null }), [ownerRequest, subscriptionLoading, tier, isAppActive]);
   const currentMapStatus = selfStructureStatus?.scope === ownerRequest ? selfStructureStatus : null;
+  const analysisUnread = useAnalysisUnreadBadges({ scope: ownerRequest, isCurrent: isOwnerCurrent,
+    active: isAppActive && !isTutorialMode, tier, subscriptionLoading, currentMapStatus });
+  const analysisHasUnread = analysisUnread.selfStructureLatestUnread || analysisUnread.selfStructureHistoryUnread
+    || Object.values(analysisUnread.graphUnread).some(Boolean);
   const [pieceSaveScope, setPieceSaveScope] = useState(() => ({ owner: currentOwner,
     recovery: createPieceSaveRecovery(currentOwner) }));
   if (pieceSaveScope.owner !== currentOwner) {
@@ -339,16 +346,23 @@ export default function MainTabs() {
 
   const showTabUnreadBadge = React.useCallback(
     (routeName) => {
-      if (routeName === "Piece") {
-        return !!(
-          pieceUnreadStatus.hasUnread ||
-          getFeatureUnread("EmotionLog", "feed")
+      if (routeName === "Settings") {
+        return !isTutorialMode && (
+          getFeatureUnread("Settings", "notices") || getFeatureUnread("EmotionLog", "requests")
         );
       }
-      if (routeName === "Analysis") return !!getFeatureUnread("Analysis", "selfStructure");
+      if (routeName === "Piece") {
+        return !isTutorialMode && !!(
+          (pieceUnreadStatus?.hasUnread ?? getFeatureUnread("Piece", "piecesNew")) ||
+          (emotionLogUnreadStatus?.hasUnread ?? getFeatureUnread("EmotionLog", "feed")) ||
+          resonanceUnreadStatus?.hasUnread
+        );
+      }
+      if (routeName === "Analysis") return !isTutorialMode && analysisHasUnread;
       return !!getScopeUnread(routeName);
     },
-    [getFeatureUnread, getScopeUnread, pieceUnreadStatus.hasUnread]
+    [getFeatureUnread, getScopeUnread, isTutorialMode, pieceUnreadStatus?.hasUnread,
+      emotionLogUnreadStatus?.hasUnread, resonanceUnreadStatus?.hasUnread, analysisHasUnread]
   );
 
   const handleMainTabPress = React.useCallback(
@@ -407,89 +421,7 @@ export default function MainTabs() {
   );
 
 
-  useEffect(() => {
-    analysisUnreadStateRef.current = {
-      daily: false,
-      weekly: false,
-      monthly: false,
-      selfStructure: !!getFeatureUnread("Analysis", "selfStructure"),
-    };
-  }, [getFeatureUnread]);
-
-  const applyAnalysisUnreadPatch = React.useCallback((patch, options = {}) => {
-    if (!isOwnerCurrent(ownerRequest)) return;
-    const preserveTruthyKeys = options?.preserveTruthyKeys === true;
-    const targetKeys = Array.isArray(options?.keys) && options.keys.length > 0
-      ? options.keys
-      : ["daily", "weekly", "monthly", "selfStructure"];
-
-    const prev = analysisUnreadStateRef.current || {
-      daily: false,
-      weekly: false,
-      monthly: false,
-      selfStructure: false,
-    };
-
-    const next = { ...prev };
-    const groupPatch = {};
-
-    targetKeys.forEach((rawKey) => {
-      const key = String(rawKey || "").trim();
-      if (!key) return;
-      const incomingValue = !!patch?.[key];
-      const nextValue = preserveTruthyKeys ? (!!prev[key] || incomingValue) : incomingValue;
-      next[key] = nextValue;
-      groupPatch[key] = nextValue;
-    });
-
-    analysisUnreadStateRef.current = next;
-
-    if (Object.keys(groupPatch).length > 0) {
-      setUnreadGroup("Analysis", groupPatch);
-    }
-
-    return next;
-  }, [setUnreadGroup, ownerRequest, isOwnerCurrent]);
-
-  const extractAnalysisUnreadFromStartupSnapshot = React.useCallback((payload) => {
-    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
-
-    const startupRoot =
-      payload?.startup && typeof payload.startup === "object" && !Array.isArray(payload.startup)
-        ? payload.startup
-        : payload;
-
-    const sections =
-      startupRoot?.sections &&
-      typeof startupRoot.sections === "object" &&
-      !Array.isArray(startupRoot.sections)
-        ? startupRoot.sections
-        : null;
-
-    const analysisUnreadSection = readWireSectionObject(
-      sections,
-      ANALYSIS_WIRE.startupSections.unread
-    );
-
-    const unreadByType =
-      analysisUnreadSection?.found &&
-      analysisUnreadSection?.value &&
-      typeof analysisUnreadSection.value.unread_by_type === "object" &&
-      !Array.isArray(analysisUnreadSection.value.unread_by_type)
-        ? analysisUnreadSection.value.unread_by_type
-        : null;
-
-    if (!unreadByType) return null;
-
-    return {
-      daily: false,
-      weekly: false,
-      monthly: false,
-      selfStructure: !!unreadByType.selfStructure,
-    };
-  }, []);
-
-  const stripAnalysisUnreadFromStartupSnapshot = React.useCallback((payload) => {
+  const stripUnreadFromStartupSnapshot = React.useCallback((payload) => {
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
 
     try {
@@ -505,8 +437,10 @@ export default function MainTabs() {
         !Array.isArray(startupRoot.sections)
       ) {
         deleteWireSectionKeys(startupRoot.sections, ANALYSIS_WIRE.startupSections.unread);
-        // Input/Home data is canonically owned by /home/state.
-        // Keep startup focused on app-level seed / badge / prefetch concerns.
+        deleteWireSectionKeys(startupRoot.sections, PIECE_WIRE.startupSections.unread);
+        // Each foreground status reader owns its badge. A delayed startup
+        // snapshot must not replace a newer status or read receipt.
+        delete startupRoot.sections.emotion_log_unread;
         delete startupRoot.sections.notice_current;
         delete startupRoot.sections.notices_current;
       }
@@ -575,93 +509,118 @@ export default function MainTabs() {
     void refreshPieceUnreadBadge(true);
   }, [refreshPieceUnreadBadge]);
 
+  const refreshResonanceUnread = React.useCallback(async (afterChange = false) => {
+    const canApply = () => !isTutorialMode && isOwnerCurrent(ownerRequest);
+    if (!canApply()) return;
+    if (pieceUnreadPoll.resonancePending) {
+      if (afterChange) pieceUnreadPoll.resonanceAgain = true;
+      return;
+    }
+
+    const storageKey = `${RESONANCE_HISTORY_SEEN_KEY}:${ownerRequest.owner}`;
+    pieceUnreadPoll.resonancePending = true;
+    do {
+      pieceUnreadPoll.resonanceAgain = false;
+      const localResonances = pieceUnreadScope.localResonances;
+      try {
+        const cursorTask = pieceUnreadScope.resonanceCursor === undefined
+          ? AsyncStorage.getItem(storageKey) : Promise.resolve(pieceUnreadScope.resonanceCursor);
+        const [cursor, json] = await Promise.all([cursorTask, getNexusResonancePieces(
+          Math.min(localResonances.size + 1, RESONANCE_UNREAD_WINDOW), "newest",
+          { ...ownerRequest.options, includePieceV2: true, statusOnly: true }
+        )]);
+        if (!canApply() || pieceUnreadPoll.resonanceAgain || !Array.isArray(json?.items)) continue;
+        const savedAt = (item) => item?.saved_at ?? item?.savedAt ?? null;
+        const latestSavedAt = savedAt(json.items[0]);
+        const latestUnreadAt = savedAt(json.items.find(item => !localResonances.has(resolvePieceQInstanceId(item))));
+        if (json.items.length && !isNewerUnreadDate(latestSavedAt, null)) continue;
+
+        let seenAt = cursor;
+        const moreRecentRead = pieceUnreadScope.resonanceCursor;
+        if (isNewerUnreadDate(moreRecentRead, seenAt)) seenAt = moreRecentRead;
+        const onlyLocalNew = !isNewerUnreadDate(latestUnreadAt, seenAt) && isNewerUnreadDate(latestSavedAt, seenAt);
+        if (!pieceUnreadScope.savingResonanceCursor && (seenAt === null || onlyLocalNew)) {
+          // First use establishes a baseline for existing history. When only
+          // actions from this device remain, persist that they were already seen.
+          seenAt = latestSavedAt || "";
+          pieceUnreadScope.savingResonanceCursor = true;
+          try {
+            await AsyncStorage.setItem(storageKey, seenAt);
+            pieceUnreadScope.resonanceCursor = seenAt;
+          } finally {
+            pieceUnreadScope.savingResonanceCursor = false;
+          }
+          if (!canApply() || pieceUnreadPoll.resonanceAgain) continue;
+          localResonances.clear();
+        }
+        pieceUnreadScope.resonanceCursor = seenAt;
+        const hasUnread = isNewerUnreadDate(latestUnreadAt, seenAt);
+        setResonanceUnreadStatus(previous => previous?.scope === pieceUnreadScope &&
+          previous.hasUnread === hasUnread && previous.latestSavedAt === latestSavedAt && previous.seenAt === seenAt &&
+          previous.latestUnreadAt === latestUnreadAt && localResonances.size === previous.localIds.size &&
+          [...localResonances].every(id => previous.localIds.has(id)) ? previous : {
+            scope: pieceUnreadScope, hasUnread, latestSavedAt, latestUnreadAt, seenAt,
+            localIds: new Set(localResonances),
+          });
+      } catch {
+        // Retain the last confirmed observation across a transient failure.
+      }
+    } while (pieceUnreadPoll.resonanceAgain && canApply());
+    pieceUnreadPoll.resonancePending = false;
+  }, [isOwnerCurrent, isTutorialMode, ownerRequest, pieceUnreadPoll, pieceUnreadScope]);
+
+  const markResonanceHistoryRead = React.useCallback(async (savedAt) => {
+    const cursor = pieceUnreadScope.resonanceCursor;
+    if (isTutorialMode || !isOwnerCurrent(ownerRequest) || cursor === undefined ||
+        !isNewerUnreadDate(savedAt, cursor) || pieceUnreadScope.savingResonanceCursor) return;
+    pieceUnreadScope.savingResonanceCursor = true;
+    try {
+      await AsyncStorage.setItem(`${RESONANCE_HISTORY_SEEN_KEY}:${ownerRequest.owner}`, savedAt);
+      if (!isOwnerCurrent(ownerRequest)) return;
+      pieceUnreadScope.resonanceCursor = savedAt;
+      setResonanceUnreadStatus(previous => previous?.scope === pieceUnreadScope ? {
+        ...previous, seenAt: savedAt, hasUnread: isNewerUnreadDate(previous.latestUnreadAt, savedAt),
+      } : previous);
+      void refreshResonanceUnread(true);
+    } catch {
+      // Keep the badge until the displayed position is persisted.
+    } finally {
+      pieceUnreadScope.savingResonanceCursor = false;
+    }
+  }, [isOwnerCurrent, isTutorialMode, ownerRequest, pieceUnreadScope, refreshResonanceUnread]);
+
+  const handleResonanceChanged = React.useCallback((id, isResonated) => {
+    if (!isOwnerCurrent(ownerRequest)) return;
+    const localIds = pieceUnreadScope.localResonances;
+    if (isResonated) localIds.add(id);
+    else localIds.delete(id);
+    void refreshResonanceUnread(true);
+  }, [isOwnerCurrent, ownerRequest, pieceUnreadScope, refreshResonanceUnread]);
+
   useEffect(() => {
     if (!isAppActive || isTutorialMode || !currentOwner) return undefined;
-    void refreshPieceUnreadBadge();
-    const timer = setInterval(refreshPieceUnreadBadge, PIECE_UNREAD_POLL_MS);
+    const tick = () => {
+      void refreshPieceUnreadBadge();
+      void refreshResonanceUnread();
+    };
+    tick();
+    const timer = setInterval(tick, PIECE_UNREAD_POLL_MS);
     const unsubscribeFollow = subscribeToFollowChanges(currentOwner, authOwnerGeneration, currentOwner,
-      null, refreshPieceUnreadAfterChange);
+      null, () => {
+        refreshPieceUnreadAfterChange();
+        void refreshResonanceUnread(true);
+      });
     const unsubscribeNexus = subscribeNexusFeedChanges((ownerId, tabs) => {
       if (ownerId === currentOwner && tabs.includes("piece")) refreshPieceUnreadAfterChange();
+      if (ownerId === currentOwner && tabs.includes("history")) void refreshResonanceUnread(true);
     });
     return () => {
       clearInterval(timer);
       unsubscribeFollow();
       unsubscribeNexus();
     };
-  }, [isAppActive, isTutorialMode, currentOwner, authOwnerGeneration, refreshPieceUnreadBadge, refreshPieceUnreadAfterChange]);
-
-  const getAnalysisSelfStructureLatestSeenStorageKey = React.useCallback(async () => {
-    return isOwnerCurrent(ownerRequest)
-      ? `${ANALYSIS_SELF_STRUCTURE_LATEST_SEEN_VERSION_KEY}:${ownerRequest.owner}` : null;
-  }, [ownerRequest, isOwnerCurrent]);
-
-  const fetchAnalysisReportReadIdSet = React.useCallback(async (reportIds) => {
-    if (!isOwnerCurrent(ownerRequest)) return new Set();
-    const ids = Array.from(
-      new Set(
-        (Array.isArray(reportIds) ? reportIds : [])
-          .map((id) => String(id || "").trim())
-          .filter(Boolean)
-      )
-    );
-    if (ids.length === 0) return new Set();
-
-    const readSet = new Set();
-    for (let i = 0; i < ids.length; i += ANALYSIS_REPORT_READ_STATUS_CHUNK_SIZE) {
-      const chunk = ids.slice(i, i + ANALYSIS_REPORT_READ_STATUS_CHUNK_SIZE);
-      if (chunk.length === 0) continue;
-      const query = chunk
-        .map((id) => `report_ids=${encodeURIComponent(id)}`)
-        .join("&");
-      if (!isOwnerCurrent(ownerRequest)) return new Set();
-      const json = await apiGet(`/report-reads/status?${query}`, ownerRequest.options);
-      if (!isOwnerCurrent(ownerRequest)) return new Set();
-      const readIds = Array.isArray(json?.read_ids) ? json.read_ids : [];
-      readIds.forEach((id) => {
-        const normalized = String(id || "").trim();
-        if (normalized) readSet.add(normalized);
-      });
-    }
-    return readSet;
-  }, [ownerRequest, isOwnerCurrent]);
-
-  const fetchAnalysisSelfStructureLatestUnread = React.useCallback(async () => {
-    if (!isPaid || !isOwnerCurrent(ownerRequest)) return false;
-
-    const storageKey = await getAnalysisSelfStructureLatestSeenStorageKey();
-    if (!storageKey || !isOwnerCurrent(ownerRequest)) return false;
-    const [statusJson, seenVersionKey] = await Promise.all([
-      apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, withWatashiMapRetainedRead(ownerRequest.options)),
-      AsyncStorage.getItem(storageKey),
-    ]);
-    if (!isOwnerCurrent(ownerRequest)) return false;
-
-    const versionKey = String(statusJson?.version_key || "").trim();
-    const hasVisibleContent = !!statusJson?.has_visible_content;
-    const seenKey = String(seenVersionKey || "").trim();
-
-    if (!versionKey || !hasVisibleContent) return false;
-    return versionKey !== seenKey;
-  }, [getAnalysisSelfStructureLatestSeenStorageKey, isPaid, ownerRequest, isOwnerCurrent]);
-
-  const fetchAnalysisSelfStructureHistoryUnread = React.useCallback(async () => {
-    if (!isPaid || !isOwnerCurrent(ownerRequest)) return false;
-
-    const historyJson = await apiGet(
-      buildSelfStructureReportHistoryPath({ reportType: "monthly", limit: ANALYSIS_SELF_STRUCTURE_HISTORY_FETCH_LIMIT, offset: 0 }), ownerRequest.options
-    );
-    if (!isOwnerCurrent(ownerRequest)) return false;
-    const items = Array.isArray(historyJson?.items) ? historyJson.items : [];
-    const ids = items
-      .map((item) => String(item?.id || "").trim())
-      .filter(Boolean);
-
-    if (ids.length === 0) return false;
-
-    const readSet = await fetchAnalysisReportReadIdSet(ids);
-    return ids.some((id) => !readSet.has(id));
-  }, [fetchAnalysisReportReadIdSet, isPaid, ownerRequest, isOwnerCurrent]);
+  }, [isAppActive, isTutorialMode, currentOwner, authOwnerGeneration, refreshPieceUnreadBadge,
+    refreshPieceUnreadAfterChange, refreshResonanceUnread]);
 
   const clearAnalysisStartupWarmupTimer = React.useCallback(() => {
     try {
@@ -672,58 +631,7 @@ export default function MainTabs() {
     analysisStartupWarmupTimerRef.current = null;
   }, []);
 
-  const refreshAnalysisReportsUnreadBadge = React.useCallback(async (options = {}) => {
-    if (!isOwnerCurrent(ownerRequest)) return;
-    const preserveTruthyKeys = options?.preserveTruthyKeys === true;
-    if (!preserveTruthyKeys) {
-      analysisStartupWarmupSeqRef.current += 1;
-      clearAnalysisStartupWarmupTimer();
-    }
-
-    const refreshSeq = ++analysisUnreadRefreshSeqRef.current;
-    const isStale = () => !isOwnerCurrent(ownerRequest) || refreshSeq !== analysisUnreadRefreshSeqRef.current;
-    const canResolveSelfStructureUnread = !subscriptionLoading;
-
-    const applySelfStructureUnread = (value) => {
-      if (isStale()) return;
-      applyAnalysisUnreadPatch(
-        { selfStructure: !!value },
-        {
-          preserveTruthyKeys,
-          keys: ["selfStructure"],
-        }
-      );
-    };
-
-    const selfStructurePromise = !canResolveSelfStructureUnread
-      ? Promise.resolve(undefined)
-      : isPaid
-      ? Promise.all([
-          fetchAnalysisSelfStructureLatestUnread().catch((e) => {
-            console.warn("MainTabs: failed to refresh Analysis latest self-structure unread badge", e);
-            return false;
-          }),
-          fetchAnalysisSelfStructureHistoryUnread().catch((e) => {
-            console.warn("MainTabs: failed to refresh Analysis self-structure history unread badge", e);
-            return false;
-          }),
-        ]).then(([latestUnread, historyUnread]) => !!latestUnread || !!historyUnread)
-      : Promise.resolve(false);
-
-    const selfStructureUnread = await selfStructurePromise;
-    if (selfStructureUnread === undefined) return;
-    applySelfStructureUnread(selfStructureUnread);
-  }, [
-    isPaid,
-    subscriptionLoading,
-    clearAnalysisStartupWarmupTimer,
-    applyAnalysisUnreadPatch,
-    fetchAnalysisSelfStructureLatestUnread,
-    fetchAnalysisSelfStructureHistoryUnread,
-    ownerRequest, isOwnerCurrent,
-  ]);
-
-  const fetchAndApplyStartupSnapshot = React.useCallback(async ({ forceRefresh = false, source = "startup", applyIf, preserveTruthyKeys = false } = {}) => {
+  const fetchAndApplyStartupSnapshot = React.useCallback(async ({ forceRefresh = false, source = "startup", applyIf } = {}) => {
     if (!isOwnerCurrent(ownerRequest)) return null;
     const params = new URLSearchParams();
     if (forceRefresh) {
@@ -750,28 +658,18 @@ export default function MainTabs() {
       }
     }
 
-    const startupAnalysisUnread = extractAnalysisUnreadFromStartupSnapshot(json);
-    if (startupAnalysisUnread) {
-      applyAnalysisUnreadPatch(startupAnalysisUnread, {
-        preserveTruthyKeys,
-        keys: ["daily", "weekly", "monthly", "selfStructure"],
-      });
-    }
+    const snapshot = stripUnreadFromStartupSnapshot(json);
+    if (!snapshot) return null;
 
-    const snapshotWithoutAnalysisUnread = stripAnalysisUnreadFromStartupSnapshot(json);
-    if (!snapshotWithoutAnalysisUnread) return null;
-
-    return applyStartupSnapshot(snapshotWithoutAnalysisUnread, {
+    return applyStartupSnapshot(snapshot, {
       source,
       fetchedAt: Date.now(),
       replaceUnreadScopes: [],
       replacePrefetchScopes: false,
     });
   }, [
-    applyAnalysisUnreadPatch,
     applyStartupSnapshot,
-    extractAnalysisUnreadFromStartupSnapshot,
-    stripAnalysisUnreadFromStartupSnapshot,
+    stripUnreadFromStartupSnapshot,
     ownerRequest, isOwnerCurrent,
   ]);
 
@@ -782,27 +680,11 @@ export default function MainTabs() {
         forceRefresh: true,
         source,
         applyIf,
-        preserveTruthyKeys: true,
       });
     } catch (e) {
-      console.warn("MainTabs: failed to hydrate Analysis unread from startup snapshot", e);
+      console.warn("MainTabs: failed to refresh startup snapshot", e);
     }
-
-    if (!isOwnerCurrent(ownerRequest)) return;
-    if (typeof applyIf === "function") {
-      try {
-        if (!applyIf()) return;
-      } catch {
-        return;
-      }
-    }
-
-    try {
-      await refreshAnalysisReportsUnreadBadge({ preserveTruthyKeys: true });
-    } catch (e) {
-      console.warn("MainTabs: failed to refresh Analysis unread badges on startup", e);
-    }
-  }, [fetchAndApplyStartupSnapshot, refreshAnalysisReportsUnreadBadge, ownerRequest, isOwnerCurrent]);
+  }, [fetchAndApplyStartupSnapshot, ownerRequest, isOwnerCurrent]);
 
   const warmAnalysisUnreadAtStartup = React.useCallback(async ({ force = false, sourcePrefix = ANALYSIS_WIRE.startupSource.startup } = {}) => {
     if (!isOwnerCurrent(ownerRequest)) return;
@@ -823,10 +705,9 @@ export default function MainTabs() {
             forceRefresh: true,
             source: `${sourcePrefix}_seed`,
             applyIf: applyIfCurrent,
-            preserveTruthyKeys: true,
           });
         } catch (e) {
-          console.warn("MainTabs: failed to seed Analysis unread from startup snapshot", e);
+          console.warn("MainTabs: failed to seed startup snapshot", e);
         }
       }
 
@@ -863,34 +744,57 @@ export default function MainTabs() {
     ownerRequest, isOwnerCurrent,
   ]);
 
-  const refreshEmotionLogUnreadState = React.useCallback(async () => {
-    if (!isOwnerCurrent(ownerRequest)) return null;
-    try {
-      const json = await apiGet("/emotion-log/unread-status", ownerRequest.options);
-      if (!isOwnerCurrent(ownerRequest)) return null;
-      const nextFeed = !!json?.feed_unread;
-      const nextRequests = !!json?.requests_unread;
-      setUnread("EmotionLog", "feed", nextFeed);
-      setUnread("EmotionLog", "requests", nextRequests);
-      return { feed: nextFeed, requests: nextRequests };
-    } catch (e) {
-      if (!isOwnerCurrent(ownerRequest)) return null;
-      console.warn("MainTabs: failed to refresh EmotionLog unread state", e);
-      setUnread("EmotionLog", "feed", false);
-      setUnread("EmotionLog", "requests", false);
-      return null;
+  const refreshEmotionLogUnreadState = React.useCallback(async (afterChange = false) => {
+    const canApply = () => !isTutorialMode && isOwnerCurrent(ownerRequest);
+    if (!canApply()) return;
+    if (pieceUnreadPoll.emotionPending) {
+      if (afterChange) pieceUnreadPoll.emotionAgain = true;
+      return;
     }
-  }, [setUnread, ownerRequest, isOwnerCurrent]);
+    pieceUnreadPoll.emotionPending = true;
+    do {
+      pieceUnreadPoll.emotionAgain = false;
+      try {
+        const json = await getNexusEmotionLogUnreadStatus(ownerRequest.options);
+        if (!canApply() || pieceUnreadPoll.emotionAgain || typeof json?.feed_unread !== "boolean" ||
+            typeof json?.requests_unread !== "boolean") continue;
+        const hasUnread = json.feed_unread;
+        const headCreatedAt = json.feed_head_created_at;
+        const lastReadAt = json.feed_last_read_at ?? null;
+        setEmotionLogUnreadStatus(previous => previous?.scope === pieceUnreadScope &&
+          previous.hasUnread === hasUnread && previous.headCreatedAt === headCreatedAt &&
+          previous.lastReadAt === lastReadAt ? previous : {
+            scope: pieceUnreadScope, hasUnread, headCreatedAt, lastReadAt,
+          });
+        setUnreadGroup("EmotionLog", { feed: hasUnread, requests: json.requests_unread });
+      } catch {
+        // A failed status check gives no information about either kind of unread.
+      }
+    } while (pieceUnreadPoll.emotionAgain && canApply());
+    pieceUnreadPoll.emotionPending = false;
+  }, [isOwnerCurrent, isTutorialMode, ownerRequest, pieceUnreadPoll, pieceUnreadScope, setUnreadGroup]);
 
-  const markEmotionLogFeedRead = React.useCallback(async (lastSeenCreatedAt = null) => {
-    if (!isOwnerCurrent(ownerRequest)) return;
+  const markEmotionLogFeedRead = React.useCallback(async (lastSeenCreatedAt) => {
+    if (isTutorialMode || !isOwnerCurrent(ownerRequest) || !isNewerUnreadDate(lastSeenCreatedAt, null) ||
+        pieceUnreadPoll.markingEmotionRead) return;
+    pieceUnreadPoll.markingEmotionRead = true;
     try {
-      const body = lastSeenCreatedAt ? { last_seen_created_at: lastSeenCreatedAt } : {};
-      await apiPost("/emotion-log/unread/read-feed", body, ownerRequest.options);
-    } catch (e) {
-      console.warn("MainTabs: failed to mark EmotionLog feed read", e);
+      const receipt = await markNexusEmotionLogFeedRead(lastSeenCreatedAt, ownerRequest.options);
+      if (!isOwnerCurrent(ownerRequest) || receipt?.status !== "ok" ||
+          !isNewerUnreadDate(receipt.last_read_at, null) || isNewerUnreadDate(lastSeenCreatedAt, receipt.last_read_at)) return;
+      setEmotionLogUnreadStatus(previous => previous?.scope === pieceUnreadScope &&
+        isNewerUnreadDate(receipt.last_read_at, previous.lastReadAt) ? {
+          ...previous, lastReadAt: receipt.last_read_at,
+          hasUnread: previous.headCreatedAt === undefined ? previous.hasUnread :
+            isNewerUnreadDate(previous.headCreatedAt, receipt.last_read_at),
+        } : previous);
+      void refreshEmotionLogUnreadState(true);
+    } catch {
+      // The confirmed cursor and badge stay in place if the receipt failed.
+    } finally {
+      pieceUnreadPoll.markingEmotionRead = false;
     }
-  }, [ownerRequest, isOwnerCurrent]);
+  }, [isOwnerCurrent, isTutorialMode, ownerRequest, pieceUnreadPoll, pieceUnreadScope, refreshEmotionLogUnreadState]);
 
   const PREFETCH_MAX_AGE_MS = 2 * 60 * 1000;
   const __lastScreenPrefetchAtRef = React.useRef(0);
@@ -1126,7 +1030,7 @@ export default function MainTabs() {
           if (!resolveNotificationTargetRoute(remoteMessage)) return;
           const isFollowRequest = data.type === "follow_request";
           const notificationKey = `${data.type}:${isFollowRequest ? data.request_id : data.question_id}`;
-          if (isFollowRequest) refreshEmotionLogUnreadState().catch(() => null);
+          if (isFollowRequest) void refreshEmotionLogUnreadState(true);
           const allowed = await hasPushNotificationPermission().catch(() => false);
           if (!allowed || !isOwnerCurrent(ownerRequest) || AppState.currentState !== "active"
             || incomingPushNotifiedRef.current.has(notificationKey)) return;
@@ -1176,19 +1080,66 @@ export default function MainTabs() {
   }, [runAllUnreadPrefetch]);
 
   useEffect(() => {
-    let cancelled = false;
-    let intervalId = null;
-    const tick = async () => {
-      if (cancelled) return;
-      try { await refreshEmotionLogUnreadState(); } catch {}
-    };
+    if (!isAppActive || !currentOwner || isTutorialMode) return undefined;
+    const tick = () => { void refreshEmotionLogUnreadState(); };
+    const refreshAfterChange = () => { void refreshEmotionLogUnreadState(true); };
     tick();
-    intervalId = setInterval(tick, EMOTION_LOG_UNREAD_POLL_MS);
+    const timer = setInterval(tick, EMOTION_LOG_UNREAD_POLL_MS);
+    const unsubscribeFollow = subscribeToFollowChanges(currentOwner, authOwnerGeneration, currentOwner,
+      null, refreshAfterChange);
+    const unsubscribeRequestRead = subscribeFollowRequestReadChanges((ownerId, generation) => {
+      if (ownerId === currentOwner && (generation == null || generation === authOwnerGeneration)) refreshAfterChange();
+    });
+    const unsubscribeNexus = subscribeNexusFeedChanges((ownerId, tabs) => {
+      if (ownerId === currentOwner && tabs.includes("emotion_log")) refreshAfterChange();
+    });
     return () => {
-      cancelled = true;
-      try { if (intervalId) clearInterval(intervalId); } catch {}
+      clearInterval(timer);
+      unsubscribeFollow();
+      unsubscribeRequestRead();
+      unsubscribeNexus();
     };
-  }, [refreshEmotionLogUnreadState]);
+  }, [isAppActive, isTutorialMode, currentOwner, authOwnerGeneration, refreshEmotionLogUnreadState]);
+
+  useEffect(() => {
+    if (!isAppActive || isTutorialMode || !isOwnerCurrent(ownerRequest)) return;
+
+    let stopped = false;
+    let pending = false;
+    let receiptRevision = 0;
+    const canApply = () => !stopped && isOwnerCurrent(ownerRequest);
+    const refresh = async () => {
+      if (pending || !canApply()) return;
+      pending = true;
+      const revision = receiptRevision;
+      try {
+        const status = await getNoticesCurrent({}, ownerRequest.options);
+        if (!canApply() || revision !== receiptRevision) return;
+        if (status?.feature_enabled === false) {
+          setUnread("Settings", "notices", false);
+        } else if (Number.isInteger(status?.unread_count)) {
+          setUnread("Settings", "notices", status.unread_count > 0);
+        }
+      } catch {
+        // A failed refresh leaves the last confirmed status visible.
+      } finally {
+        pending = false;
+      }
+    };
+    const unsubscribe = subscribeNoticeReadChanges(({ ownerId, generation, unreadCount }) => {
+      if (ownerId !== ownerRequest.owner || generation !== ownerRequest.generation ||
+          !canApply() || !Number.isInteger(unreadCount)) return;
+      receiptRevision += 1;
+      setUnread("Settings", "notices", unreadCount > 0);
+    });
+    void refresh();
+    const timer = setInterval(refresh, NOTICE_UNREAD_POLL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      unsubscribe();
+    };
+  }, [isAppActive, isTutorialMode, isOwnerCurrent, ownerRequest, setUnread]);
 
   const visibleIncomingPushBanners = incomingPushBanners.filter(({ scope }) => isOwnerCurrent(scope));
   const notificationBanners = (selfStructureBanner.visible || visibleIncomingPushBanners.length > 0) ? (
@@ -1307,7 +1258,7 @@ export default function MainTabs() {
             <AnalysisStackNavigator
               {...tabProps}
               onSetPieceLinkPayload={setPieceLinkPayload}
-              onRefreshTabUnread={refreshAnalysisReportsUnreadBadge}
+              analysisUnread={analysisUnread}
               mapReadSnapshot={mapReadSnapshot}
               currentMapStatus={currentMapStatus}
             />
@@ -1322,13 +1273,14 @@ export default function MainTabs() {
               {...tabProps}
               saveRecovery={saveRecovery}
               pieceUnreadStatus={pieceUnreadStatus}
+              emotionLogUnreadStatus={emotionLogUnreadStatus}
+              resonanceUnreadStatus={resonanceUnreadStatus}
               onPieceRead={refreshPieceUnreadAfterChange}
+              onResonanceHistoryRead={markResonanceHistoryRead}
+              onResonanceChanged={handleResonanceChanged}
               linkPayload={pieceLinkPayload}
               onConsumeLinkPayload={() => setPieceLinkPayload(null)}
-              onEmotionLogDisplayed={async (lastSeenCreatedAt) => {
-                await markEmotionLogFeedRead(lastSeenCreatedAt || null);
-                await refreshEmotionLogUnreadState();
-              }}
+              onEmotionLogDisplayed={markEmotionLogFeedRead}
             />
           )}
         </Tab.Screen>

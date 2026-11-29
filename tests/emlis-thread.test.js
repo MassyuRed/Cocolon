@@ -796,17 +796,31 @@ test('current response leads with two footer choices and no history or saved-sta
 
 test('account changes remount private tab state; old hook callbacks cannot mutate the new owner', async () => {
   let session={user:{id:'A'}},mounts=0;
-  function Tabs(){const [privateDraft]=React.useState(()=>`private-${session.user.id}-${++mounts}`);return React.createElement('Tabs',{privateDraft});}
+  const unread = load('UnreadContext.js', {
+    './lib/compat/legacyWireContracts': load('lib/compat/legacyWireContracts.js'),
+  });
+  let setUnread;
+  function Tabs(){
+    const [privateDraft]=React.useState(()=>`private-${session.user.id}-${++mounts}`);
+    const { getFeatureUnread, setUnread: updateUnread } = unread.useUnread();
+    setUnread = updateUnread;
+    return React.createElement('Tabs',{privateDraft, hasUnread: getFeatureUnread('Settings', 'notices')});
+  }
   const {default:Root}=load('navigation/RootNavigator.js',{
     'react-native':{ActivityIndicator:'Spinner',View:'View'},'../AuthContext':{useAuth:()=>({session})},
     '../AuthScreen':()=>null,'../runtime/AppStartupLoadingView':()=>null,'../SubscriptionContext':{useSubscription:()=>({subscriptionBootstrapLoaded:false})},
-    '../TutorialContext':{useTutorial:()=>({tutorialResetToken:0})},'./MainTabs':Tabs,
+    '../TutorialContext':{useTutorial:()=>({tutorialResetToken:0})},'./MainTabs':Tabs,'../UnreadContext':unread,
     '../lib/iap/iapService':{startIapPurchaseObserver:async()=>{},stopIapPurchaseObserver:()=>{}},
     '../lib/pushToken':{syncPushTokenOnce:async()=>{},startPushTokenSync:()=>()=>{}},
     '../lib/monitoring':{captureClientError:()=>{}},'./navigationRef':{tryOpenRouteIfPending:()=>{},setNotificationNavigationOwner:()=>{}},
   });
   let root;await act(async()=>{root=Renderer.create(React.createElement(Root));});assert.equal(root.root.findByType('Tabs').props.privateDraft,'private-A-1');
+  const setUnreadA = setUnread;
+  await act(async () => setUnreadA('Settings', 'notices', true));
+  assert.equal(root.root.findByType('Tabs').props.hasUnread, true);
   session={user:{id:'B'}};await act(async()=>root.update(React.createElement(Root)));assert.equal(root.root.findByType('Tabs').props.privateDraft,'private-B-2');
+  await act(async () => setUnreadA('Settings', 'notices', true));
+  assert.equal(root.root.findByType('Tabs').props.hasUnread, false);
   await act(async()=>root.unmount());
   const h=await mount({get:async()=>initial,answer:()=>assert.fail('old callback sent')});
   await act(async()=>h.value.open('input'));await act(async()=>h.value.setDraft('Aの下書き'));const old=h.value;

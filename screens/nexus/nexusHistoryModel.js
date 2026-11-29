@@ -21,6 +21,25 @@ export function clearPieceUnread(item) {
   };
 }
 
+export function isNewerUnreadDate(candidate, cursor) {
+  if (typeof candidate !== "string") return false;
+  const candidateTime = Date.parse(candidate);
+  if (!Number.isFinite(candidateTime)) return false;
+  const cursorTime = typeof cursor === "string" ? Date.parse(cursor) : NaN;
+  if (!Number.isFinite(cursorTime)) return true;
+  if (candidateTime !== cursorTime) return candidateTime > cursorTime;
+  // PostgreSQL time stamps can differ below JavaScript's millisecond precision.
+  const fraction = (value) => Number((value.match(/\.(\d+)/)?.[1] || "").padEnd(6, "0").slice(3, 6));
+  return fraction(candidate) > fraction(cursor);
+}
+
+export function isUnreadRowVisible(layout, sectionTop, viewportTop, viewportHeight) {
+  if (!layout?.height || !viewportHeight) return false;
+  const top = sectionTop + layout.y;
+  const visible = Math.min(viewportTop + viewportHeight, top + layout.height) - Math.max(viewportTop, top);
+  return visible >= Math.min(viewportHeight, layout.height) / 2;
+}
+
 export function isPieceResonated(item) {
   const viewer = readPieceViewerState(item);
   return (viewer.is_resonated ?? viewer.isResonated ?? item?.is_resonated ?? item?.isResonated) === true;
