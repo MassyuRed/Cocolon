@@ -785,6 +785,14 @@ MashのiPhone（iOS 27.2.1）で9501を起動した14:10:30と14:10:36のクラ�
 
 **9901の送信。** 署名付きアーカイブでiPhoneOS 27系SDK、単一 `CocolonSceneDelegate`、Associated Domainsと画像アクセス目的文を照合し、IPAを作成した。15:51 JSTにApp Store Connectへの送信が成功した。その後、MashがiPhoneで9901の起動を確認した。実機で確認した範囲はアプリの起動。 [iOSのビルド・送信ログ](https://github.com/MassyuRed/Cocolon/actions/runs/46233298413)
 
+<a id="watashi-map-production-24-rerun-20261129"></a>
+
+#### 11/29 JST・本人の24記録でわたしマップを本番再検証
+
+Mashの指示で、本人の24件を現行本番 `81bd6d1a` で一度再分析した。18:26:26にワーカーが開始し、18:38:02に終了した。実行中の処理記録を本番Runpodの接続先とQwen3.5-9Bのわたしマップ用モデルに照合し、応答のモデル名と原文照合を通過した区間を確認した。全件を一括した関係生成の指示が51,746バイトになり、上限49,152バイトを超えたため、同じ試行で既存の分割経路へ進んだ。
+
+6区間で24件を処理し、統合の計画・項目・関係まで完了した。最終の主要構造採用は0件。新規保存・読み出せる現在版・月次版・今回の完了通知は0件だった。11/26の旧版は保存されたまま表示対象外。確認した終了理由は `analysis_primary_structure_unavailable`。候補が生成されなかった場合と全候補が原文照合で落ちた場合を、この試行で残る記録からは区別できない。画面が出す「分析に必要な情報が足りていません。」は、入力を24件受け取り最後まで処理できても主要構造を採用できなかった場合に使われている。記録件数の不足は確認されていない。プラン変更・アプリビルド・本番配備は行っていない。 [本番ソース](https://github.com/MassyuRed/mashos-api/blob/81bd6d1a3f3d969ad4c17dedf20ec610e1833d49/ai/services/ai_inference/analysis_cumulative_service.py#L1208) · [ワーカーログ](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/logs)
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
