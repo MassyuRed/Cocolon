@@ -142,16 +142,20 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       }
       const previous = request.view;
       if (themeOnly && previous) {
+        const history = result.history || [];
+        const refreshedNotification = history.find((question) =>
+          question.lane === "records" && question.id === previous.notifiedQuestion?.id);
         publish(request, {
           ...previous,
           checkedThemeUnlock: previous.data.theme_next_available_at,
+          notifiedQuestion: refreshedNotification ?? previous.notifiedQuestion,
           data: {
             ...previous.data,
             can_use_theme: result.can_use_theme,
             theme: result.theme,
             theme_available_today: result.theme_available_today,
             theme_next_available_at: result.theme_next_available_at,
-            history: result.history,
+            history,
           },
         });
         return;

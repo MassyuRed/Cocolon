@@ -1466,6 +1466,45 @@ test('returning to an open DeepInsight screen checks a cooldown that elapsed in 
   assert.deepEqual(h.mutations(), []);
 });
 
+for (const recovered of [true, false]) {
+  test(`DeepInsight notification shows the ${recovered ? 'recovered' : 'current'} Piece eligibility after a theme cooldown read`, async t => {
+    const question = { id: '30000000-0000-4000-8000-000000000001', lane: 'records',
+      question_text: '何を先に確かめたいですか？', issued_on: '2026-11-28',
+      answered_at: '2026-11-28T01:00:00Z', answer_text: '先に資料を確認したいです。' };
+    const source = '20000000-0000-4000-8000-000000000002';
+    const linked = { ...question, piece_source_input_id: source };
+    const base = { can_use_theme: true, can_use_records: true, record_available_today: false,
+      theme_available_today: false, theme_next_available_at: new Date(Date.now() - 1000).toISOString(),
+      records: null, theme: null, history: [recovered ? question : linked] };
+    const routes = [];
+    const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+      tier: 'premium', piecePreviewEnabled: true, deepInsightState: base,
+      screenParams: { notification: { lane: 'records', questionId: question.id } },
+      noticeNavigation: { getParent: () => ({ navigate: (...args) => routes.push(args) }) },
+    });
+    const buttons = () => h.root.root.findAllByType('CocolonButton')
+      .filter(node => node.props.children === 'この回答を含めてピースを作成');
+    assert.equal(buttons().length, recovered ? 0 : 1);
+    const previousOpen = buttons()[0]?.props.onPress;
+    h.control.deepInsightState = { ...base, theme_available_today: true, history: [recovered ? linked : question] };
+    await h.fireTimers();
+
+    assert.equal(h.root.root.findAllByType('Text').filter(node => node.props.children === question.answer_text).length, 1);
+    assert.equal(buttons().length, recovered ? 1 : 0);
+    await act(async () => { if (recovered) buttons()[0].props.onPress(); else previousOpen(); });
+    assert.equal(routes.length, recovered ? 1 : 0);
+    if (recovered) {
+      const { savedInput } = routes[0][1].params;
+      assert.equal(routes[0][0], 'Piece');
+      assert.equal(savedInput.savedInputId, source);
+      assert.equal(savedInput.deepInsightQuestionId, question.id);
+      assert.equal(savedInput.expectedUserId, 'A');
+    }
+    assert.deepEqual(h.calls.map(call => call.path), ['/deep-insight', '/deep-insight']);
+    assert.deepEqual(h.mutations(), []);
+  });
+}
+
 test('DeepInsight keeps themes first and scrolls to a current reflection when a notification opens it', async t => {
   const current = { id: 'current-record', lane: 'records', question_text: '本日のふりかえり',
     issued_on: '2026-11-22', answered_at: null };

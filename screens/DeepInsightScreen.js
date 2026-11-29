@@ -128,7 +128,7 @@ function DeepInsightContent({ ownerId, accessKey, returnCache, expiresAt, notifi
     const active = pieceSelection.current;
     if (!mounted.current || openingPiece.current || navigation.isFocused?.() === false ||
         AppState.currentState !== "active" || !active ||
-        ![active.data.records, ...(active.data.history || []), active.notifiedQuestion].some((row) =>
+        ![...(active.data.history || []), active.notifiedQuestion].some((row) =>
           row?.id === id && row.lane === "records" && row.answered_at && row.piece_source_input_id === inputId)) return;
     openingPiece.current = true;
     try {
