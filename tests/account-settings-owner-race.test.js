@@ -11,8 +11,10 @@ function harness(file, exportName, args = {}) {
   let owner = 'A', generation = 0, cursor = 0, dirty = false, value, sessionWait = null, writeWait = null;
   let now = 1_000;
   const slots = [], effects = [], gets = [], writes = [], alerts = [], signouts = [], destinations = [], users = new Map();
+  const pushedDestinations = [];
+  let keyboardDismissals = 0;
   const navigationListeners = new Map();
-  const navigation = { navigate: (...args) => destinations.push(args), addListener(name, listener) {
+  const navigation = { navigate: (...args) => destinations.push(args), push: (...args) => pushedDestinations.push(args), addListener(name, listener) {
     navigationListeners.set(name, listener);
     return () => { navigationListeners.delete(name); };
   } };
@@ -43,6 +45,7 @@ function harness(file, exportName, args = {}) {
   const buildAccountIdSearchPath = Function(strip(read('lib/compat/legacyWireContracts.js')) + '\nreturn buildAccountIdSearchPath;')();
   const bindings = { ...client, ...model, ...followChanges, buildAccountIdSearchPath, AbortController, Date: { now: () => now },
     AppState: { currentState: 'active' },
+    Keyboard: { dismiss: () => { keyboardDismissals++; } },
     useAuth: () => ({ user: currentUser(), authOwnerGeneration: generation, screenReadCache: args.screenReadCache,
       authLoading: false, signOut: async opts => signouts.push(opts) }),
     useTheme: () => ({ colors: {}, themeName: 'default' }), useAnalysisMenuStyles: () => ({ ui: {} }),
@@ -75,7 +78,8 @@ function harness(file, exportName, args = {}) {
   const Component = Function(...Object.keys(bindings), strip(source) + '\nreturn ' + exportName + ';')(...Object.values(bindings));
   const render = () => { cursor = 0; dirty = false; value = Component({ user: currentUser(), targetUserId: owner, isSelf: true, navigation, ...args }); while (effects.length) effects.shift()(); return value; };
   render();
-  return { gets, writes, alerts, signouts, destinations, render, get value() { return value; },
+  return { gets, writes, alerts, signouts, destinations, pushedDestinations, render,
+    get value() { return value; }, get keyboardDismissals() { return keyboardDismissals; },
     reopen() { slots.forEach(entry => entry?.cleanup?.()); slots.length = 0; render(); },
     emitNavigation(name) { navigationListeners.get(name)?.(); },
     advanceClock(ms) { now += ms; },
@@ -142,7 +146,7 @@ test('viewing someone else does not persist their profile after leaving', async 
   assert.equal(cache.ownProfile, undefined);
 });
 
-test('ID search uses the signed-in lookup and opens the returned account', async () => {
+test('ID search opens the returned account as a new screen without replacing the search', async () => {
   const p = harness('screens/account/useAccountIdSearch.js', 'useAccountIdSearch');
   p.value.onChangeIdSearchQuery('　ａｂｃ１２ｄｅｆ３４　');
   p.render();
@@ -155,8 +159,14 @@ test('ID search uses the signed-in lookup and opens the returned account', async
   await p.settle();
   assert.equal(p.gets.length, 1);
   assert.deepEqual(p.value.idSearchResult, { userId: 'B', displayName: '検索結果' });
+  p.value.navigateToAccount('another-account');
+  assert.equal(p.pushedDestinations.length, 0);
+  assert.equal(p.keyboardDismissals, 0);
   p.value.navigateToAccount(p.value.idSearchResult.userId);
-  assert.deepEqual(p.destinations, [['Account', { viewedUserId: 'B', userId: 'B', user_id: 'B' }]]);
+  assert.deepEqual(p.destinations, []);
+  assert.deepEqual(p.pushedDestinations, [['Account', { viewedUserId: 'B', userId: 'B', user_id: 'B' }]]);
+  assert.equal(p.keyboardDismissals, 1);
+  assert.deepEqual(p.value.idSearchResult, { userId: 'B', displayName: '検索結果' });
 });
 
 test('ID search distinguishes a missing account from a service failure', async () => {

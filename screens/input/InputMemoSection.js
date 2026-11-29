@@ -5,10 +5,6 @@ import Ionicons from "react-native-vector-icons/Ionicons";
 import CocolonPressable from "../../components/CocolonPressable";
 import { MEMO_INPUT_INITIAL_HEIGHT } from "./inputLayoutModel";
 
-function compactOneLine(value) {
-  return String(value || "").replace(/\s+/g, " ").trim();
-}
-
 function InputMemoField({
   field,
   iconName,
@@ -32,6 +28,7 @@ function InputMemoField({
   colors,
 }) {
   const isExpanded = isTutorialMode || activeField === field;
+  const hasText = Boolean(value.trim());
 
   const openField = useCallback(() => {
     if (isTutorialMode) return;
@@ -113,11 +110,10 @@ function InputMemoField({
               <Text
                 style={[
                   styles.collapsedText,
-                  !compactOneLine(value) && styles.collapsedTextPlaceholder,
+                  !hasText && styles.collapsedTextPlaceholder,
                 ]}
-                numberOfLines={2}
               >
-                {compactOneLine(value) || "ここに書いてください。"}
+                {hasText ? value : "ここに書いてください。"}
               </Text>
             </View>
             <Ionicons name="chevron-down" size={18} color={colors.TEXT_SUBTLE} />

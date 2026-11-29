@@ -1989,12 +1989,12 @@ function createStyles(COLORS, ui) {
     },
     collapsedRow: {
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "flex-start",
       justifyContent: "space-between",
     },
     collapsedLeft: {
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "flex-start",
       flex: 1,
       paddingRight: 8,
     },

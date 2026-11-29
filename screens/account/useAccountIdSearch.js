@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Keyboard } from "react-native";
 
 import { useAuth } from "../../AuthContext";
 import { useOwnerRequestScope } from "../../hooks/useOwnerRequestScope";
@@ -40,9 +41,12 @@ export function useAccountIdSearch({ navigation, user }) {
 
   const navigateToAccount = (nextUserId) => {
     const normalizedUserId = String(nextUserId || "").trim();
-    if (!isCurrent(scope) || normalizedUserId !== idSearchResult?.userId || !navigation?.navigate) return;
+    if (!isCurrent(scope) || normalizedUserId !== idSearchResult?.userId || !navigation?.push) return;
+    if (navigation.isFocused?.() === false) return;
 
-    navigation.navigate("Account", {
+    Keyboard.dismiss();
+    // A new Account route starts at its profile header and keeps the search page available on Back.
+    navigation.push("Account", {
       viewedUserId: normalizedUserId,
       userId: normalizedUserId,
       user_id: normalizedUserId,

@@ -1728,7 +1728,7 @@ test('AccountScreen offers the follow approval choice only for the signed-in own
     'export function useAccountIdSearch',
     'buildAccountIdSearchPath',
     'apiGet(buildAccountIdSearchPath(code), { expectedUserId: scope.owner, signal })',
-    'navigation.navigate("Account"',
+    'navigation.push("Account"',
     'viewedUserId: normalizedUserId',
   ], 'useAccountIdSearch.js');
 

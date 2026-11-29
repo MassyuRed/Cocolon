@@ -654,6 +654,56 @@ test('real input sections expose all nine scenes, fifteen emotion strengths and 
   assert.deepEqual(writes, [['memo', thought], ['memo_action', action]]);
 });
 
+test('both memo fields keep paragraphs and spaces after leaving edit mode', async t => {
+  const Memo = load('screens/input/InputMemoSection.js', {
+    'react-native': { Text: 'Text', TextInput: 'TextInput', View: 'View' },
+    'react-native-vector-icons/Ionicons': 'Icon', '../../components/CocolonPressable': 'Pressable',
+    './inputLayoutModel': load('screens/input/inputLayoutModel.js'),
+  }).default;
+  const requestAnimationFrame = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = callback => { callback(); return 1; };
+  t.after(() => {
+    if (requestAnimationFrame === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = requestAnimationFrame;
+  });
+  const thought = '　考えたこと  一つ目。\n\n  次に考えたこと。\n最後の段落です。　';
+  const action = '  最初の出来事です。\n　\n\t次にしたこと。\n';
+  const fieldLabels = { memo: '考えたこと・感じたこと', memoAction: '出来事・行動' };
+  const inputRef = { current: null };
+  const memoFieldProps = { inputMaxHeight: 520, memoInputRef: inputRef, memoActionInputRef: inputRef,
+    lastFocusTargetRef: { current: null }, memoFocusedRef: { current: false }, focusedFieldRef: { current: null },
+    styles: {}, colors: {} };
+  function Form() {
+    const [activeField, setActiveField] = React.useState(null);
+    const [memo, setMemo] = React.useState('');
+    const [memoAction, setMemoAction] = React.useState('');
+    return React.createElement(Memo, { ...memoFieldProps, activeField, setActiveField, memo, setMemo, memoAction, setMemoAction });
+  }
+  let root;
+  t.after(async () => { if (root) await act(async () => root.unmount()); });
+  await act(async () => { root = Renderer.create(React.createElement(Form)); });
+  for (const [field, value] of [['memo', thought], ['memoAction', action]]) {
+    const label = fieldLabels[field];
+    const card = () => root.root.findByProps({ accessibilityLabel: `${label}を入力する` });
+    const editor = () => root.root.findByProps({ accessibilityLabel: label });
+    assert.equal(card().findByType('Text').props.children, 'ここに書いてください。');
+    await act(async () => card().props.onPress());
+    await act(async () => editor().props.onChangeText(value));
+    await act(async () => editor().props.onBlur());
+    const preview = card().findByType('Text');
+    assert.equal(preview.props.children, value);
+    assert.equal(preview.props.numberOfLines, undefined);
+    await act(async () => card().props.onPress());
+    assert.equal(editor().props.defaultValue, value);
+    await act(async () => editor().props.onChangeText(' \n\t　'));
+    await act(async () => editor().props.onBlur());
+    assert.equal(card().findByType('Text').props.children, 'ここに書いてください。');
+    await act(async () => card().props.onPress());
+    assert.equal(editor().props.defaultValue, ' \n\t　');
+    await act(async () => editor().props.onBlur());
+  }
+});
+
 test('dedicated API drops source-bearing error bodies and keeps auth on', async () => {
   let options;
   const { emlisThreadApi } = load('lib/api/emlisThreadApi.js', {
