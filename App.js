@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { NavigationContainer } from "@react-navigation/native";
 import messaging from "@react-native-firebase/messaging";
@@ -19,24 +19,36 @@ import { captureClientError, initProductionMonitoring } from "./lib/monitoring";
 export { navigationRef } from "./navigation/navigationRef";
 
 
-export default function App() {
+export default function App({ initialSceneURL } = {}) {
+  const linking = useMemo(() => initialSceneURL
+    ? { ...appLinking, getInitialURL: () => appLinking.getInitialURL(initialSceneURL) }
+    : appLinking, [initialSceneURL]);
+
   useEffect(() => {
     initProductionMonitoring();
   }, []);
 
   useEffect(() => {
-    const unsubscribeOpened = messaging().onNotificationOpenedApp((remoteMessage) => {
+    const openedMessageIds = new Set();
+    let active = true;
+    const openNotification = (remoteMessage) => {
+      if (!active || !remoteMessage) return;
+      const { messageId } = remoteMessage;
+      if (messageId) {
+        if (openedMessageIds.has(messageId)) return;
+        openedMessageIds.add(messageId);
+      }
       requestOpenRouteFromNotification(remoteMessage);
-    });
+    };
+    const unsubscribeOpened = messaging().onNotificationOpenedApp(openNotification);
 
-    messaging().getInitialNotification().then((remoteMessage) => {
-      if (remoteMessage) requestOpenRouteFromNotification(remoteMessage);
-    }).catch((e) => {
+    messaging().getInitialNotification().then(openNotification).catch((e) => {
       console.log("[push] getInitialNotification failed:", e?.message || e);
       captureClientError(e, { event_name: "push_initial_notification_failed", scope: "push" });
     });
 
     return () => {
+      active = false;
       try {
         if (typeof unsubscribeOpened === "function") unsubscribeOpened();
       } catch {}
@@ -47,14 +59,14 @@ export default function App() {
     <SafeAreaProvider>
       <ThemeProvider>
         <AppRuntimeProvider>
-          <AuthProvider>
+          <AuthProvider initialSceneURL={initialSceneURL}>
             <SubscriptionProvider>
               <TutorialProvider>
                 <UnreadProvider>
                   <AppRuntimeBootstrapGate>
                     <NavigationContainer
                       ref={navigationRef}
-                      linking={appLinking}
+                      linking={linking}
                       onReady={() => {
                         tryOpenRouteIfPending();
                       }}
