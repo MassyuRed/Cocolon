@@ -5,11 +5,13 @@ on:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27
 
     env:
       RCT_NEW_ARCH_ENABLED: "0"
       TOOLCHAINS: com.apple.dt.toolchain.XcodeDefault
+      IOS_MIN_TOOLCHAIN_MAJOR: "27"
+      IOS_ASSOCIATED_DOMAIN: applinks:emlis.app
 
     steps:
       - name: Checkout
@@ -17,9 +19,20 @@ jobs:
 
       - name: Check Xcode and iOS SDK
         run: |
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
+          set -euo pipefail
+          xcode_version=$(xcodebuild -version)
+          ios_sdk_version=$(xcrun --sdk iphoneos --show-sdk-version)
+          printf '%s\niPhoneOS SDK %s\n' "$xcode_version" "$ios_sdk_version"
           xcode-select -p
+          if ! [[ "$xcode_version" =~ ^Xcode[[:space:]]+([0-9]+) ]] || (( BASH_REMATCH[1] < IOS_MIN_TOOLCHAIN_MAJOR )); then
+            echo "::error::Xcode $IOS_MIN_TOOLCHAIN_MAJOR or later is required"
+            exit 1
+          fi
+          sdk_major=${ios_sdk_version%%.*}
+          if ! [[ "$sdk_major" =~ ^[0-9]+$ ]] || (( sdk_major < IOS_MIN_TOOLCHAIN_MAJOR )); then
+            echo "::error::iPhoneOS SDK $IOS_MIN_TOOLCHAIN_MAJOR or later is required"
+            exit 1
+          fi
 
       - name: Setup Node
         uses: actions/setup-node@v6
@@ -147,6 +160,22 @@ jobs:
           echo "PROFILE size: $(wc -c < "$PROFILE_PATH")"
           /usr/bin/security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
 
+          python3 - "$RUNNER_TEMP/profile.plist" <<'PY'
+          import os
+          import plistlib
+          import sys
+
+          with open(sys.argv[1], "rb") as stream:
+              profile = plistlib.load(stream)
+          domain = os.environ["IOS_ASSOCIATED_DOMAIN"]
+          grants = profile.get("Entitlements", {}).get("com.apple.developer.associated-domains")
+          if not isinstance(grants, list) or not any(
+              grant in ("*", "applinks:*", domain) for grant in grants
+          ):
+              raise SystemExit("::error::The App Store provisioning profile does not authorize Associated Domains for emlis.app")
+          print("Provisioning profile authorizes Associated Domains for emlis.app")
+          PY
+
           UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
           PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")
 
@@ -182,8 +211,9 @@ jobs:
             fi
           fi
 
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          PROFILE_DIR="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$PROFILE_DIR"
+          cp "$PROFILE_PATH" "$PROFILE_DIR/$UUID.mobileprovision"
 
           # Expose to next steps
           echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
@@ -250,11 +280,14 @@ jobs:
             exit "$status"
           fi
 
-      - name: Validate archived photo-library purpose strings
+      - name: Validate archived SDK, Associated Domains and photo-library purpose strings
         working-directory: ios
         run: |
           python3 - <<'PY'
+          import os
           import plistlib
+          import re
+          import subprocess
           from pathlib import Path
 
           files = list(Path("build/Cocolon.xcarchive/Products/Applications").glob("*.app/Info.plist"))
@@ -262,6 +295,19 @@ jobs:
               raise SystemExit("Expected one archived app Info.plist")
           with files[0].open("rb") as stream:
               info = plistlib.load(stream)
+          sdk_name = info.get("DTSDKName", "")
+          sdk = re.fullmatch(r"iphoneos(\d+)(?:\.\d+)*", sdk_name) if isinstance(sdk_name, str) else None
+          if not sdk or int(sdk.group(1)) < int(os.environ["IOS_MIN_TOOLCHAIN_MAJOR"]):
+              raise SystemExit("::error::Archived app was not built with the required iPhoneOS SDK")
+          print(f"Archived app SDK: {sdk_name}")
+          entitlements = plistlib.loads(subprocess.check_output([
+              "/usr/bin/codesign", "-d", "--entitlements", "-", str(files[0].parent),
+          ]))
+          domain = os.environ["IOS_ASSOCIATED_DOMAIN"]
+          domains = entitlements.get("com.apple.developer.associated-domains")
+          if not isinstance(domains, list) or domain not in domains:
+              raise SystemExit("::error::Signed app is missing applinks:emlis.app")
+          print("Signed app contains Associated Domains for emlis.app")
           for key in ("NSPhotoLibraryUsageDescription", "NSPhotoLibraryAddUsageDescription"):
               value = info.get(key)
               if not isinstance(value, str) or not value.strip():

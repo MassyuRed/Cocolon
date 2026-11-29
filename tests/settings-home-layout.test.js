@@ -105,14 +105,14 @@ test('the Piece heading comes before the owner history without header shortcuts'
   assert.deepEqual(actions, ['history']);
 });
 
-function mount(t, changes = {}, initialUnreadCount = 0) {
+function mount(t, changes = {}, initialUnreadCount = 0, theme = { colors, ui }) {
   const navigated = [], actions = [];
   let unreadCount = initialUnreadCount;
   let focusGeneration = 0;
   const requests = [];
   const noticeScope = { options: { expectedUserId: 'owner' } };
   const isCurrent = (candidate) => candidate === noticeScope;
-  const subscription = { loading:false, tier:'free', currentLabel:'Freeプラン', currentPriceLabel:'無料', actionBusy:false,
+  const subscription = { loading:false, tier:'free', currentLabel:'Freeプラン', actionBusy:false,
     restoreLoading:false, restoreEnabled:true, manageEnabled:false, links:{ terms_url:'https://test/terms', privacy_url:'https://test/privacy', support_url:'https://test/support' },
     onRestorePurchases:()=>actions.push('restore'), onOpenManageSubscription:()=>actions.push('manage'), openExternalPage:(url)=>actions.push(url), ...changes };
   const native = { View:'View', Text:'Text', ActivityIndicator:'Spinner', StyleSheet:{create:x=>x} };
@@ -133,7 +133,7 @@ function mount(t, changes = {}, initialUnreadCount = 0) {
     if(name.includes('Ionicons')) return 'Icon';
     if(name.includes('CocolonPressable')) return {__esModule:true,default:'Pressable'};
     if(name.includes('applyTypographyTokens')) return {applyTypographyTokens:x=>x};
-    if(name==='./AnalysisMenuCommon') return {AnalysisMenuScroll:'Scroll',useAnalysisMenuStyles:()=>({colors,ui})};
+    if(name==='./AnalysisMenuCommon') return {AnalysisMenuScroll:'Scroll',useAnalysisMenuStyles:()=>theme};
     if(name==='../components/CocolonScreenIntro') return loadSource('components/CocolonScreenIntro.js', dependencies);
     return {__esModule:true,default:name};
   };
@@ -149,29 +149,30 @@ function mount(t, changes = {}, initialUnreadCount = 0) {
       await Renderer.act(async () => root.update(render()));
     }};
 }
-test('settings shows live plan and direct preview groups with existing embedded controls', t=>{
-  const h=mount(t,{tier:'plus',currentLabel:'Plusプラン',currentPriceLabel:'月額680円',manageEnabled:true});
+test('settings shows the live plan first, with the existing embedded controls and plan actions', t=>{
+  const h=mount(t,{tier:'plus',currentLabel:'Plusプラン',manageEnabled:true});
   const labels=h.root.root.findAllByType('Text').map(x=>x.props.children).filter(x=>typeof x==='string');
+  assert.ok(labels.indexOf('現在のプラン')<labels.indexOf('お知らせ'));
   assert.ok(labels.indexOf('アプリ設定')<labels.indexOf('サブスク加入状況'));
   assert.ok(labels.indexOf('サブスク加入状況')<labels.indexOf('その他'));
-  assert.ok(labels.includes('Plus')&&labels.includes('月額680円'));
+  assert.equal(labels.filter(label => label === '現在のプラン').length, 1);
   assert.equal(h.root.root.findByType('./SettingsAppSettingsScreen').props.embedded,true);
   assert.equal(h.root.root.findByType('./SettingsOtherScreen').props.embedded,true);
   h.button('購入内容を復元').props.onPress(); h.button('サブスクリプションを管理').props.onPress();
   assert.deepEqual(h.actions,['restore','manage']);
   h.button('プランを選ぶ').props.onPress(); assert.deepEqual(h.navigated,['SubscriptionSelect']);
 });
-test('settings opens notices from the first row above the existing account access', async t=>{
+test('settings opens notices above the existing account access', async t=>{
   const h = mount(t, {}, 2);
   await Renderer.act(async () => {});
   assertIntroText(h.root, ['YOUR SPACE', '設定', 'あなたに合う使い方で。']);
   const labels = h.root.root.findAllByType('Text').map(node => node.props.children);
-  assert.ok(labels.indexOf('あなたに合う使い方で。') < labels.indexOf('お知らせ'));
+  assert.ok(labels.indexOf('あなたに合う使い方で。') < labels.indexOf('現在のプラン'));
+  assert.ok(labels.indexOf('現在のプラン') < labels.indexOf('お知らせ'));
   assert.ok(labels.indexOf('お知らせ') < labels.indexOf('アカウント'));
   assert.ok(labels.indexOf('アカウント') < labels.indexOf('アプリの使い方'));
   assert.ok(labels.indexOf('アプリの使い方') < labels.indexOf('アプリ設定'));
-  assert.ok(labels.indexOf('サブスク加入状況') < labels.indexOf('現在のプラン'));
-  for (const label of ['お知らせを開く', 'アカウントを開く', '現在のプランと加入状況を開く']) {
+  for (const label of ['お知らせを開く', 'アカウントを開く']) {
     const surface = h.button(label).props.style[0];
     assert.equal(surface.backgroundColor, colors.FIELD_BG);
     assert.equal(surface.borderColor, colors.CARD_BORDER);
@@ -200,9 +201,35 @@ test('settings prevents plan navigation during restore and keeps Free management
   assert.deepEqual(h.navigated,[]);
 });
 test('loading plan never presents a fabricated Plus subscription',t=>{
-  const h=mount(t,{loading:true,currentLabel:'Plusプラン',currentPriceLabel:'月額680円'});
+  const h=mount(t,{loading:true,currentLabel:'Plusプラン'});
   assert.equal(h.root.root.findAllByType('Spinner').length,1);
   assert.ok(!h.root.root.findAllByType('Text').some(x=>x.props.children==='Plus'));
+  assert.deepEqual(h.button('現在のプランと加入状況を開く').props.accessibilityValue, { text: '確認中' });
+});
+
+test('settings plan card describes each active tier without pricing in all three themes', t => {
+  const { THEME_PALETTES } = loadSource('theme/ThemeContext.js', name => name === 'react' ? React : {});
+  const { makeUiTokens } = loadSource('ui/uiTokens.js', name => assert.fail(`Unexpected UI token import ${name}`));
+  const plans = [
+    ['free', 'Free', '日々を記録し、こころグラフで振り返る。'],
+    ['plus', 'Plus', '過去の記録も踏まえたEmlisの返事を受け取る。'],
+    ['premium', 'Premium', 'すべての月次マップを見比べ、もしもルートで選択肢を考える。'],
+  ];
+  for (const [themeName, colors] of Object.entries(THEME_PALETTES)) {
+    for (const [tier, name, description] of plans) {
+      const theme = { colors, ui: makeUiTokens(colors, themeName) };
+      const h = mount(t, { tier, currentLabel: `${name}プラン`, currentPriceLabel: '表示しない月額680円' }, 0, theme);
+      const card = h.button('現在のプランと加入状況を開く');
+      const text = card.findAllByType('Text');
+      assert.deepEqual(text.map(node => node.props.children), ['現在のプラン', name, description]);
+      assert.deepEqual(card.props.accessibilityValue, { text: `${name}、${description}` });
+      assert.equal(card.props.style.backgroundColor, colors.GOLD_BUTTON);
+      assert.equal(card.props.style.borderColor, colors.SECTION_BORDER);
+      assert.ok(text.every(node => node.props.style.color === colors.ACCENT_TEXT && !node.props.numberOfLines));
+      card.props.onPress();
+      assert.deepEqual(h.navigated, ['SubscriptionSelect']);
+    }
+  }
 });
 
 function mountGuide(t, params, viewport = { width: 390, fontScale: 1 }) {

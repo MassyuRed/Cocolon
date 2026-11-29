@@ -15,6 +15,12 @@ import SettingsAppSettingsScreen from "./SettingsAppSettingsScreen";
 import SettingsOtherScreen from "./SettingsOtherScreen";
 import SubscriptionSelectScreen from "./SubscriptionSelectScreen";
 
+const PLAN_DESCRIPTIONS = {
+  free: "日々を記録し、こころグラフで振り返る。",
+  plus: "過去の記録も踏まえたEmlisの返事を受け取る。",
+  premium: "すべての月次マップを見比べ、もしもルートで選択肢を考える。",
+};
+
 function createLocalStyles(colors, ui) {
   return StyleSheet.create(applyTypographyTokens({
     plan: {
@@ -22,18 +28,19 @@ function createLocalStyles(colors, ui) {
       alignItems: "center",
       gap: 12,
       paddingHorizontal: 16,
-      paddingVertical: 12,
-      marginBottom: 8,
+      paddingVertical: 18,
+      minHeight: 116,
+      marginBottom: 24,
       borderRadius: 24,
       borderWidth: 1,
-      borderColor: ui.sectionFrame?.borderColor ?? colors.CARD_BORDER,
-      backgroundColor: colors.FIELD_BG,
+      borderColor: ui.sectionFrame?.borderColor ?? colors.GOLD_BUTTON_BORDER,
+      backgroundColor: colors.GOLD_BUTTON,
     },
+    planIcon: { width: 42, height: 42, flexShrink: 0, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.SURFACE_TONAL },
+    planArrow: { transform: [{ rotate: "-45deg" }] },
     planContent: { flex: 1, minWidth: 0, gap: 4 },
-    planMeta: { color: colors.TEXT_SUBTLE },
-    planValues: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 12, rowGap: 4 },
-    planName: { color: colors.TEXT_ON_LIGHT, flexShrink: 1 },
-    planPrice: { color: colors.TEXT_SUBTLE, flexShrink: 1 },
+    planText: { color: colors.ACCENT_TEXT },
+    planName: { color: colors.ACCENT_TEXT },
     section: { color: colors.TEXT_ON_LIGHT, marginBottom: 8 },
     group: { marginBottom: 24 },
     rows: { gap: 3 },
@@ -56,7 +63,7 @@ function createLocalStyles(colors, ui) {
     disabled: { opacity: 0.6 },
     footer: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 7, marginVertical: 10 },
     footerLink: { minHeight: 44, justifyContent: "center", paddingHorizontal: 3 }, footerText: { color: colors.TEXT_SUBTLE },
-  }, ui, { planMeta: "description", planName: "sectionTitle", planPrice: "description", section: "sectionTitle", label: "button", footerText: "meta" }));
+  }, ui, { planText: "description", planName: "screenTitle", section: "sectionTitle", label: "button", footerText: "meta" }));
 }
 
 function SettingsMenuRow({ item, styles, colors, first, last }) {
@@ -104,6 +111,8 @@ export function SettingsHomeContent({ navigation, subscription }) {
   }, [isTutorialMode, isOwnerCurrent, ownerRequest]));
 
   const hasUnreadNotice = !isTutorialMode && unreadNoticeScope === ownerRequest;
+  const planName = subscription.loading ? null : subscription.currentLabel.replace(/プラン$/, "");
+  const planDescription = PLAN_DESCRIPTIONS[subscription.tier];
   const openPlans = () => { if (!subscription.actionBusy) navigation.navigate("SubscriptionSelect"); };
   const rows = [
     { label: "プランを選ぶ", icon: "diamond-outline", onPress: openPlans, disabled: subscription.actionBusy },
@@ -125,6 +134,29 @@ export function SettingsHomeContent({ navigation, subscription }) {
       colors={colors}
       ui={ui}
     />
+    <CocolonPressable
+      style={styles.plan}
+      disabled={subscription.actionBusy}
+      onPress={openPlans}
+      accessibilityRole="button"
+      accessibilityLabel="現在のプランと加入状況を開く"
+      accessibilityState={{ disabled: !!subscription.actionBusy, busy: !!subscription.loading }}
+      accessibilityValue={{ text: subscription.loading ? "確認中" : [planName, planDescription].filter(Boolean).join("、") }}
+    >
+      <View style={styles.planIcon} accessible={false} importantForAccessibility="no-hide-descendants">
+        <Ionicons name="sparkles-outline" size={21} color={colors.ON_SURFACE_TONAL} />
+      </View>
+      <View style={styles.planContent}>
+        <Text style={styles.planText}>現在のプラン</Text>
+        {planName ? <>
+          <Text style={styles.planName}>{planName}</Text>
+          {planDescription ? <Text style={styles.planText}>{planDescription}</Text> : null}
+        </> : null}
+      </View>
+      {subscription.loading
+        ? <ActivityIndicator color={colors.ACCENT_TEXT} accessibilityLabel="現在のプランを確認中" />
+        : <Ionicons name="arrow-forward" size={18} color={colors.ACCENT_TEXT} style={styles.planArrow} />}
+    </CocolonPressable>
     <View style={[styles.group, styles.rows]}>
       <SettingsMenuRow
         item={{ label: "お知らせ", accessibilityLabel: "お知らせを開く", icon: "notifications-outline", unread: hasUnreadNotice, onPress: () => navigation.navigate("NoticeHistory") }}
@@ -145,26 +177,6 @@ export function SettingsHomeContent({ navigation, subscription }) {
     </View>
     <View style={styles.group}>
       <Text accessibilityRole="header" style={styles.section}>サブスク加入状況</Text>
-      <CocolonPressable
-        style={[styles.plan, subscription.actionBusy && styles.disabled]}
-        disabled={subscription.actionBusy}
-        onPress={openPlans}
-        accessibilityRole="button"
-        accessibilityLabel="現在のプランと加入状況を開く"
-        accessibilityState={{ disabled: !!subscription.actionBusy, busy: !!subscription.loading }}
-        accessibilityValue={{ text: subscription.loading ? "確認中" : `${subscription.currentLabel} ${subscription.currentPriceLabel}` }}
-      >
-        <View style={styles.planContent}>
-          <Text style={styles.planMeta}>現在のプラン</Text>
-          {!subscription.loading ? <View style={styles.planValues}>
-            <Text style={styles.planName}>{subscription.currentLabel.replace(/プラン$/, "")}</Text>
-            <Text style={styles.planPrice}>{subscription.currentPriceLabel}</Text>
-          </View> : null}
-        </View>
-        {subscription.loading
-          ? <ActivityIndicator color={colors.TITLE_GOLD} accessibilityLabel="現在のプランを確認中" />
-          : <Ionicons name="chevron-forward" size={16} color={colors.TEXT_SUBTLE} />}
-      </CocolonPressable>
       <View style={styles.rows}>
         {rows.map((item, index) => <SettingsMenuRow key={item.accessibilityLabel || item.label}
           item={item} styles={styles} colors={colors} first={index === 0} last={index === rows.length - 1} />)}

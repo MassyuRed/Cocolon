@@ -264,8 +264,11 @@ export default function EmlisTutorialScreen({ navigation, route }) {
         >
           {stage === "welcome" && (
             <>
-              <Text accessibilityRole="header" style={styles.title}>Emlis(エムリス)</Text>
-              <Text style={styles.body}>練習用の記録で、ボタンを押しながら使い方を覚えましょう。練習した内容は自分の記録に残りません。</Text>
+              <Text accessibilityRole="header" style={styles.title}>はじめに</Text>
+              <Text style={styles.body}>Emlis（エムリス）は、日々の気持ちや考えたことを、自分のために残せるアプリです。記録に書いた文章は自分だけが見られます。</Text>
+              <Text style={styles.body}>記録をもとに「ピース」という一枚の画像を作ったり、「分析」で気持ちの変化や自分の選び方を振り返ったりできます。</Text>
+              <Text style={styles.body}>ピースを投稿するか、感情通知を誰に届けるかは自分で選べます。フォローした相手が公開したピースや感情通知も見られます。</Text>
+              <Text style={styles.body}>ここから、練習用の記録で使い方を順に試しましょう。練習した内容は自分の記録に残りません。</Text>
               <CocolonButton title="はじめる" onPress={advance} disabled={closing} />
               <CocolonButton
                 title={firstVisit ? "あとで" : "閉じる"}

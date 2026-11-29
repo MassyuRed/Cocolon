@@ -110,9 +110,14 @@ test('Emlis tutorial carries a sample reply, saved image, practice post and emot
     await act(async () => { await element.props.onPress(); });
   };
 
-  assert.ok(includesText('Emlis(エムリス)'));
+  assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'はじめに');
+  for (const phrase of ['Emlis（エムリス）', '気持ちや考えたこと', '記録に書いた文章は自分だけ',
+    '一枚の画像', '自分の選び方を振り返ったり', '感情通知を誰に届けるか', 'フォローした相手',
+    '練習用の記録', '練習した内容は自分の記録に残りません']) {
+    assert.ok(includesText(phrase), `introduction includes ${phrase}`);
+  }
   await press(button('はじめる'));
-  assert.ok(!includesText('Emlis(エムリス)'));
+  assert.ok(!includesText('Emlis（エムリス）'));
   assert.ok(button('この内容でOK').props.disabled);
   assert.ok(!includesText('資料の確認だけ引き受けた。'));
   await press(byId('emlis-tutorial-record-action'));

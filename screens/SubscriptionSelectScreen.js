@@ -823,7 +823,6 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   if (typeof renderSettings === "function") {
     return renderSettings({
       loading, tier, currentLabel,
-      currentPriceLabel: loading ? "" : tier === "plus" ? plusPriceLabel : tier === "premium" ? premiumPriceLabel : "無料",
       actionBusy, restoreLoading,
       restoreEnabled: policy?.restore_enabled !== false,
       manageEnabled: !loading && tier !== "free" && policy?.manage_enabled !== false,

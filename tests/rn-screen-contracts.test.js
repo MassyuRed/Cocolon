@@ -1208,7 +1208,7 @@ test('Home routes DeepInsight separately from startup popups', () => {
     'submitTodayQuestionAnswer',
     'TodayQuestionModal',
   ], 'Home startup');
-  assertIncludes(stack, ['name="DeepInsight" component={DeepInsightScreen}'], 'InputStackNavigator.js');
+  assertIncludes(stack, ['<InputStack.Screen name="DeepInsight">', '<DeepInsightScreen {...props}'], 'InputStackNavigator.js');
   assertNotIncludes(stack, ['TodayQuestionHistory'], 'InputStackNavigator.js');
 });
 
