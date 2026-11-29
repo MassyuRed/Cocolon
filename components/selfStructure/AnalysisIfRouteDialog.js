@@ -14,6 +14,7 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
   branchPointId = null, branchLabel = '', mode = 'create', colors = {}, themeName = 'light' }) {
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => makeStyles(colors, ui), [colors, ui]);
+  const switchTrackColor = themeName === 'dark' ? { true: colors.SWITCH_TRACK_ON } : undefined;
   const scope = `${ownerId}:${tier}:${baseMapRef || ''}:${branchPointId || ''}:${mode}`;
   const current = useRef({ scope, visible });
   current.current = { scope, visible: !!visible && tier === 'premium' && !!ownerId };
@@ -181,14 +182,14 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
               style={styles.input} value={constraint} onChangeText={setConstraint} editable={!formLocked && !noConstraints} />
             <View style={styles.switchRow}><Text style={[styles.text, { flex: 1 }]}>今は特にありません</Text>
               <Switch testID="analysis-if-no-constraints" accessibilityLabel="大切にしたい条件は今は特にありません"
-                value={noConstraints} onValueChange={setNoConstraints} disabled={formLocked} /></View>
+                trackColor={switchTrackColor} value={noConstraints} onValueChange={setNoConstraints} disabled={formLocked} /></View>
             <Text style={styles.label}>並べて考える数</Text>
             <View style={styles.actions}>{[1, 2, 3].map(number => <CocolonButton key={number}
               testID={`analysis-if-count-${number}`} title={`${number}案`} variant={count === number ? 'primary' : 'secondary'}
               accessibilityState={{ selected: count === number }} onPress={() => setCount(number)} disabled={formLocked} />)}</View>
             <View style={styles.switchRow}><Text style={[styles.text, { flex: 1 }]}>自分で考えた案を入力する</Text>
               <Switch testID="analysis-if-use-own-choices" accessibilityLabel="自分で考えた案を入力する"
-                value={useOwnChoices} onValueChange={setUseOwnChoices} disabled={formLocked} /></View>
+                trackColor={switchTrackColor} value={useOwnChoices} onValueChange={setUseOwnChoices} disabled={formLocked} /></View>
             {useOwnChoices && ownChoices.slice(0, count).map((choice, index) => <View key={index}>
               <Text style={styles.label}>{`${index + 1}つ目の案`}</Text>
               <TextInput testID={`analysis-if-own-choice-${index + 1}`} accessibilityLabel={`${index + 1}つ目の案`}

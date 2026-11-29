@@ -21,16 +21,17 @@ function requireFollowerSettings(value, followerId) {
 }
 
 export default function FollowerVisibilityMenu({
-  follower, ownerRequest, isOwnerCurrent, onClose, colors, ui,
+  follower, ownerRequest, isOwnerCurrent, onClose, allowVisibility, receiveNotifications, onRemove, colors, ui,
 }) {
   const [settings, setSettings] = useState(null);
-  const [busy, setBusy] = useState("load");
+  const [busy, setBusy] = useState(allowVisibility ? "load" : null);
   const [error, setError] = useState("");
+  const [removeError, setRemoveError] = useState(false);
   const activeRequest = useRef(null);
   const followerId = follower.id;
 
   const loadSettings = useCallback(async () => {
-    if (activeRequest.current || !isOwnerCurrent(ownerRequest)) return;
+    if (!allowVisibility || activeRequest.current || !isOwnerCurrent(ownerRequest)) return;
     const request = {};
     activeRequest.current = request;
     setBusy("load");
@@ -52,7 +53,7 @@ export default function FollowerVisibilityMenu({
         if (isOwnerCurrent(ownerRequest)) setBusy(null);
       }
     }
-  }, [followerId, ownerRequest, isOwnerCurrent]);
+  }, [allowVisibility, followerId, ownerRequest, isOwnerCurrent]);
 
   useEffect(() => {
     void loadSettings();
@@ -89,7 +90,44 @@ export default function FollowerVisibilityMenu({
     }
   };
 
-  const close = () => { if (busy !== "save") onClose(); };
+  const remove = async () => {
+    if (activeRequest.current || receiveNotifications?.busy || !isOwnerCurrent(ownerRequest)) return;
+    const request = {};
+    activeRequest.current = request;
+    setBusy("delete");
+    setRemoveError(false);
+    try {
+      const removed = await onRemove();
+      if (activeRequest.current === request && isOwnerCurrent(ownerRequest)) {
+        if (removed) onClose();
+        else setRemoveError(true);
+      }
+    } finally {
+      if (activeRequest.current === request) {
+        activeRequest.current = null;
+        if (isOwnerCurrent(ownerRequest)) setBusy(null);
+      }
+    }
+  };
+
+  const setReception = async (enabled) => {
+    if (receiveNotifications.disabled || enabled === receiveNotifications.enabled || activeRequest.current ||
+        !isOwnerCurrent(ownerRequest)) return;
+    const request = {};
+    activeRequest.current = request;
+    setError("");
+    try {
+      const saved = await receiveNotifications.toggle();
+      if (!saved && activeRequest.current === request && isOwnerCurrent(ownerRequest)) {
+        setError("感情通知の変更を保存できませんでした。");
+      }
+    } finally {
+      if (activeRequest.current === request) activeRequest.current = null;
+    }
+  };
+
+  const mutating = busy === "save" || busy === "delete" || receiveNotifications?.busy;
+  const close = () => { if (!mutating) onClose(); };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close} supportedOrientations={MODAL_ORIENTATIONS}>
       <SafeAreaProvider>
@@ -100,9 +138,25 @@ export default function FollowerVisibilityMenu({
                 accessibilityRole="header"
                 style={[styles.title, ui?.typography?.sectionTitle, { color: colors.TEXT_ON_LIGHT }]}
               >
-                {follower.name}への公開範囲
+                {follower.name}のフォロー設定
               </Text>
-              {settings ? sharingOptions.map(({ key, label }) => (
+              {receiveNotifications ? (
+                <View style={styles.option}>
+                  <View style={styles.optionText}>
+                    <Text style={[ui?.typography?.body, { color: colors.TEXT_ON_LIGHT }]}>感情通知を受け取る</Text>
+                    <Text style={[ui?.typography?.meta, { color: colors.TEXT_SUBTLE }]}>
+                      {receiveNotifications.enabled ? "ON" : "OFF"}
+                    </Text>
+                  </View>
+                  <CocolonSwitch
+                    accessibilityLabel={`${follower.name}からの感情通知を${receiveNotifications.enabled ? "オフ" : "オン"}にする`}
+                    disabled={receiveNotifications.disabled || !!busy}
+                    value={receiveNotifications.enabled}
+                    onValueChange={setReception}
+                  />
+                </View>
+              ) : null}
+              {allowVisibility && settings ? sharingOptions.map(({ key, label }) => (
                 <View key={key} style={styles.option}>
                   <View style={styles.optionText}>
                     <Text style={[ui?.typography?.body, { color: colors.TEXT_ON_LIGHT }]}>{label}</Text>
@@ -119,15 +173,32 @@ export default function FollowerVisibilityMenu({
                   />
                 </View>
               )) : null}
-              {busy ? <ActivityIndicator color={colors.TITLE_GOLD} accessibilityLabel={busy === "save" ? "公開範囲を保存中" : "公開範囲を確認中"} /> : null}
-              {error ? (
+              {allowVisibility && (busy === "load" || busy === "save") ? (
+                <ActivityIndicator color={colors.TITLE_GOLD} accessibilityLabel={busy === "save" ? "公開範囲を保存中" : "公開範囲を確認中"} />
+              ) : null}
+              {(allowVisibility || receiveNotifications) && error ? (
                 <>
                   <Text accessibilityRole="alert" style={[ui?.typography?.body, { color: colors.ERROR }]}>{error}</Text>
-                  <CocolonButton variant="secondary" title="公開範囲を読み直す" onPress={loadSettings} />
+                  {allowVisibility ? <CocolonButton variant="secondary" title="公開範囲を読み直す" onPress={loadSettings} /> : null}
                 </>
               ) : null}
+              {removeError ? (
+                <Text accessibilityRole="alert" style={[ui?.typography?.body, { color: colors.ERROR }]}>
+                  フォロー関係を削除できませんでした。
+                </Text>
+              ) : null}
             </ScrollView>
-            <CocolonButton variant="secondary" title="閉じる" disabled={busy === "save"} onPress={close} />
+            <CocolonButton
+              variant="secondary"
+              title="削除"
+              accessibilityLabel={`${follower.name}：フォロー関係を削除`}
+              disabled={!!busy || receiveNotifications?.busy}
+              loading={busy === "delete"}
+              onPress={remove}
+              style={{ backgroundColor: colors.ERROR_BG, borderColor: colors.ERROR }}
+              textStyle={{ color: colors.ERROR }}
+            />
+            <CocolonButton variant="secondary" title="閉じる" disabled={mutating} onPress={close} />
           </View>
         </SafeAreaView>
       </SafeAreaProvider>

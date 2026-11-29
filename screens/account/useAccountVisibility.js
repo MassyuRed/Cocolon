@@ -13,6 +13,7 @@ const DEFAULT_ACCOUNT_VISIBILITY = {
   is_recommendation_enabled: true,
   is_ranking_visible: true,
   is_private_account: false,
+  requires_follow_approval: null,
 };
 
 export function useAccountVisibility({ navigation, user, isSelf }) {
@@ -25,7 +26,13 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    ownerRequestRef.current = { expectedUserId: user?.id, signal: controller.signal };
+    ownerRequestRef.current = {
+      expectedUserId: user?.id,
+      signal: controller.signal,
+      generation: authOwnerGeneration,
+      readVersion: 0,
+      saving: false,
+    };
     setAccountSettingsOpen(false);
     setVisibilityLoading(false);
     setVisibilitySaving(false);
@@ -36,12 +43,15 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
   const loadAccountVisibilityMe = async () => {
     if (!user || !isSelf) return;
     const request = ownerRequestRef.current;
-    if (request?.expectedUserId !== user.id || request.signal.aborted) return;
+    if (request?.expectedUserId !== user.id || request.signal.aborted || request.saving) return;
+    const readVersion = ++request.readVersion;
+    const current = () => !request.signal.aborted && request.readVersion === readVersion;
 
     setVisibilityLoading(true);
     try {
       const res = await apiFetch(ACCOUNT_WIRE.routes.visibilityMe, {
-        ...request,
+        expectedUserId: request.expectedUserId,
+        signal: request.signal,
         method: "GET",
       });
 
@@ -55,7 +65,7 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
       }
 
       const json = await res.json().catch(() => ({}));
-      if (request.signal.aborted) return;
+      if (!current()) return;
       if (json && typeof json === "object") {
         setAccountVisibility((prev) => ({
           ...prev,
@@ -63,14 +73,18 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
           is_recommendation_enabled: !!json.is_recommendation_enabled,
           is_ranking_visible: !!json.is_ranking_visible,
           is_private_account: !!json.is_private_account,
+          requires_follow_approval:
+            typeof json.requires_follow_approval === "boolean"
+              ? json.requires_follow_approval
+              : prev.requires_follow_approval,
         }));
       }
     } catch (e) {
-      if (request.signal.aborted || e?.name === "AccountChangedError") return;
+      if (!current() || e?.name === "AccountChangedError") return;
       console.warn("loadAccountVisibilityMe error:", e);
       Alert.alert("取得に失敗しました", String(e?.message || e));
     } finally {
-      if (!request.signal.aborted) setVisibilityLoading(false);
+      if (current()) setVisibilityLoading(false);
     }
   };
 
@@ -78,15 +92,19 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
     if (!user || !isSelf) return;
     const request = ownerRequestRef.current;
     if (request?.expectedUserId !== user.id || request.signal.aborted) return;
-    if (visibilitySaving) return;
+    if (request.saving) return;
 
     const body = patch && typeof patch === "object" ? patch : null;
     if (!body || Object.keys(body).length === 0) return;
 
+    request.saving = true;
+    ++request.readVersion;
+    setVisibilityLoading(false);
     setVisibilitySaving(true);
     try {
       const res = await apiFetch(ACCOUNT_WIRE.routes.visibilityMe, {
-        ...request,
+        expectedUserId: request.expectedUserId,
+        signal: request.signal,
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -103,6 +121,10 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
 
       const json = await res.json().catch(() => ({}));
       if (request.signal.aborted) return;
+      if (typeof body.requires_follow_approval === "boolean" &&
+          json?.requires_follow_approval !== body.requires_follow_approval) {
+        throw new Error("フォロー申請の設定を確認できませんでした。");
+      }
       if (json && typeof json === "object") {
         setAccountVisibility((prev) => ({
           ...prev,
@@ -122,6 +144,10 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
             typeof json.is_private_account === "boolean"
               ? json.is_private_account
               : prev.is_private_account,
+          requires_follow_approval:
+            typeof json.requires_follow_approval === "boolean"
+              ? json.requires_follow_approval
+              : prev.requires_follow_approval,
         }));
       }
     } catch (e) {
@@ -129,6 +155,7 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
       console.warn("patchAccountVisibilityMe error:", e);
       Alert.alert("更新に失敗しました", String(e?.message || e));
     } finally {
+      request.saving = false;
       if (!request.signal.aborted) setVisibilitySaving(false);
     }
   };
@@ -175,6 +202,13 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
   return {
     accountSettingsOpen,
     accountVisibility,
+    followApprovalRequired:
+      isSelf &&
+      ownerRequestRef.current?.expectedUserId === user?.id &&
+      ownerRequestRef.current?.generation === authOwnerGeneration &&
+      !ownerRequestRef.current?.signal.aborted
+        ? accountVisibility.requires_follow_approval
+        : null,
     visibilityLoading,
     visibilitySaving,
     loadAccountVisibilityMe,

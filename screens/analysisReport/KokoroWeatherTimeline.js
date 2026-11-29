@@ -39,8 +39,8 @@ function WeatherRing({ item, size = 130, colors, styles, compact = false }) {
   </View>;
 }
 
-function Legend({ item, styles }) {
-  return <View style={styles.legend}>
+function Legend({ item, styles, centered = false }) {
+  return <View style={[styles.legend, centered && styles.centeredLegend]}>
     {WEATHER_EMOTIONS.map(emotion => <View key={emotion.key} style={styles.legendRow}>
       <View style={[styles.dot, { backgroundColor: emotion.color }]} />
       <Text style={styles.body}>{emotion.label}</Text>
@@ -116,7 +116,10 @@ export default function KokoroWeatherTimeline({
             <Text style={styles.title}>{data.summary.input_count ? `${data.summary.input_count}件の入力から見える気持ち` : "感情の記録はまだありません"}</Text></View>
           </View>
           {isDay ? <>
-            <View style={styles.composition}><WeatherRing item={data.summary} colors={colors} styles={styles} /><Legend item={data.summary} styles={styles} /></View>
+            <View style={styles.composition}>
+              <WeatherRing item={data.summary} colors={colors} styles={styles} />
+              <Legend item={data.summary} styles={styles} centered />
+            </View>
             <Text style={styles.meta}>割合は、選んだ感情と強さ（弱1・中2・強3）から集計しています。</Text>
           </> : <>
             <Text style={styles.note}>{data.summary.recorded_days}日分の記録</Text>
@@ -173,8 +176,9 @@ function createStyles(colors, ui) {
     title: { color: colors.TEXT_ON_LIGHT, marginTop: 8 }, body: { color: colors.TEXT_ON_LIGHT, flexShrink: 1 },
     meta: { color: colors.TEXT_SUBTLE }, note: { color: colors.TEXT_SUBTLE, marginVertical: 12 },
     count: { fontSize: 30, fontWeight: "600", color: colors.TEXT_ON_LIGHT },
-    composition: { flexDirection: "row", flexWrap: "wrap", gap: 20, alignItems: "center", justifyContent: "center", paddingVertical: 12, borderRadius: 22, backgroundColor: colors.SURFACE_TONAL },
+    composition: { gap: 20, alignItems: "center", paddingVertical: 12, paddingHorizontal: 12, borderRadius: 22, backgroundColor: colors.SURFACE_TONAL },
     legend: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 9, marginVertical: 8, flexShrink: 1, maxWidth: "100%" },
+    centeredLegend: { alignSelf: "stretch", justifyContent: "center" },
     legendRow: { flexDirection: "row", alignItems: "center", gap: 5 }, dot: { width: 8, height: 8, borderRadius: 4 }, percent: { color: colors.TEXT_ON_LIGHT },
     section: { color: colors.TEXT_ON_LIGHT, marginBottom: 10, flexShrink: 1 },
     bands: { flexDirection: "row", gap: 5, marginBottom: 16 },

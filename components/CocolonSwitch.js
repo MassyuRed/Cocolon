@@ -24,7 +24,7 @@ export default function CocolonSwitch({
   return (
     <View style={[{ marginRight: extraRight }, containerStyle]}>
       <Switch
-        trackColor={{ false: colors.CARD_BORDER, true: colors.GOLD_BUTTON }}
+        trackColor={{ false: colors.CARD_BORDER, true: colors.SWITCH_TRACK_ON }}
         ios_backgroundColor={colors.CARD_BORDER}
         {...switchProps}
       />

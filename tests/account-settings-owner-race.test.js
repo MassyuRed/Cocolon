@@ -177,6 +177,35 @@ test('normal visibility read and edit retain their existing boolean fields', asy
   assert.deepEqual(p.writes[0].body,{is_private_account:true,is_recommendation_enabled:false});
 });
 
+test('follow approval is loaded per owner, writes only the approval setting, and ignores an older read', async () => {
+  const p = harness('screens/account/useAccountVisibility.js', 'useAccountVisibility');
+  assert.equal(p.value.followApprovalRequired, null);
+  await p.settle();
+  await p.resolveAllGets({requires_follow_approval:false, is_private_account:true});
+  assert.equal(p.value.followApprovalRequired, false);
+  p.emitNavigation('focus');
+  await p.settle();
+  const stale = p.gets.at(-1);
+  await p.value.patchAccountVisibilityMe({requires_follow_approval:true});
+  await p.settle();
+  stale.resolve({requires_follow_approval:false, is_private_account:true});
+  await p.settle();
+  assert.equal(p.value.followApprovalRequired, true);
+  assert.equal(p.value.accountVisibility.is_private_account, true);
+  assert.deepEqual(p.writes[0].body, {requires_follow_approval:true});
+  p.switchTo('B');
+  assert.equal(p.value.followApprovalRequired, null);
+});
+
+test('follow approval is neither fetched nor changed when visiting another account', async () => {
+  const p = harness('screens/account/useAccountVisibility.js', 'useAccountVisibility', {isSelf:false});
+  await p.settle();
+  await p.value.patchAccountVisibilityMe({requires_follow_approval:true});
+  assert.equal(p.value.followApprovalRequired, null);
+  assert.equal(p.gets.length, 0);
+  assert.equal(p.writes.length, 0);
+});
+
 test('normal follow state keeps both counts and sends the selected connect code', async () => {
   const p = harness('screens/account/useAccountFollowState.js','useAccountFollowState',{targetUserId:'C',connectCode:'C-code'}); await p.settle();
   await p.resolveAllGets({following_count:2,follower_count:4,is_following:false});

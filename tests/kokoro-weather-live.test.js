@@ -36,7 +36,8 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
   const noop = async () => {};
   native.useWindowDimensions = () => ({ width: 390, height: 844, fontScale: 1 });
   const flatten = value => Array.isArray(value) ? Object.assign({}, ...value.map(flatten)) : value || {};
-  native.StyleSheet = { create: value => value, flatten, absoluteFill: { position: 'absolute' } };
+  const absoluteFill = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 };
+  native.StyleSheet = { create: value => value, flatten, absoluteFill, absoluteFillObject: absoluteFill };
   native.Animated = { Value: class { constructor(value) { this.value = value; } }, View: 'AnimatedView', timing: () => ({ start() {} }) };
   native.AppState = { currentState: 'active', addEventListener: (_event, listener) => {
     listeners.add(listener); return { remove: () => listeners.delete(listener) };
@@ -144,6 +145,20 @@ test('today uses the same weighted donut and time-band records from the API', as
   assert.doesNotMatch(h.text(), /こころ温度|原因|性格|アドバイス/);
 });
 
+test('the today donut and every wrapped legend row are centered inside the summary panel', async t => {
+  const h = await mount(t);
+  const composition = h.root.root.findAllByType('View').find(node =>
+    node.props.style?.backgroundColor === h.colors.SURFACE_TONAL && node.props.style.borderRadius === 22);
+  const style = composition.props.style;
+  assert.equal(style.flexDirection ?? 'column', 'column');
+  assert.equal(style.alignItems, 'center');
+  assert.ok(style.paddingHorizontal > 0);
+  const legend = composition.findAllByType('View').find(node => h.flatten(node.props.style).flexWrap === 'wrap');
+  assert.equal(legend.children.length, 5);
+  assert.equal(h.flatten(legend.props.style).alignSelf, 'stretch');
+  assert.equal(h.flatten(legend.props.style).justifyContent, 'center');
+});
+
 test('day rings and week and month marks use the emotion notification colors', async t => {
   const h = await mount(t);
   const { EMOTION_COLORS, emotionTint } = h.load('ui/emotionColors.js');
@@ -177,6 +192,17 @@ test('week shows seven dates and the five emotions as presence, retaining the se
   assert.deepEqual(dayControls(grid).map(node => Number(node.props.testID.split('-').at(-1))), [2, 3, 4, 5, 6, 7, 8]);
   const headings = grid.findAllByType('Text').map(node => node.props.children);
   for (const name of ['喜び', '悲しみ', '怒り', '不安', '平穏']) assert.ok(headings.includes(name), name);
+  assert.ok(!headings.includes('記録'));
+  assert.doesNotMatch(headings.flat().join(''), /— 記録なし|… これから|／ 閲覧範囲外/);
+  const scroller = grid.findByType('ScrollView');
+  assert.equal(scroller.props.horizontal, true);
+  const outline = scroller.parent.children.at(-1);
+  assert.equal(scroller.parent.props.style.overflow, 'hidden');
+  assert.equal(outline.props.pointerEvents, 'none');
+  assert.deepEqual(outline.props.style, {
+    position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
+    borderWidth: 1, borderColor: h.colors.SECTION_BORDER, borderRadius: scroller.parent.props.style.borderRadius,
+  });
   for (const key of ['joy', 'anger', 'anxiety', 'calm']) assert.ok(h.byId(`emotion-${key}-8`), key);
   assert.equal(h.byId('emotion-sadness-8'), undefined);
   assert.equal(h.byId('emotion-calm-7'), undefined);
@@ -214,6 +240,7 @@ test('month fills out a calendar, keeps markers when highlighting one emotion, a
   assert.equal(h.byId('day-9').props.accessibilityState.disabled, true);
   assert.match(h.byId('day-7').props.accessibilityLabel, /11\/7、記録なし/);
   assert.equal(h.byId('day-7').props.accessibilityState.disabled, false);
+  assert.match(h.text(), /— 記録なし.*これからの日は日付のみ.*／ 閲覧範囲外/);
 
   assert.equal(h.byId('month-filter-all').props.accessibilityState.selected, true);
   const markOpacity = key => h.flatten(h.byId(`emotion-${key}-8`).props.style).opacity ?? 1;
@@ -262,6 +289,8 @@ test('week distinguishes unavailable dates from empty dates and defaults to the 
   assert.equal(h.byId('emotion-calm-4'), undefined);
   assert.match(h.byId('day-2').props.accessibilityLabel, /閲覧範囲外/);
   assert.match(h.byId('day-8').props.accessibilityLabel, /これから/);
+  assert.ok(h.byId('day-2').findAllByType('Text').some(node => node.props.children === '範囲外'));
+  assert.ok(h.byId('day-8').findAllByType('Text').some(node => node.props.children === '今後'));
   for (const day of [2, 8]) {
     assert.equal(h.byId(`day-${day}`).props.accessibilityState.disabled, true);
     assert.equal(h.byId(`day-${day}`).props.onPress, undefined);

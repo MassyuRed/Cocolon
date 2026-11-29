@@ -25,6 +25,7 @@ const PALETTES = {
     BORDER_GOLD: "#800020",
     GOLD_BUTTON: "#5A1020",
     GOLD_BUTTON_BORDER: "#430814",
+    SWITCH_TRACK_ON: "#5A1020",
     TITLE_GOLD: "#800020",
     BRAND_GOLD: "#800020",
     TEXT_ON_LIGHT: "#111827",
@@ -54,6 +55,7 @@ const PALETTES = {
     // ボタン系：暗いゴールド
     GOLD_BUTTON: "#87630D", // 白文字の可読性を確保するゴールド
     GOLD_BUTTON_BORDER: "#8B6914",
+    SWITCH_TRACK_ON: "#87630D",
 
     // 枠の金色は維持し、文字は白背景で読める濃い金色にする。
     TITLE_GOLD: "#8A6D1D",
@@ -89,7 +91,10 @@ const PALETTES = {
     GOLD_BUTTON: "#0B1120",
     GOLD_BUTTON_BORDER: "#1E3A8A",
 
-    // 枠とボタンのネイビーは維持し、文字だけ青系の明度を上げる。
+    // オンのトラックは黒背景と白いつまみの両方から識別できるブルー。
+    SWITCH_TRACK_ON: "#7084AE",
+
+    // 枠とボタンのネイビーは維持し、文字の明度を上げる。
     TITLE_GOLD: "#829AD6",
     BRAND_GOLD: "#829AD6",
 

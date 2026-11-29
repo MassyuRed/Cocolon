@@ -110,6 +110,23 @@ async function fill(view) {
   await act(async () => view.root.findByProps({ testID: 'analysis-if-no-constraints' }).props.onValueChange(true));
 }
 
+test('both IF switches use the visible Black & Navy ON track and retain the native track in other themes', async () => {
+  const Dialog = harness().load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+  const colors = { SWITCH_TRACK_ON: '#7084AE' };
+  const ids = ['analysis-if-no-constraints', 'analysis-if-use-own-choices'];
+  for (const themeName of ['default', 'light', 'dark']) {
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(Dialog, { ...props(), themeName, colors })); });
+    for (const testID of ids) {
+      const control = view.root.findByProps({ testID });
+      assert.deepEqual(control.props.trackColor, themeName === 'dark' ? { true: colors.SWITCH_TRACK_ON } : undefined);
+      await act(async () => control.props.onValueChange(true));
+      assert.equal(control.props.value, true);
+    }
+    await act(async () => view.unmount());
+  }
+});
+
 test('IF and Saved contracts reject rank, observation mixing and invalid identities', () => {
   assert.equal(contract.checkedIfApplicationResult(candidate(3), 'scenario_set').projection.scenarios.length, 3);
   assert.equal(contract.checkedIfApplicationResult(saved(), 'saved_intent').selected_scenario_label, '架空の選択肢2');

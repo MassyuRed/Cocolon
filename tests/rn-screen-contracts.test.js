@@ -1627,7 +1627,7 @@ test('Tutorial screens keep the current guided flow count and generated fixture 
 });
 
 
-test('AccountScreen keeps profile, follow, subscription, and ID search without public-settings controls', () => {
+test('AccountScreen offers the follow approval choice only for the signed-in owner', () => {
   const account = read('screens/AccountScreen.js');
   const accountModel = read('screens/account/accountModel.js');
   const accountProfileHook = read('screens/account/useAccountProfile.js');
@@ -1646,6 +1646,7 @@ test('AccountScreen keeps profile, follow, subscription, and ID search without p
     'from "./account/useAccountFollowState";',
     'from "./account/useAccountSubscription";',
     'from "./account/useAccountIdSearch";',
+    'from "./account/useAccountVisibility";',
     'AccountProfileSection',
     'AccountIdSearchSection',
     'AccountStatusSection',
@@ -1653,8 +1654,14 @@ test('AccountScreen keeps profile, follow, subscription, and ID search without p
     'readShareCodePublic',
     'const canShowShareCode = !user || isSelf || isShareCodePublic;',
   ], 'AccountScreen.js');
-  assertNotIncludes(account, ['useAccountVisibility', 'AccountVisibilitySection', 'openAccountSettings', 'isPrivateAccount'],
-    'The account screen has no visibility-settings control');
+  assert.match(account, /\{isSelf \? \(\s*<View style=\{\[styles\.card, styles\.followApprovalCard\]\}>/);
+  assertIncludes(account, [
+    'accessibilityRole="radio"',
+    'required ? "申請必要" : "申請不要"',
+    'patchAccountVisibilityMe({ requires_follow_approval: required })',
+  ], 'AccountScreen follow approval');
+  assertNotIncludes(account, ['AccountVisibilitySection', 'openAccountSettings', 'is_private_account'],
+    'The account screen does not expose retired public settings');
 
   assertIncludes(accountModel, [
     'export const PANEL_MIN_HEIGHT = 695;',

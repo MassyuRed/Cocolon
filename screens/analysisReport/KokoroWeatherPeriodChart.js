@@ -5,8 +5,8 @@ import CocolonPressable from "../../components/CocolonPressable";
 const WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日"];
 const DAY_STATUS = {
   no_observation: { label: "記録なし", mark: "—" },
-  future: { label: "これから", mark: "…" },
-  outside_history: { label: "閲覧範囲外", mark: "／" },
+  future: { label: "これから", mark: "…", weekLabel: "今後" },
+  outside_history: { label: "閲覧範囲外", mark: "／", weekLabel: "範囲外" },
 };
 
 const monthOf = date => Number(date.slice(5, 7));
@@ -76,7 +76,7 @@ export default function KokoroWeatherPeriodChart({
           styles={styles} testIDPrefix={testIDPrefix} />
       </View>
     ));
-    const statusMark = status ? <Text style={styles.meta}>{status.mark}</Text> : null;
+    const statusMark = small && status ? <Text style={styles.meta}>{status.mark}</Text> : null;
     return (
       <CocolonPressable
         key={item.date}
@@ -98,16 +98,12 @@ export default function KokoroWeatherPeriodChart({
           <View style={styles.weekHeader}>
             <Text style={[styles.date, disabled && styles.subtleDate]}>{dayOf(item.date)}</Text>
             <Text style={styles.meta}>{WEEKDAYS[weekdayOf(item.date)]}</Text>
+            {status?.weekLabel && <Text style={styles.weekStatus}>{status.weekLabel}</Text>}
           </View>
         )}
         {small ? (
           !futureCalendarDay && <View style={styles.calendarMarkers}>{statusMark || markers}</View>
-        ) : (
-          <>
-            {markers}
-            <View style={styles.weekRow}>{statusMark}</View>
-          </>
-        )}
+        ) : markers}
       </CocolonPressable>
     );
   };
@@ -123,12 +119,13 @@ export default function KokoroWeatherPeriodChart({
                 <Text style={styles.label}>{emotion.label}</Text>
               </View>
             ))}
-            <View style={[styles.weekRow, styles.labelRow]}><Text style={styles.meta}>記録</Text></View>
           </View>
           <ScrollView horizontal alwaysBounceHorizontal={false}
             contentContainerStyle={styles.weekColumns} style={styles.weekScroller}>
             {items.map(item => renderDay(item, false))}
           </ScrollView>
+          {/* Keep the rounded stroke above the scrolling day backgrounds. */}
+          <View pointerEvents="none" style={styles.weekFrame} />
         </View>
       ) : (
         <>
@@ -162,15 +159,15 @@ export default function KokoroWeatherPeriodChart({
               </View>
             ))}
           </View>
+          <View style={styles.statusLegend}>
+            {Object.entries(DAY_STATUS).map(([key, status]) => (
+              <Text key={key} style={styles.meta}>
+                {key === "future" ? "これからの日は日付のみ" : `${status.mark} ${status.label}`}
+              </Text>
+            ))}
+          </View>
         </>
       )}
-      <View style={styles.statusLegend}>
-        {Object.entries(DAY_STATUS).map(([key, status]) => (
-          <Text key={key} style={styles.meta}>
-            {key === "future" && period === "month" ? "これからの日は日付のみ" : `${status.mark} ${status.label}`}
-          </Text>
-        ))}
-      </View>
     </View>
   );
 }
@@ -185,14 +182,16 @@ function createStyles(colors, ui, fontScale) {
     label: { ...ui.typography?.meta, color: primary },
     date: { ...ui.typography?.meta, color: primary, fontWeight: "600", fontVariant: ["tabular-nums"] },
     subtleDate: { color: colors.TEXT_SUBTLE },
-    weekGrid: { flexDirection: "row", borderWidth: 1, borderColor: frame, borderRadius: 14 },
+    weekGrid: { flexDirection: "row", padding: 1, borderRadius: 14, overflow: "hidden" },
+    weekFrame: { ...StyleSheet.absoluteFillObject, borderWidth: 1, borderColor: frame, borderRadius: 14 },
     weekLabels: { alignSelf: "stretch", minWidth: Math.ceil(44 * scale), paddingHorizontal: 4, paddingTop: 1 },
-    weekHeader: { height: Math.ceil(44 * scale), alignItems: "center", justifyContent: "center" },
+    weekHeader: { height: Math.ceil(56 * scale), alignItems: "center", justifyContent: "center" },
+    weekStatus: { ...ui.typography?.meta, color: colors.TEXT_SUBTLE, fontSize: 10 },
     weekRow: { height: Math.ceil(29 * scale), alignItems: "center", justifyContent: "center", borderTopWidth: StyleSheet.hairlineWidth || 1, borderColor: frame },
     labelRow: { alignItems: "flex-start" },
     weekScroller: { flex: 1, minWidth: 0 },
     weekColumns: { flexGrow: 1, flexDirection: "row" },
-    weekDaySlot: { flex: 1, minWidth: Math.ceil(28 * scale) },
+    weekDaySlot: { flex: 1, minWidth: Math.ceil(32 * scale) },
     weekDay: { flex: 1, borderRadius: 8, borderWidth: 1, borderColor: "transparent" },
     selectedDay: { backgroundColor: colors.SURFACE_TONAL, borderColor: colors.TITLE_GOLD },
     unavailable: { backgroundColor: colors.PANEL_BG },

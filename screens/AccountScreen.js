@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../AuthContext";
 import { useTheme } from "../theme/ThemeContext";
 import CocolonBackButton from "../components/CocolonBackButton";
+import CocolonPressable from "../components/CocolonPressable";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import { readShareCodePublic } from "../lib/compat/legacyWireContracts";
@@ -24,6 +25,7 @@ import { useAccountProfile } from "./account/useAccountProfile";
 import { useAccountFollowState } from "./account/useAccountFollowState";
 import { useAccountSubscription } from "./account/useAccountSubscription";
 import { useAccountIdSearch } from "./account/useAccountIdSearch";
+import { useAccountVisibility } from "./account/useAccountVisibility";
 import AccountProfileSection from "./account/AccountProfileSection";
 import AccountIdSearchSection from "./account/AccountIdSearchSection";
 import AccountStatusSection from "./account/AccountStatusSection";
@@ -50,6 +52,13 @@ export default function AccountScreen({ navigation, route, viewedUserId }) {
   const accountSubscription = useAccountSubscription({ user });
   void accountSubscription;
   const idSearch = useAccountIdSearch({ navigation, user });
+  const {
+    followApprovalRequired,
+    visibilityLoading,
+    visibilitySaving,
+    loadAccountVisibilityMe,
+    patchAccountVisibilityMe,
+  } = useAccountVisibility({ navigation, user, isSelf });
 
   const userIdForDisplay = user ? profile.shareCode || "（生成中）" : "未ログイン";
 
@@ -109,6 +118,49 @@ export default function AccountScreen({ navigation, route, viewedUserId }) {
             onToggleFollow={followState.onToggleFollow}
             openFollowList={followState.openFollowList}
           />
+
+          {isSelf ? (
+            <View style={[styles.card, styles.followApprovalCard]}>
+              <Text style={styles.sectionLabel} accessibilityRole="header">
+                フォロー申請
+              </Text>
+              <View style={styles.followApprovalOptions}>
+                {[true, false].map((required) => {
+                  const selected = followApprovalRequired === required;
+                  const disabled = followApprovalRequired === null || visibilitySaving;
+                  return (
+                    <CocolonPressable
+                      key={String(required)}
+                      containerStyle={styles.followApprovalOptionWidth}
+                      style={[styles.followApprovalOption, selected && styles.followApprovalOptionSelected]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected, disabled }}
+                      disabled={disabled}
+                      onPress={() => {
+                        if (!selected) patchAccountVisibilityMe({ requires_follow_approval: required });
+                      }}
+                    >
+                      <Text style={[
+                        styles.followApprovalOptionText,
+                        selected && styles.followApprovalOptionTextSelected,
+                      ]}>
+                        {required ? "申請必要" : "申請不要"}
+                      </Text>
+                    </CocolonPressable>
+                  );
+                })}
+              </View>
+              {visibilitySaving || (visibilityLoading && followApprovalRequired === null) ? (
+                <Text style={styles.statusRowLabel} accessibilityLiveRegion="polite">
+                  {visibilitySaving ? "保存しています…" : "読み込んでいます…"}
+                </Text>
+              ) : followApprovalRequired === null ? (
+                <CocolonPressable style={styles.followApprovalOption} onPress={loadAccountVisibilityMe}>
+                  <Text style={styles.followApprovalOptionText}>設定を再読み込み</Text>
+                </CocolonPressable>
+              ) : null}
+            </View>
+          ) : null}
 
           <AccountIdSearchSection
             styles={styles}
@@ -209,6 +261,41 @@ function createStyles(COLORS, ui) {
     sectionLabel: {
       color: COLORS.TEXT_ON_LIGHT,
       marginBottom: 8,
+    },
+    followApprovalCard: {
+      marginTop: 18,
+      gap: 8,
+    },
+    followApprovalOptions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    followApprovalOptionWidth: {
+      flexGrow: 1,
+      flexBasis: 104,
+    },
+    followApprovalOption: {
+      minHeight: 44,
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderWidth: 1,
+      borderColor: COLORS.CARD_BORDER,
+      borderRadius: ui.radius.pill,
+    },
+    followApprovalOptionSelected: {
+      backgroundColor: COLORS.SURFACE_TONAL,
+      borderColor: COLORS.TITLE_GOLD,
+    },
+    followApprovalOptionText: {
+      ...ui.typography.button,
+      color: COLORS.TEXT_ON_LIGHT,
+      textAlign: "center",
+    },
+    followApprovalOptionTextSelected: {
+      color: COLORS.ON_SURFACE_TONAL,
     },
 
     infoSection: {

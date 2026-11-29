@@ -234,6 +234,11 @@ async function harness(t, file, initialTab = 'following', options = {}) {
   await h.flush(); return h;
 }
 
+async function openFollowSettings(h, name = 'C-name') {
+  const button = h.root.root.findByProps({ accessibilityLabel: `${name}のフォロー設定` });
+  await act(async () => { button.props.onPress(); await tick(); });
+}
+
 test('own follower menu shows independent saved defaults and changes only the selected permission', async t => {
   const defaults = follower_user_id => ({ follower_user_id, can_view_pieces: true, can_receive_emotion_notifications: true });
   const h = await harness(t, 'screens/FollowListScreen.js', 'followers', {
@@ -245,7 +250,7 @@ test('own follower menu shows independent saved defaults and changes only the se
     await act(async () => { control.props.onPress(); await tick(); });
   };
   const switches = () => h.root.root.findAllByType('CocolonSwitch');
-  await press('C-nameへの公開範囲を設定');
+  await press('C-nameのフォロー設定');
   assert.deepEqual(switches().map(node => [node.props.accessibilityLabel, node.props.value]), [['ピース投稿', true], ['感情通知', true]]);
   await act(async () => { switches()[0].props.onValueChange(false); await tick(); });
   const writes = h.mutations();
@@ -256,24 +261,77 @@ test('own follower menu shows independent saved defaults and changes only the se
 
   const close = h.root.root.findAllByType('CocolonButton').find(node => node.props.title === '閉じる');
   await act(async () => { close.props.onPress(); await tick(); });
-  await press('D-nameへの公開範囲を設定');
+  await press('D-nameのフォロー設定');
   assert.deepEqual(switches().map(node => node.props.value), [false, true]);
   await act(async () => { switches()[1].props.onValueChange(false); await tick(); });
   assert.deepEqual(JSON.parse(h.mutations()[1].options.body), { can_receive_emotion_notifications: false });
+  const deleteFollower = h.root.root.findByProps({ accessibilityLabel: 'D-name：フォロー関係を削除' });
+  await act(async () => { await deleteFollower.props.onPress(); });
+  assert.equal(h.mutations()[2].path, '/follow/remove-follower');
+  assert.deepEqual(JSON.parse(h.mutations()[2].options.body), { viewer_user_id: 'D' });
+  assert.deepEqual(h.find('List').props.data.map(row => row.id), ['C']);
+  assert.equal(h.root.root.findAllByType('Modal').length, 0);
 });
 
 test('follower permission reads cannot reopen an obsolete owner menu', async t => {
   const h = await harness(t, 'screens/FollowListScreen.js', 'followers', {
     followerSharingEnabled: true, holdRead: call => call.path === '/follow/followers/content-visibility',
   });
-  const open = h.root.root.findAllByType('TouchableOpacity').find(node => node.props.accessibilityLabel === 'C-nameへの公開範囲を設定');
-  await act(async () => { open.props.onPress(); await tick(); });
+  await openFollowSettings(h);
   const old = h.calls.find(call => call.path === '/follow/followers/content-visibility');
   assert.ok(old);
   await h.switchTo('B');
   await h.resolve(old, { items: [{ follower_user_id: 'C', can_view_pieces: true, can_receive_emotion_notifications: true }] });
   assert.equal(h.root.root.findAllByType('CocolonSwitch').length, 0);
   assert.equal(h.mutations().length, 0);
+});
+
+test('following row puts its only settings button first and changes receipt from within the menu', async t => {
+  const h = await harness(t, 'screens/FollowListScreen.js', 'following');
+  const settings = h.root.root.findByProps({ accessibilityLabel: 'C-nameのフォロー設定' });
+  const profile = h.root.root.findByProps({ accessibilityLabel: 'C-nameのアカウントを開く' });
+  assert.deepEqual(settings.parent.children, [settings, profile]);
+  assert.equal(settings.parent.props.style.at(-1).flexDirection, 'row');
+  assert.equal(settings.props.style.width, 44);
+  assert.equal(settings.props.style.height, 44);
+  assert.equal(profile.findByType('Text').props.numberOfLines, 1);
+  assert.equal(h.root.root.findAllByProps({ accessibilityLabel: 'C-name：フォロー関係を削除' }).length, 0);
+  await act(async () => { profile.props.onPress(); });
+  assert.equal(h.routes.at(-1)[1].viewedUserId, 'C');
+  await openFollowSettings(h);
+  const switchFor = enabled => h.root.root.findByProps({
+    accessibilityLabel: `C-nameからの感情通知を${enabled ? 'オフ' : 'オン'}にする`,
+  });
+  for (const enabled of [false, true]) {
+    await act(async () => { await switchFor(!enabled).props.onValueChange(enabled); });
+    const write = h.mutations().at(-1);
+    assert.match(write.path, /emotion-notification.*\/C$/);
+    assert.deepEqual(JSON.parse(write.options.body), { is_enabled: enabled });
+    assert.equal(switchFor(enabled).props.value, enabled);
+  }
+  const deleteFollowing = h.root.root.findByProps({ accessibilityLabel: 'C-name：フォロー関係を削除' });
+  await act(async () => { await deleteFollowing.props.onPress(); });
+  assert.equal(h.mutations().at(-1).path, '/follow/delete');
+  assert.deepEqual(JSON.parse(h.mutations().at(-1).options.body), { owner_user_id: 'C' });
+});
+
+test('another account’s follow rows remain one-line profile links with no settings control', async t => {
+  const h = await harness(t, 'screens/FollowListScreen.js', 'followers', {
+    followerSharingEnabled: true, screenParams: { viewedUserId: 'remote-account' },
+  });
+  assert.ok(h.root.root.findByProps({ accessibilityLabel: 'C-nameのアカウントを開く' }));
+  assert.equal(h.root.root.findAllByProps({ accessibilityLabel: 'C-nameのフォロー設定' }).length, 0);
+  assert.equal(h.root.root.findAllByProps({ accessibilityLabel: 'D-nameのフォロー設定' }).length, 0);
+  assert.equal(h.mutations().length, 0);
+});
+
+test('the approval tab reloads and marks arrivals read when another follow request is opened', async t => {
+  const h = await harness(t, 'screens/FollowListScreen.js', 'requests');
+  const readsAndReceipts = () => h.calls.filter(call => call.path.includes('/follow/requests')).length;
+  const before = readsAndReceipts();
+  await h.updateParams({ followRequestNotificationAt: 42 });
+  assert.equal(readsAndReceipts(), before + 2);
+  assert.ok(h.root.root.findByProps({ accessibilityLabel: 'C-name：承認' }));
 });
 
 test('FollowList centers its themed title and reuses the visible list on focus', async t => {
@@ -343,10 +401,15 @@ const followActions = [
   ['requests', 'C-name：拒否'],
   ['requested', 'C-name：取消'],
 ];
+async function followAction(h, tab, label) {
+  if (tab === 'following' || tab === 'followers') await openFollowSettings(h);
+  const control = h.root.root.findByProps({ accessibilityLabel: label });
+  return control.props.onPress ?? (() => control.props.onValueChange(false));
+}
 for (const [tab, label] of followActions) for (const next of ['B', null, 'ABA', 'ABA-hidden']) {
   test(`follow ${label}/${tab} cannot write after ${next || 'logout'}`, async t => {
     const h = await harness(t, 'screens/FollowListScreen.js', tab);
-    const callback = h.root.root.findByProps({ accessibilityLabel: label }).props.onPress;
+    const callback = await followAction(h, tab, label);
     const before = h.mutations().length, gate = h.holdAuth();
     let work; await act(async () => { work = callback(); await tick(); });
     if (next === 'ABA') { await h.switchTo('B'); await h.switchTo('A'); }
@@ -358,8 +421,9 @@ for (const [tab, label] of followActions) for (const next of ['B', null, 'ABA', 
 }
 for (const [tab, label] of followActions) test(`same-owner follow ${label}/${tab} keeps its original write`, async t => {
   const h = await harness(t, 'screens/FollowListScreen.js', tab);
+  const callback = await followAction(h, tab, label);
   const before = h.mutations().length;
-  await act(async () => { await h.root.root.findByProps({ accessibilityLabel: label }).props.onPress(); });
+  await act(async () => { await callback(); });
   assert.equal(h.mutations().length, before + 1);
   assert.equal(h.mutations().at(-1).owner, 'A');
 });

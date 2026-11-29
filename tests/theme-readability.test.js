@@ -40,7 +40,7 @@ function assertReadable(foreground, background, context) {
 
 const SURFACES = ['BG_SILVER', 'PANEL_BG', 'FIELD_BG'];
 const COLOR_KEYS = [
-  ...SURFACES, 'BORDER_GOLD', 'GOLD_BUTTON', 'GOLD_BUTTON_BORDER',
+  ...SURFACES, 'BORDER_GOLD', 'GOLD_BUTTON', 'GOLD_BUTTON_BORDER', 'SWITCH_TRACK_ON',
   'TITLE_GOLD', 'BRAND_GOLD', 'TEXT_ON_LIGHT', 'TEXT_ON_DARK',
   'TEXT_SUBTLE', 'CARD_BORDER', 'SECTION_BORDER', 'ACCENT_TEXT',
   'SURFACE_TONAL', 'ON_SURFACE_TONAL',
@@ -84,7 +84,7 @@ test('light/dark backgrounds and decorative color families stay compatible', () 
     },
   };
   for (const theme of ['light', 'dark']) {
-    const { TITLE_GOLD, BRAND_GOLD, GOLD_BUTTON, TEXT_SUBTLE, SURFACE_TONAL, ON_SURFACE_TONAL, SURFACE_HIGHLIGHT, ON_SURFACE_HIGHLIGHT, ERROR, ERROR_BG, SECTION_BORDER, ...unchanged } = palettes[theme];
+    const { TITLE_GOLD, BRAND_GOLD, GOLD_BUTTON, SWITCH_TRACK_ON, TEXT_SUBTLE, SURFACE_TONAL, ON_SURFACE_TONAL, SURFACE_HIGHLIGHT, ON_SURFACE_HIGHLIGHT, ERROR, ERROR_BG, SECTION_BORDER, ...unchanged } = palettes[theme];
     assert.deepEqual(unchanged, expected[theme]);
   }
 });
@@ -107,6 +107,38 @@ test('readable text stays in the gold and navy/blue color families', () => {
     const [dr, dg, db] = channels(palettes.dark[token]);
     assert.ok(lr > lg && lg > lb, `light ${token} should remain gold, not neutral`);
     assert.ok(db > dg && dg > dr, `dark ${token} should remain blue, not neutral`);
+  }
+});
+
+test('Black & Navy switches show a distinct ON track against the surface, OFF track and thumb', () => {
+  const dark = palettes.dark;
+  for (const adjacent of [dark.PANEL_BG, dark.CARD_BORDER, '#FFFFFF', '#F9FAFB']) {
+    assert.ok(contrast(dark.SWITCH_TRACK_ON, adjacent) >= 3);
+  }
+  for (const theme of ['default', 'light']) {
+    assert.equal(palettes[theme].SWITCH_TRACK_ON, palettes[theme].GOLD_BUTTON);
+  }
+
+  const source = ts.transpileModule(read('components/CocolonSwitch.js'), {
+    fileName: 'CocolonSwitch.tsx',
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React },
+  }).outputText;
+  const React = { createElement: (type, props, ...children) => ({ type, props, children }) };
+  for (const colors of Object.values(palettes)) {
+    const module = { exports: {} };
+    const dependencies = {
+      react: { default: React },
+      'react-native': { Platform: { OS: 'ios' }, Switch: 'Switch', View: 'View' },
+      '../theme/ThemeContext': { useTheme: () => ({ colors }) },
+    };
+    vm.runInNewContext(source, { exports: module.exports, module, require: name => dependencies[name] });
+    const [node] = module.exports.default({ value: true, disabled: true }).children;
+    assert.equal(node.type, 'Switch');
+    assert.equal(node.props.trackColor.true, colors.SWITCH_TRACK_ON);
+    assert.equal(node.props.trackColor.false, colors.CARD_BORDER);
+    assert.equal(node.props.ios_backgroundColor, colors.CARD_BORDER);
+    assert.equal(node.props.value, true);
+    assert.equal(node.props.disabled, true);
   }
 });
 

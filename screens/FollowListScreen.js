@@ -176,10 +176,14 @@ export default function FollowListScreen({ navigation, route }) {
   const shownRowsScope = useRef(null);
   const shownRows = shownRowsScope.current === selection ? rows : [];
   const followChangeSource = useRef(null);
-  const canManageSharing = isSelfList && tab === TAB_FOLLOWERS &&
-    isFeatureEnabled("follower_sharing_enabled", false) === true && ownerRequest.foreground;
-  const activeSharingTarget = canManageSharing && sharingTarget?.selection === selection ? sharingTarget : null;
-  useEffect(() => { setSharingTarget(null); }, [selection, canManageSharing]);
+  const isRelationshipTab = tab === TAB_FOLLOWING || tab === TAB_FOLLOWERS;
+  const canManageRelationship = isSelfList && isRelationshipTab && ownerRequest.foreground;
+  const canManageSharing = tab === TAB_FOLLOWERS && isFeatureEnabled("follower_sharing_enabled", false) === true;
+  const activeSharingTarget = canManageRelationship && sharingTarget?.selection === selection &&
+    shownRows.some(row => String(row?.id || "") === sharingTarget.id) ? sharingTarget : null;
+  const isMenuRequestCurrent = useCallback(request => selectionRef.current === selection &&
+    shownRowsScope.current === selection && isOwnerCurrent(request), [selection, isOwnerCurrent]);
+  useEffect(() => { setSharingTarget(null); }, [selection, canManageRelationship]);
   useEffect(() => navigation?.addListener?.("blur", () => setSharingTarget(null)), [navigation]);
   const listRequestSeq = useRef(0);
   const notificationRequestSeq = useRef(0);
@@ -194,6 +198,7 @@ export default function FollowListScreen({ navigation, route }) {
     setEmotionNotifBusyId(null);
   }, [ownerRequest]);
   const requestsUnread = isSelfList && !!getFeatureUnread("EmotionLog", "requests");
+  const followRequestRefresh = tab === TAB_REQUESTS ? route?.params?.followRequestNotificationAt : undefined;
 
   const visibleTabs = useMemo(
     () => FOLLOW_TABS.filter((item) => isSelfList || !item.selfOnly),
@@ -216,7 +221,7 @@ export default function FollowListScreen({ navigation, route }) {
     const next = normalizeTab(route?.params?.initialTab);
     setTab(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route?.params?.initialTab]);
+  }, [route?.params?.initialTab, route?.params?.followRequestNotificationAt]);
 
   // 自分以外の一覧で「承認待ち」タブが選ばれてしまった場合はフォロー中へ戻す
   useEffect(() => {
@@ -245,7 +250,7 @@ export default function FollowListScreen({ navigation, route }) {
     return () => {
       cancelled = true;
     };
-  }, [isSelfList, setUnread, tab, ownerRequest, isOwnerCurrent]);
+  }, [isSelfList, setUnread, tab, ownerRequest, isOwnerCurrent, followRequestRefresh]);
 
   const refreshCounts = useCallback(async ({ quiet = false } = {}) => {
     if (!viewedUserId || !isOwnerCurrent(ownerRequest)) return;
@@ -504,7 +509,7 @@ export default function FollowListScreen({ navigation, route }) {
 
   useEffect(() => {
     loadList();
-  }, [loadList]);
+  }, [loadList, followRequestRefresh]);
 
   useEffect(() => {
     if (!ownerRequest.owner || !viewedUserId) return undefined;
@@ -593,7 +598,7 @@ export default function FollowListScreen({ navigation, route }) {
     if (!targetId) return;
 
     // 自分のフォロー/フォロワー一覧のみ解除できる（他ユーザーの一覧は閲覧のみ）
-    if (!user || !isSelfList || !isOwnerCurrent(ownerRequest)) return;
+    if (!user || !isSelfList || !isMenuRequestCurrent(ownerRequest)) return;
 
     try {
       setErrorText("");
@@ -604,7 +609,7 @@ export default function FollowListScreen({ navigation, route }) {
         try {
           const { data: sessionData } = await supabase.auth.getSession();
           accessToken = sessionData?.session?.access_token ?? null;
-        if (!isOwnerCurrent(ownerRequest)) return;
+          if (!isMenuRequestCurrent(ownerRequest)) return;
         } catch {
           accessToken = null;
         }
@@ -640,7 +645,7 @@ export default function FollowListScreen({ navigation, route }) {
         try {
           const { data: sessionData } = await supabase.auth.getSession();
           accessToken = sessionData?.session?.access_token ?? null;
-        if (!isOwnerCurrent(ownerRequest)) return;
+          if (!isMenuRequestCurrent(ownerRequest)) return;
         } catch {
           accessToken = null;
         }
@@ -680,6 +685,7 @@ export default function FollowListScreen({ navigation, route }) {
         prev.filter((r) => String(r?.id || "") !== String(targetId))
       );
       refreshCounts();
+      return true;
     } catch (e) {
       if (!isOwnerCurrent(ownerRequest)) return;
       console.warn("removeFollowLink error:", e);
@@ -841,7 +847,7 @@ export default function FollowListScreen({ navigation, route }) {
   const toggleEmotionNotification = async (targetUserId) => {
     const ownerUserId = String(targetUserId || "").trim();
     if (!ownerUserId) return;
-    if (!user || !isSelfList || tab !== TAB_FOLLOWING || !isOwnerCurrent(ownerRequest)) return;
+    if (!user || !isSelfList || tab !== TAB_FOLLOWING || !isMenuRequestCurrent(ownerRequest)) return;
     if (emotionNotifBusyId) return;
 
     const currentEnabled = emotionNotifMap?.[ownerUserId] !== false;
@@ -857,7 +863,7 @@ export default function FollowListScreen({ navigation, route }) {
       try {
         const { data: sessionData } = await supabase.auth.getSession();
         accessToken = sessionData?.session?.access_token ?? null;
-        if (!isOwnerCurrent(ownerRequest)) return;
+        if (!isMenuRequestCurrent(ownerRequest)) return;
       } catch {
         accessToken = null;
       }
@@ -891,6 +897,7 @@ export default function FollowListScreen({ navigation, route }) {
       }
       if (isOwnerCurrent(ownerRequest)) {
         notifyNexusFeedChange(ownerRequest.owner, ["emotion_log"]);
+        return true;
       }
     } catch (e) {
       if (!isOwnerCurrent(ownerRequest)) return;
@@ -905,20 +912,44 @@ export default function FollowListScreen({ navigation, route }) {
   const renderItem = ({ item }) => {
     const name = safeString(item?.display_name) || "（未設定）";
     const isSelf = !!user && String(item?.id || "") === String(user.id);
-    const canToggleEmotionNotification =
-      isSelfList && tab === TAB_FOLLOWING && !isSelf;
-    const isEmotionNotificationEnabled =
-      emotionNotifMap?.[String(item?.id || "")] !== false;
-    const isEmotionNotificationBusy =
-      String(emotionNotifBusyId || "") === String(item?.id || "");
+    if (isRelationshipTab) {
+      return (
+        <View style={[styles.row, styles.relationshipRow]}>
+          {canManageRelationship && !isSelf && item?.id ? (
+            <TouchableOpacity
+              style={styles.iconPill}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`${name}のフォロー設定`}
+              accessibilityState={{ expanded: activeSharingTarget?.id === String(item.id) }}
+              onPress={() => {
+                if (shownRowsScope.current !== selection || selectionRef.current !== selection ||
+                    !isOwnerCurrent(ownerRequest)) return;
+                setSharingTarget({ id: String(item.id), name, selection });
+              }}
+            >
+              <Ionicons name="settings-outline" size={18} color={colors.TEXT_ON_LIGHT} />
+            </TouchableOpacity>
+          ) : null}
+          <TouchableOpacity
+            style={styles.relationshipProfile}
+            activeOpacity={0.75}
+            onPress={() => openProfile(item?.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`${name}のアカウントを開く`}
+          >
+            <Text style={styles.rowName} numberOfLines={1} ellipsizeMode="tail">{name}</Text>
+          </TouchableOpacity>
+          {isSelf ? <Text style={styles.selfTag}>あなた</Text> : null}
+        </View>
+      );
+    }
 
     const requestDisabled = !item?._follow_request_id || !!requestActionLoadingId;
     const outgoingDisabled = !item?.id || !!requestActionLoadingId;
-    const notificationDisabled = !item?.id || emotionNotifLoading || isEmotionNotificationBusy;
     const requestForeground = requestDisabled ? colors.TEXT_SUBTLE : colors.ON_SURFACE_TONAL;
     const rejectForeground = requestDisabled ? colors.TEXT_SUBTLE : colors.ERROR;
     const outgoingForeground = outgoingDisabled ? colors.TEXT_SUBTLE : colors.ERROR;
-    const notificationForeground = notificationDisabled ? colors.TEXT_SUBTLE : isEmotionNotificationEnabled ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT;
     return (
       <View style={styles.row}>
         <TouchableOpacity style={{ alignSelf: 'stretch', minWidth: 0, minHeight: 44, justifyContent: 'center' }} activeOpacity={0.75} onPress={() => openProfile(item?.id)} accessibilityRole="button" accessibilityLabel={`${name}のアカウントを開く`}>
@@ -930,11 +961,6 @@ export default function FollowListScreen({ navigation, route }) {
           {(tab === TAB_REQUESTS || tab === TAB_REQUESTED) && item?._request_created_at ? (
             <Text style={styles.rowSub}>
               申請: {String(item?._request_created_at || "").slice(0, 10)}
-            </Text>
-          ) : null}
-          {isSelfList && tab === TAB_FOLLOWING && !isSelf ? (
-            <Text style={styles.rowSub}>
-              感情通知: {isEmotionNotificationEnabled ? "ON" : "OFF"}
             </Text>
           ) : null}
         </TouchableOpacity>
@@ -1031,88 +1057,6 @@ export default function FollowListScreen({ navigation, route }) {
               )}
               <Text style={[styles.qnaBtnText, { color: outgoingForeground }]}>取消</Text>
             </TouchableOpacity>
-          ) : isSelfList && tab === TAB_FOLLOWING ? (
-            <View style={styles.rowRightGroup}>
-              {canToggleEmotionNotification ? (
-                <TouchableOpacity
-                  style={[
-                    styles.iconPill,
-                    { backgroundColor: notificationDisabled ? colors.FIELD_BG : isEmotionNotificationEnabled ? colors.SURFACE_TONAL : colors.PANEL_BG },
-                    (emotionNotifLoading || isEmotionNotificationBusy) && styles.iconPillDisabled,
-                  ]}
-                  activeOpacity={0.8}
-                  accessibilityRole="switch" accessibilityState={{ checked: isEmotionNotificationEnabled, disabled: notificationDisabled, busy: isEmotionNotificationBusy }}
-                  onPress={() => toggleEmotionNotification(item?.id)}
-                  disabled={!item?.id || emotionNotifLoading || isEmotionNotificationBusy}
-                  accessibilityLabel={
-                    isEmotionNotificationEnabled
-                      ? `${name}からの感情通知をオフにする`
-                      : `${name}からの感情通知をオンにする`
-                  }
-                >
-                  {isEmotionNotificationBusy ? (
-                    <ActivityIndicator size="small" color={notificationForeground} />
-                  ) : (
-                    <Ionicons
-                      name={
-                        isEmotionNotificationEnabled
-                          ? "notifications-outline"
-                          : "notifications-off-outline"
-                      }
-                      size={18}
-                      color={notificationForeground}
-                    />
-                  )}
-                </TouchableOpacity>
-              ) : null}
-
-              <TouchableOpacity
-                style={[styles.qnaBtn, { backgroundColor: colors.ERROR_BG, borderColor: colors.ERROR }]}
-                activeOpacity={0.8}
-                accessibilityRole="button" accessibilityLabel={`${name}：フォロー関係を削除`}
-                onPress={() => removeFollowLink(item?.id)}
-              >
-                <Ionicons
-                  name="trash-outline"
-                  size={16}
-                  color={colors.ERROR}
-                  style={{ marginRight: 6 }}
-                />
-                <Text style={[styles.qnaBtnText, { color: colors.ERROR }]}>削除</Text>
-              </TouchableOpacity>
-            </View>
-          ) : isSelfList ? (
-            <View style={styles.rowRightGroup}>
-              {canManageSharing && item?.id ? (
-                <TouchableOpacity
-                  style={styles.iconPill}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${name}への公開範囲を設定`}
-                  onPress={() => {
-                    if (shownRowsScope.current !== selection || selectionRef.current !== selection ||
-                        !isOwnerCurrent(ownerRequest)) return;
-                    setSharingTarget({ id: String(item.id), name, selection });
-                  }}
-                >
-                  <Ionicons name="ellipsis-horizontal" size={20} color={colors.TEXT_ON_LIGHT} />
-                </TouchableOpacity>
-              ) : null}
-              <TouchableOpacity
-                style={[styles.qnaBtn, { backgroundColor: colors.ERROR_BG, borderColor: colors.ERROR }]}
-                activeOpacity={0.8}
-                  accessibilityRole="button" accessibilityLabel={`${name}：フォロー関係を削除`}
-                onPress={() => removeFollowLink(item?.id)}
-              >
-                <Ionicons
-                  name="trash-outline"
-                  size={16}
-                  color={colors.ERROR}
-                  style={{ marginRight: 6 }}
-                />
-                <Text style={[styles.qnaBtnText, { color: colors.ERROR }]}>削除</Text>
-              </TouchableOpacity>
-            </View>
           ) : null}
         </View>
       </View>
@@ -1222,8 +1166,16 @@ export default function FollowListScreen({ navigation, route }) {
           key={activeSharingTarget.id}
           follower={activeSharingTarget}
           ownerRequest={ownerRequest}
-          isOwnerCurrent={isOwnerCurrent}
+          isOwnerCurrent={isMenuRequestCurrent}
           onClose={() => setSharingTarget(null)}
+          allowVisibility={canManageSharing}
+          receiveNotifications={tab === TAB_FOLLOWING ? {
+            enabled: emotionNotifMap?.[activeSharingTarget.id] !== false,
+            disabled: emotionNotifLoading || !!emotionNotifBusyId,
+            busy: emotionNotifBusyId === activeSharingTarget.id,
+            toggle: () => toggleEmotionNotification(activeSharingTarget.id),
+          } : null}
+          onRemove={() => removeFollowLink(activeSharingTarget.id)}
           colors={colors}
           ui={ui}
         />
@@ -1361,6 +1313,19 @@ function createStyles(COLORS, ui) {
       backgroundColor: COLORS.FIELD_BG,
       marginBottom: 12,
     },
+    relationshipRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    relationshipProfile: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: 44,
+      justifyContent: "center",
+    },
     nameRow: {
       flexDirection: "row",
       alignItems: "flex-start",
@@ -1383,12 +1348,6 @@ function createStyles(COLORS, ui) {
       marginTop: 12,
       minWidth: 0,
     },
-    rowRightGroup: {
-      flexDirection: "row",
-      alignItems: "center",
-      flexWrap: "wrap",
-      gap: 8,
-    },
     iconPill: {
       width: 44,
       height: 44,
@@ -1398,9 +1357,6 @@ function createStyles(COLORS, ui) {
       backgroundColor: COLORS.FIELD_BG,
       alignItems: "center",
       justifyContent: "center",
-    },
-    iconPillDisabled: {
-      backgroundColor: COLORS.FIELD_BG,
     },
 
     qnaBtn: {
