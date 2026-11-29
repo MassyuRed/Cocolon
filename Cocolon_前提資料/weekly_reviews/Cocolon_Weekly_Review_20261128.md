@@ -697,6 +697,20 @@ Supabaseの読み取り関数を移行 `20261129015655` で適用し、サービ
 
 もしもルートの実9Bの旧形式対照を、元の送信ハッシュを照合して現行版の通常API・隔離PostgreSQLで再生した。定義がない条件IDを参照したため422となった。同じ依頼キーで再読しても追加の推論はなく、公開候補・意向は保存しなかった。新分岐の生成指示と、本人案ごとの次の行動の実9B確認が残る。
 
+<a id="cmee-shared-9b-follow-and-if-recheck-20261129"></a>
+
+#### 11/29 JST・DeepInsightの履歴表示と、EmlisAI・もしもルートの再比較
+
+**DeepInsightとPiece。** 保存済みの回答一覧を取得した後、Pieceに使える出典の照会だけが遅延すると、一覧全体がアプリの待機上限を超えることがあった。出典の照会は個別読取・回答保存と同じ最長1.5秒に揃え、照会が時間切れの場合も同じIDと本文の履歴を返す。次に正常な照会ができた際は、現在の所有者・回答・利用権を照合して同じ出典IDを返す。通常HTTPで遅延と回復を再現し、隔離PostgreSQLで既存のPiece・わたしマップへの受け渡しを確認し、関連349件が通過した。ワーカーは11:07:26、APIは11:07:31 JSTに `0c0de6b` が稼働。公開ヘルス・起動設定・ワーカーのSupabase接続が正常で、反映直後のキューは待機・実行0件だった。 [修正](https://github.com/MassyuRed/mashos-api/commit/0c0de6b00811814938bd1c3a9727b05138929286) [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc5ohbec6qcc739r5tgg) [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc5ohau1egvs73cn6fog)
+
+**EmlisAI。** 同じ架空2題材の初回・未回答見送りで、現行と候補を既存9Bで1回、計8応答比較した。全件HTTP 200、要求時間の合計14.83秒、終了後ヘルス正常。候補は誘われた場面の主体と「少し怖かった」を2件で保持したが、定型の励ましと怖さの持続を推測する条件文が残った。褒められた題材では初回に問い返し、未回答見送りでは本人が書いていない気持ちの重さが加わった。通常採用は0/4。通常の保存・再読を隔離PostgreSQLで再生し、現行4件・候補3件は同じIDと本文、候補1件は追加の問いを拒否した状態で再読した。最初の開始前確認は旧PIDファイル不在により推論0件で終了し、リスナーから稼働プロセスを照合して同じ送信を実行した。対象はFreeの2題材で、今回は有料の履歴やわたしマップを使った応答の比較は含まない。 [応答原本](../observation_learning/trials/2026-11-29-cmee-context-comparison/emlis_single_turn_comparison.json) [送信原本](../observation_learning/trials/2026-11-29-cmee-context-comparison/emlis_single_turn_requests.json)
+
+**もしもルート。** 待機・実行と提供側の接続が0件であることを確認し、承認された共有9Bの提供切替と架空3件の比較を1回実施した。旧形式対照・本人の二案・自動の二案は順に44.84秒、61.65秒、67.06秒で全件HTTP 200。未定義の条件ID参照は3件とも解消した。開始から219.35秒で旧提供へ復元し、両認証経路とヘルスを確認。復元後のキューは実行・待機0件だった。
+
+隔離PostgreSQLで通常APIを通すと、旧対照と自動案は候補と選んだ意向を各1件保存し、同じIDを再読できた。本人案は別の案を次の行動に混ぜていたため、通常APIは422を返し、候補・意向は0件。旧対照の本文には「依頼を待ってもらう」と「待っている間に作業する」の混同が残った。自動案は確認箇所が違っても両案が同じ進め方に収束し、次の行動で行う確認の完了をその行動の条件にしていた。採用できる分岐は3件中0件。隔離試験518件に加え、以前の実4Bで成立した旧形式3案は、従来と同じ候補ID・本文・図と保存意向を読み返せた。 [応答原本](../observation_learning/trials/2026-11-29-cmee-context-comparison/watashi_if_corrected_comparison.json) [送信原本](../observation_learning/trials/2026-11-29-cmee-context-comparison/watashi_if_corrected_requests.json)
+
+**iOS共有リンク。** 9201の署名とTestFlight送信の成功を再確認した。署名済みIPAがワークフローの成果物に残っておらず、Web側に設定する署名済みのアプリ識別子を照合できなかった。Web側の設定、アプリのビルドと配布は行っていない。 [9201の実行記録](https://github.com/MassyuRed/Cocolon/actions/runs/45927552303)
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
