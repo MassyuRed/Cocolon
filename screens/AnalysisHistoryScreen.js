@@ -508,6 +508,7 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
     const previousScope = initialReadScope.current;
     initialReadScope.current = readScope;
     if (previousScope && historyReadSnapshot) historyReadSnapshot.current = null;
+    if (previousScope && previousScope.subscriptionTier !== subscriptionTier) emlisThread.reset();
     if (!ownerRequest.owner || !ownerRequest.foreground) return;
     setRows([]);
     setHasMore(false);
@@ -921,9 +922,9 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
 
   return (
     <SafeAreaView edges={["left", "right"]} style={[styles.container, themed.container]}>
-      <EmlisThreadModal thread={emlisThread} colors={colors} navigation={navigation}
+      {confirmedReadScope === readScope && <EmlisThreadModal thread={emlisThread} colors={colors} navigation={navigation}
         userId={session?.user?.id || ""} subscriptionTier={subscriptionTier}
-        pieceEnabled={isFeatureEnabled("piece_v2_preview_enabled", false) === true && supportsPieceBitmapCreation()} />
+        pieceEnabled={isFeatureEnabled("piece_v2_preview_enabled", false) === true && supportsPieceBitmapCreation()} />}
       {/* ヘッダー（上段：戻る＋検索、右にソート） */}
       <View style={[styles.header, themed.header]}>
         <View style={styles.headerRow}>

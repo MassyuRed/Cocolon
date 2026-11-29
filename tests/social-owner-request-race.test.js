@@ -1917,7 +1917,7 @@ test('only a qualified DeepInsight record answer opens the existing private Piec
     theme_available_today: false, records: null, theme: null, history };
   const routes = [];
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    tier: 'premium', piecePreviewEnabled: true, deepInsightState: data,
+    tier: 'premium', premiumUiEnabled: true, piecePreviewEnabled: true, deepInsightState: data,
     noticeNavigation: { getParent: () => ({ navigate: (...args) => routes.push(args) }) },
   });
   const buttons = h.root.root.findAllByType('CocolonButton')
@@ -1968,7 +1968,7 @@ for (const recovered of [true, false]) {
       records: null, theme: null, history: [recovered ? question : linked] };
     const routes = [];
     const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-      tier: 'premium', piecePreviewEnabled: true, deepInsightState: base,
+      tier: 'premium', premiumUiEnabled: true, piecePreviewEnabled: true, deepInsightState: base,
       screenParams: { notification: { lane: 'records', questionId: question.id } },
       noticeNavigation: { getParent: () => ({ navigate: (...args) => routes.push(args) }) },
     });
@@ -2000,6 +2000,7 @@ test('DeepInsight keeps themes first and scrolls to a current reflection when a 
     issued_on: '2026-11-22', answered_at: null };
   const scrolls = [];
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    premiumUiEnabled: true,
     deepInsightState: { can_use_theme: true, can_use_records: true, record_available_today: false,
       theme_available_today: true, records: current, theme: null, history: [] },
     screenParams: { notification: { lane: 'records', questionId: current.id } },
@@ -2025,6 +2026,7 @@ test('an old reflection notification opens its own question and answer outside r
   const questionPath = '/deep-insight/questions/older-record';
   const scrolls = [];
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    premiumUiEnabled: true,
     deepInsightState, notifiedQuestion,
     screenParams: { notification: { lane: 'records', questionId: notifiedQuestion.id } },
     failRead: (call) => call.path === questionPath,
@@ -2071,7 +2073,7 @@ test('DeepInsight reuses a successful read on ordinary focus and across stack re
 test('a ready notification refreshes the open DeepInsight view and defers a hidden view until focus', async t => {
   const screenProps = { readyKey: null };
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    screenProps, tier: 'premium', deepInsightState: deepInsightReturnData('保存済みの回答'),
+    screenProps, tier: 'premium', premiumUiEnabled: true, deepInsightState: deepInsightReturnData('保存済みの回答'),
     returnCache: { snapshot: null, foregroundRevision: 0 },
   });
   const question = { id: 'record-4', lane: 'records', question_text: '何を先に確かめたいですか？',
@@ -2102,7 +2104,7 @@ test('a ready notification refreshes the open DeepInsight view and defers a hidd
 
 test('DeepInsight refreshes on a confirmed owner input update and fences plan, owner, and notification changes', async t => {
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    returnCache: { snapshot: null, foregroundRevision: 0 }, tier: 'premium',
+    returnCache: { snapshot: null, foregroundRevision: 0 }, tier: 'premium', premiumUiEnabled: true,
     deepInsightState: deepInsightReturnData('有料状態の本人回答'),
   });
   const reads = () => h.calls.filter(call => call.path === '/deep-insight');
@@ -2159,6 +2161,7 @@ test('DeepInsight preserves a saved answer when a concurrent older fetch complet
 test('DeepInsight first record auto-issue is preserved without repeating it on return', async t => {
   const question = { id: 'new-record', lane: 'records', question_text: '記録からの問い', answered_at: null };
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    premiumUiEnabled: true,
     returnCache: { snapshot: null, foregroundRevision: 0 },
     deepInsightState: { ...deepInsightReturnData('以前の回答'), record_available_today: true },
     writeResponse: path => path === '/deep-insight/questions' ? { question, status: 'issued' } : null,
@@ -2170,4 +2173,27 @@ test('DeepInsight first record auto-issue is preserved without repeating it on r
   assert.equal(h.calls.filter(call => call.path === '/deep-insight').length, 1);
   assert.equal(h.mutations().filter(call => call.path === '/deep-insight/questions').length, 1);
   assert.match(JSON.stringify(h.root.toJSON()), /記録からの問い/);
+});
+
+test('launch DeepInsight leaves the theme path available and neither loads nor issues a record question', async t => {
+  const record = { id: 'older-record', lane: 'records', question_text: '記録由来の非表示の問い',
+    issued_on: '2026-11-28', answered_at: '2026-11-28T01:00:00Z', answer_text: '記録由来の非表示の回答' };
+  const visibleThemeAnswer = 'テーマの回答は見返せます';
+  const data = deepInsightReturnData(visibleThemeAnswer);
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    tier: 'premium', premiumUiEnabled: false,
+    deepInsightState: { ...data, history: [...data.history, record], record_available_today: true },
+    screenParams: { notification: { lane: 'records', questionId: 'missing-record' } },
+  });
+  let rendered = JSON.stringify(h.root.toJSON());
+  assert.match(rendered, /考えたいテーマを選んでください/);
+  assert(rendered.includes(visibleThemeAnswer));
+  assert.doesNotMatch(rendered, /記録をふりかえる|記録由来の非表示|Premium/);
+  assert.deepEqual(h.mutations(), []);
+  assert(h.calls.every(call => !call.path.includes('/questions/')));
+
+  await h.updateParams({});
+  rendered = JSON.stringify(h.root.toJSON());
+  assert.doesNotMatch(rendered, /記録をふりかえる|記録由来の非表示|Premium/);
+  assert.deepEqual(h.mutations(), []);
 });

@@ -1,4 +1,5 @@
 import { CATEGORY_OPTIONS } from "../screens/input/inputOptions";
+import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
 
 export const guideTermsJa = Object.freeze({
   emotion_input: {
@@ -102,10 +103,15 @@ export const guideTermsJa = Object.freeze({
     display: "わたしを知る問い",
     reading: "わたしをしるとい",
     shortDef: "Emlisの問いを通じて、自分の考えや判断をふりかえる機能です。",
-    longDef:
-      "「テーマから考える」は全プランで使えます。初回はすぐに、次回からは前の問いを受け取ってからFreeは7日後、Plus・Premiumは24時間後に、新しい問いを受け取れます。「記録をふりかえる」はPremiumで使え、Emlisが記録や過去の回答から確かめたいことを見つけたときに問いが届きます。回答するまで同じ問いが残ります。回答は今後の問いやわたしマップに使われます。",
+    longDef: [
+      `「テーマから考える」は全プランで使えます。初回はすぐに、次回は前の問いを受け取ってからFreeは7日後、${PREMIUM_UI_ENABLED ? "Plus・Premium" : "Plus"}は24時間後に、新しい問いを受け取れます。`,
+      PREMIUM_UI_ENABLED
+        ? "「記録をふりかえる」はPremiumで使え、Emlisが記録や過去の回答から確かめたいことを見つけたときに問いが届きます。"
+        : "",
+      "回答するまで同じ問いが残ります。回答は今後の問いやわたしマップに使われます。",
+    ].join(""),
     examples: [
-      "出来事を見返して、そのとき何を大事にしたかを書く",
+      ...(PREMIUM_UI_ENABLED ? ["出来事を見返して、そのとき何を大事にしたかを書く"] : []),
       "気になるテーマを選び、普段の考え方を言葉にする",
     ],
     relatedTerms: ["analysis"],

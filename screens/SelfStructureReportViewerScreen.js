@@ -17,6 +17,7 @@ import { useTheme } from "../theme/ThemeContext";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import { useSubscription } from "../SubscriptionContext";
+import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
 import {
   canViewWatashiMapDetailReport,
   canViewWatashiMapHistory,
@@ -204,6 +205,10 @@ export function LegacySelfStructureReportViewerScreen({
   const fetchedReportMode = useMemo(() => {
     return normalizeSelfStructureMode(contentJson?.report_mode || report?.report_mode);
   }, [contentJson?.report_mode, report?.report_mode]);
+  const hidePremiumUpgrade = !PREMIUM_UI_ENABLED && fetchedReportMode === "deep";
+  const detailLockLabel = hidePremiumUpgrade
+    ? "このわたしマップは現在のプランでは読めません。"
+    : getWatashiMapDetailLockLabel(viewerTier, fetchedReportMode);
   const canViewVersionedMap = viewerTier !== 'free' && canViewWatashiMapHistory(viewerTier)
     && canViewWatashiMapMode(viewerTier, contentJson?.report_mode || report?.report_mode || 'standard');
   const canViewFullText = useMemo(() => {
@@ -309,9 +314,9 @@ export function LegacySelfStructureReportViewerScreen({
             ) : null}
 
             {!isLegacyMap && !canViewVersionedMap ? (
-              <Text style={[styles.empty, themed.empty]}>{viewerTier === 'free'
+              <Text style={[styles.empty, themed.empty]}>{viewerTier === 'free' && !hidePremiumUpgrade
                 ? '過去のわたしマップはPlusプラン以上で読めます。'
-                : getWatashiMapDetailLockLabel(viewerTier, fetchedReportMode)}</Text>
+                : detailLockLabel}</Text>
             ) : null}
             {hasWatashiMapVisual ? (
               <WatashiMapRenderer
@@ -322,12 +327,13 @@ export function LegacySelfStructureReportViewerScreen({
                 reportMode={fetchedReportMode}
                 viewerTier={viewerTier}
                 onUpgradePress={onOpenSubscription}
+                showPlanNotice={!hidePremiumUpgrade}
               />
             ) : null}
 
             {isLegacyMap && !canViewFullText && !hasWatashiMapVisual ? (
               <Text style={[styles.empty, themed.empty]}>
-                {getWatashiMapDetailLockLabel(viewerTier, fetchedReportMode)}
+                {detailLockLabel}
               </Text>
             ) : null}
 

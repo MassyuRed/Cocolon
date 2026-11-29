@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { buildSemanticMapLayout, readSemanticMapProjection } from './semanticMapContract';
 import { MODAL_ORIENTATIONS } from '../../ui/uiTokens';
+import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 
 const scopeLabels = {
   across_records: 'いくつかの場面に共通すること',
@@ -199,7 +200,7 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
           choose={compact ? onCorrectMap : (kind, ref) => choose(kind, ref, structure.title)} /> : null}
       </View>;
     })}
-    <StructureRelations structures={structures} relations={projection.overview.structure_relations} styles={styles} />
+    {PREMIUM_UI_ENABLED ? <StructureRelations structures={structures} relations={projection.overview.structure_relations} styles={styles} /> : null}
     {mapSubscriptionTier && onCorrectMap ? <TouchableOpacity testID="semantic-overview-correction" accessibilityRole="button"
       style={styles.secondaryAction} onPress={() => onCorrectMap('overview', 'overview')}>
       <Text style={styles.actionLabel}>読み取りを訂正する</Text>

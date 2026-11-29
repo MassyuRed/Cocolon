@@ -9,6 +9,7 @@ import {
   updateDeepInsightThemeNotification,
 } from "../../lib/api/home/deepInsightApi";
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from "../../lib/emotionRecordChanges";
+import { PREMIUM_UI_ENABLED } from "../../lib/subscriptionUiAvailability";
 
 export function isUnanswered(question) {
   return Boolean(question && question.answered_at == null);
@@ -64,6 +65,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
   }, [isCurrent, publish]);
 
   const issue = useCallback(async (request, lane, theme) => {
+    if (lane === "records" && !PREMIUM_UI_ENABLED) return;
     if (!request || !isCurrent(request) || request.lanes.has(lane)) return;
     request.lanes.add(lane);
     setQuestionLoads((prev) => ({ ...prev, [lane]: true }));
@@ -171,7 +173,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         notifiedQuestion,
         notificationReadFailed,
       });
-      request.autoIssueRecords = !questionId && result.can_use_records !== false
+      request.autoIssueRecords = PREMIUM_UI_ENABLED && !questionId && result.can_use_records !== false
         && result.record_available_today && !isUnanswered(result.records);
       issueIfAvailable(request);
     } catch (error) {
@@ -204,7 +206,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       ownerId,
       notification,
       ready,
-      notifiedQuestionId: notification?.lane === "records" ? notification.questionId : null,
+      notifiedQuestionId: PREMIUM_UI_ENABLED && notification?.lane === "records" ? notification.questionId : null,
       view: initial,
       lanes: new Set(),
       answers: new Set(),
@@ -297,6 +299,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
   }, [expiresAt, isCurrent, load, publish, savedView?.readAt]);
 
   const answer = useCallback(async (question, text) => {
+    if (question.lane === "records" && !PREMIUM_UI_ENABLED) return;
     const request = current.current;
     if (!request || !isCurrent(request) || request.answers.has(question.id)) return;
     request.answers.add(question.id);

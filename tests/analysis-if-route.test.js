@@ -89,6 +89,7 @@ function harness(fetchResult = async () => candidate(), platform = 'android') {
         if (target.endsWith('/lib/apiClient.js')) return api;
         if (target.endsWith('/AuthContext.js')) return { useAuth: () => auth };
         if (target.endsWith('/SubscriptionContext.js')) return { useSubscription: () => plan };
+        if (target.endsWith('/lib/subscriptionUiAvailability.js')) return { PREMIUM_UI_ENABLED: true };
         if (target.endsWith('/theme/ThemeContext.js')) return { useTheme: () => ({ colors: {}, themeName: 'light' }) };
         if (target.endsWith('/components/CocolonBackButton.js')) return () => null;
         if (target.endsWith('/components/CocolonButton.js')) return props => React.createElement('Button',

@@ -17,6 +17,7 @@ import {
 import {
   getSubscriptionBootstrap,
   getSubscriptionMe,
+  postSubscriptionDowngradeToFree,
 } from "./lib/subscriptionApi";
 import { readAllowedSelfStructureModes } from "./lib/compat/legacyWireContracts";
 
@@ -51,6 +52,7 @@ export function SubscriptionProvider({ children }) {
   const [autoRenew, setAutoRenew] = useState(false);
   const [store, setStore] = useState(null);
   const [productId, setProductId] = useState(null);
+  const [canDowngradeToFree, setCanDowngradeToFree] = useState(false);
   const [subscriptionBootstrap, setSubscriptionBootstrap] = useState(() =>
     buildFallbackSubscriptionBootstrap()
   );
@@ -67,6 +69,7 @@ export function SubscriptionProvider({ children }) {
   const mountedRef = useRef(true);
   const ownerRef = useRef(undefined);
   const ownerEpochRef = useRef(0);
+  const downgradeRef = useRef(null);
 
   const setTier = useCallback((next) => {
     const v = String(next || "unknown").trim().toLowerCase() || "unknown";
@@ -94,6 +97,10 @@ export function SubscriptionProvider({ children }) {
     setAutoRenew(normalizeBoolean(payload?.auto_renew));
     setStore(normalizeStringOrNull(payload?.store));
     setProductId(normalizeStringOrNull(payload?.product_id));
+    const directDowngrade = payload?.can_downgrade_to_free;
+    setCanDowngradeToFree(directDowngrade === true || (
+      directDowngrade === undefined && !payload?.store && payload?.entitlement_status === "legacy_profile_tier"
+    ));
   }, []);
 
   const resetSubscriptionState = useCallback(() => {
@@ -105,11 +112,14 @@ export function SubscriptionProvider({ children }) {
     setAutoRenew(false);
     setStore(null);
     setProductId(null);
+    setCanDowngradeToFree(false);
   }, []);
 
   const selectOwner = useCallback((userId) => {
     const nextOwner = userId || null;
     if (ownerRef.current === nextOwner) return;
+    downgradeRef.current?.abort();
+    downgradeRef.current = null;
     ownerRef.current = nextOwner;
     ownerEpochRef.current += 1;
     inFlightRef.current = null;
@@ -127,6 +137,7 @@ export function SubscriptionProvider({ children }) {
     applyBootstrap(buildFallbackSubscriptionBootstrap());
     return () => {
       mountedRef.current = false;
+      downgradeRef.current?.abort();
       ownerEpochRef.current += 1;
       inFlightRef.current = null;
       clearSubscriptionRuntimeCatalog();
@@ -289,6 +300,38 @@ export function SubscriptionProvider({ children }) {
     return result.epoch === ownerEpochRef.current && mountedRef.current ? result.tier : DEFAULT_TIER;
   }, [refreshTierState]);
 
+  const downgradeToFree = useCallback(async (expectedUserId) => {
+    const epoch = ownerEpochRef.current;
+    const isCurrent = () => mountedRef.current && expectedUserId
+      && ownerRef.current === expectedUserId && ownerEpochRef.current === epoch;
+    if (!isCurrent() || downgradeRef.current) return false;
+
+    const controller = new AbortController();
+    downgradeRef.current = controller;
+    try {
+      const snapshot = await postSubscriptionDowngradeToFree({ expectedUserId, signal: controller.signal });
+      if (!isCurrent()) return false;
+      if (snapshot?.user_id !== expectedUserId || snapshot?.subscription_tier !== DEFAULT_TIER) {
+        throw new Error("Free plan was not confirmed");
+      }
+
+      // A read started before the change may return the previous plan.
+      ownerEpochRef.current += 1;
+      inFlightRef.current = null;
+      setTier(DEFAULT_TIER);
+      setAllowedSelfStructureModes(readAllowedSelfStructureModes(snapshot));
+      applySubscriptionState(snapshot);
+      lastFetchedAtRef.current = Date.now();
+      setLoading(false);
+      return true;
+    } catch (error) {
+      if (controller.signal.aborted || !isCurrent()) return false;
+      throw error;
+    } finally {
+      if (downgradeRef.current === controller) downgradeRef.current = null;
+    }
+  }, [applySubscriptionState, setTier]);
+
   const ensureTierState = useCallback(async () => {
     const cur = tierRef.current;
     if (cur && cur !== "unknown") return { tier: cur, epoch: ownerEpochRef.current };
@@ -385,6 +428,7 @@ export function SubscriptionProvider({ children }) {
       autoRenew,
       store,
       productId,
+      canDowngradeToFree,
       subscriptionBootstrap,
       subscriptionBootstrapLoading,
       subscriptionBootstrapLoaded,
@@ -396,6 +440,7 @@ export function SubscriptionProvider({ children }) {
       pieceRangeLabel,
       ensurePaid,
       ensurePremium,
+      downgradeToFree,
       refreshTier,
       refreshSubscriptionBootstrap,
       ensureTier,
@@ -403,6 +448,8 @@ export function SubscriptionProvider({ children }) {
   }, [
     allowedSelfStructureModes,
     autoRenew,
+    canDowngradeToFree,
+    downgradeToFree,
     ensurePaid,
     ensurePremium,
     ensureTier,
@@ -439,6 +486,7 @@ export function useSubscription() {
       autoRenew: false,
       store: null,
       productId: null,
+      canDowngradeToFree: false,
       subscriptionBootstrap: fallbackBootstrap,
       subscriptionBootstrapLoading: false,
       subscriptionBootstrapLoaded: false,
@@ -446,6 +494,7 @@ export function useSubscription() {
       isPlus: false,
       isPremium: false,
       isPaid: false,
+      downgradeToFree: async () => false,
       refreshTier: async () => "unknown",
       refreshSubscriptionBootstrap: async () => fallbackBootstrap,
       ensureTier: async () => "unknown",

@@ -8,7 +8,8 @@ import { SHOW_INTERPRETATION_CORRECTION } from "../../runtime/interpretationCorr
 export function threadStatus(dto) {
   if (dto?.state === "NOT_CREATED") return dto.can_write === false ? "この記録への返事はまだ用意されていません。現在は返事の更新を一時停止しています。" : "この記録への返事はまだ用意されていません。";
   if (!dto || dto.state === "NOT_CREATED") return "この記録への返事はまだ用意されていません。";
-  if (dto.body_state === "CONTEXT_CHANGED") return "";
+  if (dto.body_state === "CONTEXT_CHANGED") return dto.saved_original_piece_available === true
+    ? "保存済みの応答は現在のプランで表示できません。" : "";
   if (dto.failure_code === "save_result_unknown") return "処理の完了を確認できません。「応答を確認する」から保存状態を確認できます。";
   if (dto.can_write === false && (!dto.current_observation || dto.pending_question || dto.can_continue)) return "応答の更新を一時停止しています。保存済みの本文と回答は確認できます。";
   if (dto.failure_code === "safe_state_answer_owner_required") return "この内容への専用の返事はまだ用意できていません。記録は保存されています。";
@@ -125,15 +126,16 @@ export function selectedPieceCorrection(dto) {
 }
 
 function originalPieceSource(dto) {
-  return !!dto?.current_observation && !dto.correction_saved && !dto.answer_saved && savedIdentity(dto.original?.id)
-    && ["FINAL", "PRE_QUESTION"].includes(dto.body_state)
-    && Array.isArray(dto.timeline) && !dto.timeline.some(event => ['ANSWER', 'CORRECTION'].includes(event?.kind));
+  if (!savedIdentity(dto?.original?.id) || dto.correction_saved || dto.answer_saved ||
+      !Array.isArray(dto.timeline) || dto.timeline.some(event => ['ANSWER', 'CORRECTION'].includes(event?.kind))) return false;
+  if (dto.saved_original_piece_available === true && dto.state === "COMPLETED" && !dto.pending_question) return true;
+  return !!dto.current_observation && ["FINAL", "PRE_QUESTION"].includes(dto.body_state);
 }
 
 function pieceSourceStamp(dto) {
   if (!originalPieceSource(dto) && !selectedPieceSupplementalAnswer(dto) && !selectedPieceCorrection(dto)) return null;
   return JSON.stringify([dto.thread_id, dto.revision, dto.original.id, dto.body_state,
-    dto.current_observation.event_id, selectedPieceSupplementalAnswer(dto)?.event_id || null]);
+    dto.current_observation?.event_id || null, selectedPieceSupplementalAnswer(dto)?.event_id || null]);
 }
 
 function FrameEditor({ frame, thread, textStyle, borderColor }) {

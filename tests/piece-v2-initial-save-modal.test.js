@@ -28,6 +28,7 @@ const renderPromise = Promise.resolve((() => {
     "import PieceVisualCard from './PieceVisualCard';",
     "import Button from '../CocolonButton';",
     "import { useTheme } from '../../theme/ThemeContext';",
+    "import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';",
     "import { makeUiTokens, MODAL_ORIENTATIONS } from '../../ui/uiTokens';",
     "import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, normalizePieceHexColor, pieceAppearanceBackdrop, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceLayoutEditSelection, pieceThemeVisualSelection, resolvePieceThemeColors } from '../../features/piece/piecePalette';",
   ]);
@@ -80,9 +81,11 @@ function button(tree, title) { return nodes(tree).find(node => node.type?.compon
 async function editor(display, props = {}, viewport = { width: 366, height: 420 }, window = { width: 390, height: 844, fontScale: 1 }) {
   const context = await renderPromise;
   const states = [];
-  const componentProps = { visible: true, display, onSave() {}, ...props };
+  const { premiumUiEnabled = true, ...screenProps } = props;
+  const componentProps = { visible: true, display, onSave() {}, ...screenProps };
   function draw() {
     let index = 0;
+    context.PREMIUM_UI_ENABLED = premiumUiEnabled;
     context.useWindowDimensions = () => window;
     context.React.useState = initial => {
       const slot = index++;
@@ -394,6 +397,30 @@ test('Premium appearance choices keep the other selected styles and stay absent 
   Object.assign(preview.plan_capabilities, { background_styles: [], frame_styles: [], accent_styles: [] });
   assert.ok(nodes(await render(display, options)).every(node => !['background_style', 'frame_style', 'accent_style']
     .some(field => node.props.testID === `piece-editor-tab-${field}`)));
+});
+
+test('launch hides Premium editors and plan name without changing the saved preview or common controls', async () => {
+  const display = fixture();
+  const { preview } = display;
+  preview.quota.subscription_tier = 'premium';
+  preview.eligible_formats.push('quote');
+  Object.assign(preview.plan_capabilities, { format_selection: 'eligible_choice',
+    font_style_ids: ['system_readable', 'serif_readable'], text_color_ids: ['neutral_ink'],
+    text_alignments: ['left', 'center'], text_sizes: ['small', 'standard', 'large'],
+    background_styles: ['solid', 'gradient'], frame_styles: ['none', 'line'],
+    accent_styles: ['none', 'top_rule'], custom_colors: true, line_spacing_ids: ['default', 'relaxed'] });
+  preview.visual_recipe.font_style = { font_style_id: 'serif_readable', text_color: '#FFFFFF' };
+  const original = JSON.stringify(preview);
+  const surface = await editor(display, { premiumUiEnabled: false, onFormatChange() {} });
+  const ids = nodes(surface.draw()).map(node => node.props.testID);
+  for (const field of ['format', 'font_style_id', 'text_color', 'background_color', 'line_spacing', 'background_style', 'frame_style', 'accent_style']) {
+    assert(!ids.includes(`piece-editor-tab-${field}`));
+  }
+  assert(ids.includes('piece-editor-tab-theme_id'));
+  assert(ids.includes('piece-editor-tab-text_alignment'));
+  assert(ids.includes('piece-initial-save'));
+  assert.doesNotMatch(text(surface.panel('details')), /Premium|選択できる形式/);
+  assert.equal(JSON.stringify(preview), original);
 });
 test('Premium text and background colors independently accept swatches, exact hex and reset', async () => {
   const display = fixture(), edits = [];

@@ -338,10 +338,12 @@ test('malformed declared JSON is rejected without legacy text while missing lega
   }
 });
 
-test('Plus cannot view a deep v2 history report and Premium can', async () => {
-  for (const tier of ['plus', 'premium']) {
-    const subscription = { tier, loading: false };
-    const Viewer = moduleLoader({ '../SubscriptionContext': { useSubscription: () => subscription } })
+test('deep v2 history keeps its access boundary and does not promote the hidden plan', async () => {
+  for (const { tier, premiumUiEnabled } of [{ tier: 'plus' }, { tier: 'premium' }, { tier: 'plus', premiumUiEnabled: true }]) {
+    const Viewer = moduleLoader({
+      '../SubscriptionContext': { useSubscription: () => ({ tier, loading: false }) },
+      ...(premiumUiEnabled ? { '../lib/subscriptionUiAvailability': { PREMIUM_UI_ENABLED: true } } : {}),
+    })
       ('screens/SelfStructureReportViewerScreen.js').LegacySelfStructureReportViewerScreen;
     let render;
     await act(async () => { render = TestRenderer.create(React.createElement(Viewer, {
@@ -349,7 +351,8 @@ test('Plus cannot view a deep v2 history report and Premium can', async () => {
     })); });
     const body = JSON.stringify(render.toJSON());
     assert.equal(body.includes('watashi-map-v2'), tier === 'premium');
-    if (tier === 'plus') assert.ok(body.includes('Premiumプラン'));
+    assert.equal(body.includes('Premiumプラン'), premiumUiEnabled === true);
+    if (tier === 'plus' && !premiumUiEnabled) assert.ok(body.includes('このわたしマップは現在のプランでは読めません。'));
     await act(async () => render.unmount());
   }
 });

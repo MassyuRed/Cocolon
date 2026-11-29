@@ -9,7 +9,7 @@ const flush = async () => { for (let i = 0; i < 12; i += 1) await Promise.resolv
 // Run the real provider with deterministic hook/store/network doubles. No
 // second implementation of the owner or asynchronous request logic is used.
 function provider(initialOwner = null, initialReader = null) {
-  const slots = [], effects = [], timers = [], requests = [];
+  const slots = [], effects = [], timers = [], requests = [], downgrades = [];
   let cursor = 0, session = initialOwner ? { user: { id: initialOwner }, access_token: 'synthetic-' + initialOwner } : null, auth, sessionRead = initialReader;
   const slot = initial => { const i = cursor++; if (!(i in slots)) slots[i] = initial(); return i; };
   const bindings = {
@@ -23,6 +23,7 @@ function provider(initialOwner = null, initialReader = null) {
     buildFallbackSubscriptionBootstrap: () => ({}), clearSubscriptionRuntimeCatalog() {}, hydrateSubscriptionRuntimeCatalog: x => x,
     getSubscriptionBootstrap: async () => ({}),
     getSubscriptionMe: opts => { const d = deferred(); requests.push({ ...d, opts }); return d.promise; },
+    postSubscriptionDowngradeToFree: opts => { const d = deferred(); downgrades.push({ ...d, opts }); return d.promise; },
     readAllowedSelfStructureModes: json => json.modes || [],
     setTimeout: fn => { timers.push(fn); return timers.length; },
   };
@@ -35,7 +36,7 @@ function provider(initialOwner = null, initialReader = null) {
   const render = () => { cursor = 0; return Component({ children: null }); };
   const switchTo = id => { session = id ? { user: { id }, access_token: 'synthetic-' + id } : null; auth('SIGNED_IN', session); };
   render(); effects.forEach(fn => fn());
-  return { render, requests, switchTo, timers, setSessionReader: fn => { sessionRead = fn; }, async drain() { while (timers.length) timers.shift()(); await flush(); } };
+  return { render, requests, downgrades, switchTo, timers, setSessionReader: fn => { sessionRead = fn; }, async drain() { while (timers.length) timers.shift()(); await flush(); } };
 }
 
 const paid = { subscription_tier: 'premium', plan_code: 'premium', entitlement_status: 'active', expires_at: '2030-01-01', auto_renew: true, store: 'ios', product_id: 'test-premium', modes: ['deep'] };
@@ -110,4 +111,67 @@ test('initial auth lookup failure settles unknown subscription state for startup
   assert.equal(p.render().tier, 'free');
   assert.equal(p.render().isPaid, false);
   assert.equal(p.requests.length, 0);
+});
+
+const granted = { subscription_tier: 'plus', entitlement_status: 'active', store: 'unknown',
+  can_downgrade_to_free: true, modes: ['light', 'standard'] };
+const free = { user_id: 'A', subscription_tier: 'free', entitlement_status: 'none', can_downgrade_to_free: false, modes: ['light'] };
+
+test('the Free mutation applies the canonical owner-scoped snapshot ahead of a stale read', async () => {
+  const p = provider('A');
+  await flush();
+  p.requests[0].resolve(granted);
+  await flush();
+  assert.equal(p.render().canDowngradeToFree, true);
+  const oldRead = p.render().refreshTier({ force: true });
+  await flush();
+  const change = p.render().downgradeToFree('A');
+  assert.equal(p.downgrades.length, 1);
+  assert.equal(p.downgrades[0].opts.expectedUserId, 'A');
+  assert.equal(await p.render().downgradeToFree('A'), false);
+  p.downgrades[0].resolve(free);
+  assert.equal(await change, true);
+  p.requests[1].resolve(granted);
+  await oldRead;
+  assert.equal(p.render().tier, 'free');
+  assert.equal(p.render().entitlementStatus, 'none');
+  assert.equal(p.render().canDowngradeToFree, false);
+  assert.deepEqual(p.render().allowedSelfStructureModes, ['light']);
+});
+
+test('direct downgrade falls back only for the old legacy snapshot with no store', async () => {
+  const legacy = { subscription_tier: 'plus', entitlement_status: 'legacy_profile_tier' };
+  for (const [extra, expected] of [
+    [{}, true],
+    [{ can_downgrade_to_free: false }, false],
+    [{ store: 'unknown' }, false],
+    [{ store: 'android' }, false],
+  ]) {
+    const p = provider('A');
+    await flush();
+    p.requests[0].resolve({ ...legacy, ...extra });
+    await flush();
+    assert.equal(p.render().canDowngradeToFree, expected);
+  }
+});
+
+test('a rejected or stale Free mutation cannot replace current subscription state', async () => {
+  const p = provider('A');
+  await flush();
+  p.requests[0].resolve(granted);
+  await flush();
+  const conflict = Object.assign(Error('a store subscription became active'), { status: 409 });
+  const rejected = p.render().downgradeToFree('A');
+  p.downgrades[0].reject(conflict);
+  await assert.rejects(rejected, { status: 409 });
+  assert.equal(p.render().tier, 'plus');
+  const stale = p.render().downgradeToFree('A');
+  p.switchTo('B');
+  await p.drain();
+  assert.equal(p.downgrades[1].opts.signal.aborted, true);
+  p.downgrades[1].resolve(free);
+  p.requests[1].resolve(paid);
+  assert.equal(await stale, false);
+  await flush();
+  assert.equal(p.render().tier, 'premium');
 });

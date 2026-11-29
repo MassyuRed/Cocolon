@@ -6,6 +6,7 @@ import { useAuth } from '../../AuthContext';
 import { useSubscription } from '../../SubscriptionContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { SHOW_INTERPRETATION_CORRECTION } from '../../runtime/interpretationCorrectionUi';
+import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 import { apiGet, apiPost } from '../../lib/apiClient';
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from '../../lib/emotionRecordChanges';
 import { SELF_STRUCTURE_WIRE, buildSelfStructureReportDetailPath, withWatashiMapRetainedRead } from '../../lib/compat/legacyWireContracts';
@@ -393,12 +394,13 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
   </View> : null;
 
   const viewerTier = (state.key === key && state.mapSubscriptionTier) || tier;
+  const canUseIfRoute = PREMIUM_UI_ENABLED && viewerTier === 'premium';
   const showMapCorrection = SHOW_INTERPRETATION_CORRECTION && !reportId;
   const renderMap = row => row.content_json?.watashiMap?.wire_kind === 'watashi.map.v3'
       ? <SemanticWatashiMap key={`${key}:${mapScope(row)}`} contentJson={row.content_json}
           mapSubscriptionTier={row.map_plan_scoped ? row.map_subscription_tier : null} colors={colors} isDark={themeName === 'dark'}
           sectionFrame={ui.sectionFrame}
-          onExploreIf={!reportId && !row.retained_previous && viewerTier === 'premium' ? branchRef => {
+          onExploreIf={!reportId && !row.retained_previous && canUseIfRoute ? branchRef => {
             const map = row.content_json.watashiMap;
             if (currentKey.current !== key || mapScope(stateRef.current.row) !== mapScope(row)) return;
             const target = map.nodes.find(node => node.node_ref === branchRef) || map.edges.find(edge => edge.edge_ref === branchRef);
@@ -494,11 +496,11 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
       {visible && !state.loading && !refreshing && canRetry ? <CocolonButton variant="secondary"
         onPress={() => load(compare, retryUpdate)}
         title={retryUpdate ? '更新を再試行' : '再取得'} /> : null}
-      {!!owner && !planLoading && !reportId && viewerTier === 'premium' ? <CocolonButton variant="secondary"
+      {!!owner && !planLoading && !reportId && canUseIfRoute ? <CocolonButton variant="secondary"
         testID="analysis-if-saved-open" title="保存した関心の方向" onPress={() => setIfDialog({ key, visible: true, mode: 'saved' })} /> : null}
     </Body>
     <AnalysisIfRouteDialog visible={!!ifDialog?.visible && ifDialog.key === key && !planLoading && focused && appActive
-        && viewerTier === 'premium' && (ifDialog.mode === 'saved' || ifDialog.scope === mapScope(state.row))}
+        && canUseIfRoute && (ifDialog.mode === 'saved' || ifDialog.scope === mapScope(state.row))}
       onClose={() => setIfDialog(previous => previous ? { ...previous, visible: false } : null)}
       ownerId={owner} tier={viewerTier} baseMapRef={ifDialog?.baseMapRef} branchPointId={ifDialog?.branchPointId}
       branchLabel={ifDialog?.branchLabel} mode={ifDialog?.mode} colors={colors} themeName={themeName} />

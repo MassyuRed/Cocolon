@@ -95,7 +95,7 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
     assert.equal(event, 'change'); appListeners.add(listener);
     return { remove: () => appListeners.delete(listener) };
   } };
-  const context = vm.createContext({ React, AppState, AbortController, AppRuntimeContext: {},
+  const context = vm.createContext({ React, AppState, AbortController, AppRuntimeContext: {}, PREMIUM_UI_ENABLED: true,
     Alert: { alert() {} },
     useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1 }),
     useTheme: () => ({ colors: { BG_SILVER: '#F7F1F8', TEXT_ON_LIGHT: '#312436', TEXT_SUBTLE: '#6B5D6E' } }),

@@ -870,12 +870,13 @@ for (const configuredBase of [null, 'https://emlis-development.invalid///']) {
     });
     const Modal = load('screens/input/EmlisThreadModal.js', { 'react-native': native,
       '../../components/CocolonButton': p => React.createElement('Button', p, p.children) }).default;
+    let tier = 'premium';
     const Screen = load('screens/AnalysisHistoryScreen.js', {
       'react-native': native, 'react-native-vector-icons/Ionicons': 'Icon',
       '../components/CocolonBackButton': () => null, '../lib/supabase': auth,
       '../theme/ThemeContext': { useTheme: () => ({ themeName: 'light', colors: {} }) },
       '../ui/uiTokens': load('ui/uiTokens.js'), '../ui/applyTypographyTokens': { applyTypographyTokens: x => x },
-      '../SubscriptionContext': { useSubscription: () => ({ tier: 'premium', loading: false }) },
+      '../SubscriptionContext': { useSubscription: () => ({ tier, loading: false }) },
       '../lib/apiClient': client, '../lib/historyRetentionLabel': { getHistoryRetentionLabel: () => '' },
       '../AuthContext': { useAuth: () => ({ session }) }, './input/useEmlisThread': threadHook,
       './input/EmlisThreadModal': { default: Modal, __esModule: true },
@@ -909,7 +910,10 @@ for (const configuredBase of [null, 'https://emlis-development.invalid///']) {
     await act(async () => root.root.findByProps({ accessibilityLabel: 'Emlisからの応答を閉じる' }).props.onPress());
     await act(async () => open());
     assert.match(JSON.stringify(root.toJSON()), /更新した観測/);
-    await act(async () => root.root.findByProps({ accessibilityLabel: 'Emlisからの応答を閉じる' }).props.onPress());
+    tier = 'plus';
+    await act(async () => root.update(React.createElement(Screen)));
+    assert.equal(root.root.findByType('Modal').props.visible, false);
+    assert.doesNotMatch(JSON.stringify(root.toJSON()), /更新した観測/);
     savedDto = {
       schema_version: initial.schema_version, state: 'NOT_CREATED',
       thread_id: null, body_state: null, can_write: false,
@@ -938,6 +942,7 @@ for (const configuredBase of [null, 'https://emlis-development.invalid///']) {
     assert.deepEqual(calls.map(({ url, options }) => [options.method, url]), [
       ['POST', `${expectedBase}/emotion/history/search`], ['GET', `${expectedBase}/emlis/threads/by-input/input`],
       ['POST', `${expectedBase}/emlis/threads/thread/answers`], ['GET', `${expectedBase}/emlis/threads/by-input/input`],
+      ['POST', `${expectedBase}/emotion/history/search`],
       ['GET', `${expectedBase}/emlis/threads/by-input/input`], ['GET', `${expectedBase}/emlis/threads/by-input/input`],
       ['POST', `${expectedBase}/emotion/secret`], ['DELETE', `${expectedBase}/emotion/history/input`],
     ]);
@@ -945,7 +950,7 @@ for (const configuredBase of [null, 'https://emlis-development.invalid///']) {
     const submitted = JSON.parse(calls[2].options.body);
     assert.equal(submitted.question_id, 'question'); assert.equal(submitted.answer_text, '今は嬉しい。');
     assert.equal(submitted.expected_revision, initial.revision); assert.ok(submitted.idempotency_key);
-    assert.deepEqual(JSON.parse(calls[6].options.body), { emotion_id: row.id, is_secret: true, created_at: row.created_at });
+    assert.deepEqual(JSON.parse(calls[7].options.body), { emotion_id: row.id, is_secret: true, created_at: row.created_at });
   });
 }
 
@@ -1461,14 +1466,17 @@ for (const readerEnabled of [true, false]) {
   });
 }
 
-for (const os of ['ios', 'android']) test(`response create carries only current saved identity after close (${os})`, async t => {
+for (const [os, archived] of [['ios', false], ['android', false], ['ios', true], ['android', true]])
+test(`response create carries only saved input after close (${os}, ${archived ? 'archived' : 'current'})`, async () => {
   const native = Object.fromEntries(['ActivityIndicator','KeyboardAvoidingView','Modal','ScrollView','Text','TextInput','View'].map(x => [x,x]));
   Object.assign(native, { Platform: { OS: os }, StyleSheet: { create: x => x }, Alert: { alert: () => assert.fail('unexpected alert') } });
   const Modal = load('screens/input/EmlisThreadModal.js', { 'react-native': native,
     '../../components/CocolonButton': p => React.createElement('Button', p, p.children) }).default;
   const inputId = '20000000-0000-4000-8000-000000000002', owner = 'owner';
   const dto = { ...completed, body_state: 'FINAL', answer_saved: false, can_write: false,
-    original: { ...initial.original, id: inputId }, interpretive_frames: [] };
+    original: { ...initial.original, id: inputId }, interpretive_frames: [],
+    ...(archived ? { body_state: 'CONTEXT_CHANGED', saved_original_piece_available: true,
+      current_observation: null, timeline: [] } : {}) };
   const routes = []; let root, thread, pieceEnabled = false;
   const navigation = { getParent: () => ({ navigate: (...args) => routes.push(args) }) };
   const render = () => React.createElement(Modal, { thread, colors: {}, navigation, userId: owner, pieceEnabled });
@@ -1480,6 +1488,10 @@ for (const os of ['ios', 'android']) test(`response create carries only current 
   assert.equal(thread.visible, true);
   assert.equal(routes.length, 0);
   pieceEnabled = true; await act(async () => root.update(render()));
+  if (archived) {
+    assert.match(JSON.stringify(root.toJSON()), /保存済みの応答は現在のプランで表示できません/);
+    assert.doesNotMatch(JSON.stringify(root.toJSON()), /更新した観測/);
+  }
   const create = root.root.findAllByType('Button').find(b => b.props.children === 'ピースの作成');
   assert.equal(create.props.disabled, false, 'Emlis read-only must not disable independent Piece creation');
   await act(async () => { create.props.onPress(); create.props.onPress(); });

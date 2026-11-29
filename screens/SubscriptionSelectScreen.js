@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Linking,
   Platform,
   ScrollView,
@@ -16,7 +17,9 @@ import Ionicons from "react-native-vector-icons/Ionicons";
 import CocolonBackButton from "../components/CocolonBackButton";
 import { useTheme } from "../theme/ThemeContext";
 import { useSubscription } from "../SubscriptionContext";
+import { useAuth } from "../AuthContext";
 import { useAppRuntime } from "../AppRuntimeContext";
+import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import {
@@ -55,7 +58,7 @@ const SUB_TIER_LABEL = {
 const SHOW_IAP_DEBUG_DETAILS = false;
 
 const SUBSCRIPTION_NOTICE_LINES = Object.freeze([
-  "Plusプラン / Premiumプランは月額課金です。ご購入後は各ストアの規約に基づいて自動更新されます。",
+  "有料プランは月額課金です。ご購入後は各ストアの規約に基づいて自動更新されます。",
   "料金はご利用の App Store / Google Play アカウントに請求されます。",
   "解約は各ストアのサブスクリプション管理画面から行えます。",
   "アプリを削除しただけではサブスクリプションは解約されません。",
@@ -68,8 +71,8 @@ function normalizeSubscriptionTier(raw) {
   return "free";
 }
 
-function buildManageSubscriptionUrl(productId, policy = {}) {
-  if (Platform.OS === "ios") {
+function buildManageSubscriptionUrl(productId, policy = {}, store = Platform.OS) {
+  if (store === "ios") {
     return String(policy?.ios_manage_url || IOS_MANAGE_SUBSCRIPTIONS_URL).trim();
   }
 
@@ -243,6 +246,10 @@ function asStringOrNull(value) {
   return v || null;
 }
 
+function canShowPlanText(value) {
+  return PREMIUM_UI_ENABLED || !/premium|プレミアム/i.test(value);
+}
+
 function PlanCard({
   title,
   price,
@@ -367,12 +374,17 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   const isDark = themeName === "dark";
   const { isFeatureEnabled } = useAppRuntime();
   const runtimeSubscriptionSalesEnabled = isFeatureEnabled("subscription_sales_enabled", true);
+  const { user } = useAuth();
 
   const {
     tier: ctxTier,
     loading: ctxLoading,
     expiresAt,
     autoRenew,
+    store,
+    productId,
+    canDowngradeToFree,
+    downgradeToFree,
     refreshTier,
     refreshSubscriptionBootstrap,
     subscriptionBootstrap,
@@ -384,6 +396,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   const [iapReady, setIapReady] = useState(false);
   const [purchaseBusyPlan, setPurchaseBusyPlan] = useState("");
   const [restoreLoading, setRestoreLoading] = useState(false);
+  const [returningFromStore, setReturningFromStore] = useState(false);
 
   const bootstrap = subscriptionBootstrap || {};
   const links = useMemo(() => {
@@ -462,6 +475,17 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   }, [refreshScreenState]);
 
   useEffect(() => {
+    if (!returningFromStore) return undefined;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        setReturningFromStore(false);
+        refreshTier({ force: true }).catch(() => null);
+      }
+    });
+    return () => subscription.remove();
+  }, [refreshTier, returningFromStore]);
+
+  useEffect(() => {
     if (!__DEV__) return;
     const warnings = Array.isArray(SUBSCRIPTION_PUBLIC_CONFIG_AUDIT?.warnings)
       ? SUBSCRIPTION_PUBLIC_CONFIG_AUDIT.warnings
@@ -471,7 +495,8 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
     }
   }, []);
 
-  const currentLabel = SUB_TIER_LABEL[tier] || "Freeプラン";
+  const currentLabel = tier === "premium" && !PREMIUM_UI_ENABLED
+    ? "有料プラン" : SUB_TIER_LABEL[tier];
   const plusPriceLabel = asStringOrNull(plusPlan?.price_label) || "月額680円";
   const premiumPriceLabel = asStringOrNull(premiumPlan?.price_label) || "月額1480円";
   const expiresAtLabel = formatExpiresAtLabel(expiresAt);
@@ -493,12 +518,14 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   const effectiveSalesEnabled = runtimeSubscriptionSalesEnabled && salesEnabled && clientSalesEnabled;
   const salesDisabledReason = !runtimeSubscriptionSalesEnabled
     ? "現在はサブスクリプションのお申し込み受付を一時的に停止しています。"
-    : clientSalesDisabledReason || "現在はサブスクリプション販売を停止しています。";
+    : clientSalesDisabledReason && canShowPlanText(clientSalesDisabledReason)
+      ? clientSalesDisabledReason : "現在はサブスクリプション販売を停止しています。";
   const reviewNotice = asStringOrNull(policy?.review_notice);
+  const manageEnabled = !loading && tier !== "free" && !canDowngradeToFree && policy?.manage_enabled !== false;
 
   const actionBusy = !!purchaseBusyPlan || restoreLoading;
 
-  const plusNoteLines = asStringArray(plusPlan?.note_lines, []).filter(Boolean);
+  const plusNoteLines = asStringArray(plusPlan?.note_lines, []).filter(canShowPlanText);
   const resolvedPlusNoteLines = plusNoteLines;
 
   const premiumNoteLines = asStringArray(premiumPlan?.note_lines, []).filter(Boolean);
@@ -581,10 +608,45 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   ]);
 
   const onOpenManageSubscription = useCallback(async () => {
-    const productId = tier === "premium" ? premiumPurchaseSku : plusPurchaseSku;
-    const url = buildManageSubscriptionUrl(productId, policy);
+    const purchaseStore = store === "ios" || store === "android" ? store : Platform.OS;
+    const sku = productId || getPurchaseSku(tier, purchaseStore);
+    const url = buildManageSubscriptionUrl(sku, policy, purchaseStore);
+    setReturningFromStore(true);
     await openExternalPage(url, "サブスクリプション管理");
-  }, [openExternalPage, plusPurchaseSku, policy, premiumPurchaseSku, tier]);
+  }, [openExternalPage, policy, productId, store, tier]);
+
+  const onSelectFree = useCallback(() => {
+    if (loading || actionBusy || tier === "free" || !user?.id) return;
+    if (!canDowngradeToFree) {
+      Alert.alert("Freeプランに変更", "ご購入のストアで自動更新を停止してください。有効期間の終了後にFreeプランへ切り替わります。", [
+        { text: "キャンセル", style: "cancel" },
+        { text: "ストアで管理", onPress: onOpenManageSubscription },
+      ]);
+      return;
+    }
+
+    Alert.alert("Freeプランに変更", "Freeプランに切り替えると、閲覧できる履歴の範囲や使える機能が変わります。変更しますか？", [
+      { text: "キャンセル", style: "cancel" },
+      { text: "変更する", onPress: async () => {
+        setPurchaseBusyPlan("free");
+        try {
+          if (await downgradeToFree(user.id)) {
+            Alert.alert("プランを変更しました", "Freeプランをご利用いただけます。");
+          }
+        } catch (error) {
+          if (error?.name === "AccountChangedError") return;
+          const refreshedTier = await refreshTier({ force: true });
+          if (Number(error?.status) === 409 && refreshedTier !== "free") {
+            Alert.alert("プランの状態が変わりました", "現在のプランを確認してから、もう一度お手続きください。");
+          } else {
+            Alert.alert("変更結果を確認できませんでした", "現在のプランをご確認ください。");
+          }
+        } finally {
+          setPurchaseBusyPlan("");
+        }
+      } },
+    ]);
+  }, [actionBusy, canDowngradeToFree, downgradeToFree, loading, onOpenManageSubscription, refreshTier, tier, user?.id]);
 
   const onSelectPlus = useCallback(async () => {
     if (tier === "plus") return;
@@ -674,6 +736,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
       await refreshScreenState({ force: true });
     } catch (e) {
       if (
+        PREMIUM_UI_ENABLED &&
         Platform.OS === "android" &&
         tier === "plus" &&
         isAndroidPremiumManageFallbackError(e)
@@ -706,6 +769,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
     loading,
     plusPlan,
     plusPurchaseSku,
+    onOpenManageSubscription,
     purchaseBusyPlan,
     refreshScreenState,
     salesDisabledReason,
@@ -713,7 +777,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   ]);
 
   const onSelectPremium = useCallback(async () => {
-    if (tier === "premium") return;
+    if (!PREMIUM_UI_ENABLED || tier === "premium") return;
     if (purchaseBusyPlan) return;
 
     const { data: sessionData } = await supabase.auth.getSession();
@@ -817,15 +881,15 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
 
   const plusSubtitle = asStringOrNull(plusPlan?.subtitle);
 
-  const plusFeatures = asStringArray(plusPlan?.features, []);
+  const plusFeatures = asStringArray(plusPlan?.features, []).filter(canShowPlanText);
   const premiumFeatures = asStringArray(premiumPlan?.features, []);
 
   if (typeof renderSettings === "function") {
     return renderSettings({
-      loading, tier, currentLabel,
+      loading, tier: tier === "premium" && !PREMIUM_UI_ENABLED ? null : tier, currentLabel,
       actionBusy, restoreLoading,
       restoreEnabled: policy?.restore_enabled !== false,
-      manageEnabled: !loading && tier !== "free" && policy?.manage_enabled !== false,
+      manageEnabled,
       onRestorePurchases, onOpenManageSubscription, openExternalPage, links,
     });
   }
@@ -878,7 +942,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
                 <Text style={styles.currentPlanMeta}>販売設定を確認しています…</Text>
               </View>
             ) : null}
-            {reviewNotice ? <Text style={styles.planNote}>{reviewNotice}</Text> : null}
+            {reviewNotice && canShowPlanText(reviewNotice) ? <Text style={styles.planNote}>{reviewNotice}</Text> : null}
             {!effectiveSalesEnabled ? (
               <Text style={styles.planNoteError}>
                 {salesDisabledReason}
@@ -888,6 +952,19 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
             <View style={styles.sectionDivider} />
 
             <Text style={styles.sectionLabel}>プランを選ぶ</Text>
+
+            <PlanCard
+              title="Freeプラン"
+              price="無料"
+              features={["感情入力とEmlisからの応答", "こころグラフ・わたしマップ", "ピースの作成・保存"]}
+              isCurrent={!loading && tier === "free"}
+              onPress={onSelectFree}
+              ctaDisabled={loading || restoreLoading || (purchaseBusyPlan !== "" && purchaseBusyPlan !== "free")}
+              ctaLoading={purchaseBusyPlan === "free"}
+              ctaTextOverride="Freeプランに変更"
+              styles={styles}
+              colors={colors}
+            />
 
             {plusPlan?.visible === false ? null : (
               <PlanCard
@@ -901,7 +978,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
                 onPress={onSelectPlus}
                 ctaDisabled={
                   restoreLoading ||
-                  purchaseBusyPlan === "premium" ||
+                  (purchaseBusyPlan !== "" && purchaseBusyPlan !== "plus") ||
                   plusPlan?.purchasable === false ||
                   !effectiveSalesEnabled
                 }
@@ -912,7 +989,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
               />
             )}
 
-            {premiumPlan?.visible === false ? null : (
+            {PREMIUM_UI_ENABLED && premiumPlan?.visible !== false ? (
               <PlanCard
                 title={asStringOrNull(premiumPlan?.title) || "Premiumプラン"}
                 price={premiumPriceLabel}
@@ -924,7 +1001,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
                 onPress={onSelectPremium}
                 ctaDisabled={
                   restoreLoading ||
-                  purchaseBusyPlan === "plus" ||
+                  (purchaseBusyPlan !== "" && purchaseBusyPlan !== "premium") ||
                   premiumPlan?.purchasable === false ||
                   !effectiveSalesEnabled
                 }
@@ -933,7 +1010,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
                 styles={styles}
                 colors={colors}
               />
-            )}
+            ) : null}
 
             <View style={styles.noticeBox}>
               <Text style={styles.noticeTitle}>注意事項</Text>
@@ -966,7 +1043,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
 
               {policy?.restore_enabled === false ? <Text style={styles.planNote}>現在、アプリ内での購入内容の復元は利用できません。</Text> : null}
 
-              {tier !== "free" && policy?.manage_enabled !== false ? (
+              {manageEnabled ? (
                 <TouchableOpacity
                   style={styles.linkButton}
                   accessibilityRole="button" accessibilityLabel="サブスクリプションを管理" accessibilityHint="ストアの管理画面を開きます"

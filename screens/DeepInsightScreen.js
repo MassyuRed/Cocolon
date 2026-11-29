@@ -20,6 +20,7 @@ import CocolonButton from "../components/CocolonButton";
 import CocolonPressable from "../components/CocolonPressable";
 import CocolonSwitch from "../components/CocolonSwitch";
 import useDeepInsight, { isUnanswered } from "../features/home/useDeepInsight";
+import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
 import { useTheme } from "../theme/ThemeContext";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import { makeUiTokens } from "../ui/uiTokens";
@@ -44,7 +45,8 @@ export default function DeepInsightScreen({ navigation, route, readyKey }) {
   const accessKey = JSON.stringify([user?.id, authOwnerGeneration, tier, planCode, entitlementStatus, expiresAt]);
   const { colors, themeName } = useTheme();
   const styles = useMemo(() => createStyles(colors, themeName), [colors, themeName]);
-  const notification = route?.params?.notification;
+  const routeNotification = route?.params?.notification;
+  const notification = !PREMIUM_UI_ENABLED && routeNotification?.lane === "records" ? null : routeNotification;
   const scroll = useRef(null);
 
   useEffect(() => {
@@ -97,7 +99,7 @@ function DeepInsightContent({ ownerId, accessKey, returnCache, expiresAt, notifi
   const openingPiece = useRef(false);
   useEffect(() => navigation.addListener("focus", () => { openingPiece.current = false; }), [navigation]);
   const pieceSelection = useRef(null);
-  const canCreatePiece = data?.can_use_records === true && tier === "premium" &&
+  const canCreatePiece = PREMIUM_UI_ENABLED && data?.can_use_records === true && tier === "premium" &&
     isFeatureEnabled("piece_v2_preview_enabled", false) === true;
   pieceSelection.current = canCreatePiece ? { data, notifiedQuestion } : null;
 
@@ -162,12 +164,14 @@ function DeepInsightContent({ ownerId, accessKey, returnCache, expiresAt, notifi
   const canOfferPremium = premiumPlan?.visible === true && premiumPlan?.purchasable === true
     && subscriptionBootstrap.sales_enabled !== false && subscriptionBootstrap.client_sales_enabled !== false
     && isFeatureEnabled("subscription_sales_enabled", true);
-  const showRecords = notificationReadFailed || recordPending || data.can_use_records !== false || canOfferPremium;
+  const showRecords = PREMIUM_UI_ENABLED
+    && (notificationReadFailed || recordPending || data.can_use_records !== false || canOfferPremium);
   const themePending = isUnanswered(data.theme);
   const nextThemeAt = Date.parse(data.theme_next_available_at);
   const nextThemeLabel = Number.isFinite(nextThemeAt) ? THEME_TIME_FORMAT.format(nextThemeAt) : null;
   const history = (data.history || []).filter((item) =>
-    !(recordPending && item.id === data.records.id) && !(themePending && item.id === data.theme.id));
+    (PREMIUM_UI_ENABLED || item.lane !== "records")
+    && !(recordPending && item.id === data.records.id) && !(themePending && item.id === data.theme.id));
   const notifiedHistoryQuestion = notifiedQuestion
     && !(recordPending && data.records.id === notifiedQuestion.id) ? notifiedQuestion : null;
   const displayedHistory = notifiedHistoryQuestion

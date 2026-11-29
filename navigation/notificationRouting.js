@@ -1,4 +1,5 @@
 import { ANALYSIS_WIRE } from "../lib/compat/legacyWireContracts";
+import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
 import { requestOpenRoute } from "./navigationRef";
 
 const LEGACY_ANALYSIS_ROUTE_NAME = ["My", "Web"].join("");
@@ -62,6 +63,8 @@ export function resolveNotificationTargetRoute(remoteMessage) {
       },
     };
   }
+
+  if (type === "deep_insight_record_ready" && !PREMIUM_UI_ENABLED) return null;
 
   if (type === "deep_insight_theme_ready" || type === "deep_insight_record_ready") {
     const expectedUserId = String(data?.user_id || "").trim();

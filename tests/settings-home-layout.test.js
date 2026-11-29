@@ -226,7 +226,7 @@ test('settings plan card describes each active tier without pricing in all three
   }
 });
 
-function mountGuide(t, params, viewport = { width: 390, fontScale: 1 }) {
+function mountGuide(t, params, viewport = { width: 390, fontScale: 1 }, premiumUiEnabled) {
   const actions = [];
   const navigation = { canGoBack: () => true, goBack: () => actions.push('back') };
   const modules = new Map();
@@ -249,6 +249,9 @@ function mountGuide(t, params, viewport = { width: 390, fontScale: 1 }) {
         if (name.endsWith('/Ionicons')) return 'Icon';
         if (name.endsWith('/ThemeContext')) return { useTheme: () => ({ colors, themeName: 'light' }) };
         if (name.endsWith('/CocolonButton')) return 'Button';
+        if (name.endsWith('/subscriptionUiAvailability') && typeof premiumUiEnabled === 'boolean') {
+          return { PREMIUM_UI_ENABLED: premiumUiEnabled };
+        }
         return load(path.normalize(path.join(path.dirname(file), name + '.js')));
       }));
     }
@@ -267,14 +270,14 @@ function mountGuide(t, params, viewport = { width: 390, fontScale: 1 }) {
   };
 }
 
-test('the manual switches between all four chapters and resets the chapter scroll', t => {
-  const h = mountGuide(t);
+test('the release manual switches between all four chapters and resets the chapter scroll', t => {
+  const h = mountGuide(t, undefined, undefined, false);
   assert.deepEqual(h.tabs().map(tab => tab.props.accessibilityLabel), ['感情入力', '分析', 'ピース', 'フォロー機能']);
   assert.deepEqual(h.selected(), ['感情入力']);
   for (const [label, excerpts] of [
     ['感情入力', ['Emlisからの応答と問い', 'Emlisからの問いを受け取る']],
-    ['分析', ['今日・週・月', 'わたしマップ', 'もしもルートはPremiumプラン限定']],
-    ['ピース', ['画像を編集する', 'ロゴの変更はPlus・Premiumプラン限定', '飾りの変更はPremiumプラン限定']],
+    ['分析', ['今日・週・月', 'わたしマップ']],
+    ['ピース', ['画像を編集する', 'Freeでは「ソフトペーパー」「静かな夜」の2色', 'Plusプランでは、選べる配色が増え']],
     ['フォロー機能', ['フォローする', '自分が投稿したピースと、フォロー中の人があなたに公開したピース', '感情・強さ・時刻']],
   ]) {
     const previousBody = h.root.root.findByType('ScrollView');
@@ -288,11 +291,25 @@ test('the manual switches between all four chapters and resets the chapter scrol
       )).join('')
     )).join('\n');
     for (const excerpt of excerpts) assert.ok(visibleText.includes(excerpt), excerpt);
+    assert.doesNotMatch(visibleText, /もしもルート|Premium|プレミアム/);
     assert.ok(!visibleText.includes('画面の見方'));
     assert.ok(!visibleText.includes('よく出てくる用語'));
   }
   h.press(h.root.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === '戻る'));
   assert.deepEqual(h.actions, ['back']);
+});
+
+test('restoring the Premium switch brings back both guide chapters and keeps the ordinary descriptions', t => {
+  const map = mountGuide(t, { screenId: 'analysis' }, undefined, true);
+  const piece = mountGuide(t, { screenId: 'piece' }, undefined, true);
+  const guideText = h => JSON.stringify(h.root.toJSON());
+  assert.match(guideText(map), /こころグラフ/);
+  assert.match(guideText(map), /わたしマップ/);
+  assert.match(guideText(map), /この分岐を考える/);
+  assert.match(guideText(map), /もしもルートはPremiumプラン限定です。/);
+  assert.match(guideText(piece), /Freeでは「ソフトペーパー」「静かな夜」の2色/);
+  assert.match(guideText(piece), /文字の配置の変更はPlus・Premiumプランで利用できます。/);
+  assert.match(guideText(piece), /書体・文字色・背景・枠・飾りの変更はPremiumプラン限定です。/);
 });
 
 test('manual shortcuts select the requested chapter and the original inline definitions still open', t => {

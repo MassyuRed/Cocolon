@@ -42,7 +42,7 @@ function downgrade(p) {
 const requestedRenderer = opts => opts.headers?.['X-Watashi-Map-Renderer'];
 function deferred() { let resolve,reject; const promise=new Promise((r,j)=>{resolve=r;reject=j;}); return {promise,resolve,reject}; }
 function button(render,label) { return render.root.findAllByType('TouchableOpacity').find(n=>n.findAllByType('Text').some(t=>String(t.props.children).includes(label))); }
-function harness(get) {
+function harness(get, premiumUiEnabled = true) {
   const auth={session:{user:{id:owner}}}, plan={tier:'free',loading:false}, calls=[];
   const modules=new Map(), focus={value:true}, appListeners=new Set();
   const appState={currentState:'active',addEventListener:(event,listener)=>{appListeners.add(listener);return {remove:()=>appListeners.delete(listener)};}};
@@ -68,6 +68,7 @@ function harness(get) {
         let target=path.resolve(path.dirname(f),name);if(!target.endsWith('.js'))target+='.js';
         if(target.endsWith('/AuthContext.js'))return {useAuth:()=>auth};
         if(target.endsWith('/SubscriptionContext.js'))return {useSubscription:()=>plan};
+        if(target.endsWith('/lib/subscriptionUiAvailability.js'))return {PREMIUM_UI_ENABLED:premiumUiEnabled};
         if(target.endsWith('/theme/ThemeContext.js'))return {useTheme:()=>({colors:{},themeName:'light'})};
         if(target.endsWith('/lib/apiClient.js'))return api;
         if(target.endsWith('/lib/supabase.js')||target.endsWith('/lib/user.js'))return {};
@@ -278,6 +279,24 @@ test('only Premium scope can open a grounded structure relationship in current a
   assert(relations.findByProps({ accessibilityLabel: `${first}を${second}より優先した関係` }));
   await act(async () => button(view, '現在のマップと見比べる').props.onPress());
   assert.equal(view.root.findAllByProps({ testID: 'semantic-structure-relations' }).length, 2);
+  await act(async () => view.unmount());
+});
+
+test('launch keeps the existing map visible while hiding Premium relationships and route actions', async () => {
+  const map = planMap('premium');
+  map.overview.primary_structures.push({ title: '周りを手伝いたいこと',
+    description: '資料を確かめました。', scope: 'in_this_record', node_refs: ['n3'] });
+  map.overview.structure_relations = [{ kind: 'PRIORITY', first_index: 0, second_index: 1,
+    description: '最初に提出を終えました。' }];
+  const h = harness(async () => ({ ...latest(map), ...scopedPlan('premium') }), false);
+  h.plan.tier = 'premium';
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen)); });
+  assert(JSON.stringify(view.toJSON()).includes(map.overview.primary_structures[0].description));
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-structure-relations' }).length, 0);
+  assert.equal(view.root.findAllByProps({ testID: 'analysis-if-saved-open' }).length, 0);
+  assert(h.calls.every(([, url]) => !url.includes('saved-route-intents')));
   await act(async () => view.unmount());
 });
 

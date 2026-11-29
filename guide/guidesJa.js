@@ -1,4 +1,5 @@
 import { guideTermsJa } from "./termsJa";
+import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
 import { CATEGORY_OPTIONS } from "../screens/input/inputOptions";
 
 export function normalizeGuideScreenId(raw) {
@@ -84,18 +85,20 @@ export const guidesJa = Object.freeze({
         type: "p",
         text: "[[term:self_analysis|わたしマップ]] では、自分が何を大切にして場面ごとにどう選んできたかを、記録をもとに文章や図で振り返れます。",
       },
-      {
-        type: "h2",
-        text: "もしもルート",
-      },
-      {
-        type: "p",
-        text: "今のわたしマップの図で、考えたい項目や関係を開き、「この分岐を考える」を選びます。別の選択をした場合に考えられる条件を見比べ、気になる案は「この方向を保存」で残せます。",
-      },
-      {
-        type: "note",
-        text: "もしもルートはPremiumプラン限定です。",
-      },
+      ...(PREMIUM_UI_ENABLED ? [
+        {
+          type: "h2",
+          text: "もしもルート",
+        },
+        {
+          type: "p",
+          text: "今のわたしマップの図で、考えたい項目や関係を開き、「この分岐を考える」を選びます。別の選択をした場合に考えられる条件を見比べ、気になる案は「この方向を保存」で残せます。",
+        },
+        {
+          type: "note",
+          text: "もしもルートはPremiumプラン限定です。",
+        },
+      ] : []),
     ],
   },
   piece: {
@@ -114,7 +117,9 @@ export const guidesJa = Object.freeze({
       },
       {
         type: "note",
-        text: "配色の追加、文字サイズ・文字の配置・比率・ロゴの変更はPlus・Premiumプラン限定です。書体・文字色・背景・枠・飾りの変更はPremiumプラン限定です。",
+        text: PREMIUM_UI_ENABLED
+          ? "配色の追加、文字サイズ・文字の配置の変更はPlus・Premiumプランで利用できます。対応版では比率・ロゴも変更できます。書体・文字色・背景・枠・飾りの変更はPremiumプラン限定です。"
+          : "Plusプランでは、選べる配色が増え、文字サイズや文字の配置を変えられます。対応版では比率・ロゴも変更できます。",
       },
       {
         type: "h2",

@@ -10,6 +10,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import PieceVisualCard from './PieceVisualCard';
 import Button from '../CocolonButton';
 import { useTheme } from '../../theme/ThemeContext';
+import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 import { makeUiTokens, MODAL_ORIENTATIONS } from '../../ui/uiTokens';
 import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, normalizePieceHexColor, pieceAppearanceBackdrop, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceLayoutEditSelection, pieceThemeVisualSelection, resolvePieceThemeColors } from '../../features/piece/piecePalette';
 
@@ -111,7 +112,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     borderRadius: 18, borderWidth: 1, borderColor: selected ? colors.ON_SURFACE_TONAL : colors.CARD_BORDER,
     backgroundColor: selected ? colors.SURFACE_TONAL : colors.FIELD_BG,
     justifyContent: 'center' });
-  const formatPicker = preview?.plan_capabilities.format_selection === 'eligible_choice' &&
+  const formatPicker = PREMIUM_UI_ENABLED && preview?.plan_capabilities.format_selection === 'eligible_choice' &&
     preview.eligible_formats.length > 1 && typeof onFormatChange === 'function'
     ? element(ScrollView, { testID: 'piece-format-options', horizontal: true, style: { flex: 1 }, contentContainerStyle: { gap: 6, alignItems: 'center' } },
       ...preview.eligible_formats.map(format => {
@@ -308,10 +309,14 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const details = preview ? element(ScrollView, { testID: 'piece-plan-details', style: { flex: 1, alignSelf: 'stretch' },
     contentContainerStyle: { gap: 8, paddingBottom: 8 } },
     element(Text, { style: { ...ui.typography.description, color: colors.TEXT_SUBTLE } },
-      `${plans[preview.quota.subscription_tier]}プラン · ${formats[preview.format_type]} · ${recipe.aspect_ratio}`),
+      [
+        PREMIUM_UI_ENABLED || preview.quota.subscription_tier !== 'premium'
+          ? `${plans[preview.quota.subscription_tier]}プラン` : null,
+        formats[preview.format_type], recipe.aspect_ratio,
+      ].filter(Boolean).join(' · ')),
     element(Text, { style: { ...ui.typography.description, color: colors.TEXT_SUBTLE } },
       caps.format_selection === 'fixed' ? '形式：エッセイ（固定）' :
-        caps.format_selection === 'automatic' ? '形式：入力に合う形式を自動選択' :
+        caps.format_selection === 'automatic' || !PREMIUM_UI_ENABLED ? '形式：入力に合う形式を自動選択' :
           `選択できる形式：${preview.eligible_formats.map(format => formats[format]).join(' / ')}`),
     element(Text, { testID: 'piece-save-quota', style: { ...ui.typography.description, color: colors.TEXT_ON_LIGHT } },
       `${preview.quota.month_key}（日本時間）の保存枠：${preview.quota.remaining_count === null
@@ -326,14 +331,16 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
       color: colors.TEXT_SUBTLE } }, '伝えたい内容を保ちながら、共有に向けた調整がされています。') : null) : null;
   const pickerItems = [
     ['theme_id', '配色', palettePicker],
-    ['text_color', '文字色', caps?.custom_colors === true ? customColorPicker('text_color', '文字色', textSwatches) : null],
-    ['background_color', '背景色', caps?.custom_colors === true ? customColorPicker('background_color', '背景色', backgroundSwatches) : null],
-    layoutPicker('行間', 'line_spacing', spacingLabels),
-    preview?.content_payload.body_blocks.length > 1 ? layoutPicker('段落間隔', 'paragraph_spacing', spacingLabels) : null,
-    layoutPicker('余白', 'content_margin', marginLabels),
-    layoutPicker('上下位置', 'text_position', positionLabels),
-    ['background_style', caps?.custom_colors === true ? '背景の表現' : '背景', backgroundPicker], ['frame_style', '枠', framePicker],
-    ['accent_style', '飾り', accentPicker], ['font_style_id', '書体', fontPicker], ['text_color_id', '文字色', legacyTextColorPicker],
+    ...(PREMIUM_UI_ENABLED ? [
+      ['text_color', '文字色', caps?.custom_colors === true ? customColorPicker('text_color', '文字色', textSwatches) : null],
+      ['background_color', '背景色', caps?.custom_colors === true ? customColorPicker('background_color', '背景色', backgroundSwatches) : null],
+      layoutPicker('行間', 'line_spacing', spacingLabels),
+      preview?.content_payload.body_blocks.length > 1 ? layoutPicker('段落間隔', 'paragraph_spacing', spacingLabels) : null,
+      layoutPicker('余白', 'content_margin', marginLabels),
+      layoutPicker('上下位置', 'text_position', positionLabels),
+      ['background_style', caps?.custom_colors === true ? '背景の表現' : '背景', backgroundPicker], ['frame_style', '枠', framePicker],
+      ['accent_style', '飾り', accentPicker], ['font_style_id', '書体', fontPicker], ['text_color_id', '文字色', legacyTextColorPicker],
+    ] : []),
     ['text_size', '文字サイズ', textSizePicker], ['text_alignment', '文字の配置', alignmentPicker],
     ['aspect_ratio', '比率', aspectPicker], ['branding_mode', 'ロゴ', brandingPicker], ['format', '文章の形式', formatPicker],
     ['details', '詳細', details],
