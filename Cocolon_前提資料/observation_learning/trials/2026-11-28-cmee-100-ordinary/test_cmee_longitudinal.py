@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
@@ -12,7 +12,7 @@ import json
 
 from cmee_live_analysis import AnalysisAPIError
 from cmee_live_core import run_piece
-from cmee_longitudinal import TIERS, evaluate, local_call, local_origin, review_answers, stage_cutoff, timeline
+from cmee_longitudinal import TIERS, evaluate, if_route, local_call, local_origin, review_answers, stage_cutoff, timeline
 
 
 DAY = date(2026, 11, 27)
@@ -224,6 +224,77 @@ class LongitudinalTests(TestCase):
                                run_id="fictional", deep_insight_question_id=selected)
         self.assertEqual(result["stop"], "piece_source_not_confirmed")
         self.assertEqual(call.call_count, 1)
+
+    def test_if_route_saves_and_reopens_an_explicit_authored_alternative_from_the_public_projection(self):
+        branch_ref = "n1"
+        current = self.saved_premium_map()
+        current["meta"]["nodes"] = [{"node_ref": branch_ref, "title": "手伝う範囲"}]
+        observed_map_ref = current["meta"]["projection_of"]
+        report = {"current": current, "version_changed": True, "same_id_text_and_graph": True,
+                  "same_status_projection": True}
+
+        def make_scenarios(map_ref, branch_point, *, constraints, scenario_choices, **kwargs):
+            self.assertEqual((map_ref, branch_point), (observed_map_ref, branch_ref))
+            self.assertEqual(len(scenario_choices), 2)
+            result = {"status": "GENERATED", "id": "if-id", "scenario_set_ref": "if-set",
+                      "content_text": "本人の二つの案を考えた結果", "projection": {
+                          "base_observed_map_ref": map_ref, "scenarios": [],
+                      }}
+            for index, choice in enumerate(scenario_choices):
+                condition = "残りの時間をもう一度確認する場合"
+                result["projection"]["scenarios"].append({
+                    "scenario_ref": f"public-scenario-{index}", "branch_point_ref": branch_ref,
+                    "visible_label": choice, "required_conditions": list(constraints),
+                    "nodes": [
+                        {"node_ref": "observed", "origin": "OBSERVED_ANCHOR", "visible_label": "手伝う範囲"},
+                        {"node_ref": "choice", "origin": "USER_CHOICE", "visible_label": choice},
+                        {"node_ref": "next", "origin": "SIMULATED_EXTENSION", "visible_label": "担当表を確認する"},
+                        {"node_ref": "unknown", "origin": "UNKNOWN", "visible_label": "同僚の返事は分からない"},
+                    ],
+                    "edges": [
+                        {"from_ref": "observed", "to_ref": "choice", "visible_condition_labels": []},
+                        {"from_ref": "choice", "to_ref": "next", "visible_condition_labels": [condition]},
+                        {"from_ref": "next", "to_ref": "unknown", "visible_condition_labels": []},
+                    ],
+                })
+            analysis.read_if_scenario_set.return_value = result
+            return result
+
+        analysis = Mock()
+        analysis.read_current_map.return_value = current
+        analysis.create_if_scenario_set.side_effect = make_scenarios
+        selected = {"status": "GENERATED", "id": "intent-id", "content_text": "考えた方向",
+                    "selected_scenario_label": "今日は引き受けず明日の担当だけ相談する",
+                    "projection": {"source_scenario_set_ref": "if-set", "selected_scenario_ref": "public-scenario-1"}}
+        analysis.save_route_intent.return_value = selected
+        analysis.read_saved_route_intent.return_value = selected
+        events = {}
+        if_route(analysis, "premium", report, events.__setitem__, "fictional")
+
+        analysis.save_route_intent.assert_called_once()
+        self.assertEqual(len(analysis.create_if_scenario_set.call_args.kwargs["constraints"]), 1)
+        self.assertEqual(analysis.save_route_intent.call_args.args, ("if-set", "public-scenario-1"))
+        analysis.read_saved_route_intent.assert_called_once_with("intent-id")
+        self.assertTrue(events["if_route_reopened"]["same_observed_map"])
+        self.assertTrue(all(row["constraints_retained"] and row["conditional_next_step"]
+                            for row in events["if_route_authored_alternatives"].values()))
+        self.assertTrue(events["saved_intent_reopened"]["same_id_and_projection"])
+        self.assertTrue(events["saved_intent_reopened"]["same_explicit_selection"])
+
+        # A generated result for a different Map is an observed mismatch, even
+        # if its projection reads back identically.
+        analysis.save_route_intent.reset_mock()
+        events.clear()
+
+        def make_stale_scenarios(*args, **kwargs):
+            stale = make_scenarios(*args, **kwargs)
+            stale["projection"]["base_observed_map_ref"] = "stale-version"
+            return stale
+
+        analysis.create_if_scenario_set.side_effect = make_stale_scenarios
+        if_route(analysis, "premium", report, events.__setitem__, "fictional-stale")
+        self.assertFalse(events["if_route_reopened"]["same_observed_map"])
+        analysis.save_route_intent.assert_not_called()
 
     def test_preflight_rejects_wrong_tier_or_order_before_input(self):
         with self.assertRaisesRegex(RuntimeError, "in order"):

@@ -273,6 +273,20 @@ def capture_graphs(request, owner, day, input_ids, cases):
     return common
 
 
+def has_conditional_next_step(scenario, choice):
+    nodes = {node["node_ref"]: node for node in scenario["nodes"]}
+    edges = scenario["edges"]
+    for edge in edges:
+        next_step = nodes[edge["to_ref"]]
+        if (edge["from_ref"] == choice["node_ref"] and edge["visible_condition_labels"]
+                and next_step["origin"] == "SIMULATED_EXTENSION"
+                and next_step["visible_label"] != choice["visible_label"]
+                and any(following["from_ref"] == next_step["node_ref"]
+                        and nodes[following["to_ref"]]["origin"] == "UNKNOWN" for following in edges)):
+            return True
+    return False
+
+
 def if_route(analysis, tier, report, log, run_id):
     try:
         if tier != "premium":
@@ -287,11 +301,12 @@ def if_route(analysis, tier, report, log, run_id):
                 or branch_map.get("map_ref") != (current.get("meta") or {}).get("projection_of")):
             log("if_route", {"status": "no_confirmed_current_branch", "branch_map": branch_map})
             return
+        constraints = ("作業時間は三十分で、自分の集計を先に出す約束がある。",)
+        choices = ("集計が終わってから棚一列を受け持つ", "今日は引き受けず明日の担当だけ相談する")
         result = run_if_flow(
             analysis, branch_point_id=branch["id"],
             intent="翌朝までの集計を守りながら、同僚をどこまで手伝えるか考えたいです。",
-            constraints=("作業時間は三十分", "自分の集計を先に出す約束がある"),
-            scenario_choices=("集計が終わってから棚一列を受け持つ", "今日は引き受けず明日の担当だけ相談する"),
+            constraints=constraints, scenario_choices=choices,
             candidate_count=2, constraints_confirmed=True,
             idempotency_key=_operation_key(run_id, "CML-07", "if"),
         )
@@ -299,24 +314,53 @@ def if_route(analysis, tier, report, log, run_id):
         if result.get("status") != "GENERATED":
             return
         reopened = analysis.read_if_scenario_set(result["id"])
-        log("if_route_reopened", {"body": reopened, "same_id_and_projection": (
-            result["id"] == reopened.get("id") and result.get("projection") == reopened.get("projection")
-        )})
-        scenarios = (reopened.get("projection") or {}).get("scenarios") or []
-        if not scenarios or result.get("projection") != reopened.get("projection"):
+        projection = reopened.get("projection") or {}
+        set_ref = reopened.get("scenario_set_ref")
+        same_set = (reopened.get("id") == result["id"] and bool(set_ref)
+                    and set_ref == result.get("scenario_set_ref") and projection == result.get("projection")
+                    and reopened.get("content_text") == result.get("content_text"))
+        same_map = projection.get("base_observed_map_ref") == branch_map["map_ref"]
+        log("if_route_reopened", {"body": reopened, "same_id_and_projection": same_set,
+                                 "same_observed_map": same_map})
+        if not same_set or not same_map:
             return
-        ref = scenarios[0].get("scenario_artifact_ref")
-        if not ref:
+        alternatives = {}
+        for scenario in projection["scenarios"]:
+            authored = [node for node in scenario["nodes"] if node["origin"] == "USER_CHOICE"]
+            if (scenario["branch_point_ref"] != branch["id"] or len(authored) != 1
+                    or authored[0]["visible_label"] not in choices or authored[0]["visible_label"] in alternatives
+                    or not scenario.get("scenario_ref")):
+                log("if_route_authored_alternatives", {"status": "authored_choice_not_confirmed"})
+                return
+            choice, = authored
+            alternatives[choice["visible_label"]] = {
+                "scenario_ref": scenario["scenario_ref"],
+                "scenario_label": scenario["visible_label"],
+                "constraints_retained": all(text in scenario["required_conditions"] for text in constraints),
+                "conditional_next_step": has_conditional_next_step(scenario, choice),
+            }
+        log("if_route_authored_alternatives", alternatives)
+        if (set(alternatives) != set(choices)
+                or len({item["scenario_ref"] for item in alternatives.values()}) != len(choices)
+                or not all(item["constraints_retained"] for item in alternatives.values())):
             return
+        selection = alternatives[choices[1]]
+        selected_ref = selection["scenario_ref"]
         saved = analysis.save_route_intent(
-            reopened["scenario_set_ref"], ref, idempotency_key=_operation_key(run_id, "CML-07", "if-selection"),
+            set_ref, selected_ref, idempotency_key=_operation_key(run_id, "CML-07", "if-selection"),
         )
         log("saved_intent", saved)
         if saved.get("status") == "GENERATED":
             again = analysis.read_saved_route_intent(saved["id"])
-            log("saved_intent_reopened", {"body": again, "same_id_and_projection": (
-                saved["id"] == again.get("id") and saved.get("projection") == again.get("projection")
-            )})
+            selected = again.get("projection") or {}
+            log("saved_intent_reopened", {
+                "body": again,
+                "same_id_and_projection": (saved["id"] == again.get("id") and saved.get("projection") == selected
+                                           and saved.get("content_text") == again.get("content_text")),
+                "same_explicit_selection": (selected.get("source_scenario_set_ref") == set_ref
+                                            and selected.get("selected_scenario_ref") == selected_ref
+                                            and again.get("selected_scenario_label") == selection["scenario_label"]),
+            })
     except AnalysisAPIError as error:
         log("if_route_access" if tier != "premium" else "if_route_error",
             {"http_status": error.status, "code": error.code})
