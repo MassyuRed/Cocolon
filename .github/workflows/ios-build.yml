@@ -169,9 +169,8 @@ jobs:
               profile = plistlib.load(stream)
           domain = os.environ["IOS_ASSOCIATED_DOMAIN"]
           grants = profile.get("Entitlements", {}).get("com.apple.developer.associated-domains")
-          if not isinstance(grants, list) or not any(
-              grant in ("*", "applinks:*", domain) for grant in grants
-          ):
+          allowed = ("*", "applinks:*", domain)
+          if not (grants == "*" or isinstance(grants, list) and any(grant in allowed for grant in grants)):
               raise SystemExit("::error::The App Store provisioning profile does not authorize Associated Domains for emlis.app")
           print("Provisioning profile authorizes Associated Domains for emlis.app")
           PY
