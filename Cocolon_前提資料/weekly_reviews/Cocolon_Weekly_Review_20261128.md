@@ -671,6 +671,16 @@ Supabase本番に移行 `20261128211606`（ソース `20261129060000_piece_v2_pr
 
 **通常反映。** Pieceの修正を `100ab60` に絞り、ワーカーは10:22:19、APIは10:22:38 JSTに稼働した。APIの公開ヘルスと初期設定、ワーカーのSupabase接続を確認し、10:22:53 JSTの実行・待機はともに0件だった。本番DBの移行と生成用の設定変更はなく、アプリビルド・配布、本番での新規作品作成は行っていない。 [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc5ns58u01pc739eo0o0) [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc5ns4vf3r2c73fiqe30)
 
+<a id="emlis-answered-observation-ordinary-20261129"></a>
+
+#### 11/29 JST・EmlisAIの回答後の修正を通常反映
+
+11/28の `4274f33` で未回答見送り後の同版再読を反映した。11/29に配備済みの `100ab60` まで、EmlisAIの実行ファイルに追加差分はなかった。発行済みの問いが示す場面と本人の回答の時点を保った実9B応答が回答後と回答済み見送りで確認できていたが、同じ候補の初回・未回答見送りが不適合だったため一緒に保留した。最小基準を満たしていた回答後の修正を現行版から切り出した。後の候補で「喜び」の付加が消えた4件には復唱や時系列の推測が残っている。 [当初の実比較](#cmee-map-order-and-initial-response-20261129) [後続の実比較](#cmee-linked-piece-and-conditional-route-20261129)
+
+本人が当時の気持ちを一つの問いに答え、その場面と原文を照合できる場合、観測にその場面と本人が答えた言葉を残す。適格な履歴や本人の解釈フレームがある場合は既存の参照経路を使う。11/29に取得した9B応答1件を、元の要求とバイト単位で照合し、3プランの回答後・回答済み見送り計6経路で隔離PostgreSQLを通じて保存し、同じIDと本文を再読した。フォローには一般的な「寄り添って」が残る。 [修正](https://github.com/MassyuRed/mashos-api/commit/e51785ca54720e42edf7de704edca49c33964aee)
+
+Renderワーカーは10:38:59、APIは10:39:26 JSTに `e51785c` が稼働した。EmlisAIの隔離回帰271件と、EmlisAI・DeepInsight回答・Pieceの関連確認252件が通過した。両試験には重複がある。本番DBの移行とGPUの追加実行はなく、モバイルビルドを伴わない。 [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc5o45ou01pc739fk0p0) [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc5o408u01pc739fjf3g)
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
