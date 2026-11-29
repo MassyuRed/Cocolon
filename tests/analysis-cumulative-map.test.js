@@ -122,7 +122,7 @@ test('scoped Free renders the conclusion and at most one label-only figure for t
     assert.equal(view.root.findAllByProps({ testID: 'semantic-items-toggle' }).length, 0);
     assert.equal(view.root.findAllByProps({ testID: 'semantic-structure-toggle-0' }).length, withFigure ? 1 : 0);
     if (withFigure) {
-      await act(async () => view.root.findByProps({ testID: 'semantic-structure-toggle-0' }).props.onPress());
+      assert.equal(view.root.findByProps({ testID: 'semantic-structure-toggle-0' }).props.accessibilityState.expanded, true);
       const graph = view.root.findByProps({ testID: 'semantic-map-graph' });
       assert.equal(graph.findAllByType('TouchableOpacity').length, 0);
       assert(!JSON.stringify(view.toJSON()).includes(free.nodes[0].summary));
@@ -165,7 +165,7 @@ test('scoped paid maps show only bound analysis in node and relationship details
       edge.explanation = props.reportId ? analyticalEdge : oldEdgeExplanation;
       let view;
       await act(async () => { view = Renderer.create(React.createElement(Screen, props)); });
-      await act(async () => view.root.findByProps({ testID: 'semantic-structure-toggle-0' }).props.onPress());
+      assert.equal(view.root.findByProps({ testID: 'semantic-structure-toggle-0' }).props.accessibilityState.expanded, true);
       assert.equal(view.root.findAllByProps({ testID: `semantic-node-${isolated.node_ref}` }).length, 0);
       assert(view.root.findByProps({ testID: `semantic-node-${related.node_ref}` }));
       const node = view.root.findByProps({ testID: 'semantic-node-n1' });
@@ -1211,7 +1211,6 @@ test('Premium keeps the previous map readable without IF actions during a retain
   ]);
   assert(h.calls.every(([, , options]) => options.expectedUserId === owner));
   assert(JSON.stringify(view.toJSON()).includes('前回の分析を表示しています。'));
-  await act(async () => view.root.findByProps({ testID: 'semantic-structure-toggle-0' }).props.onPress());
   await act(async () => view.root.findByProps({ testID: 'semantic-node-n1' }).props.onPress());
   assert.equal(view.root.findAllByProps({ testID: 'semantic-if-open' }).length, 0);
   await act(async () => view.unmount());

@@ -231,6 +231,48 @@ test('primary structures show the analysis and expand only the selected, explici
   await act(async () => view.unmount());
 });
 
+test('the visible scoped diagrams start open and remember independent toggles for the same saved map', async () => {
+  const map = copy(fixture);
+  const first = { title: '選ぶ前に確かめること', description: '初めに条件がそろっているかを確認しました。',
+    scope: 'across_records', node_refs: ['n1', 'n3'] };
+  const second = { title: '条件で変わる判断', description: '残りの時間に合わせて引き受ける範囲を選びました。',
+    scope: 'across_records', node_refs: ['n1', 'n7'] };
+  const noRelation = { title: 'その場面での気づき', description: '考える時間が必要だと感じた場面です。',
+    scope: 'self_report', node_refs: ['n4'] };
+  map.overview.primary_structures = [first, second, noRelation];
+  map.nodes[0].explanation = '11月4日の記録：原文の行動1。\n11月8日の記録：原文の行動2。';
+  const Map = loadRenderer();
+  const render = (contentJson, mapSubscriptionTier = 'plus') => React.createElement(Map, { contentJson, mapSubscriptionTier });
+  let view;
+  await act(async () => { view = Renderer.create(render(map)); });
+  const graphs = () => view.root.findAllByProps({ testID: 'semantic-map-graph' });
+  const toggle = index => view.root.findByProps({ testID: `semantic-structure-toggle-${index}` });
+  assert.equal(graphs().length, 2);
+  assert.equal(toggle(0).props.accessibilityState.expanded, true);
+  assert.equal(toggle(1).props.accessibilityState.expanded, true);
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-structure-toggle-2' }).length, 0);
+  await act(async () => graphs()[1].findByProps({ testID: 'semantic-node-n1' }).props.onPress());
+  const modal = view.root.findByType('ModalContent');
+  assert(modal.findAllByType('Text').some(node => node.props.children === second.description));
+  await act(async () => modal.props.onRequestClose());
+  await act(async () => toggle(0).props.onPress());
+  assert.equal(graphs().length, 1);
+  assert.equal(toggle(0).props.accessibilityState.expanded, false);
+  assert.equal(toggle(1).props.accessibilityState.expanded, true);
+  await act(async () => view.update(render(copy(map))));
+  assert.equal(graphs().length, 1);
+  await act(async () => toggle(0).props.onPress());
+  assert.equal(graphs().length, 2);
+  await act(async () => toggle(1).props.onPress());
+  const refreshed = { ...copy(map), projection_of: 'artifact:00000000000000000000000000000066@1' };
+  await act(async () => view.update(render(refreshed)));
+  assert.equal(graphs().length, 2);
+  await act(async () => toggle(0).props.onPress());
+  await act(async () => view.update(render(refreshed, 'premium')));
+  assert.equal(graphs().length, 2);
+  await act(async () => view.unmount());
+});
+
 test('a primary structure belongs to the saved map and has a known scope and an explicit node set', () => {
   const structure = { title: '自分の言葉で決める', description: '本人の説明を受けています。',
     node_refs: ['n1'], scope: 'self_report' };

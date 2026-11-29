@@ -91,7 +91,7 @@ function SemanticMapDiagram({ projection, nodeRefs, colors, styles, choose, comp
 
 export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = null, colors, isDark = false, sectionFrame, onExploreIf, onCorrectMap }) {
   const projection = useMemo(() => readSemanticMapProjection(contentJson, mapSubscriptionTier), [contentJson, mapSubscriptionTier]);
-  const [expandedStructure, setExpandedStructure] = useState(null);
+  const [diagramDisclosure, setDiagramDisclosure] = useState(null);
   const [selection, setSelection] = useState(null);
   const [linear, setLinear] = useState(false);
   const pendingAction = useRef(null);
@@ -102,7 +102,7 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
   ifCallback.current = onExploreIf;
   correctionCallback.current = onCorrectMap;
   const styles = useMemo(() => makeStyles(colors, isDark, sectionFrame), [colors, isDark, sectionFrame]);
-  useEffect(() => { pendingAction.current = null; setSelection(null); setExpandedStructure(null); setLinear(false); }, [projection?.projection_of, mapSubscriptionTier]);
+  useEffect(() => { pendingAction.current = null; setSelection(null); setDiagramDisclosure(null); setLinear(false); }, [projection?.projection_of, mapSubscriptionTier]);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; pendingAction.current = null; };
@@ -116,8 +116,8 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
       <Text style={styles.body}>{projection.overview.summary}</Text>
     </View>;
   }
-  const activeStructure = expandedStructure?.projectionOf === projection.projection_of
-    ? structures[expandedStructure.index] : null;
+  const diagramScope = `${projection.projection_of}:${mapSubscriptionTier ?? ''}`;
+  const diagramOverrides = diagramDisclosure?.scope === diagramScope ? diagramDisclosure.overrides : null;
   const figures = structures.map(({ node_refs }) => {
     if (!mapSubscriptionTier) return node_refs;
     const refs = new Set(projection.edges.filter(edge => node_refs.includes(edge.from_ref) && node_refs.includes(edge.to_ref))
@@ -130,31 +130,36 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
     refs.includes(edge.from_ref) && refs.includes(edge.to_ref)));
   const hasListedItems = !mapSubscriptionTier && (listedNodeRefs.length > 0 || listedEdges.length > 0);
   const listLabel = hasStructures ? 'ほかの項目・関係を読む' : '項目を一覧で読む';
-  const chosen = selection?.projectionOf === projection.projection_of
+  const chosen = selection?.scope === diagramScope
     ? (selection.kind === 'overview' ? projection.overview
       : selection.kind === 'node' ? projection.nodes.find(n => n.node_ref === selection.ref)
       : projection.edges.find(e => e.edge_ref === selection.ref)) : null;
+  const selectedStructure = chosen && mapSubscriptionTier
+    && structures.find(structure => structure.title === selection.structureTitle);
   let detail = chosen?.explanation;
   if (selection?.kind === 'overview') detail = chosen?.summary;
-  else if (mapSubscriptionTier && activeStructure) {
+  else if (selectedStructure) {
     // Older saved nodes and edges can carry copied record sections in this field.
     if (!isScopedDetailText(detail, chosen?.title) || detail === chosen?.title || detail === chosen?.label) {
-      detail = activeStructure.description;
+      detail = selectedStructure.description;
     }
   }
   const detailSummary = selection?.kind === 'node' && chosen
     && (!mapSubscriptionTier || (detail === chosen.explanation && isScopedDetailText(chosen.summary)))
     && chosen.summary.trim() !== chosen.title.trim() && !detail?.includes(chosen.summary.trim())
     ? chosen.summary : null;
-  const choose = (kind, ref) => {
+  const choose = (kind, ref, structureTitle = null) => {
     pendingAction.current = null;
-    setSelection({ projectionOf: projection.projection_of, kind, ref });
+    setSelection({ scope: diagramScope, kind, ref, structureTitle });
   };
   const nodeName = ref => projection.nodes.find(n => n.node_ref === ref)?.title || '';
   const dismissDetail = () => { pendingAction.current = null; setSelection(null); };
-  const toggleStructure = (index, expanded) => {
+  const toggleStructure = (title, expanded) => {
     dismissDetail();
-    setExpandedStructure(expanded ? null : { projectionOf: projection.projection_of, index });
+    setDiagramDisclosure(previous => ({ scope: diagramScope, overrides: {
+      ...(mapSubscriptionTier && previous?.scope === diagramScope ? previous.overrides : {}),
+      [title]: !expanded,
+    } }));
   };
   const detailDismissed = () => {
     const pending = pendingAction.current;
@@ -175,7 +180,8 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
   };
   return <View testID="watashi-map-v3" style={styles.root}>
     {structures.map((structure, index) => {
-      const expanded = activeStructure === structure;
+      const expanded = diagramOverrides && Object.prototype.hasOwnProperty.call(diagramOverrides, structure.title)
+        ? diagramOverrides[structure.title] : Boolean(mapSubscriptionTier);
       const figure = figures[index];
       const diagramAction = expanded ? '図を閉じる' : '関係する部分を図で見る';
       return <View key={structure.title} style={styles.structure}>
@@ -185,11 +191,12 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
         {figure.length ? <TouchableOpacity testID={`semantic-structure-toggle-${index}`} accessibilityRole="button"
           accessibilityLabel={`${diagramAction}。${structure.title}`}
           accessibilityState={{ expanded }} style={styles.structureButton}
-          onPress={() => toggleStructure(index, expanded)}>
+          onPress={() => toggleStructure(structure.title, expanded)}>
           <Text style={styles.actionLabel}>{diagramAction}</Text>
         </TouchableOpacity> : null}
         {expanded && figure.length ? <SemanticMapDiagram projection={projection} nodeRefs={figure}
-          styles={styles} colors={colors} compact={compact} choose={compact ? onCorrectMap : choose} /> : null}
+          styles={styles} colors={colors} compact={compact}
+          choose={compact ? onCorrectMap : (kind, ref) => choose(kind, ref, structure.title)} /> : null}
       </View>;
     })}
     <StructureRelations structures={structures} relations={projection.overview.structure_relations} styles={styles} />
