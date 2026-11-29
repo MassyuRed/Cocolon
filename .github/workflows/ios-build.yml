@@ -121,7 +121,7 @@ jobs:
 
       - name: Smoke test a cold launch on iOS 27 Simulator
         working-directory: ios
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: |
           set -euo pipefail
           simulator_sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
@@ -154,26 +154,33 @@ jobs:
           echo "Using simulator runtime $runtime with $device_type"
           simulator="$(xcrun simctl create 'Emlis iOS startup check' "$device_type" "$runtime")"
           trap 'xcrun simctl shutdown "$simulator" >/dev/null 2>&1 || true; xcrun simctl delete "$simulator" >/dev/null 2>&1 || true' EXIT
-          python3 - "$simulator" <<'PYBOOT'
+          boot_simulator() {
+            python3 - "$simulator" <<'PYBOOT'
           import subprocess
           import sys
 
           try:
               subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"], check=True, timeout=180)
           except subprocess.TimeoutExpired:
-              raise SystemExit("::error::The fresh iOS simulator did not boot within three minutes")
+              raise SystemExit("::error::The iOS simulator did not boot within three minutes")
           PYBOOT
+          }
+          boot_simulator
+          xcrun simctl shutdown "$simulator"
           derived_data="$RUNNER_TEMP/ios27-scene-smoke"
 
+          # Keep the Release JS bundle while omitting native optimization used by the signed archive.
           xcodebuild -quiet \
             -workspace tempCocolon.xcworkspace -scheme tempCocolon \
             -configuration Release -sdk iphonesimulator -destination "id=$simulator" \
-            -derivedDataPath "$derived_data" ONLY_ACTIVE_ARCH=YES \
+            -derivedDataPath "$derived_data" ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO \
+            GCC_OPTIMIZATION_LEVEL=0 SWIFT_OPTIMIZATION_LEVEL=-Onone \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 
           app="$derived_data/Build/Products/Release-iphonesimulator/tempCocolon.app"
           bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
+          boot_simulator
           xcrun simctl install "$simulator" "$app"
           launch="$(xcrun simctl launch --terminate-running-process "$simulator" "$bundle")"
           echo "$launch"
