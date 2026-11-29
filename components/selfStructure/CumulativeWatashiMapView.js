@@ -93,12 +93,14 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
   const ink = colors?.TEXT_ON_LIGHT || '#17212b';
   const paper = colors?.BG_SILVER || '#fff';
 
-  const load = useCallback(async function readMapView(withCurrent = false, force = false, readOnly = false) {
+  const load = useCallback(async function readMapView(withCurrent = false, force = false, readOnly = false, savedMonth = null) {
     const seq = ++request.current;
     const startedAt = Date.now();
     mapLoad.current?.abort();
     if (!reportId) snapshot.current = null;
-    setState(previous => previous.key === key ? { ...previous, loading: true, error: null, refreshError: false } : { key, loading: true });
+    setState(previous => previous.key === key
+      ? { ...previous, loading: true, error: null, refreshError: false, ...(savedMonth ? { now: null } : {}) }
+      : { key, loading: true });
     if (!owner) { setState({ key, error: 'ログインしてから、もう一度開いてください。' }); return; }
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     mapLoad.current = controller;
@@ -159,7 +161,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     try {
       let row, now = null, comparisonFailed = false, insufficient = false, refreshStatus = null, mapSubscriptionTier;
       if (reportId) {
-        row = await readDetail(reportId, month);
+        row = savedMonth || await readDetail(reportId, month);
         if (!active()) return;
         mapSubscriptionTier = observeAccess(row);
       } else {
@@ -203,7 +205,8 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         }
       }
       if (active()) {
-        return present({ key, row, now, comparisonUnavailable: withCurrent && !now, comparisonFailed, insufficient, refreshStatus, mapSubscriptionTier });
+        return present({ key, row, now, comparisonUnavailable: withCurrent && !now, comparisonFailed, insufficient,
+          comparisonReadStartedAt: withCurrent && reportId ? startedAt : null, refreshStatus, mapSubscriptionTier });
       }
     } catch (error) {
       if (active()) setState(previous => previous.key === key && previous.row && temporarilyUnavailable(error)
@@ -258,6 +261,23 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     setState({ key, loading: true });
     load(false, false, currentMapStatus?.hasContent === true);
   }, [currentMapStatus, reportId, planLoading, focused, appActive, snapshot, key, recordRevision, load]);
+
+  useEffect(() => {
+    if (!reportId || !compare || !focused || !appActive || planLoading || state.key !== key || state.loading
+        || !state.row || mapLoad.current || !currentMapStatus
+        || !(currentMapStatus.checkedAt > state.comparisonReadStartedAt)) return;
+    if (currentMapStatus.accessDenied) {
+      setState({ key, error: 'マップを取得できませんでした。通信状況や現在の閲覧範囲を確認して、再取得してください。' });
+      return;
+    }
+    const displayedVersion = state.now?.content_json?.watashiMap?.projection_of || null;
+    const tierChanged = currentMapStatus.tier && currentMapStatus.tier !== state.mapSubscriptionTier;
+    if (tierChanged || displayedVersion !== (currentMapStatus.versionKey || null)
+        || !!state.now !== currentMapStatus.hasContent
+        || !!state.now?.retained_previous !== (currentMapStatus.skipReason === 'analysis_previous_map_retained')) {
+      load(true, false, true, tierChanged ? null : state.row);
+    }
+  }, [reportId, compare, focused, appActive, planLoading, state, key, currentMapStatus, load]);
 
   useEffect(() => {
     if ((!focused && reportId) || !appActive) setState(previous => (previous.row?.map_plan_scoped || previous.now?.map_plan_scoped)

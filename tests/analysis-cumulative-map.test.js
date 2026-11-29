@@ -410,6 +410,47 @@ test('month comparison fetches current separately and preserves the captured pro
   await act(async()=>view.unmount());
 });
 
+test('a newer confirmed current Map updates a monthly comparison without reading or regenerating the saved month', async () => {
+  const past = copy(projection);
+  past.nodes[0].visible_label = '前月の確定した分析';
+  const first = copy(projection);
+  first.projection_of = 'artifact:00000000000000000000000000000066@1';
+  first.nodes[0].visible_label = '古い現在の分析';
+  const next = copy(projection);
+  next.projection_of = 'artifact:00000000000000000000000000000067@1';
+  next.nodes[0].visible_label = '更新された現在の分析';
+  const stored = row('2026-10-01', past);
+  const h = harness(async url => {
+    if (url.includes('/reports/')) return { item: stored };
+    return latest(url.includes('ensure=false') ? next : first);
+  });
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  const month = { reportId: stored.id, month: stored.snapshot_month };
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen, month)); });
+  await act(async () => button(view, '現在のマップと見比べる').props.onPress());
+  assert(JSON.stringify(view.toJSON()).includes('古い現在の分析'));
+  const before = h.calls.length;
+  const status = { checkedAt: Date.now() + 1, hasContent: true, versionKey: next.projection_of };
+  await act(async () => view.update(React.createElement(Screen, { ...month, currentMapStatus: status })));
+  const visible = JSON.stringify(view.toJSON());
+  assert(visible.includes('更新された現在の分析'));
+  assert(visible.includes('前月の確定した分析'));
+  assert(!visible.includes('古い現在の分析'));
+  assert.deepEqual(h.calls.slice(before).map(([verb, url]) => [verb, url]), [
+    ['GET', '/self-structure/latest?ensure=false&background=true'],
+  ]);
+  const reads = h.calls.length;
+  const denied = { checkedAt: Date.now() + 1, accessDenied: true };
+  await act(async () => view.update(React.createElement(Screen, { ...month, currentMapStatus: denied })));
+  const deniedView = JSON.stringify(view.toJSON());
+  assert(!deniedView.includes('更新された現在の分析'));
+  assert(!deniedView.includes('前月の確定した分析'));
+  assert(deniedView.includes('現在の閲覧範囲を確認して'));
+  assert.equal(h.calls.length, reads);
+  await act(async () => view.unmount());
+});
+
 test('month comparison puts both saved readings before the comparison controls, metadata and update status', async t => {
   const past = copy(semantic);
   past.overview.primary_structures = [{ title: '当時の選び方', description: 'その頃は返事を急いでいました。',
