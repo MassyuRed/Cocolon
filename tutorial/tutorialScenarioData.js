@@ -432,8 +432,8 @@ export const TUTORIAL_SELF_ANALYSIS_GUIDE = Object.freeze({
     `例：${TUTORIAL_WATASHI_MAP_PREVIEW.summary}`,
     "これは性格タイプではなく、入力から見えた場面ごとの動き方です。",
     PREMIUM_UI_ENABLED
-      ? "今のわたしマップは全プランで利用できます。月次履歴はFreeが直近2回分、Plusが12回分、Premiumが全期間を見比べられます。"
-      : "今のわたしマップは全プランで利用できます。月次履歴はFreeが直近2回分、Plusが直近12回分を見比べられます。",
+      ? "月次履歴はPlusで直近12回分、Premiumでは全期間を見比べられます。"
+      : "Plusでは直近12回分の月次履歴を見比べられます。",
   ].join("\n"),
   watashiMap: TUTORIAL_WATASHI_MAP,
 });

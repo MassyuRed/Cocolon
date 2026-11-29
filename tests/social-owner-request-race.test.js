@@ -148,7 +148,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
         recoveryMode: false, authOwnerGeneration: control.generation }) };
       if (target === 'UnreadContext.js') return { useUnread: () => unread };
       if (target === 'SubscriptionContext.js') return { useSubscription: () => ({ isPaid: false, loading: false,
-        tier: control.tier ?? 'free', subscriptionBootstrapLoaded: true, subscriptionBootstrapLoading: false }) };
+        tier: control.tier ?? 'free', ownerId: control.subscriptionOwnerId ?? control.owner, subscriptionBootstrapLoaded: true, subscriptionBootstrapLoading: false }) };
       if (target === 'TutorialContext.js') return { useTutorial: () => ({ isTutorialMode: false, tutorialStep: 0, tutorialPieces,
         tutorialFlagsLoaded: true, tutorialCompleted: true, ensureTutorialPiecesSeed: noop, setTutorialStep: noop }) };
       if (target === 'AppRuntimeContext.js') return { useAppRuntime: () => ({
@@ -176,6 +176,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       if (control.realFeedCards && ['screens/nexus/NexusPieceFeedSection.js', 'screens/nexus/NexusPieceCard.js',
         'screens/nexus/NexusHistorySection.js'].includes(target)) return load(target);
       if (control.realNexusTabs && target === 'screens/nexus/NexusTabBar.js') return load(target);
+      if (target === 'components/selfStructure/watashiMapAccessPolicy.js') return load(target);
       if (target.startsWith('components/') || target.startsWith('runtime/') || /navigation\/.*StackNavigator\.js$/.test(target) ||
           /screens\/nexus\/Nexus/.test(target)) return { __esModule: true, default: path.basename(target, '.js'), BottomTabUnreadBadge: 'UnreadBadge' };
       if (name.startsWith('.')) return load(target);
@@ -1547,8 +1548,8 @@ const mapStatusPath = '/self-structure/latest/status';
 const mapPush = (user = 'A', version = 'map-new') => ({ type: 'watashi_map_updated', user_id: user,
   version_key: version, report_id: 'synthetic-report', target: 'watashi_map' });
 
-test('Free map completion shows the existing in-app banner without FCM and one version is not announced twice', async t => {
-  const h = await harness(t, 'navigation/MainTabs.js', 'following', {
+test('Plus map completion shows the existing in-app banner without FCM and one version is not announced twice', async t => {
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'plus',
     mapStatus: { version_key: 'map-old', has_visible_content: true },
   });
   assert.equal(h.bannerCount(), 0, 'mounting an existing map is not a new completion');
@@ -1566,7 +1567,7 @@ test('Free map completion shows the existing in-app banner without FCM and one v
 });
 
 test('a queued empty initial status is announced when the first visible map completes', async t => {
-  const h = await harness(t, 'navigation/MainTabs.js', 'following', {
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'plus',
     mapStatus: { version_key: null, has_visible_content: false, refresh_status: 'queued' },
   });
   assert.equal(h.bannerCount(), 0);
@@ -1576,7 +1577,7 @@ test('a queued empty initial status is announced when the first visible map comp
 });
 
 test('restoring source validity for the same saved map is not a new completion', async t => {
-  const h = await harness(t, 'navigation/MainTabs.js', 'following', {
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'plus',
     mapStatus: { version_key: 'map-old', has_visible_content: true },
   });
   h.control.mapStatus = { version_key: null, has_visible_content: false, refresh_status: 'queued' };
@@ -1588,7 +1589,7 @@ test('restoring source validity for the same saved map is not a new completion',
 });
 
 test('MainTabs negotiates retained map reads and announces only newly completed versions', async t => {
-  const h = await harness(t, 'navigation/MainTabs.js', 'following', {
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'plus',
     mapStatus: { status: 'ok', version_key: 'map-current', has_visible_content: true, map_subscription_tier: 'premium' },
   });
   h.control.mapStatus = { ...h.control.mapStatus, version_key: 'map-previous',
@@ -1609,7 +1610,7 @@ test('MainTabs negotiates retained map reads and announces only newly completed 
 });
 
 test('foreground completion FCM is only a hint and requires a matching visible current version', async t => {
-  const h = await harness(t, 'navigation/MainTabs.js', 'following', {
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'plus',
     mapStatus: { version_key: 'map-old', has_visible_content: true },
   });
   await h.push(mapPush('A', 'obsolete-version'));
@@ -1623,7 +1624,7 @@ test('foreground completion FCM is only a hint and requires a matching visible c
 });
 
 test('a matching foreground completion is shown before any successful status baseline and an older read cannot rewind it', async t => {
-  const h = await harness(t, 'navigation/MainTabs.js', 'following', { holdRead: call => call.path === mapStatusPath });
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'plus', holdRead: call => call.path === mapStatusPath });
   const first = h.calls.find(call => call.path === mapStatusPath && call.resolve);
   assert.ok(first);
   await h.push(mapPush());
@@ -1636,7 +1637,7 @@ test('a matching foreground completion is shown before any successful status bas
 });
 
 test('map FCM and a pending status response cannot cross account changes or the background boundary', async t => {
-  const h = await harness(t, 'navigation/MainTabs.js', 'following', {
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'plus',
     mapStatus: { version_key: 'map-old', has_visible_content: true },
   });
   const before = h.calls.length;
@@ -1661,7 +1662,7 @@ test('map FCM and a pending status response cannot cross account changes or the 
 });
 
 test('a status response received in the background does not consume the foreground completion', async t => {
-  const h = await harness(t, 'navigation/MainTabs.js', 'following', {
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'plus',
     mapStatus: { version_key: 'map-old', has_visible_content: true },
   });
   h.control.holdRead = call => call.path === mapStatusPath;
@@ -1674,6 +1675,16 @@ test('a status response received in the background does not consume the foregrou
   h.control.mapStatus = { version_key: 'map-new', has_visible_content: true };
   await h.background('active');
   assert.equal(h.bannerCount(), 1, 'resuming still announces the current visible version');
+});
+
+test('Free has no map status, history poll or completion banner when an old push arrives', async t => {
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'free',
+    mapStatus: { version_key: 'map-old', has_visible_content: true },
+  });
+  await h.push(mapPush());
+  await h.pollMapStatus();
+  assert.equal(h.bannerCount(), 0);
+  assert(!h.calls.some(call => call.path.startsWith('/self-structure/')));
 });
 
 function notificationNavigationHarness(premiumUiEnabled) {

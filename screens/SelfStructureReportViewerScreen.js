@@ -29,12 +29,14 @@ import {
 import WatashiMapRenderer from "../components/selfStructure/WatashiMapRenderer";
 import WatashiMapV2Renderer from "../components/selfStructure/WatashiMapV2Renderer";
 import CumulativeWatashiMapView from '../components/selfStructure/CumulativeWatashiMapView';
+import WatashiMapAccessNotice, { useWatashiMapAccess } from "../components/selfStructure/WatashiMapAccessNotice";
 
 export default function SelfStructureReportViewerScreen(props) {
   if (props.report?.source_profile === 'cumulative.v1') {
     return <CumulativeWatashiMapView reportId={props.report.snapshot_month ? props.report.id : null}
       month={props.report.snapshot_month} onBack={props.onBack} onReportSeen={props.onReportSeen}
-      onLatestSeenVersion={props.onLatestSeenVersion} />;
+      onLatestSeenVersion={props.onLatestSeenVersion} currentMapStatus={props.currentMapStatus}
+      onOpenSubscription={props.onOpenSubscription} />;
   }
   return <LegacySelfStructureReportViewerScreen {...props} />;
 }
@@ -176,7 +178,16 @@ function formatRange(periodStart, periodEnd) {
   }
 }
 
-export function LegacySelfStructureReportViewerScreen({
+export function LegacySelfStructureReportViewerScreen(props) {
+  const access = useWatashiMapAccess();
+  if (access !== 'allowed' || props.currentMapStatus?.subscriptionRequired) {
+    return <WatashiMapAccessNotice checking={access === 'checking'} onBack={props.onBack}
+      onOpenSubscription={props.onOpenSubscription} />;
+  }
+  return <PaidLegacySelfStructureReportViewerScreen {...props} />;
+}
+
+function PaidLegacySelfStructureReportViewerScreen({
   report,
   onBack,
   initialAnchorKey = null,

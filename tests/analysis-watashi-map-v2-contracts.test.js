@@ -17,10 +17,12 @@ const { act } = TestRenderer;
 const contract = require('../components/selfStructure/watashiMapV2Contract');
 const fixtures = require('./fixtures/analysis-watashi-map-v2-synthetic.json').cases;
 const copy = (value) => JSON.parse(JSON.stringify(value));
+const ownerId = 'synthetic-owner';
+const paidNotice = 'わたしマップは、有料プランに加入するとご覧いただけます。';
 
 function moduleLoader(extraMocks = {}) {
   const modules = new Map();
-  const subscription = { tier: 'plus', loading: false,
+  const subscription = { ownerId, tier: 'plus', loading: false,
     allowedSelfStructureModes: ['light', 'standard'] };
   const mocks = {
     react: React,
@@ -39,6 +41,13 @@ function moduleLoader(extraMocks = {}) {
     '../components/selfStructure/WatashiMapRenderer': () => React.createElement('Text', null, 'LEGACY_RENDERER'),
     ...extraMocks,
   };
+  const sharedMocks = {
+    'AuthContext': { useAuth: () => ({ session: { user: { id: ownerId } } }) },
+    'SubscriptionContext': mocks['../SubscriptionContext'],
+    'theme/ThemeContext': mocks['../theme/ThemeContext'],
+    'components/CocolonBackButton': mocks['../components/CocolonBackButton'],
+    'components/CocolonButton': 'Button',
+  };
   function load(relative) {
     const filename = path.resolve(root, relative);
     if (modules.has(filename)) return modules.get(filename).exports;
@@ -51,7 +60,9 @@ function moduleLoader(extraMocks = {}) {
       if (Object.prototype.hasOwnProperty.call(mocks, name)) return mocks[name];
       if (name.startsWith('.')) {
         const target = path.resolve(path.dirname(filename), name);
-        return load(path.relative(root, target.endsWith('.js') ? target : target + '.js'));
+        const relativeTarget = path.relative(root, target);
+        if (Object.prototype.hasOwnProperty.call(sharedMocks, relativeTarget)) return sharedMocks[relativeTarget];
+        return load(relativeTarget.endsWith('.js') ? relativeTarget : relativeTarget + '.js');
       }
       return tool(name);
     };
@@ -341,7 +352,7 @@ test('malformed declared JSON is rejected without legacy text while missing lega
 test('deep v2 history keeps its access boundary and does not promote the hidden plan', async () => {
   for (const { tier, premiumUiEnabled } of [{ tier: 'plus' }, { tier: 'premium' }, { tier: 'plus', premiumUiEnabled: true }]) {
     const Viewer = moduleLoader({
-      '../SubscriptionContext': { useSubscription: () => ({ tier, loading: false }) },
+      '../SubscriptionContext': { useSubscription: () => ({ ownerId, tier, loading: false }) },
       ...(premiumUiEnabled ? { '../lib/subscriptionUiAvailability': { PREMIUM_UI_ENABLED: true } } : {}),
     })
       ('screens/SelfStructureReportViewerScreen.js').LegacySelfStructureReportViewerScreen;
@@ -361,7 +372,7 @@ test('latest seen advances only for an admitted v2 projection and an allowed mod
   const invalid = copy(fixtures[0].projection); invalid.nodes[0].source_id = 'private';
   const cases = [
     { tier: 'plus', mode: 'standard', meta: fixtures[0].projection, admitted: true },
-    { tier: 'free', mode: 'light', meta: fixtures[0].projection, admitted: true },
+    { tier: 'free', mode: 'light', meta: fixtures[0].projection, admitted: false },
     { tier: 'plus', mode: 'deep', meta: fixtures[0].projection, admitted: false },
     { tier: 'plus', mode: 'unknown-mode', meta: fixtures[0].projection, admitted: false },
     { tier: 'plus', mode: 'standard', meta: invalid, admitted: false },
@@ -371,8 +382,10 @@ test('latest seen advances only for an admitted v2 projection and an allowed mod
     })),
   ];
   for (const item of cases) {
-    let statusReads = 0; const seen = [];
-    const subscription = { tier: item.tier, loading: false,
+    let statusReads = 0;
+    let mapReads = 0;
+    const seen = [];
+    const subscription = { ownerId, tier: item.tier, loading: false,
       allowedSelfStructureModes: item.tier === 'free' ? ['light'] : ['light', 'standard'] };
     const Screen = moduleLoader({
       '../SubscriptionContext': { useSubscription: () => subscription },
@@ -382,8 +395,11 @@ test('latest seen advances only for an admitted v2 projection and an allowed mod
       '../lib/user': { getCurrentUserId: async () => 'synthetic-owner' },
       '../lib/apiClient': { API_BASE_URL: 'https://synthetic.invalid',
         apiGet: async () => { statusReads += 1; return { version_key: 'synthetic-version' }; },
-        apiFetch: async () => ({ ok: true, json: async () => ({ meta: item.meta,
-          content_text: 'DO_NOT_DISPLAY_OLD_BODY', report_mode: item.mode }) }) },
+        apiFetch: async () => {
+          mapReads += 1;
+          return { ok: true, json: async () => ({ meta: item.meta,
+            content_text: 'DO_NOT_DISPLAY_OLD_BODY', report_mode: item.mode }) };
+        } },
       '../lib/compat/legacyWireContracts': { SELF_STRUCTURE_WIRE: {
         routes: { latest: '/self-structure/latest', latestStatus: '/self-structure/latest-status' },
       } },
@@ -396,6 +412,10 @@ test('latest seen advances only for an admitted v2 projection and an allowed mod
     const body = JSON.stringify(render.toJSON());
     assert.equal(body.includes('watashi-map-v2'), item.admitted, item.mode);
     assert.ok(!body.includes('DO_NOT_DISPLAY_OLD_BODY'));
+    if (item.tier === 'free') {
+      assert.ok(body.includes(paidNotice));
+      assert.equal(mapReads, 0);
+    }
     assert.equal(statusReads, 0, 'V2 must not mark a concurrently newer status as seen');
     assert.deepEqual(seen, item.admitted ? [fixtures[0].projection.projection_of] : []);
     await act(async () => render.unmount());
@@ -477,7 +497,7 @@ test('history viewer dispatches v2 and never exposes a mismatched legacy content
 test('history remains locked for Free and private preview cannot be displayed as old text', async () => {
   for (const tier of ['free', 'plus']) {
     const Viewer = moduleLoader({ '../SubscriptionContext': {
-      useSubscription: () => ({ tier, loading: false }),
+      useSubscription: () => ({ ownerId, tier, loading: false }),
     } })('screens/SelfStructureReportViewerScreen.js').LegacySelfStructureReportViewerScreen;
     let render;
     await act(async () => { render = TestRenderer.create(React.createElement(Viewer, {
@@ -487,7 +507,7 @@ test('history remains locked for Free and private preview cannot be displayed as
     })); });
     const body = JSON.stringify(render.toJSON());
     assert.ok(!body.includes('DO_NOT_DISPLAY'));
-    assert.ok(body.includes(tier === 'free' ? 'Plusプラン以上' : 'この分析結果は表示できません'));
+    assert.ok(body.includes(tier === 'free' ? paidNotice : 'この分析結果は表示できません'));
     await act(async () => render.unmount());
   }
 });

@@ -242,7 +242,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const loading = display.loadingKind === 'save' ? 'Pieceを保存しています。' : display.loadingKind === 'cancel' ? '候補を取り消しています。' :
     display.loadingKind === 'visual' ? '画像設定を更新しています。' :
     display.loadingKind === 'format' ? '選んだ形式でPieceを作成しています。' :
-    display.loadingKind === 'recover' ? '最新のプレビューを取得しています。' : 'Pieceを取得しています。';
+    display.loadingKind === 'recover' ? '最新のプレビューを取得しています。' : 'ピースの文章を準備しています。';
   const retryLabel = display.retryKind === 'save'
     ? display.saveQuotaRejected === true ? '保存枠を確認して再試行' : '同じ保存要求で結果を確認'
     : display.retryKind === 'cancel' ? '同じ候補の取消を再試行' :

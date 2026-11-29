@@ -25,6 +25,7 @@ import { useSubscription } from "../SubscriptionContext";
 import { useAuth } from '../AuthContext';
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from '../lib/emotionRecordChanges';
 import { fetchMapReadIds } from "../lib/api/reportReadsApi";
+import WatashiMapAccessNotice, { useWatashiMapAccess } from "../components/selfStructure/WatashiMapAccessNotice";
 import {
   canExportWatashiMapPdf,
   canViewWatashiMapHistory,
@@ -32,6 +33,7 @@ import {
   getWatashiMapHistoryLockBody,
   getWatashiMapHistoryLockTitle,
   getWatashiMapHistoryRetentionLabel,
+  isWatashiMapSubscriptionRequired,
   normalizeWatashiMapTier,
 } from "../components/selfStructure/watashiMapAccessPolicy";
 
@@ -212,7 +214,16 @@ async function markReportAsRead(reportId, owner) {
   }
 }
 
-export default function SelfStructureReportHistoryScreen({
+export default function SelfStructureReportHistoryScreen(props) {
+  const access = useWatashiMapAccess();
+  if (access !== 'allowed' || props.currentMapStatus?.subscriptionRequired) {
+    return <WatashiMapAccessNotice checking={access === 'checking'} onBack={props.onBack}
+      onOpenSubscription={props.onOpenSubscription} />;
+  }
+  return <PaidSelfStructureReportHistoryScreen {...props} />;
+}
+
+function PaidSelfStructureReportHistoryScreen({
   reportType = "monthly",
   onBack,
   onOpenReport,
@@ -247,6 +258,7 @@ export default function SelfStructureReportHistoryScreen({
   const [hasMore, setHasMore] = useState(() => cachedPage?.hasMore || false);
   const [nextOffset, setNextOffset] = useState(() => cachedPage?.nextOffset ?? null);
   const [errorMsg, setErrorMsg] = useState("");
+  const [serverLockedKey, setServerLockedKey] = useState(null);
   const [loadedAccess, setLoadedAccess] = useState(() => cachedPage);
   const scopeRef = useRef(scopeKey);
   scopeRef.current = scopeKey;
@@ -294,6 +306,10 @@ export default function SelfStructureReportHistoryScreen({
       let json = await readPage(offset);
       if (!active()) return;
       let resultTier = normalizeWatashiMapTier(json?.subscription_tier || viewerTier);
+      if (!canViewWatashiMapHistory(resultTier)) {
+        setServerLockedKey(scopeKey);
+        return;
+      }
       let appendPage = append;
       if (append && loadedAccessRef.current?.key === scopeKey && loadedAccessRef.current.tier !== resultTier) {
         setLoadedAccess(null);
@@ -303,6 +319,10 @@ export default function SelfStructureReportHistoryScreen({
         json = await readPage(0);
         if (!active()) return;
         resultTier = normalizeWatashiMapTier(json?.subscription_tier || viewerTier);
+        if (!canViewWatashiMapHistory(resultTier)) {
+          setServerLockedKey(scopeKey);
+          return;
+        }
         appendPage = false;
       }
       const baseRows = Array.isArray(json?.items) ? json.items : [];
@@ -339,6 +359,10 @@ export default function SelfStructureReportHistoryScreen({
     } catch (e) {
       if (!active()) return;
       if (historyReadSnapshot?.current?.key === scopeKey) historyReadSnapshot.current = null;
+      if (isWatashiMapSubscriptionRequired(e)) {
+        setServerLockedKey(scopeKey);
+        return;
+      }
       if (!append) setRows([]);
       setHasMore(false);
       setNextOffset(null);
@@ -445,7 +469,7 @@ export default function SelfStructureReportHistoryScreen({
       if (!canExportWatashiMapPdf(historyTier)) {
         Alert.alert(
           "PDF保存",
-          "PDF保存はPlusプラン以上で利用できます。わたしマップ概要はFreeプランでも見られます。",
+          "PDF保存は有料プランで利用できます。",
           [
             { text: "閉じる", style: "cancel" },
             typeof onOpenSubscription === "function" ? { text: "プランを見る", onPress: onOpenSubscription } : null,
@@ -523,6 +547,10 @@ export default function SelfStructureReportHistoryScreen({
       {errorMsg ? <Text style={styles.error}>取得エラー: {errorMsg}</Text> : null}
 
   </View>);
+
+  if (serverLockedKey === scopeKey) {
+    return <WatashiMapAccessNotice onBack={onBack} onOpenSubscription={onOpenSubscription} />;
+  }
 
   return (
     <SafeAreaView edges={["left", "right"]} style={[styles.container, themed.container]}>

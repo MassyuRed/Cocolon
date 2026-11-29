@@ -48,7 +48,7 @@ function LockedSectionCard({ payload, localStyles, onUpgradePress }) {
         {label || "詳しい自己分析レポートは Plus プラン以上で読めます。"}
       </Text>
       <Text style={localStyles.lockSubText}>
-        わたしマップの入口は見えています。Plusでは、役割スイッチの一覧と、よく通るルートを詳しく読めます。
+        Plusでは、役割スイッチの一覧と、よく通るルートを詳しく読めます。
       </Text>
       {typeof onUpgradePress === "function" ? (
         <TouchableOpacity style={localStyles.lockButton} activeOpacity={0.85} onPress={onUpgradePress}>

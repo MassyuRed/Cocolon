@@ -42,6 +42,7 @@ import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import TutorialOverlay from "../components/TutorialOverlay";
+import WatashiMapAccessNotice, { useWatashiMapAccess } from "../components/selfStructure/WatashiMapAccessNotice";
 import {
   TUTORIAL_KOKORO_WEATHER,
   TUTORIAL_SELF_ANALYSIS_GUIDE,
@@ -77,6 +78,8 @@ function useThemedStyles() {
 export default function AnalysisScreen({ navigation, analysisUnread = {}, mapReadSnapshot, currentMapStatus,
   route: screenRoute, tabRoute }) {
   const { ensurePaid } = useSubscription();
+  const localMapAccess = useWatashiMapAccess();
+  const mapAccess = currentMapStatus?.subscriptionRequired ? "locked" : localMapAccess;
   const { isTutorialMode, tutorialStep, setTutorialStep } = useTutorial();
   const screenRootRef = useRef(null);
   const [graphOpenRequest, setGraphOpenRequest] = useState(null);
@@ -102,7 +105,7 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
   const {
     entryMeta,
     refreshHomeSummaries,
-  } = useAnalysisReportActions(isTutorialMode);
+  } = useAnalysisReportActions(isTutorialMode && mapAccess === "allowed");
 
   const {
     selfStructureLatestUnread,
@@ -382,13 +385,14 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
         />
       ) : route === ROUTE_SELF_STRUCTURE ? (
         <View style={styles.safeContent}>
-          <AnalysisSelfStructureScreen
+          {mapAccess === "allowed" ? <AnalysisSelfStructureScreen
             onBack={() => setRoute(ROUTE_HOME)}
             onOpenLatestReport={() => openSelfReportLatest("light", ROUTE_SELF_STRUCTURE)}
             onOpenHistory={() => openSelfReportHistory(ROUTE_SELF_STRUCTURE)}
             unreadLatest={selfStructureLatestUnread}
             unreadHistory={selfStructureHistoryUnread}
-          />
+          /> : <WatashiMapAccessNotice checking={mapAccess === "checking"}
+            onBack={() => setRoute(ROUTE_HOME)} onOpenSubscription={openSubscriptionSelect} />}
         </View>
       ) : route === ROUTE_SELF_REPORT_HISTORY ? (
         <SelfStructureReportHistoryScreen
@@ -409,6 +413,7 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
       ) : route === ROUTE_SELF_REPORT_VIEW ? (
         <SelfStructureReportViewerScreen
           report={selectedSelfReport}
+          currentMapStatus={currentMapStatus}
           onBack={() => setRoute(ROUTE_SELF_REPORT_HISTORY)}
           onReportSeen={onHistoryReportSeen}
           onLatestSeenVersion={markSelfStructureLatestSeen}
@@ -425,6 +430,7 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
           onLatestSeenVersion={markSelfStructureLatestSeen}
           mapReadSnapshot={mapReadSnapshot}
           currentMapStatus={currentMapStatus}
+          onOpenSubscription={openSubscriptionSelect}
         />
       ) : null}
       <View style={[styles.safeContent, !showAnalysisMain && styles.hidden]}>
@@ -446,6 +452,7 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
           onLatestSeenVersion={markSelfStructureLatestSeen}
           mapReadSnapshot={mapReadSnapshot}
           currentMapStatus={currentMapStatus}
+          mapAccess={mapAccess}
           isTutorialMode={isAnalysisTutorialStep}
           tutorialStep={tutorialStep}
           tutorialGraphData={TUTORIAL_KOKORO_WEATHER}

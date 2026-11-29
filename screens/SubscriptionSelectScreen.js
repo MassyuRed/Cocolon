@@ -956,7 +956,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
             <PlanCard
               title="Freeプラン"
               price="無料"
-              features={["感情入力とEmlisからの応答", "こころグラフ・わたしマップ", "ピースの作成・保存"]}
+              features={["感情入力とEmlisからの応答", "こころグラフ", "ピースの作成・保存"]}
               isCurrent={!loading && tier === "free"}
               onPress={onSelectFree}
               ctaDisabled={loading || restoreLoading || (purchaseBusyPlan !== "" && purchaseBusyPlan !== "free")}

@@ -24,7 +24,8 @@ import { SELF_STRUCTURE_WIRE } from "../lib/compat/legacyWireContracts";
 import WatashiMapRenderer from "../components/selfStructure/WatashiMapRenderer";
 import WatashiMapV2Renderer from "../components/selfStructure/WatashiMapV2Renderer";
 import { classifyWatashiMapVersion, parseWatashiMapContent, readWatashiMapV2Projection } from "../components/selfStructure/watashiMapV2Contract";
-import { canViewWatashiMapMode, getWatashiMapDetailLockLabel } from "../components/selfStructure/watashiMapAccessPolicy";
+import { canViewWatashiMapMode, getWatashiMapDetailLockLabel, WATASHI_MAP_PAID_NOTICE } from "../components/selfStructure/watashiMapAccessPolicy";
+import WatashiMapAccessNotice, { useWatashiMapAccess } from "../components/selfStructure/WatashiMapAccessNotice";
 import {
   hasWatashiMapRenderableContent,
   normalizeWatashiMapPayload,
@@ -36,7 +37,7 @@ export default function SelfStructureReportGenerateScreen(props) {
   return <CumulativeWatashiMapView onBack={props.onBack} onLatestSeenVersion={props.onLatestSeenVersion}
     renderLatestUpdateLabel={props.renderLatestUpdateLabel} embedded={props.embedded} hideHeader={props.hideHeader}
     mapReadSnapshot={props.mapReadSnapshot} currentMapStatus={props.currentMapStatus}
-    onOpenGuide={props.onOpenGuide} />;
+    onOpenGuide={props.onOpenGuide} onOpenSubscription={props.onOpenSubscription} />;
 }
 
 // わたしマップ（Self Structure latest）: latest viewer
@@ -225,7 +226,16 @@ async function getAccessToken() {
   }
 }
 
-export function LegacySelfStructureReportGenerateScreen({ onBack, initialReportMode = "standard", onLatestSeenVersion, embedded = false, hideHeader = false, useServerDefaultMode = true, titleOverride = "今のわたしマップ", showTitle = true }) {
+export function LegacySelfStructureReportGenerateScreen(props) {
+  const access = useWatashiMapAccess();
+  if (access !== 'allowed') {
+    return <WatashiMapAccessNotice checking={access === 'checking'} embedded={props.embedded}
+      hideHeader={props.hideHeader} onBack={props.onBack} onOpenSubscription={props.onOpenSubscription} />;
+  }
+  return <PaidLegacySelfStructureReportGenerateScreen {...props} />;
+}
+
+function PaidLegacySelfStructureReportGenerateScreen({ onBack, initialReportMode = "standard", onLatestSeenVersion, embedded = false, hideHeader = false, useServerDefaultMode = true, titleOverride = "今のわたしマップ", showTitle = true }) {
   const { themeName, colors } = useTheme();
   const {
     tier: ctxSubscriptionTier,
@@ -524,7 +534,7 @@ const run = useCallback(async ({ force = false } = {}) => {
     if (isPaywall) {
       Alert.alert(
         "プランが必要です",
-        "わたしマップの入口は無料で見られます。詳しい自己分析レポートを読むには、Plusプラン以上が必要です。\n\nプランを確認しますか？",
+        WATASHI_MAP_PAID_NOTICE,
         [
           { text: "あとで", style: "cancel" },
           { text: "プランを見る", onPress: openSubscriptionSelect },

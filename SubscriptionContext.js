@@ -420,6 +420,7 @@ export function SubscriptionProvider({ children }) {
 
     return {
       tier: norm,
+      ownerId: ownerRef.current ?? null,
       loading,
       allowedSelfStructureModes,
       planCode,
@@ -478,6 +479,7 @@ export function useSubscription() {
     const fallbackBootstrap = buildFallbackSubscriptionBootstrap();
     return {
       tier: "unknown",
+      ownerId: null,
       loading: false,
       allowedSelfStructureModes: [],
       planCode: null,

@@ -69,7 +69,7 @@ export function useAnalysisTutorialOverlay({
           mode: "info",
           title: "分析画面",
           message:
-            "分析画面の説明をします。\n\nこころグラフで感情の推移を見たり、わたしマップで自分の行動を振り返ったりできます。",
+            "分析画面の説明をします。\n\nこころグラフで感情の推移を見られます。有料プランでは、わたしマップで自分の行動も振り返れます。",
           nextLabel: "こころグラフ（日）へ",
           onNext: () => setTutorialStep(9),
           disableSpotlight: true,

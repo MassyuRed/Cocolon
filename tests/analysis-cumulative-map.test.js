@@ -43,7 +43,7 @@ const requestedRenderer = opts => opts.headers?.['X-Watashi-Map-Renderer'];
 function deferred() { let resolve,reject; const promise=new Promise((r,j)=>{resolve=r;reject=j;}); return {promise,resolve,reject}; }
 function button(render,label) { return render.root.findAllByType('TouchableOpacity').find(n=>n.findAllByType('Text').some(t=>String(t.props.children).includes(label))); }
 function harness(get, premiumUiEnabled = true) {
-  const auth={session:{user:{id:owner}}}, plan={tier:'free',loading:false}, calls=[];
+  const auth={session:{user:{id:owner}}}, plan={tier:'plus',loading:false,ownerId:owner}, calls=[];
   const modules=new Map(), focus={value:true}, appListeners=new Set();
   const appState={currentState:'active',addEventListener:(event,listener)=>{appListeners.add(listener);return {remove:()=>appListeners.delete(listener)};}};
   const native={AppState:appState,View:'View',Text:'Text',TextInput:'TextInput',ScrollView:'ScrollView',TouchableOpacity:'TouchableOpacity',ActivityIndicator:'ActivityIndicator',SafeAreaView:'SafeAreaView',
@@ -97,7 +97,7 @@ test('cumulative admission binds profile, counts, artifact id and projection',()
   assert.throws(() => contract.checkedCurrentResult({ ...latest(), map_subscription_tier: null, map_plan_scoped: true }));
 });
 
-test('Free reads the common full map and acknowledges only its displayed identity',async()=>{
+test('Plus reads the common full map and acknowledges only its displayed identity',async()=>{
   const h=harness(async()=>latest());const View=h.load('components/selfStructure/CumulativeWatashiMapView.js').default;const seen=[];
   let view;await act(async()=>{view=Renderer.create(React.createElement(View,{onLatestSeenVersion:x=>seen.push(x),embedded:true,hideHeader:true}));});
   assert(JSON.stringify(view.toJSON()).includes('watashi-map-v2'));
@@ -107,33 +107,41 @@ test('Free reads the common full map and acknowledges only its displayed identit
   await act(async()=>view.unmount());
 });
 
-test('scoped Free renders the conclusion and at most one label-only figure for the same saved identity', async () => {
-  for (const withFigure of [true, false]) {
-    const free = planMap('free', withFigure);
-    const h = harness(async () => ({ ...latest(free), ...scopedPlan('free') }));
-    const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
-    const seen = [];
+test('Free enters the same lock screen from current, monthly and history without loading or marking a saved map', async () => {
+  const h = harness(async () => latest());
+  h.plan.tier = 'free';
+  const Map = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  const History = h.load('screens/SelfStructureReportHistoryScreen.js').default;
+  const saved = row();
+  const plans = [], seen = [];
+  for (const [Screen, props] of [[Map, { embedded: true, hideHeader: true }],
+    [Map, { reportId: saved.id, month: saved.snapshot_month }], [History, {}]]) {
     let view;
-    await act(async () => { view = Renderer.create(React.createElement(Screen, { onLatestSeenVersion: version => seen.push(version) })); });
-    assert.equal(seen[0], free.projection_of);
-    assert.equal(h.calls[0][2].headers['Cache-Control'], 'no-store');
-    assert(JSON.stringify(view.toJSON()).includes(free.overview.primary_structures[0].description));
-    assert.equal(view.root.findAllByProps({ testID: 'semantic-overview-open' }).length, 0);
-    assert.equal(view.root.findAllByProps({ testID: 'semantic-overview-correction' }).length, 0);
-    assert.equal(view.root.findAllByProps({ testID: 'semantic-items-toggle' }).length, 0);
-    assert.equal(view.root.findAllByProps({ testID: 'semantic-structure-toggle-0' }).length, withFigure ? 1 : 0);
-    if (withFigure) {
-      assert.equal(view.root.findByProps({ testID: 'semantic-structure-toggle-0' }).props.accessibilityState.expanded, true);
-      const graph = view.root.findByProps({ testID: 'semantic-map-graph' });
-      assert.equal(graph.findAllByType('TouchableOpacity').length, 0);
-      assert(!JSON.stringify(view.toJSON()).includes(free.nodes[0].summary));
-      const node = graph.findByProps({ testID: 'semantic-node-n1' });
-      assert.equal(node.props.accessibilityLabel, free.nodes[0].title);
-      assert.equal(node.props.onPress, undefined);
-      assert.equal(node.props.onLongPress, undefined);
-    }
+    await act(async () => { view = Renderer.create(React.createElement(Screen, { ...props,
+      onOpenSubscription: () => plans.push('plans'), onLatestSeenVersion: version => seen.push(version),
+    })); });
+    const body = JSON.stringify(view.toJSON());
+    assert(body.includes('わたしマップは、有料プランに加入するとご覧いただけます。'));
+    assert(!body.includes(projection.nodes[0].visible_label));
+    await act(async () => button(view, 'プランを見る').props.onPress());
     await act(async () => view.unmount());
   }
+  assert.equal(plans.length, 3);
+  assert.deepEqual(seen, []);
+  assert.deepEqual(h.calls, []);
+});
+
+test('a Free projection from an older API cannot render during a stale Plus session', async () => {
+  const free = planMap('free');
+  const h = harness(async () => ({ ...latest(free), ...scopedPlan('free') }));
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen)); });
+  const body = JSON.stringify(view.toJSON());
+  assert(body.includes('わたしマップは、有料プランに加入するとご覧いただけます。'));
+  assert(!body.includes(free.overview.primary_structures[0].description));
+  assert.equal(h.calls.length, 1);
+  await act(async () => view.unmount());
 });
 
 test('scoped paid maps show only bound analysis in node and relationship details', async () => {
@@ -230,7 +238,7 @@ test('scoped current and monthly reads keep identity when no primary structure i
   map.overview.summary = message;
   const month = '2026-10-01';
   const stored = row(month, map);
-  for (const tier of ['free', 'plus', 'premium']) {
+  for (const tier of ['plus', 'premium']) {
     const current = { ...latest(map), ...scopedPlan(tier) };
     assert.equal(contract.checkedCurrentResult(current).id, stored.id);
     assert.throws(() => contract.checkedCurrentResult({ ...current, meta: { ...map,
@@ -303,11 +311,12 @@ test('launch keeps the existing map visible while hiding Premium relationships a
 test('the same report id is reread when the server observes a downgrade during a pending refresh', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const premium = planMap('premium');
-  const free = planMap('free', false);
+  const plus = planMap('plus', false);
+  plus.overview.primary_structures[0].description = '同じ版をPlusの閲覧範囲で読み直しました。';
   const reread = deferred();
   const h = harness(async url => {
     if (url.endsWith('/latest/status')) return { status: 'ok', has_visible_content: true,
-      version_key: free.projection_of, refresh_status: 'running', map_subscription_tier: 'free' };
+      version_key: plus.projection_of, refresh_status: 'running', map_subscription_tier: 'plus' };
     if (url.includes('ensure=false')) return reread.promise;
     return { ...latest(premium), ...scopedPlan('premium'), refresh_status: 'queued' };
   });
@@ -320,9 +329,9 @@ test('the same report id is reread when the server observes a downgrade during a
   await act(async () => { t.mock.timers.tick(3000); });
   assert(!JSON.stringify(view.toJSON()).includes(premium.overview.primary_structures[0].description));
   assert.equal(view.root.findAllByProps({ testID: 'analysis-if-saved-open' }).length, 0);
-  await act(async () => reread.resolve({ ...latest(free), ...scopedPlan('free') }));
-  assert.equal(id(premium), id(free));
-  assert(JSON.stringify(view.toJSON()).includes(free.overview.primary_structures[0].description));
+  await act(async () => reread.resolve({ ...latest(plus), ...scopedPlan('plus') }));
+  assert.equal(id(premium), id(plus));
+  assert(JSON.stringify(view.toJSON()).includes(plus.overview.primary_structures[0].description));
   await act(async () => view.unmount());
 });
 
@@ -342,7 +351,7 @@ test('a monthly comparison can never display reports authorized at different tie
   const displayed = JSON.stringify(view.toJSON());
   assert(!displayed.includes(premium.overview.primary_structures[0].description));
   assert(!displayed.includes(free.overview.primary_structures[0].description));
-  assert(button(view, '再取得'));
+  assert(displayed.includes('わたしマップは、有料プランに加入するとご覧いただけます。'));
   await act(async () => view.unmount());
 });
 
@@ -361,7 +370,8 @@ test('a scoped paid reading returns from the background under a fresh entitlemen
   await act(async () => h.setAppState('active'));
   assert(!JSON.stringify(view.toJSON()).includes(plus.overview.primary_structures[0].description));
   await act(async () => reread.resolve({ ...latest(free), ...scopedPlan('free') }));
-  assert(JSON.stringify(view.toJSON()).includes(free.overview.primary_structures[0].description));
+  assert(!JSON.stringify(view.toJSON()).includes(free.overview.primary_structures[0].description));
+  assert(JSON.stringify(view.toJSON()).includes('わたしマップは、有料プランに加入するとご覧いただけます。'));
   await act(async () => view.unmount());
 });
 
@@ -649,7 +659,7 @@ test('an obsolete comparison failure cannot restore the previous owner month',as
   const props={reportId:stored.id,month:stored.snapshot_month};
   await act(async()=>{view=Renderer.create(React.createElement(View,props));});
   await act(async()=>{button(view,'現在のマップと見比べる').props.onPress();});
-  h.auth.session.user.id=nextOwner;
+  h.auth.session.user.id=nextOwner;h.plan.ownerId=nextOwner;
   await act(async()=>view.update(React.createElement(View,props)));
   await act(async()=>pending.reject(Object.assign(new Error('old model unavailable'),{status:503})));
   const body=JSON.stringify(view.toJSON());
@@ -663,11 +673,15 @@ test('owner/tier change hides old map and rejects its delayed response',async()=
   const pending=deferred();let n=0;const h=harness(()=>++n===1?pending.promise:latest());
   const View=h.load('components/selfStructure/CumulativeWatashiMapView.js').default;const seen=[];const props={onLatestSeenVersion:x=>seen.push(x)};let view;
   await act(async()=>{view=Renderer.create(React.createElement(View,props));});
-  h.auth.session.user.id='00000000-0000-0000-0000-000000000002';h.plan.tier='plus';
+  h.auth.session.user.id='00000000-0000-0000-0000-000000000002';
   await act(async()=>view.update(React.createElement(View,props)));
   const obsolete=copy(projection);obsolete.nodes[0].visible_label='OBSOLETE_OWNER_VALUE';
   await act(async()=>pending.resolve(latest(obsolete)));
   assert(!JSON.stringify(view.toJSON()).includes('OBSOLETE_OWNER_VALUE'));
+  assert.deepEqual(seen,[]);
+  assert.equal(h.calls.length, 1, 'the new owner must wait for that owner’s subscription');
+  h.plan.ownerId=h.auth.session.user.id;
+  await act(async()=>view.update(React.createElement(View,props)));
   assert.deepEqual(seen,[projection.projection_of]);
   await act(async()=>view.unmount());
 });
@@ -740,9 +754,9 @@ test('history pagination replaces the list when the server changes membership ti
   let originReads = 0;
   const h = harness(async url => {
     if (url.includes('/report-reads/status')) return { read_ids: [] };
-    if (url.includes('offset=1')) return { items: [], has_more: false, subscription_tier: 'free' };
+    if (url.includes('offset=1')) return { items: [], has_more: false, subscription_tier: 'plus' };
     if (++originReads === 1) return { items: [before], has_more: true, next_offset: 1, subscription_tier: 'premium' };
-    return { items: [after], has_more: false, subscription_tier: 'free' };
+    return { items: [after], has_more: false, subscription_tier: 'plus' };
   });
   h.plan.tier = 'premium';
   const History = h.load('screens/SelfStructureReportHistoryScreen.js').default;
@@ -787,14 +801,16 @@ test('returning from a monthly map keeps the verified history and already opened
   assert.equal(h.calls.length, 11);
   h.plan.tier = 'free';
   await act(async () => view.update(element({ ...before, versionKey: 'map-after' })));
-  assert.equal(h.calls.length, 14);
+  assert.equal(h.calls.length, 11);
+  assert(JSON.stringify(view.toJSON()).includes('わたしマップは、有料プランに加入するとご覧いただけます。'));
+  assert(!button(view, '2026年10月'));
   await act(async () => view.unmount());
 });
 
-test('Free monthly access does not unlock the existing paid PDF export',()=>{
+test('monthly map access and PDF export require a paid plan',()=>{
   const h=harness(()=>({}));const policy=h.load('components/selfStructure/watashiMapAccessPolicy.js');
-  assert.equal(policy.canViewWatashiMapHistory('free'),true);
-  assert.equal(policy.getWatashiMapHistoryLimit('free'),2);assert.equal(policy.getWatashiMapHistoryLimit('plus'),12);
+  assert.equal(policy.canViewWatashiMapHistory('free'),false);
+  assert.equal(policy.getWatashiMapHistoryLimit('free'),0);assert.equal(policy.getWatashiMapHistoryLimit('plus'),12);
   assert.equal(policy.getWatashiMapHistoryLimit('premium'),null);
   assert.equal(policy.canExportWatashiMapPdf('free'),false);
 });
@@ -1049,7 +1065,7 @@ test('an ownership change aborts the old renderer fallback and ignores its late 
   assert.deepEqual(seen,[]);
   const previousFallback=h.calls.find(c=>requestedRenderer(c[2])==='semantic.v2')[2];
   assert.equal(previousFallback.signal.aborted,false);
-  h.auth.session={user:{id:nextOwner}};
+  h.auth.session={user:{id:nextOwner}};h.plan.ownerId=nextOwner;
   await act(async()=>view.update(element()));
   assert.equal(previousFallback.signal.aborted,true);
   await act(async()=>pending.resolve({item:row(null,semantic)}));
@@ -1258,7 +1274,8 @@ test('analysis tab displays the update date from its newly retrieved current map
     return url.includes('ensure=false') ? reread.promise : empty;
   });
   const Screen = h.load('screens/AnalysisContentFirstScreen.js').default;
-  const screen = () => React.createElement(Screen, { selfStructureUpdateLabel: '最新更新日：2026/10/01' });
+  const screen = () => React.createElement(Screen, { selfStructureUpdateLabel: '最新更新日：2026/10/01',
+    mapAccess: h.plan.loading ? 'checking' : 'allowed' });
   let view;
   await act(async () => { view = Renderer.create(screen()); });
   await act(async () => view.root.findAllByType('Pressable')
@@ -1275,7 +1292,8 @@ test('analysis tab displays the update date from its newly retrieved current map
   assert(!texts().includes('最新更新日：--'));
   h.plan.loading = true;
   await act(async () => view.update(screen()));
-  assert(texts().includes('最新更新日：--'));
+  assert(!texts().includes('最新更新日：--'));
+  assert(view.root.findByProps({ accessibilityLabel: 'プラン情報を確認中' }));
   assert(!texts().includes('最新更新日：2026/11/26'));
   assert(!texts().includes(map.overview.summary));
   await act(async () => view.unmount());
@@ -1314,7 +1332,7 @@ test('an old owner status response cannot replace the next owner map or report i
   const Screen=h.load('components/selfStructure/CumulativeWatashiMapView.js').default;let view;
   await act(async()=>{view=Renderer.create(React.createElement(Screen));});
   await act(async()=>{t.mock.timers.tick(3000);});
-  h.auth.session.user.id=nextOwner;
+  h.auth.session.user.id=nextOwner;h.plan.ownerId=nextOwner;
   await act(async()=>view.update(React.createElement(Screen)));
   await act(async()=>pending.resolve({status:'ok',version_key:projection.projection_of,has_visible_content:true,refresh_status:'failed'}));
   const body=JSON.stringify(view.toJSON());

@@ -727,7 +727,7 @@ export default class InputPieceActionArea extends React.Component {
       const refreshToken = unavailable ? this.sourceFailureToken : null;
       return element(View, { testID: 'piece-saved-input-source-area', style: statusStyle },
         this.sourcePhase === 'loading' ? element(Text, { style: bodyStyle, accessibilityLiveRegion: 'polite' },
-          this.props.creationMode ? 'ピースを準備しています。' : '保存入力を確認しています。') : null,
+          '保存した記録を確認しています。') : null,
         unavailable ? element(Text, { style: bodyStyle, accessibilityRole: 'alert' }, new PieceApiError(this.sourceCode).message) : null,
         canRead ? element(Button, { title: this.props.creationMode ? 'ピースを作成' : '保存入力を確認',
           onPress: this.props.creationMode ? this.createFromSavedInput : this.resolveSavedInput,

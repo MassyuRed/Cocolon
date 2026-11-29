@@ -7,6 +7,7 @@ import CocolonPressable from "../components/CocolonPressable";
 import { ScreenUnreadBadge } from "../components/UnreadBadge";
 import SelfStructureReportGenerateScreen from "./SelfStructureReportGenerateScreen";
 import WatashiMapRenderer from "../components/selfStructure/WatashiMapRenderer";
+import WatashiMapAccessNotice from "../components/selfStructure/WatashiMapAccessNotice";
 import KokoroWeatherTimeline from "./analysisReport/KokoroWeatherTimeline";
 import {
   AnalysisMenuScroll,
@@ -170,6 +171,7 @@ export default function AnalysisContentFirstScreen({
   onLatestSeenVersion,
   mapReadSnapshot,
   currentMapStatus,
+  mapAccess,
   isTutorialMode = false,
   tutorialStep = 0,
   tutorialGraphData = null,
@@ -285,7 +287,7 @@ export default function AnalysisContentFirstScreen({
             label: tab.label,
             icon: tab.key === "emotion" ? "bar-chart-outline" : "git-network-outline",
             active: activeAnalysisTab === tab.key,
-            badgeVisible: tab.key === "self" ? unreadSelfStructure : Object.values(graphUnread || {}).some(Boolean),
+            badgeVisible: tab.key === "self" ? mapAccess === "allowed" && unreadSelfStructure : Object.values(graphUnread || {}).some(Boolean),
             onPress: () => setActiveAnalysisTab(tab.key),
             targetRef: tab.key === "emotion" ? tutorialRefs?.emotionRef : tutorialRefs?.selfStructureRef,
           })
@@ -308,12 +310,15 @@ export default function AnalysisContentFirstScreen({
       </View>
       {active && !showGraph ? (
         <>
-          {isTutorialMode ? (
+          {isTutorialMode && mapAccess === "allowed" ? (
             <Text style={[localStyles.updateLabel, localStyles.selfUpdateLabel]}>{selfStructureUpdateLabel}</Text>
           ) : null}
 
           <View ref={tutorialRefs?.selfReportRef} collapsable={false}>
-            {isTutorialMode ? (
+            {mapAccess !== "allowed" ? (
+              <WatashiMapAccessNotice embedded hideHeader checking={mapAccess === "checking"}
+                onOpenSubscription={onOpenSubscription} />
+            ) : isTutorialMode ? (
               <>
                 <View style={localStyles.emptyCard}>
                   <Text style={localStyles.emptyTitle}>
@@ -354,12 +359,13 @@ export default function AnalysisContentFirstScreen({
                   mapReadSnapshot={mapReadSnapshot}
                   currentMapStatus={currentMapStatus}
                   onOpenGuide={onOpenGuide}
+                  onOpenSubscription={onOpenSubscription}
                 />
               </>
             )}
           </View>
 
-          {!isTutorialMode ? (
+          {!isTutorialMode && mapAccess === "allowed" ? (
           <CocolonPressable
             style={localStyles.historyInlineLink}
             onPress={onOpenSelfHistory}

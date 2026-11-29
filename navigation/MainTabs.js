@@ -11,6 +11,7 @@ import { useAuth } from "../AuthContext";
 import { useOwnerRequestScope } from "../hooks/useOwnerRequestScope";
 import { useUnread } from "../UnreadContext";
 import { useSubscription } from "../SubscriptionContext";
+import { getWatashiMapAccess, isWatashiMapSubscriptionRequired } from "../components/selfStructure/watashiMapAccessPolicy";
 import { useTutorial } from "../TutorialContext";
 import { useTheme } from "../theme/ThemeContext";
 import { supabase } from "../lib/supabase";
@@ -215,7 +216,8 @@ export default function MainTabs() {
     applyStartupSnapshot,
   } = useUnread();
 
-  const { isPaid, loading: subscriptionLoading, tier, subscriptionBootstrapLoaded, subscriptionBootstrapLoading } = useSubscription();
+  const { isPaid, loading: subscriptionLoading, tier, ownerId: subscriptionOwnerId,
+    subscriptionBootstrapLoaded, subscriptionBootstrapLoading } = useSubscription();
   const { session, recoveryMode, authOwnerGeneration } = useAuth();
   const {
     isTutorialMode,
@@ -247,6 +249,10 @@ export default function MainTabs() {
   const [initialInputOwner, setInitialInputOwner] = useState(null);
   const [startupComplete, setStartupComplete] = useState(false);
   const currentOwner = session?.user?.id || null;
+  const canReadWatashiMap = getWatashiMapAccess(tier, subscriptionLoading, currentOwner, subscriptionOwnerId) === "allowed";
+  const mapPollScope = React.useMemo(() => ({}), [currentOwner, authOwnerGeneration, tier, canReadWatashiMap]);
+  const mapPollScopeRef = useRef(mapPollScope);
+  mapPollScopeRef.current = mapPollScope;
   const { scope: ownerRequest, isCurrent: isOwnerCurrent } = useOwnerRequestScope(currentOwner, authOwnerGeneration);
   const pieceUnreadScope = React.useMemo(() => ({ localResonances: new Set() }),
     [currentOwner, authOwnerGeneration, isTutorialMode]);
@@ -260,9 +266,10 @@ export default function MainTabs() {
   const [emotionLogUnreadResult, setEmotionLogUnreadStatus] = useState(null);
   const emotionLogUnreadStatus = emotionLogUnreadResult?.scope === pieceUnreadScope ? emotionLogUnreadResult : null;
   const mapReadSnapshot = React.useMemo(() => ({ current: null }), [ownerRequest, subscriptionLoading, tier, isAppActive]);
-  const currentMapStatus = selfStructureStatus?.scope === ownerRequest ? selfStructureStatus : null;
+  const currentMapStatus = canReadWatashiMap && selfStructureStatus?.mapPollScope === mapPollScope ? selfStructureStatus : null;
   const analysisUnread = useAnalysisUnreadBadges({ scope: ownerRequest, isCurrent: isOwnerCurrent,
-    active: isAppActive && !isTutorialMode, tier, subscriptionLoading, currentMapStatus });
+    active: isAppActive && !isTutorialMode, tier, subscriptionLoading,
+    canReadWatashiMap: canReadWatashiMap && !currentMapStatus?.accessDenied, currentMapStatus });
   const analysisHasUnread = analysisUnread.selfStructureLatestUnread || analysisUnread.selfStructureHistoryUnread
     || Object.values(analysisUnread.graphUnread).some(Boolean);
   const [pieceSaveScope, setPieceSaveScope] = useState(() => ({ owner: currentOwner,
@@ -963,12 +970,16 @@ export default function MainTabs() {
     incomingPushNotifiedRef.current.clear();
     setIncomingPushBanners([]);
     setDeepInsightReady(null);
+  }, [hideSelfStructureBanner, currentOwner, authOwnerGeneration]);
+
+  useEffect(() => {
+    hideSelfStructureBanner();
     selfStructureLatestInitializedRef.current = false;
     selfStructureLatestVersionRef.current = null;
     selfStructurePushVersionRef.current = null;
     selfStructureNotifiedVersionRef.current = null;
     selfStructureStatusSequenceRef.current += 1;
-  }, [hideSelfStructureBanner, currentOwner, authOwnerGeneration]);
+  }, [hideSelfStructureBanner, mapPollScope]);
 
   useEffect(() => {
     if (!incomingPushBanners.length) return undefined;
@@ -977,13 +988,18 @@ export default function MainTabs() {
   }, [incomingPushBanners]);
 
   const refreshSelfStructureLatestStatus = React.useCallback(async () => {
-    if (!isAppActive || !isOwnerCurrent(ownerRequest)) return;
+    if (!canReadWatashiMap || !isAppActive || !isOwnerCurrent(ownerRequest) || mapPollScopeRef.current !== mapPollScope) return;
     const sequence = ++selfStructureStatusSequenceRef.current;
     const checkedAt = Date.now();
     try {
       const json = await apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, withWatashiMapRetainedRead(ownerRequest.options));
       if (!isOwnerCurrent(ownerRequest) || AppState.currentState !== "active"
-        || sequence !== selfStructureStatusSequenceRef.current) return;
+        || mapPollScopeRef.current !== mapPollScope || sequence !== selfStructureStatusSequenceRef.current) return;
+      if (json?.map_subscription_tier === "free") {
+        setSelfStructureStatus({ mapPollScope, checkedAt, accessDenied: true, subscriptionRequired: true });
+        hideSelfStructureBanner();
+        return;
+      }
       const hasVisibleContent = json?.has_visible_content === true;
       const nextVersionKey = hasVisibleContent ? String(json?.version_key || "").trim() || null : null;
       if (json?.status === "ok" && typeof json.has_visible_content === "boolean" &&
@@ -991,11 +1007,11 @@ export default function MainTabs() {
         const serverTier = json.map_subscription_tier || null;
         const refreshStatus = json.refresh_status || null;
         const skipReason = json.skip_reason || null;
-        setSelfStructureStatus(previous => previous?.scope === ownerRequest && !previous.accessDenied &&
+        setSelfStructureStatus(previous => previous?.mapPollScope === mapPollScope && !previous.accessDenied &&
           previous.versionKey === nextVersionKey && previous.hasContent === hasVisibleContent &&
           previous.tier === serverTier && previous.refreshStatus === refreshStatus &&
           previous.skipReason === skipReason ? previous : {
-            scope: ownerRequest, checkedAt, versionKey: nextVersionKey, hasContent: hasVisibleContent,
+            mapPollScope, checkedAt, versionKey: nextVersionKey, hasContent: hasVisibleContent,
             tier: serverTier, refreshStatus, skipReason,
           });
       }
@@ -1014,11 +1030,13 @@ export default function MainTabs() {
       }
     } catch (error) {
       if ([401, 403].includes(Number(error?.status)) && isOwnerCurrent(ownerRequest) &&
-          sequence === selfStructureStatusSequenceRef.current) {
-        setSelfStructureStatus({ scope: ownerRequest, checkedAt, accessDenied: true });
+          mapPollScopeRef.current === mapPollScope && sequence === selfStructureStatusSequenceRef.current) {
+        setSelfStructureStatus({ mapPollScope, checkedAt, accessDenied: true,
+          subscriptionRequired: isWatashiMapSubscriptionRequired(error) });
+        hideSelfStructureBanner();
       }
     }
-  }, [isAppActive, showSelfStructureBanner, ownerRequest, isOwnerCurrent]);
+  }, [canReadWatashiMap, isAppActive, mapPollScope, showSelfStructureBanner, hideSelfStructureBanner, ownerRequest, isOwnerCurrent]);
 
   useEffect(() => {
     if (!isAppActive || !ownerRequest.owner) return undefined;
@@ -1043,7 +1061,7 @@ export default function MainTabs() {
           }]);
           return;
         }
-        if (data.type !== "watashi_map_updated") return;
+        if (data.type !== "watashi_map_updated" || !canReadWatashiMap || mapPollScopeRef.current !== mapPollScope) return;
         const versionKey = String(data.version_key || "").trim();
         if (!versionKey) return;
         selfStructurePushVersionRef.current = versionKey;
@@ -1052,10 +1070,10 @@ export default function MainTabs() {
     } catch {
       return undefined; // The existing status check also works without push permission.
     }
-  }, [isAppActive, ownerRequest, isOwnerCurrent, refreshSelfStructureLatestStatus, refreshEmotionLogUnreadState]);
+  }, [canReadWatashiMap, isAppActive, mapPollScope, ownerRequest, isOwnerCurrent, refreshSelfStructureLatestStatus, refreshEmotionLogUnreadState]);
 
   useEffect(() => {
-    if (!isAppActive) return undefined;
+    if (!canReadWatashiMap || !isAppActive) return undefined;
     let intervalId = null;
     const tick = () => { refreshSelfStructureLatestStatus().catch(() => null); };
     tick();
@@ -1063,7 +1081,7 @@ export default function MainTabs() {
     return () => {
       try { if (intervalId) clearInterval(intervalId); } catch {}
     };
-  }, [isAppActive, refreshSelfStructureLatestStatus]);
+  }, [canReadWatashiMap, isAppActive, refreshSelfStructureLatestStatus]);
 
   useEffect(() => {
     runAllUnreadPrefetch();
@@ -1142,9 +1160,10 @@ export default function MainTabs() {
   }, [isAppActive, isTutorialMode, isOwnerCurrent, ownerRequest, setUnread]);
 
   const visibleIncomingPushBanners = incomingPushBanners.filter(({ scope }) => isOwnerCurrent(scope));
-  const notificationBanners = (selfStructureBanner.visible || visibleIncomingPushBanners.length > 0) ? (
+  const showMapBanner = canReadWatashiMap && !currentMapStatus?.accessDenied && selfStructureBanner.visible;
+  const notificationBanners = (showMapBanner || visibleIncomingPushBanners.length > 0) ? (
     <View style={{ gap: 8 }}>
-      {selfStructureBanner.visible && (
+      {showMapBanner && (
         <NotificationBanner colors={colors} message="わたしマップが更新されました" onPress={openSelfStructureLatestFromBanner} />
       )}
       {visibleIncomingPushBanners.map(({ type, remoteMessage, scope }) => (

@@ -1,5 +1,6 @@
 import { Alert } from "react-native";
 import { useCallback } from "react";
+import { WATASHI_MAP_PAID_NOTICE } from "../../components/selfStructure/watashiMapAccessPolicy";
 
 import {
   normalizeSelfStructureMode,
@@ -54,7 +55,7 @@ export function useAnalysisSelfStructureActions({
 
         Alert.alert(
           "詳しい自己分析レポート",
-          "現在のわたしマップは全プラン共通です。月次履歴はFreeが直近2回分、Plusが12回分、Premiumが全期間を見比べられます。",
+          WATASHI_MAP_PAID_NOTICE,
           [
             { text: "閉じる", style: "cancel" },
             { text: "プランを見る", onPress: goSubscription },

@@ -1,5 +1,6 @@
 import { guideTermsJa } from "./termsJa";
 import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
+import { WATASHI_MAP_PAID_NOTICE } from "../components/selfStructure/watashiMapAccessPolicy";
 import { CATEGORY_OPTIONS } from "../screens/input/inputOptions";
 
 export function normalizeGuideScreenId(raw) {
@@ -84,6 +85,10 @@ export const guidesJa = Object.freeze({
       {
         type: "p",
         text: "[[term:self_analysis|わたしマップ]] では、自分が何を大切にして場面ごとにどう選んできたかを、記録をもとに文章や図で振り返れます。",
+      },
+      {
+        type: "note",
+        text: WATASHI_MAP_PAID_NOTICE,
       },
       ...(PREMIUM_UI_ENABLED ? [
         {

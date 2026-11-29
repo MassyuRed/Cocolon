@@ -5,10 +5,23 @@ export const WATASHI_MAP_TIERS = Object.freeze({
 });
 
 export const WATASHI_MAP_HISTORY_RETENTION_LABEL = Object.freeze({
-  free: "月次マップの閲覧範囲：直近2回分",
   plus: "月次マップの閲覧範囲：直近12回分",
   premium: "月次マップの閲覧範囲：全期間",
 });
+
+export const WATASHI_MAP_PAID_NOTICE = "わたしマップは、有料プランに加入するとご覧いただけます。";
+export const WATASHI_MAP_PAID_PLAN_REQUIRED = "watashi_map_paid_plan_required";
+
+export function getWatashiMapAccess(tier, loading, ownerId, subscriptionOwnerId) {
+  if (ownerId && (loading || tier === "unknown" || ownerId !== subscriptionOwnerId)) return "checking";
+  return ownerId && (tier === "plus" || tier === "premium") ? "allowed" : "locked";
+}
+
+export function isWatashiMapSubscriptionRequired(error) {
+  return error?.code === WATASHI_MAP_PAID_PLAN_REQUIRED ||
+    error?.body?.detail === WATASHI_MAP_PAID_PLAN_REQUIRED ||
+    error?.body?.detail?.code === WATASHI_MAP_PAID_PLAN_REQUIRED;
+}
 
 export function normalizeWatashiMapTier(rawTier) {
   const tier = String(rawTier || "").trim().toLowerCase();
@@ -32,15 +45,15 @@ export function formatWatashiMapReportModeLabel(rawMode) {
 }
 
 export function canViewWatashiMapHistory(rawTier) {
-  return true;
+  return normalizeWatashiMapTier(rawTier) !== WATASHI_MAP_TIERS.FREE;
 }
 
 export function getWatashiMapHistoryLimit(rawTier) {
-  return { free: 2, plus: 12, premium: null }[normalizeWatashiMapTier(rawTier)];
+  return { free: 0, plus: 12, premium: null }[normalizeWatashiMapTier(rawTier)];
 }
 
 export function canViewWatashiMapMode(rawTier, rawMode) {
-  if (!['light', 'standard', 'deep', 'structural'].includes(String(rawMode || '').trim().toLowerCase())) return false;
+  if (!canViewWatashiMapHistory(rawTier) || !['light', 'standard', 'deep', 'structural'].includes(String(rawMode || '').trim().toLowerCase())) return false;
   return normalizeWatashiMapReportMode(rawMode) === 'light'
     || canViewWatashiMapDetailReport(rawTier, rawMode);
 }
@@ -75,7 +88,7 @@ export function getWatashiMapHistoryLockTitle(rawTier) {
 export function getWatashiMapHistoryLockBody(rawTier) {
   const tier = normalizeWatashiMapTier(rawTier);
   if (tier === WATASHI_MAP_TIERS.FREE) {
-    return "Freeプランでは今のわたしマップ概要を見られます。過去の詳しい自己分析レポートの履歴はPlusプラン以上で読めます。";
+    return WATASHI_MAP_PAID_NOTICE;
   }
   if (tier === WATASHI_MAP_TIERS.PLUS) {
     return "Plusプランでは直近1年分のわたしマップ履歴を振り返れます。";

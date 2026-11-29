@@ -24,7 +24,7 @@ function revisionKey(value) {
   return `${value.start_date}:${value.revision}`;
 }
 
-export function useAnalysisUnreadBadges({ scope, isCurrent, active, tier, subscriptionLoading, currentMapStatus }) {
+export function useAnalysisUnreadBadges({ scope, isCurrent, active, tier, subscriptionLoading, canReadWatashiMap, currentMapStatus }) {
   const { owner, generation } = scope;
   const ownerReads = useMemo(() => ({
     graph: {}, latest: null, graphWritten: new Set(), latestWritten: false, historySeen: new Set(),
@@ -86,9 +86,9 @@ export function useAnalysisUnreadBadges({ scope, isCurrent, active, tier, subscr
     return () => { disposed = true; clearInterval(timer); };
   }, [active, subscriptionLoading, tier, isCurrent, scope, ownerReads, recordsRevision]);
 
-  const historyView = useMemo(() => ({ ownerReads, tier }), [ownerReads, tier]);
+  const historyView = useMemo(() => ({ ownerReads, tier, canReadWatashiMap }), [ownerReads, tier, canReadWatashiMap]);
   const refreshHistoryUnread = useCallback(async () => {
-    if (!active || subscriptionLoading || !isCurrent(scope)) return;
+    if (!active || !canReadWatashiMap || subscriptionLoading || !isCurrent(scope)) return;
     const sequence = (historyView.request || 0) + 1;
     historyView.request = sequence;
     const current = () => historyView.request === sequence && isCurrent(scope);
@@ -110,14 +110,14 @@ export function useAnalysisUnreadBadges({ scope, isCurrent, active, tier, subscr
       const read = await fetchMapReadIds(ids, scope.options);
       if (current()) setHistoryStatus({ view: historyView, idSet: new Set(ids), read });
     } catch {}
-  }, [active, subscriptionLoading, isCurrent, scope, historyView]);
+  }, [active, canReadWatashiMap, subscriptionLoading, isCurrent, scope, historyView]);
 
   useEffect(() => {
-    if (!active || subscriptionLoading) return undefined;
+    if (!active || !canReadWatashiMap || subscriptionLoading) return undefined;
     refreshHistoryUnread();
     const timer = setInterval(refreshHistoryUnread, HISTORY_STATUS_POLL_MS);
     return () => { historyView.request = (historyView.request || 0) + 1; clearInterval(timer); };
-  }, [active, subscriptionLoading, historyView, refreshHistoryUnread, currentMapStatus?.versionKey]);
+  }, [active, canReadWatashiMap, subscriptionLoading, historyView, refreshHistoryUnread, currentMapStatus?.versionKey]);
 
   const markGraphSeen = useCallback((period, displayed) => {
     if (!active || !isCurrent(scope) || !PERIODS.includes(period) || !isGraphRevision(displayed)) return;
@@ -130,27 +130,28 @@ export function useAnalysisUnreadBadges({ scope, isCurrent, active, tier, subscr
   }, [active, isCurrent, scope, ownerReads, graphStorageKey]);
 
   const markSelfStructureLatestSeen = useCallback(version => {
-    if (!active || !isCurrent(scope) || !version || ownerReads.latest === version) return;
+    if (!active || !canReadWatashiMap || !isCurrent(scope) || !version || ownerReads.latest === version) return;
     ownerReads.latestWritten = true;
     ownerReads.latest = version;
     renderSeen(value => value + 1);
     AsyncStorage.setItem(latestStorageKey, version).catch(() => {});
-  }, [active, isCurrent, scope, ownerReads, latestStorageKey]);
+  }, [active, canReadWatashiMap, isCurrent, scope, ownerReads, latestStorageKey]);
 
   const markSelfStructureHistorySeen = useCallback(id => {
-    if (!active || !isCurrent(scope) || !id || ownerReads.historySeen.has(id)) return;
+    if (!active || !canReadWatashiMap || !isCurrent(scope) || !id || ownerReads.historySeen.has(id)) return;
     ownerReads.historySeen.add(id);
     renderSeen(value => value + 1);
-  }, [active, isCurrent, scope, ownerReads]);
+  }, [active, canReadWatashiMap, isCurrent, scope, ownerReads]);
 
   const graphPeriods = graphStatus?.ownerReads === ownerReads ? graphStatus.periods : null;
   const graphUnread = Object.fromEntries(PERIODS.map(period => {
     const value = graphPeriods?.[period];
     return [period, Boolean(seenReady === ownerReads && value?.has_records && revisionKey(value) !== ownerReads.graph[period])];
   }));
-  const selfStructureLatestUnread = Boolean(!subscriptionLoading && seenReady === ownerReads
+  const selfStructureLatestUnread = Boolean(canReadWatashiMap && !subscriptionLoading && seenReady === ownerReads
     && currentMapStatus?.hasContent && currentMapStatus.versionKey && currentMapStatus.versionKey !== ownerReads.latest);
-  const historyReadStatus = historyStatus?.view === historyView && !subscriptionLoading
+  const historyReadStatus = canReadWatashiMap && !currentMapStatus?.accessDenied
+    && historyStatus?.view === historyView && !subscriptionLoading
     ? new Map([...historyStatus.idSet].map(id => [id, historyStatus.read.has(id) || ownerReads.historySeen.has(id)]))
     : null;
   const selfStructureHistoryUnread = Boolean(historyReadStatus && [...historyReadStatus.values()].some(value => !value));

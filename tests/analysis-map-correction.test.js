@@ -28,7 +28,7 @@ function latest(map = fixture) {
 }
 function harness(fetchResult = async (url, options) => result(JSON.parse(options.body)), platform = 'android', showCorrection = false) {
   const calls = [], reads = [], modules = new Map();
-  const auth = { session: { user: { id: owner } } }, plan = { tier: 'free', loading: false };
+  const auth = { session: { user: { id: owner } } }, plan = { tier: 'plus', loading: false, ownerId: owner };
   const native = { Platform: { OS: platform }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
     View: 'View', Text: 'Text', ScrollView: 'ScrollView', TextInput: 'TextInput', Switch: 'Switch', ActivityIndicator: 'ActivityIndicator', TouchableOpacity: 'TouchableOpacity',
     Modal: props => props.visible ? React.createElement('ModalContent', props, props.children) : null,

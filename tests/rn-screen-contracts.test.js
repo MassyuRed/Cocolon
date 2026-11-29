@@ -2852,7 +2852,7 @@ test('Kokoro graph uses live periods for all plans and excludes the old report f
   ], 'Self Structure surfaces must not be kokoro-weatherized');
 });
 
-test('Watashi Map Phase 3 updates top UI labels and keeps Free latest entry open', () => {
+test('Watashi Map Phase 3 updates top UI labels and keeps the subscription entry accessible', () => {
   const contentFirst = read('screens/AnalysisContentFirstScreen.js');
   const top = read('screens/AnalysisTopScreen.js');
   const analysis = read('screens/AnalysisScreen.js');
@@ -2882,7 +2882,7 @@ test('Watashi Map Phase 3 updates top UI labels and keeps Free latest entry open
     'requiresPaid = false',
     'targetRoute: ROUTE_SELF_REPORT_GENERATE',
     'requiresPaid: false',
-    '月次履歴はFreeが直近2回分、Plusが12回分、Premiumが全期間を見比べられます。',
+    'WATASHI_MAP_PAID_NOTICE',
   ], 'Self structure actions keep latest and history route open while screens gate detail');
 
   assertIncludes(generate, [
@@ -2896,15 +2896,15 @@ test('Watashi Map Phase 3 updates top UI labels and keeps Free latest entry open
   ], 'SelfStructureReportGenerateScreen.js watashi map labels and light mode');
 
   assertIncludes(unread, [
-    'const selfStructureLatestUnread = Boolean(!subscriptionLoading',
+    'const selfStructureLatestUnread = Boolean(canReadWatashiMap && !subscriptionLoading',
     'const selfStructureHistoryUnread = Boolean(historyReadStatus',
     'reportType: "monthly"',
-  ], 'Watashi Map unread uses current and monthly visibility for every plan');
+  ], 'Watashi Map unread uses current and monthly visibility for paid plans');
 
   assertIncludes(guide + terms + iap + tutorial, [
     'わたしマップでは、あなたがどんな場面でどんな役割になりやすいか、そしてそのとき選びやすい行動を見ていきます。',
     '詳しい自己分析レポート',
-    'わたしマップで役割スイッチ',
+    '分析：現在のわたしマップを読めて',
   ], 'Watashi map copy is propagated to guide, terms, IAP, and tutorial');
 });
 
@@ -2981,17 +2981,16 @@ test('Watashi Map Phase 5 fixes history/detail tier boundaries', () => {
     'export function canViewWatashiMapHistory',
     'export function canViewWatashiMapDetailReport',
     'export function canExportWatashiMapPdf',
-    '月次マップの閲覧範囲：直近2回分',
     '月次マップの閲覧範囲：直近12回分',
     '月次マップの閲覧範囲：全期間',
-    'Freeプランでは今のわたしマップ概要を見られます。過去の詳しい自己分析レポートの履歴はPlusプラン以上で読めます。',
+    'わたしマップは、有料プランに加入するとご覧いただけます。',
     '長期の変化と深い分かれ道はPremiumプランで見られます。',
   ], 'watashiMapAccessPolicy.js defines Phase 5 tier boundaries');
 
   assertIncludes(actions, [
     'openSelfReportHistory',
     'requiresPaid: false',
-    '月次履歴はFreeが直近2回分、Plusが12回分、Premiumが全期間を見比べられます。',
+    'WATASHI_MAP_PAID_NOTICE',
   ], 'useAnalysisSelfStructureActions.js lets history screen own Free/Plus/Premium gating');
 
   assertIncludes(analysis, [
@@ -3090,8 +3089,8 @@ test('Watashi Map Phase 6 copy, tutorial fixture, and QA guardrails stay aligned
   assertIncludes(terms + iap + tutorialOverlay + access + formatters + renderer, [
     'reading: "わたしマップ"',
     'これは性格タイプではなく、入力から見えた場面ごとの動き方です。',
-    'わたしマップで役割スイッチ',
-    '月次マップの閲覧範囲：直近2回分',
+    '分析：現在のわたしマップを読めて',
+    '月次マップの閲覧範囲：直近12回分',
     '長期の変化と深い分かれ道はPremiumプランで見られます。',
     'report_mode_label',
     'buildPalette(colors, isDark)',

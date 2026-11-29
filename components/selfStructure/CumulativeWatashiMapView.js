@@ -10,7 +10,8 @@ import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 import { apiGet, apiPost } from '../../lib/apiClient';
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from '../../lib/emotionRecordChanges';
 import { SELF_STRUCTURE_WIRE, buildSelfStructureReportDetailPath, withWatashiMapRetainedRead } from '../../lib/compat/legacyWireContracts';
-import { getWatashiMapHistoryRetentionLabel } from './watashiMapAccessPolicy';
+import { getWatashiMapHistoryRetentionLabel, isWatashiMapSubscriptionRequired,
+  WATASHI_MAP_PAID_PLAN_REQUIRED } from './watashiMapAccessPolicy';
 import WatashiMapV2Renderer from './WatashiMapV2Renderer';
 import SemanticWatashiMap from './SemanticWatashiMap';
 import AnalysisIfRouteDialog from './AnalysisIfRouteDialog';
@@ -19,6 +20,7 @@ import { checkedMapAccess, checkedMapRow, checkedCurrentResult, isLegacySemantic
 import { makeUiTokens } from '../../ui/uiTokens';
 import CocolonButton from '../CocolonButton';
 import CocolonBackButton from '../CocolonBackButton';
+import WatashiMapAccessNotice, { useWatashiMapAccess } from './WatashiMapAccessNotice';
 
 const dateLabel = value => value ? new Date(value).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) : '';
 const monthLabel = value => value ? `${value.slice(0, 4)}年${Number(value.slice(5, 7))}月` : '';
@@ -59,9 +61,18 @@ function canReuseCurrentMap(saved, key, recordRevision, status) {
     (!!state.row || emptyAnalysisReason({ skip_reason: status.skipReason }) === (state.emptyReason ?? null));
 }
 
-export default function CumulativeWatashiMapView({ reportId = null, month = null, onBack, onLatestSeenVersion,
+export default function CumulativeWatashiMapView(props) {
+  const access = useWatashiMapAccess();
+  if (access !== 'allowed' || props.currentMapStatus?.subscriptionRequired) {
+    return <WatashiMapAccessNotice checking={access === 'checking'} embedded={props.embedded}
+      hideHeader={props.hideHeader} onBack={props.onBack} onOpenSubscription={props.onOpenSubscription} />;
+  }
+  return <PaidCumulativeWatashiMapView {...props} />;
+}
+
+function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, onLatestSeenVersion,
   renderLatestUpdateLabel, mapReadSnapshot, currentMapStatus, embedded = false, hideHeader = false, onOpenGuide,
-  onReportSeen }) {
+  onReportSeen, onOpenSubscription }) {
   const { session, authOwnerGeneration } = useAuth();
   const { tier, loading: planLoading } = useSubscription();
   const focused = useIsFocused();
@@ -99,6 +110,10 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
   const displayedMapScope = mapScope(state.row);
   const compareRef = useRef(compare);
   compareRef.current = compare;
+  useEffect(() => () => {
+    request.current += 1;
+    mapLoad.current?.abort();
+  }, []);
   const ink = colors?.TEXT_ON_LIGHT || '#17212b';
   const paper = colors?.BG_SILVER || '#fff';
 
@@ -141,6 +156,9 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     };
     const observeAccess = value => {
       const { tier: serverTier } = checkedMapAccess(value);
+      if (serverTier === 'free') throw Object.assign(new Error(WATASHI_MAP_PAID_PLAN_REQUIRED), {
+        code: WATASHI_MAP_PAID_PLAN_REQUIRED,
+      });
       if (active() && serverTier) setState(previous => previous.key === key && previous.mapSubscriptionTier
         && previous.mapSubscriptionTier !== serverTier ? { key, loading: true, mapSubscriptionTier: serverTier } : previous);
       return serverTier;
@@ -219,6 +237,10 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
           comparisonReadStartedAt: withCurrent && reportId ? startedAt : null, refreshStatus, mapSubscriptionTier });
       }
     } catch (error) {
+      if (active() && isWatashiMapSubscriptionRequired(error)) {
+        setState({ key, subscriptionRequired: true });
+        return;
+      }
       if (active()) setState(previous => previous.key === key && previous.row && temporarilyUnavailable(error)
         ? { ...previous, loading: false, refreshStatus: null, refreshError: true }
         : { key, mapSubscriptionTier: previous.key === key ? previous.mapSubscriptionTier : null,
@@ -313,6 +335,11 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
             || (data.version_key != null && typeof data.version_key !== 'string')) throw new Error('analysis_refresh_status_invalid');
         const refreshStatus = readRefreshStatus(data);
         const { tier: serverTier } = checkedMapAccess(data);
+        if (serverTier === 'free') {
+          if (!reportId) snapshot.current = null;
+          setState({ key, subscriptionRequired: true });
+          return;
+        }
         if (serverTier && serverTier !== stateRef.current.mapSubscriptionTier) {
           setState({ key, loading: true, mapSubscriptionTier: serverTier });
           await load(compareRef.current, false, true);
@@ -338,6 +365,11 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         if (pendingRefresh(refreshStatus)) schedule();
       } catch (error) {
         if (!active()) return;
+        if (isWatashiMapSubscriptionRequired(error)) {
+          if (!reportId) snapshot.current = null;
+          setState({ key, subscriptionRequired: true });
+          return;
+        }
         if (!temporarilyUnavailable(error)) {
           request.current += 1;
           setState(previous => ({ key, mapSubscriptionTier: previous.mapSubscriptionTier,
@@ -437,6 +469,10 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
   const canRetry = retryUpdate || refreshFailed || state.refreshError || state.error || state.comparisonFailed;
   const Container = embedded ? View : SafeAreaView;
   const Body = embedded ? View : ScrollView;
+  if (state.key === key && state.subscriptionRequired) {
+    return <WatashiMapAccessNotice embedded={embedded} hideHeader={hideHeader}
+      onBack={onBack} onOpenSubscription={onOpenSubscription} />;
+  }
   return <Container {...(!embedded ? { edges: ['left', 'right'] } : {})}
     style={[embedded ? styles.embeddedRoot : styles.root, { backgroundColor: paper }]}>
     {!hideHeader ? <View style={styles.header}>

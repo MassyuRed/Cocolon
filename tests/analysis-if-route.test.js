@@ -58,7 +58,7 @@ function question() { return { status: 'QUESTION_PENDING', reason_codes: ['analy
     answer_source_role: 'SIMULATION_SESSION_MATERIAL', status: 'PENDING' } }; }
 
 function harness(fetchResult = async () => candidate(), platform = 'android') {
-  const calls = [], modules = new Map(), auth = { session: { user: { id: owner } } }, plan = { tier: 'premium', loading: false };
+  const calls = [], modules = new Map(), auth = { session: { user: { id: owner } } }, plan = { tier: 'premium', loading: false, ownerId: owner };
   const native = { Platform: { OS: platform }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
     View: 'View', Text: 'Text', ScrollView: 'ScrollView', TextInput: 'TextInput', Switch: 'Switch', ActivityIndicator: 'ActivityIndicator',
     TouchableOpacity: 'TouchableOpacity', Modal: props => props.visible ? React.createElement('ModalContent', props, props.children) : null,

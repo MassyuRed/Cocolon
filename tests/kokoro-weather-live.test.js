@@ -29,8 +29,8 @@ function anchoredToday(date) {
   return data;
 }
 
-async function mount(t, { hold = false, hookOnly = false, parent = false, analysisRoute = false, unread = false, themeName = 'light' } = {}) {
-  const control = { owner: 'A', generation: 0, tier: 'free', focused: true, period: 'today', anchor: null, revision: 0, hold };
+async function mount(t, { hold = false, hookOnly = false, parent = false, analysisRoute = false, unread = false, themeName = 'light', tier = 'free' } = {}) {
+  const control = { owner: 'A', generation: 0, tier, focused: true, period: 'today', anchor: null, revision: 0, hold };
   const calls = [], listeners = new Set(), modules = new Map(), events = [];
   const storage = new Map();
   const native = Object.fromEntries(['View', 'Text', 'ActivityIndicator', 'Pressable', 'ScrollView', 'StatusBar'].map(name => [name, name]));
@@ -59,13 +59,17 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
         getItem: async key => storage.get(key) || null,
         setItem: async (key, value) => { storage.set(key, value); },
       };
-      if (name === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({}) };
+      if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({}) };
       if (name.includes('Ionicons')) return 'Icon';
       if (name === '@react-navigation/native') return { useIsFocused: () => control.focused };
       const target = path.relative(ROOT, path.resolve(path.dirname(filename), name)) + '.js';
-      if (target === 'AuthContext.js') return { useAuth: () => ({ user: control.owner ? { id: control.owner } : null, authOwnerGeneration: control.generation }) };
+      if (target === 'AuthContext.js') return { useAuth: () => {
+        const user = control.owner ? { id: control.owner } : null;
+        return { user, session: user ? { user } : null, authOwnerGeneration: control.generation };
+      } };
       if (target === 'SubscriptionContext.js') return { useSubscription: () => ({
-        tier: control.tier, planCode: control.planCode, entitlementStatus: control.entitlementStatus, expiresAt: control.expiresAt,
+        tier: control.tier, ownerId: control.subscriptionOwnerId ?? control.owner,
+        planCode: control.planCode, entitlementStatus: control.entitlementStatus, expiresAt: control.expiresAt,
       }) };
       if (target === 'TutorialContext.js') return { useTutorial: () => ({ isTutorialMode: false }) };
       if (target === 'screens/analysis/useAnalysisReportActions.js') return { useAnalysisReportActions: () => ({ entryMeta: {}, refreshHomeSummaries: noop }) };
@@ -115,7 +119,7 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
     const { useAnalysisUnreadBadges } = load('screens/analysis/useAnalysisUnreadBadges.js');
     const { scope, isCurrent } = useOwnerRequestScope(control.owner, control.generation);
     output = useAnalysisUnreadBadges({ scope, isCurrent, active: true, tier: control.tier,
-      subscriptionLoading: false, currentMapStatus: control.mapStatus });
+      subscriptionLoading: false, canReadWatashiMap: control.tier === 'plus', currentMapStatus: control.mapStatus });
     return control.open ? React.createElement(Timeline, { colors, ui,
       currentPeriodRevisions: output.graphPeriods, onPeriodSeen: output.markGraphSeen, periodUnread: output.graphUnread }) : null;
   }
@@ -123,6 +127,7 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
   const Analysis = analysisRoute ? load('screens/AnalysisScreen.js').default : null;
   const element = () => React.createElement(unread ? UnreadHost : analysisRoute ? Analysis : parent ? Content : hookOnly ? Host : Timeline, { colors, ui, period: control.timelinePeriod,
     testIDPrefix: CHART_ID,
+    navigation: { navigate: name => events.push(name) },
     onPeriodChange: value => events.push(value), graphOpenRequest: control.graphOpenRequest,
     tabRoute: control.tabRoute,
     isTutorialMode: control.isTutorialMode, tutorialStep: control.tutorialStep, tutorialGraphData: fixtures });
@@ -160,8 +165,8 @@ test('today uses the same weighted donut and time-band records from the API', as
   assert.doesNotMatch(h.text(), /こころ温度|原因|性格|アドバイス/);
 });
 
-test('background Analysis finds unread graph and Free maps; only a displayed graph revision clears its period', async t => {
-  const h = await mount(t, { hold: true, unread: true });
+test('background Analysis finds unread graph and paid maps; only a displayed graph revision clears its period', async t => {
+  const h = await mount(t, { hold: true, unread: true, tier: 'plus' });
   const seen = period => h.storage.get(`cocolon:kokoroGraphSeen:v1:A:${period}`);
   const statuses = (day, week, month) => ({
     version: 'kokoro.weather.revisions.v1', read_at: fixtures.today.read_at,
@@ -200,6 +205,21 @@ test('background Analysis finds unread graph and Free maps; only a displayed gra
   await h.answer(h.calls.findLastIndex(call => call.url.includes('revisions_only')), statuses(next, next, next));
   assert.equal(h.output.graphUnread.today, true);
   assert.equal(seen('today'), `${fixtures.today.start_date}:${first}`);
+});
+
+test('Free Analysis leaves the graph accessible and offers a plan instead of reading Watashi Map', async t => {
+  const h = await mount(t, { analysisRoute: true });
+  assert.match(h.text(), /今日の感情/);
+  await h.press('わたしマップ');
+  assert.match(h.text(), /わたしマップは、有料プランに加入するとご覧いただけます。/);
+  assert.equal(h.root.root.findAllByType('SavedViewer').length, 0);
+  assert.equal(h.root.root.findAllByType('MapHistory').length, 0);
+  const planButton = h.root.root.findAllByType('OtherScreen').find(node => node.props.title === 'プランを見る');
+  await Renderer.act(async () => { planButton.props.onPress(); });
+  assert.equal(h.events.at(-1), 'SubscriptionSelect');
+  assert.ok(h.calls.every(call => call.url.startsWith('/analysis/kokoro-weather?')));
+  await h.press('こころグラフ');
+  assert.match(h.text(), /今日の感情/);
 });
 
 test('the today donut is centered above a three-item and a two-item legend row', async t => {
@@ -612,7 +632,7 @@ test('weekly and monthly chart details reuse the same day after viewing Today', 
 });
 
 test('returning through the Analysis routes from a map month preserves the visible graph and avoids a read', async t => {
-  const h = await mount(t, { analysisRoute: true });
+  const h = await mount(t, { analysisRoute: true, tier: 'plus' });
   await h.press('月');
   await h.press('前の期間');
   assert.match(h.text(), /2026年10月/);
