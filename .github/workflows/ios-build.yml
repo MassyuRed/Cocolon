@@ -124,6 +124,7 @@ jobs:
         timeout-minutes: 25
         run: |
           set -euo pipefail
+          simulator_sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
           selection="$(xcrun simctl list --json | python3 -c '
           import json
           import re
@@ -131,34 +132,48 @@ jobs:
 
           inventory = json.load(sys.stdin)
           prefix = "com.apple.CoreSimulator.SimRuntime.iOS-"
+          sdk_version = tuple(map(int, sys.argv[1].split(".")))
           phones = []
           for runtime in inventory["runtimes"]:
               identifier = runtime["identifier"]
               version = runtime["version"]
               if not (runtime.get("isAvailable") and identifier.startswith(prefix) and re.fullmatch(r"27(?:\.[0-9]+)*", version)):
                   continue
+              version_tuple = tuple(map(int, version.split(".")))
+              standard = re.fullmatch(r"[0-9]+(?:-[0-9]+)*", identifier[len(prefix):]) is not None
               for device in inventory["devices"].get(identifier, []):
-                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
-                      phones.append((tuple(map(int, version.split("."))), identifier, device["udid"]))
+                  device_type = device.get("deviceTypeIdentifier")
+                  if device.get("isAvailable") and device_type and device["name"].startswith("iPhone"):
+                      phones.append((standard, version_tuple[:2] == sdk_version[:2], version_tuple, identifier, device_type))
           if not phones:
               raise SystemExit("::error::No available iPhone simulator with an installed iOS 27 runtime")
-          _, runtime, simulator = max(phones)
-          print(runtime, simulator)
-          ')"
-          read -r runtime simulator <<< "$selection"
-          echo "Using simulator runtime $runtime"
+          _, _, _, runtime, device_type = max(phones)
+          print(runtime, device_type)
+          ' "$simulator_sdk")"
+          read -r runtime device_type <<< "$selection"
+          echo "Using simulator runtime $runtime with $device_type"
+          simulator="$(xcrun simctl create 'Emlis iOS startup check' "$device_type" "$runtime")"
+          trap 'xcrun simctl shutdown "$simulator" >/dev/null 2>&1 || true; xcrun simctl delete "$simulator" >/dev/null 2>&1 || true' EXIT
+          python3 - "$simulator" <<'PYBOOT'
+          import subprocess
+          import sys
+
+          try:
+              subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"], check=True, timeout=180)
+          except subprocess.TimeoutExpired:
+              raise SystemExit("::error::The fresh iOS simulator did not boot within three minutes")
+          PYBOOT
           derived_data="$RUNNER_TEMP/ios27-scene-smoke"
 
           xcodebuild -quiet \
             -workspace tempCocolon.xcworkspace -scheme tempCocolon \
             -configuration Release -sdk iphonesimulator -destination "id=$simulator" \
-            -derivedDataPath "$derived_data" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+            -derivedDataPath "$derived_data" ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 
           app="$derived_data/Build/Products/Release-iphonesimulator/tempCocolon.app"
           bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
-          trap 'xcrun simctl shutdown "$simulator" >/dev/null 2>&1 || true' EXIT
-          xcrun simctl bootstatus "$simulator" -b
           xcrun simctl install "$simulator" "$app"
           launch="$(xcrun simctl launch --terminate-running-process "$simulator" "$bundle")"
           echo "$launch"
