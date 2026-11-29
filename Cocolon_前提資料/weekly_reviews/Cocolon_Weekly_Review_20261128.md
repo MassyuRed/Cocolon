@@ -681,6 +681,22 @@ Supabase本番に移行 `20261128211606`（ソース `20261129060000_piece_v2_pr
 
 Renderワーカーは10:38:59、APIは10:39:26 JSTに `e51785c` が稼働した。EmlisAIの隔離回帰271件と、EmlisAI・DeepInsight回答・Pieceの関連確認252件が通過した。両試験には重複がある。本番DBの移行とGPUの追加実行はなく、モバイルビルドを伴わない。 [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc5o45ou01pc739fk0p0) [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc5o408u01pc739fjf3g)
 
+<a id="cmee-retained-map-and-answer-read-20261129"></a>
+
+#### 11/29 JST・EmlisAIの履歴、DeepInsight回答からPieceへの導線、わたしマップの保存版
+
+EmlisAIで、当回の記録と問いに対する本人の回答だけで生成した保存済みの返事が、プラン変更時に履歴から消える問題を修正した。11/29取得の実9B応答を使い、Plus・Premiumから別プランへの4通りで、回答後・回答済み見送りを同じIDと本文で再読した。使用権を失った過去資料を含む返事はこれまでどおり表示しない。関連275件が通過した。
+
+DeepInsightの回答一覧にない過去の回答を通知からID指定で再読しても、Premiumの適格な回答であればPiece作成に使う入力IDを返す。隔離PostgreSQLで新しい回答40件の外にある回答を再読した。別の試験で、戻った入力IDを使うPiece作成・編集・非公開保存・同じIDの再読・書き出しまで確認した。関連102件が通過した。配布済み9201ではPiece作成ボタンが未搭載で、対応アプリソースには入口がある。
+
+この2件は `7e68084` で通常反映した。ワーカーは10:50:09、APIは10:51:17 JSTに稼働し、公開ヘルスとDB接続を確認した。 [修正](https://github.com/MassyuRed/mashos-api/commit/7e68084bc6a17ca4b633cec3c30a0310698775d1) [API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc5o9dmc6qcc739q8sfg) [ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc5o98ec6qcc739q84l0)
+
+**わたしマップ。** 新しい記録などで現在版がまだ成立していない間は、今も根拠が一致する前回の保存版を、現在のプランの表示範囲で読み直す。元の記録の編集・追記・削除で根拠が変わった版と閲覧枠外の版は表示しない。旧アプリのFree・Plusでは、残っている最新の受理済み版が適格な場合に表示する。前回版であることを表示し、もしもルートと訂正の操作を出さない対応版ではPremiumでも表示できる。旧Premiumアプリは保存版にもしもルートの操作を出してしまうため、既存の表示を使う。前回版の再読だけでは新規生成・保存・通知は行わない。隔離PostgreSQLと通常HTTPで前回版の同ID再読、新しい現在版への切替、プラン別の制限、任意読取が一時失敗した場合の復帰を確認した。対応する画面のNode試験230件が通過した。 [アプリ統合ソース](https://github.com/MassyuRed/Cocolon/commit/4278f6d37203a03cb7b7673f68cf8615ffa1bf91)
+
+Supabaseの読み取り関数を移行 `20261129015655` で適用し、サービスロールだけが実行できることを照合した。現在版は `c0b67ff`。ワーカーは10:59:19、APIは10:59:31 JSTに稼働した。モバイルビルド・配布と追加GPU推論は実施していない。 [API修正](https://github.com/MassyuRed/mashos-api/commit/c0b67ff402acedd3de611969e1e758692b8c7b02) [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc5odfnf3r2c73fkqci0) [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc5odf6c6qcc739qoqpg)
+
+もしもルートの実9Bの旧形式対照を、元の送信ハッシュを照合して現行版の通常API・隔離PostgreSQLで再生した。定義がない条件IDを参照したため422となった。同じ依頼キーで再読しても追加の推論はなく、公開候補・意向は保存しなかった。新分岐の生成指示と、本人案ごとの次の行動の実9B確認が残る。
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
