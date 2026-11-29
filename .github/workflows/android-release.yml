@@ -34,7 +34,7 @@ jobs:
       - name: Install locked packages and native patches
         run: npm ci --no-audit --no-fund
       - name: Install pinned Android SDK components
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.1.12297006'
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'ndk;27.1.12297006'
       - name: Build with existing release signing configuration
         working-directory: android
         run: |
