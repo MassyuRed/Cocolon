@@ -655,6 +655,22 @@ Supabase本番に移行 `20261128211606`（ソース `20261129060000_piece_v2_pr
 
 **iOS共有リンク。** 統合ソースのHTTPSリンク起動時・起動中の動作をコードで確認。公開中のAASAの識別子一覧は空で、9201の署名元にはAssociated Domainsがない。対応する署名済みアプリの識別子とWeb設定の照合、実機での起動が残る。今回はモバイルビルドと配布を行っていない。 [共有サイトのAASA](https://emlis.app/.well-known/apple-app-site-association)
 
+<a id="cmee-linked-piece-and-conditional-route-20261129"></a>
+
+#### 11/29 JST・同じ実9B応答でPieceの保存を確認し、本人の二案を実測
+
+最新議事録、全体設計・ファイル地図、補助経路の詳細設計§9.259・§9.296と指定の理論本文を確認し、わたしマップの再開修正が稼働する `3342bd9` を本番基準にした。本人の原入力と選んだDeepInsight回答、過去の資料、マップから選ぶもしもルートを同じCMEEの接続として照合した。
+
+**EmlisAI。** 回答後にすでに表示される受け止めを生成側にも渡し、その続きに本人へかける一言を作る。過去の候補の生成要求10件と36経路は、旧版の指定で元のバイト列と一致。関連402件が通過。既存A5000で承認済みの回答後4要求を1回実施し、すべてHTTP 200、往復の合計は4.23秒だった。今回の4応答と変更のない既存実出力6件を照合し、隔離DBを通した36経路で同じIDと本文を再読した。話せたことへの「喜び」の付け足しは今回の4件で消えた。復唱、過去と今回を一続きの気持ちの変化と読む推測、Premiumで本人が述べていない順序の付加が残り、通常採用は0/4件。 [生成指示](https://github.com/MassyuRed/mashos-api/commit/fb1289f13f3652f1d833aa0471ba83b6a0a70eec) [同じ回答と資料の実比較](../observation_learning/trials/2026-11-29-cmee-context-comparison/emlis_answer_and_piece_comparison.json)
+
+**DeepInsightからPiece。** 本人が思考と行動のつながりを書いた入力と、別の行動を書いた対照を、EmlisAIと同じ承認済み比較で各1回生成した。2件ともHTTP 200。実応答の本文を保持して修正前後を比較し、つながりが明記されたケースでは思考と行動が一段落にまとまり、選んだDeepInsight回答を次の段落に残した。対照は従来と同じ3段落だった。候補の通常APIでプレビュー、比率変更、非公開保存、同じIDの本人詳細と書き出しを隔離PostgreSQLで確認。別の本人は404、未認証は401。試験用の入力・質問IDと時刻、派生した識別子を合わせ、送信本文を照合した。既存の試験2ファイルを現行の色・レイアウトの読取条件に合わせ、サーバー側170件、アプリの描画と書き出し251件が通過。 [Piece修正](https://github.com/MassyuRed/mashos-api/commit/100ab60c4bc60863373f7e0292449101b1ff3537) [同じ実出力の前後比較](../observation_learning/trials/2026-11-29-cmee-context-comparison/emlis_answer_and_piece_comparison.json)
+
+**もしもルート。** 実行・待機とも0件を確認して、承認された共有9Bの提供切り替えを一回実施。旧形式の対照、本人が書いた二案、新規の自動二案の架空3要求はすべてHTTP 200で生成を完了した。通常の受け入れ処理では3件とも、定義がない `c1`・`c2`・`cond_1` を分岐の線が参照していたため拒否された。新形式の本人案では、片方の案をもう一方の次の一手として使い、行動を条件としても繰り返した。新分岐は通常反映の対象から外し、元の提供コードへ復旧。開始から272.15秒で既存の2系統の認証とヘルスを確認した。 [試験版](https://github.com/MassyuRed/mashos-api/commit/69b9b589df853ab79dd6bbb04800d4a3c86b0157) [実応答と復旧記録](../observation_learning/trials/2026-11-29-cmee-context-comparison/watashi_if_conditional_comparison.json)
+
+隔離PostgreSQLの通常APIでも実3応答すべてが422となり、候補・意向は保存0件だった。次の候補では、確定している条件IDだけを分岐線が参照できるよう生成形式を絞った。本人案は案ごとに条件と次の一手を考えるよう指示し、他方の案の転記と、次の一手を条件欄でそのまま繰り返す出力を検出する。保存済みの実応答で条件IDだけを補正した対照を作り、条件参照の問題と案の転記を別々に確認した。旧要求の保存版を同じIDで再読する試験を含む広域518件と、通常反映済みのPieceを含む新しい土台での関連99件が通過した。新しい生成指示の実9B確認と、自動案で条件や行動の違いが具体的に出るかの確認が残る。 [原因を修正した次の候補](https://github.com/MassyuRed/mashos-api/commit/962c6a3f5a71123a29d4260aaf3cda5b22fa9f39)
+
+**通常反映。** Pieceの修正を `100ab60` に絞り、ワーカーは10:22:19、APIは10:22:38 JSTに稼働した。APIの公開ヘルスと初期設定、ワーカーのSupabase接続を確認し、10:22:53 JSTの実行・待機はともに0件だった。本番DBの移行と生成用の設定変更はなく、アプリビルド・配布、本番での新規作品作成は行っていない。 [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc5ns58u01pc739eo0o0) [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc5ns4vf3r2c73fiqe30)
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
