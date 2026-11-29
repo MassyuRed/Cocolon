@@ -211,9 +211,9 @@ test('settings plan card describes each active tier without pricing in all three
   const { THEME_PALETTES } = loadSource('theme/ThemeContext.js', name => name === 'react' ? React : {});
   const { makeUiTokens } = loadSource('ui/uiTokens.js', name => assert.fail(`Unexpected UI token import ${name}`));
   const plans = [
-    ['free', 'Free', '日々を記録し、こころグラフで振り返る。'],
-    ['plus', 'Plus', '過去の記録も踏まえたEmlisの返事を受け取る。'],
-    ['premium', 'Premium', 'すべての月次マップを見比べ、もしもルートで選択肢を考える。'],
+    ['free', 'Free', '今日の気持ちを、そっと残す。'],
+    ['plus', 'Plus', '重ねた日々から、今のわたしを見つめる。'],
+    ['premium', 'Premium', 'これからのわたしに、選べる余白を。'],
   ];
   for (const [themeName, colors] of Object.entries(THEME_PALETTES)) {
     for (const [tier, name, description] of plans) {

@@ -16,9 +16,9 @@ import SettingsOtherScreen from "./SettingsOtherScreen";
 import SubscriptionSelectScreen from "./SubscriptionSelectScreen";
 
 const PLAN_DESCRIPTIONS = {
-  free: "日々を記録し、こころグラフで振り返る。",
-  plus: "過去の記録も踏まえたEmlisの返事を受け取る。",
-  premium: "すべての月次マップを見比べ、もしもルートで選択肢を考える。",
+  free: "今日の気持ちを、そっと残す。",
+  plus: "重ねた日々から、今のわたしを見つめる。",
+  premium: "これからのわたしに、選べる余白を。",
 };
 
 function createLocalStyles(colors, ui) {
