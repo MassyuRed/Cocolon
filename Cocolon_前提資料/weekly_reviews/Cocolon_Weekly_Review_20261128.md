@@ -837,3 +837,17 @@ Mashの指示で、本人の24件を現行本番 `81bd6d1a` で一度再分析�
 関連ファイルの入口は `navigation/MainTabs.js`、`UnreadContext.js`、`screens/NexusScreen.js`、`screens/analysis/useAnalysisUnreadBadges.js`、`screens/FollowListScreen.js`、`screens/NoticeHistoryScreen.js`。APIは `api_nexus.py`、`api_emotion_log.py`、`api_follow.py`、`api_analysis_reads.py`、`kokoro_weather_service.py`、`notice_store.py`、`supabase/migrations/20261129085212_piece_public_unread.sql`。アプリ2,265件・関連API252件・隔離PostgreSQLの投稿既読5項目が通過。モバイルのバンドル作成試験・署名ビルド・配布・実機確認は未実施。本番Supabaseに移行 `20261129112821` を適用し、GitHubのSQLと保存済みSQLがバイト一致した。追加した二つの関数の実行権限はサービス用ロールのみ。データを変更せず未読状態を返せることを確認した。Renderは20:30:58 JSTにワーカー、20:31:05にAPIの `0d1f0fd` が稼働。APIの起動完了、ワーカーのキュー参照200を確認。実アカウントの既読更新と実機表示は未確認。 [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc60pd6c6qcc73anertg) [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc60pd4ipgvc73bduekg)
 
 [アプリ統合コミット](https://github.com/MassyuRed/Cocolon/commit/c9c864014c325f7f81dad27405ba93ac3a94c228) [本番を土台にしたAPI候補](https://github.com/MassyuRed/mashos-api/commit/0d1f0fd8e1607fd6bdb12e5bbc1bf48f5267e73c)
+
+<a id="session-fixes-mobile-release-20261129"></a>
+
+#### 11/29 JST・このセッションのiOS・Androidテスト版
+
+アプリ統合版 `c9c8640` を両OSで使用した。フォロー行の操作位置、共有ID検索、こころグラフの角と感情凡例、設定のプラン文言、Androidのピース選択形状、わたしマップの図の初期表示と未読の修正を、GitHubの実ファイルと先行検証記録で照合した。既存資料と過去の実機記録の全件照合は未完。
+
+共有ID検索の実装は先に作られていたが、アプリが使うAPIが本番に入っていなかった。承認の範囲で、未読対応済みの `0d1f0fd` にID検索のみを重ねた `2218dc4` をRenderへ反映した。関連試験23件が通過。本番のワーカーは20:47:27、APIは20:48:21 JSTから稼働。ヘルスチェック200、ID検索の未認証要求401、未読の認証境界も確認した。DB変更なし。 [API](https://github.com/MassyuRed/mashos-api/commit/2218dc4c0b32a37b2db6bfdb4dfda156f0753cc9)
+
+**Android 1.0.0（9303）。** GitHub Actionsで署名AABを作成。版番号、対象API 36、Billing 8.0.0、26ライブラリの16KB整列、旧版9302と同じ署名証明書、更新済みのHermesバンドル、署名付きの1,385項目を照合した。Play ConsoleはAABを受理し、既存のクローズドトラック `Emlis(1)` に保存した。ログイン中のMash本人と一致する1名のメーリングリストだけが選択済み。公開概要でこのリリース1件だけを確認して審査に送信し、「審査中の変更」に表示された。管理対象の公開はオン。 [Android署名ビルド](https://github.com/MassyuRed/Cocolon/actions/runs/46258584986) [Play Consoleの公開概要](https://play.google.com/console/u/0/developers/7752287706870365620/app/4972828192011858581/publishing)
+
+**iOS 1.0（10001）。** GitHub Actions #100の初回でiOS 27シミュレータのコールド起動、署名付きアーカイブ、SDK・UIScene・Associated Domains・写真アクセス目的文の検査を通過。IPAを書き出し、21:04:18 JSTにApp Store Connectへの送信成功をAppleのアップローダーログで確認した。送信前に既存TestFlight内部グループのテスターがMash本人1名であることを確認した。今回の指定は送信まで。Apple側の送信後処理は未確認。 [iOS署名ビルド・Apple受領ログ](https://github.com/MassyuRed/Cocolon/actions/runs/46258487370/job/141332506174#step:16:25)
+
+実機での今回の画面確認は未実施。
