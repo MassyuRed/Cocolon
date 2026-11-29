@@ -34,7 +34,14 @@ jobs:
       - name: Install locked packages and native patches
         run: npm ci --no-audit --no-fund
       - name: Install pinned Android SDK components
-        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'ndk;27.1.12297006'
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            echo '::error::The Android SDK command-line tools are missing from the runner image'
+            exit 1
+          fi
+          "$sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" 'platforms;android-36' 'build-tools;35.0.0' 'ndk;27.1.12297006'
       - name: Build with existing release signing configuration
         working-directory: android
         run: |
