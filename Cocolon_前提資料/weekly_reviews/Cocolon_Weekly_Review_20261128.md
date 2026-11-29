@@ -821,3 +821,19 @@ Mashの指示で、本人の24件を現行本番 `81bd6d1a` で一度再分析�
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
 - [Cocolonの前提資料と全体の現在地](../00_cocolon_current_product_and_state.md)・[作業姿勢とルール](../work_attitude_rules_for_karen/00_read_first.txt)・[補助経路の詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)・[観測・構造分析の理論](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)を参照。11/28にGitHubのコミット・Actions、Renderの本番配備・公開ヘルス・ワーカー、Supabaseの本番移行台帳と非内容の集計を再取得した。
+
+<a id="all-unread-surfaces-20261129"></a>
+
+#### 11/29 JST・横断の未読表示を修正
+
+前回のアプリ差分はピースの投稿に集中していた。対応する投稿の既読保存API `5f695514` は本番 `42805c07` に入っておらず、既読用SQLも未適用と確認した。初期のフォロー申請とお知らせの個別既読、春のNexus公開一覧、11/8の表示後既読、11/21のこころグラフへの切替、11/26以降の共鳴とデータ再利用、11/29のわたしマップ表示版照合を現行経路と突き合わせた。全資料本文および過去実機原本の全件照合は未完。
+
+共有ナビゲーションはサインイン中の本人について、対象画面に入る前から未読状態を更新する。起動、前面復帰、前面中の定期取得、既存の通知・画面内変更を使い、画面本体の読取を待たずに判定する。別アカウントの返答や既読より古い起動結果を適用しない。
+
+- ピースの投稿は画面内に表示した項目のIDで既読を保存する。感情通知は表示した行の時刻までを保存し、後の通知を残す。共鳴は自分が共鳴した既存一覧を使い、初回は既存履歴を閲覧位置の基準にする。同じ本人の別端末で追加した共鳴も前面中に検出する。共鳴の閲覧位置は端末の本人別に保存する。
+- こころグラフは今日・週・月の実データの版を確認し、その期間を表示したときに端末の本人別に既読にする。わたしマップはFreeを含む現在版と各プランで閲覧できる月次版を対象にする。現在版の既読は端末の本人別、月次版は既存のサーバー保存を使う。保存本文と図の読み取り条件を継承する。
+- フォロー申請は表示した承認待ち行を基準にする。お知らせは開いた項目だけを既読にし、設定と履歴・ホームへ反映する。ポップアップを閉じただけの状態と本文を開いた既読は独立させる。
+
+関連ファイルの入口は `navigation/MainTabs.js`、`UnreadContext.js`、`screens/NexusScreen.js`、`screens/analysis/useAnalysisUnreadBadges.js`、`screens/FollowListScreen.js`、`screens/NoticeHistoryScreen.js`。APIは `api_nexus.py`、`api_emotion_log.py`、`api_follow.py`、`api_analysis_reads.py`、`kokoro_weather_service.py`、`notice_store.py`、`supabase/migrations/20261129085212_piece_public_unread.sql`。アプリ2,265件・関連API252件・隔離PostgreSQLの投稿既読5項目が通過。モバイルのバンドル作成試験・署名ビルド・配布・実機確認は未実施。本番API・ワーカー・DBは確認のみ。
+
+[アプリ統合コミット](https://github.com/MassyuRed/Cocolon/commit/c9c864014c325f7f81dad27405ba93ac3a94c228) [本番を土台にしたAPI候補](https://github.com/MassyuRed/mashos-api/commit/0d1f0fd8e1607fd6bdb12e5bbc1bf48f5267e73c)
