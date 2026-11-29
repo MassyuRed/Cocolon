@@ -40,7 +40,7 @@ function transport(owner = 'A') {
   return Object.assign(api, { gets, writes, auth, session, setOwner(id) { current = id; } });
 }
 
-function authProvider(owner = 'A', initialRead = null, { initialUrl = null, env = {} } = {}) {
+function authProvider(owner = 'A', initialRead = null, { initialUrl = null, initialSceneURL, env = {} } = {}) {
   const api = transport(owner), slots = [], effects = [];
   const authLinkCalls = [];
   let cursor = 0, dirty = false, authCallback, urlCallback, initial = true, value, nativeSignOuts = 0;
@@ -80,7 +80,7 @@ function authProvider(owner = 'A', initialRead = null, { initialUrl = null, env 
     'return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;', 'return value;');
   assert.doesNotMatch(source, /<AuthContext\.Provider/);
   const Component = Function(...Object.keys(bindings), source + '\nreturn AuthProvider;')(...Object.values(bindings));
-  const render = () => { cursor = 0; dirty = false; value = Component({ children: null }); while (effects.length) effects.shift()(); return value; };
+  const render = () => { cursor = 0; dirty = false; value = Component({ children: null, initialSceneURL }); while (effects.length) effects.shift()(); return value; };
   render();
   return { api, render, authLinkCalls, get value() { return value; }, get nativeSignOuts() { return nativeSignOuts; },
     openUrl(url) { urlCallback({ url }); },
@@ -113,6 +113,32 @@ test('native signup and password reset keep their callback formats and recovery 
   p.openUrl('https://emlis.app/auth/reset#token_hash=otp-fixture&type=recovery');
   await p.settle();
   assert.deepEqual(p.authLinkCalls.at(-1), ['otp', { token_hash: 'otp-fixture', type: 'recovery' }]);
+});
+
+test('a scene connected after background startup keeps its first auth URL', async () => {
+  const p = authProvider(null, null, {
+    initialUrl: 'cocolon://auth-callback?code=old-bridge-fixture',
+    initialSceneURL: 'cocolon://reset-password?code=new-scene-fixture',
+  });
+  await p.settle();
+  assert.deepEqual(p.authLinkCalls, [['code', 'new-scene-fixture']]);
+  assert.equal(p.value.recoveryMode, true);
+});
+
+test('a first scene link uses the usual shared profile route even if the bridge already exists', async () => {
+  const routes = [], reads = [];
+  const linking = Function('Linking', 'API_BASE_URL', 'apiFetch', 'buildPublicProfileByShareCodePath', 'requestOpenRoute',
+    strip(read('navigation/linkingRuntime.js')) + '\nreturn appLinking;')(
+    { getInitialURL: async () => 'cocolon://u/old-bridge-profile' }, 'https://example.test',
+    async url => {
+      reads.push(url);
+      return { ok: true, json: async () => ({ user_id: 'new-scene-owner' }) };
+    },
+    code => `/profile/${code}`, route => routes.push(route),
+  );
+  assert.equal(await linking.getInitialURL('https://emlis.app/u/new-scene-profile'), null);
+  assert.deepEqual(reads, ['https://example.test/profile/new-scene-profile']);
+  assert.deepEqual(routes, [{ name: 'Piece', params: { screen: 'Account', params: { viewedUserId: 'new-scene-owner' } } }]);
 });
 
 test('configured exact redirect remains available for existing callback settings', async () => {

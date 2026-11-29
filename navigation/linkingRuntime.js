@@ -80,8 +80,8 @@ export async function handleIncomingAppUrl(rawUrl) {
 
 export const appLinking = {
   prefixes: APP_LINK_PREFIXES,
-  async getInitialURL() {
-    const url = await Linking.getInitialURL();
+  async getInitialURL(sceneURL) {
+    const url = sceneURL || await Linking.getInitialURL();
     if (!url) return null;
 
     const handled = await handleIncomingAppUrl(url);

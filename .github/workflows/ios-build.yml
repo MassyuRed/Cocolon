@@ -119,6 +119,86 @@ jobs:
 
           retry 3 pod install --repo-update --verbose
 
+      - name: Smoke test a cold launch on iOS 27 Simulator
+        working-directory: ios
+        timeout-minutes: 40
+        run: |
+          set -euo pipefail
+          simulator_sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          selection="$(xcrun simctl list --json | python3 -c '
+          import json
+          import re
+          import sys
+
+          inventory = json.load(sys.stdin)
+          prefix = "com.apple.CoreSimulator.SimRuntime.iOS-"
+          sdk_version = tuple(map(int, sys.argv[1].split(".")))
+          phones = []
+          for runtime in inventory["runtimes"]:
+              identifier = runtime["identifier"]
+              version = runtime["version"]
+              if not (runtime.get("isAvailable") and identifier.startswith(prefix) and re.fullmatch(r"27(?:\.[0-9]+)*", version)):
+                  continue
+              version_tuple = tuple(map(int, version.split(".")))
+              standard = re.fullmatch(r"[0-9]+(?:-[0-9]+)*", identifier[len(prefix):]) is not None
+              for device in inventory["devices"].get(identifier, []):
+                  device_type = device.get("deviceTypeIdentifier")
+                  if device.get("isAvailable") and device_type and device["name"].startswith("iPhone"):
+                      phones.append((standard, version_tuple[:2] == sdk_version[:2], version_tuple, identifier, device_type))
+          if not phones:
+              raise SystemExit("::error::No available iPhone simulator with an installed iOS 27 runtime")
+          _, _, _, runtime, device_type = max(phones)
+          print(runtime, device_type)
+          ' "$simulator_sdk")"
+          read -r runtime device_type <<< "$selection"
+          echo "Using simulator runtime $runtime with $device_type"
+          simulator="$(xcrun simctl create 'Emlis iOS startup check' "$device_type" "$runtime")"
+          trap 'xcrun simctl shutdown "$simulator" >/dev/null 2>&1 || true; xcrun simctl delete "$simulator" >/dev/null 2>&1 || true' EXIT
+          boot_simulator() {
+            python3 - "$simulator" <<'PYBOOT'
+          import subprocess
+          import sys
+
+          try:
+              subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"], check=True, timeout=180)
+          except subprocess.TimeoutExpired:
+              raise SystemExit("::error::The iOS simulator did not boot within three minutes")
+          PYBOOT
+          }
+          boot_simulator
+          xcrun simctl shutdown "$simulator"
+          derived_data="$RUNNER_TEMP/ios27-scene-smoke"
+
+          # Keep the Release JS bundle while omitting native optimization used by the signed archive.
+          xcodebuild -quiet \
+            -workspace tempCocolon.xcworkspace -scheme tempCocolon \
+            -configuration Release -sdk iphonesimulator -destination "id=$simulator" \
+            -derivedDataPath "$derived_data" ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO \
+            GCC_OPTIMIZATION_LEVEL=0 SWIFT_OPTIMIZATION_LEVEL=-Onone \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+          app="$derived_data/Build/Products/Release-iphonesimulator/tempCocolon.app"
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
+          boot_simulator
+          xcrun simctl install "$simulator" "$app"
+          launch="$(xcrun simctl launch --terminate-running-process "$simulator" "$bundle")"
+          echo "$launch"
+          pid="${launch##*: }"
+          if ! [[ "$pid" =~ ^[0-9]+$ ]]; then
+            echo '::error::simctl did not return an app process ID'
+            exit 1
+          fi
+          for _ in {1..15}; do
+            sleep 1
+            read -r state command <<< "$(ps -p "$pid" -o state=,comm= || true)"
+            if [[ "${command##*/}" != "$executable" || -z "$state" || "$state" == Z* ]]; then
+              echo '::error::The iOS 27 simulator app exited after the cold launch'
+              exit 1
+            fi
+          done
+          echo 'iOS 27 simulator Release app survived the 15-second cold-launch check'
+
       # --- Code Signing (required for Archive / TestFlight) ---
       # Required Secrets:
       #   IOS_P12_BASE64              : base64 of Apple Distribution .p12
@@ -279,7 +359,7 @@ jobs:
             exit "$status"
           fi
 
-      - name: Validate archived SDK, Associated Domains and photo-library purpose strings
+      - name: Validate archived SDK, scene configuration, Associated Domains and photo-library purpose strings
         working-directory: ios
         run: |
           python3 - <<'PY'
@@ -299,9 +379,24 @@ jobs:
           if not sdk or int(sdk.group(1)) < int(os.environ["IOS_MIN_TOOLCHAIN_MAJOR"]):
               raise SystemExit("::error::Archived app was not built with the required iPhoneOS SDK")
           print(f"Archived app SDK: {sdk_name}")
-          entitlements = plistlib.loads(subprocess.check_output([
-              "/usr/bin/codesign", "-d", "--entitlements", "-", str(files[0].parent),
-          ]))
+          scene_manifest = info.get("UIApplicationSceneManifest")
+          if not isinstance(scene_manifest, dict) or scene_manifest.get("UIApplicationSupportsMultipleScenes") is not False:
+              raise SystemExit("::error::Archived app is missing its single-scene manifest")
+          configurations = scene_manifest.get("UISceneConfigurations")
+          app_scenes = configurations.get("UIWindowSceneSessionRoleApplication") if isinstance(configurations, dict) else None
+          if not isinstance(app_scenes, list) or len(app_scenes) != 1 or not isinstance(app_scenes[0], dict):
+              raise SystemExit("::error::Archived app is missing its application scene configuration")
+          app_scene = app_scenes[0]
+          if app_scene.get("UISceneDelegateClassName") != "CocolonSceneDelegate" or "UISceneStoryboardFile" in app_scene:
+              raise SystemExit("::error::Archived app must start CocolonSceneDelegate without a scene storyboard")
+          print("Archived app contains the single CocolonSceneDelegate configuration")
+          signed_xml = subprocess.check_output([
+              "/usr/bin/codesign", "--display", "--entitlements", "-", "--xml", str(files[0].parent),
+          ])
+          try:
+              entitlements = plistlib.loads(signed_xml)
+          except plistlib.InvalidFileException:
+              raise SystemExit("::error::Could not read the archived app's signed entitlements as a plist") from None
           domain = os.environ["IOS_ASSOCIATED_DOMAIN"]
           domains = entitlements.get("com.apple.developer.associated-domains")
           if not isinstance(domains, list) or domain not in domains:

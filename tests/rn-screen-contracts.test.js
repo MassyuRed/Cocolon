@@ -93,7 +93,7 @@ test('App root wires providers through Phase 9 navigation/runtime split modules'
     '<SafeAreaProvider>',
     '<ThemeProvider>',
     '<AppRuntimeProvider>',
-    '<AuthProvider>',
+    '<AuthProvider initialSceneURL={initialSceneURL}>',
     '<SubscriptionProvider>',
     '<TutorialProvider>',
     '<UnreadProvider>',

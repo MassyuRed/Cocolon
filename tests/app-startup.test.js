@@ -29,6 +29,42 @@ const theme={colors:{}};
 const no = () => {};
 const forever = () => new Promise(()=>{});
 
+test('the app opens the same cold notification once through Firebase initial and event delivery', async () => {
+  for (const initialFirst of [true, false]) {
+    const initial = deferred(), routed = [];
+    let opened;
+    const App = load('App.js', {
+      'react-native-safe-area-context': { SafeAreaProvider: 'SafeAreaProvider' },
+      '@react-navigation/native': { NavigationContainer: 'NavigationContainer' },
+      '@react-native-firebase/messaging': () => ({
+        onNotificationOpenedApp: callback => { opened = callback; return no; },
+        getInitialNotification: () => initial.promise,
+      }),
+      './theme/ThemeContext': { ThemeProvider: 'ThemeProvider' },
+      './AppRuntimeContext': { AppRuntimeProvider: 'AppRuntimeProvider' },
+      './AuthContext': { AuthProvider: 'AuthProvider' },
+      './SubscriptionContext': { SubscriptionProvider: 'SubscriptionProvider' },
+      './TutorialContext': { TutorialProvider: 'TutorialProvider' },
+      './UnreadContext': { UnreadProvider: 'UnreadProvider' },
+      './runtime/AppRuntimeBootstrapGate': 'RuntimeGate',
+      './navigation/RootNavigator': 'RootNavigator',
+      './navigation/linkingRuntime': { appLinking: {} },
+      './navigation/notificationRouting': { requestOpenRouteFromNotification: message => routed.push(message) },
+      './navigation/navigationRef': { tryOpenRouteIfPending: no },
+      './lib/monitoring': { initProductionMonitoring: no, captureClientError: no },
+    }).default;
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(App)); });
+    const cold = { messageId: 'cold-tap' }, warm = { messageId: 'later-tap' };
+    if (!initialFirst) opened(cold);
+    await act(async () => initial.resolve(cold));
+    if (initialFirst) opened(cold);
+    opened(warm);
+    assert.deepEqual(routed, [cold, warm]);
+    await act(async () => view.unmount());
+  }
+});
+
 function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fontScale: 1 }, input = {}) {
   class AnimationValue {
     interpolate({ outputRange }) { return outputRange[1]; }

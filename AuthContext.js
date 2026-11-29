@@ -62,7 +62,7 @@ function parseUrlParams(url) {
   return Object.fromEntries(params.entries());
 }
 
-export function AuthProvider({ children }) {
+export function AuthProvider({ children, initialSceneURL }) {
   const [session, setSession] = useState(null);
   const [initializing, setInitializing] = useState(true);
   const [authLoading, setAuthLoading] = useState(false);
@@ -242,7 +242,7 @@ export function AuthProvider({ children }) {
     // cold start
     (async () => {
       try {
-        const initialUrl = await Linking.getInitialURL();
+        const initialUrl = initialSceneURL || await Linking.getInitialURL();
         if (initialUrl) {
           await handleUrl(initialUrl);
         }
@@ -269,7 +269,7 @@ export function AuthProvider({ children }) {
         }
       }
     };
-  }, []);
+  }, [initialSceneURL]);
 
   const signUp = async ({ email, password, displayName }) => {
     setAuthError("");
