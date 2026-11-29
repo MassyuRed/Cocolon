@@ -264,7 +264,7 @@ GoogleのManaged publishingには既存公開状態に条件があるため、�
 - [三大中核とCMEE](../current_structure/00_three_core_and_cmee_read_first.md)
 - [System Context](../system_context/00_read_first.md)
 
-System Contextと既存地図は原典へ到達する補助で、現物・必要性判断・実本文確認の代用ではありません。毎回の全履歴の全文読了や、新しい運用Gateを追加しません。
+System Contextと既存地図は原典へ到達する補助で、現物・必要性判断・実本文確認の代用ではありません。毎回の全履歴の確認は、2026年11月29日明示のCURRENT_RULES R2.1に従います。確認は既存の資料と作業経路で行います。
 
 ## 公開する範囲
 

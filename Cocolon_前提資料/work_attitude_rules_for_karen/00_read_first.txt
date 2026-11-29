@@ -10,8 +10,7 @@ normative_status: CURRENT_ENTRY
 
 2026-11-12 Mash明示の絶対規則「毎回、全てを確認して理解してから作業する」は`CURRENT_RULES.md` R2.1を優先します。局所確認・地図・hash・testを全理解へ換算せず、作業選定前に全仕様と現物の接続を確認します。11/7の全残件再点検・全ファイル／全仕様確認も同条へ継承します。11/2の当時の全確認条件撤回を、11/7の最新明示要求を省略する理由へ使いません。全tree／hash照合と、本文・全仕様の理解は別に記録し、未確認を全把握へ換算しません。今回の明示された確認・是正は、その完了前に確認作業自体を禁止する循環条件にはしません。
 
-大量のrule全文を毎回読むことを目的にしません。
-今回の作業に必要なcurrent正本・専門rule・実ファイルだけを漏れなく選び、未成立のGateがあれば作業を進めないためのrouting ownerです。
+2026-11-29のMash明示により、すべての作業で既存資料をすべて確認し、アプリの最初の設計・実装から現在までの全履歴を確認します。直近1週間や1か月だけの確認は省略に当たり、Mashによる担当解任の対象です。確認と劣化防止の手順はCURRENT_RULES.md R2.1に従います。
 
 ただし、`../audits/emlis_ai/Cocolon_EmlisAI_ProductNeglect_and_CMEE_ProductReadFailure_20260816.md`は
 恒久インシデント記録として例外です。全てのCocolon作業で毎回、先頭からEOFまで全文を読みます。
@@ -21,7 +20,7 @@ normative_status: CURRENT_ENTRY
 
 報告会の目的・進め方・最新回と過去回は `../weekly_reviews/README.md` を参照します。
 全体の現在地、リリース条件、次週計画、Mashと華恋の意見・判断理由を確認するための案内です。
-議事録は仕様正本・実装承認・最新handoffの代替ではなく、全履歴の毎回必読や新しいGateを追加しません。
+全回の議事録を作業履歴として読み、当時の仕様正本・実装・配備・実機で確認できた範囲と照合します。毎回の全履歴確認はCURRENT_RULES.md R2.1に従います。
 
 # 0. Model Gate — 最初に必ず確認
 
@@ -52,7 +51,7 @@ non-Pro成果物は`UNTRUSTED_NOT_ADOPTED`として扱い、最後のPro verifie
    - 全てのCocolon作業で、fresh applicable ownerの`../00_cocolon_current_product_and_state.md`を先頭からEOFまで全文読む。仕様相談・観測会・AI選定・文書更新も含む。前回の記憶・要約・検索断片で代用しない。全機能の目的、接続、決定、実装・稼働・端末・受入れ・未完了を確認してから、個別資料へ進む。
 5. Cycle001作業の場合、fresh applicable refの`../08_cycle001_current_state.md`を解決し、current head、current recovery lineage、last reusable technical credit、first unfinished technical gateを固定する。2026-08-15監査時点ではCocolon Draft PR #29 head `0854e21f92f841fd2cfdcef08b9e3117fc93f96a`がworking currentであり、merge後またはhead更新後はfresh refを再確認する。
 6. `09_work_start_checklist.txt`を今回の作業について埋める。
-7. 全体の現在地は`../00_cocolon_current_product_and_state.md`から確認し、関連する最新作業記録・handoffを読む。`../07_latest_snapshot_diff.md`は関連する節目の履歴として参照し、EOFを全体currentの代用にしない。Cycle001の次作業だけはfreshな`08_cycle001_current_state.md`から選ぶ。
+7. 全体の現在地は`../00_cocolon_current_product_and_state.md`から確認し、全体設計・全ファイルの地図を起点に、既存資料と確認できる最初の版から現在までの議事録・作業記録・実物を照合する。`../07_latest_snapshot_diff.md`は関連する節目の履歴として参照し、EOFを全体currentの代用にしない。Cycle001の次作業だけはfreshな`08_cycle001_current_state.md`から選ぶ。
 8. GitHub上の`Cocolon` / `mashos-api` current head、対象path、指定predecessorを確認する。
    - `CURRENT_RULES.md` R2.1に従い、全体設計図・全ファイルの地図・最新議事録・詳細設計書から、最後に確認した通常構成と中断点を特定する。中断やGPUの借り替えで失われた構成を復元し、その通常経路の動作を確認してから、作業ブランチの続きに入る。
 9. Cocolonについて設計・実装・診断・監査・前提資料更新・仕様判断を行う前に、`../system_context/00_read_first.md`を読み、次を実行する。
