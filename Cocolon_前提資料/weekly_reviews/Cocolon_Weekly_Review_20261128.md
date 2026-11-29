@@ -783,7 +783,7 @@ MashのiPhone（iOS 27.2.1）で9501を起動した14:10:30と14:10:36のクラ�
 
 修正版で単一の `UIWindowScene` にReact Nativeの画面を接続する。終了状態からの認証・共有プロフィールリンク、Firebaseのバックグラウンド起動と通知タップを既存の経路へ渡し、同じ通知IDで画面を二度開かない。起動・リンク・通知などの関連試験238件が通過した。iOS 27シミュレータでRelease構成の起動確認を追加し、署名アーカイブでもシーン設定を検査する。 最初のCI実行はランタイム識別子の `iPhone19` 接尾辞を数値として扱い、シミュレータ起動前に停止した。報告されたバージョン欄を使用した再実行では、iOS 27.2の仮想端末がデータ移行で停止した。iOS 27.1の新規端末は起動したが、アプリのコンパイルが25分のCI制限に達した。以降は仮想端末の初期起動を確認してコンパイル中は停止し、ネイティブ最適化を省いた検査用ビルドでコールド起動を実行する。署名アーカイブは従来の最適化で作成する。99回目ではiOS 27.1シミュレータに新規インストールし、プロセス停止状態から起動して15秒間動作を維持した。同じ9ファイルを通常のアプリ統合ブランチにも反映した。 [統合コミット](https://github.com/MassyuRed/Cocolon/commit/f4c671efd3e252e2e93065bd109796a4119fb92e) [修正コミット](https://github.com/MassyuRed/Cocolon/commit/dcb1885bea5ed12f109217859c0ba96b0d02e650)
 
-**9901の送信。** 署名付きアーカイブでiPhoneOS 27系SDK、単一 `CocolonSceneDelegate`、Associated Domainsと画像アクセス目的文を照合し、IPAを作成した。15:51 JSTにApp Store Connectへの送信が成功した。App Store Connectでのテスト配布とMashのiPhone上での9901の起動確認はこれから。 [iOSのビルド・送信ログ](https://github.com/MassyuRed/Cocolon/actions/runs/46233298413)
+**9901の送信。** 署名付きアーカイブでiPhoneOS 27系SDK、単一 `CocolonSceneDelegate`、Associated Domainsと画像アクセス目的文を照合し、IPAを作成した。15:51 JSTにApp Store Connectへの送信が成功した。その後、MashがiPhoneで9901の起動を確認した。実機で確認した範囲はアプリの起動。 [iOSのビルド・送信ログ](https://github.com/MassyuRed/Cocolon/actions/runs/46233298413)
 
 ## 5. 比較に使った原本
 

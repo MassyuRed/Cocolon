@@ -1,4 +1,4 @@
-> **11/29 JST・iOS 1.0（9901）をApp Store Connectへ送信。** 9501はiOS 27.2.1で `UIScene` 未導入のため起動時に停止した。9901は単一ウインドウの起動と既存の認証リンク・通知経路を修正し、iOS 27.1シミュレータで停止状態からの起動を確認した。15:51 JSTに送信成功。App Store Connectでの配布と9901の実機確認はこれから。AndroidはMashが実機で起動・動作を確認した。 [起動修正と配布の記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#ios27-scene-startup-20261129)
+> **11/29 JST・iOS 1.0（9901）の実機起動を確認。** 9501はiOS 27.2.1で `UIScene` 未導入のため起動時に停止した。9901は単一ウインドウの起動と既存の認証リンク・通知経路を修正し、iOS 27.1シミュレータで停止状態からの起動を確認した。15:51 JSTにApp Store Connectへの送信に成功し、その後MashがiPhoneで9901の起動を確認した。AndroidはMashが実機で起動・動作を確認した。 [起動修正と配布の記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#ios27-scene-startup-20261129)
 
 > **11/29 JST・DeepInsightの回答を使うPieceの本文修正を通常反映。** 既存9Bの同じ実応答で前後を比較し、本人がつながりを明記した思考と行動は一段落、選んだ回答は次の段落に保存した。無関係の行動を含む対照はそれぞれの段落で保持した。本番API・ワーカーは `100ab60`。EmlisAIの回答後4件は全件通常採用に至らず、もしもルートの試験3件は未定義の条件参照で受け入れを停止し、元の9B提供へ戻した。 [11/29の議事録と実比較](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-linked-piece-and-conditional-route-20261129)
 
