@@ -14,7 +14,7 @@ import { useSubscription } from "../SubscriptionContext";
 import { useTutorial } from "../TutorialContext";
 import { useTheme } from "../theme/ThemeContext";
 import { supabase } from "../lib/supabase";
-import { ANALYSIS_WIRE, PIECE_WIRE, SELF_STRUCTURE_WIRE, buildSelfStructureReportHistoryPath, deleteWireSectionKeys, readWireSectionObject } from "../lib/compat/legacyWireContracts";
+import { ANALYSIS_WIRE, PIECE_WIRE, SELF_STRUCTURE_WIRE, buildSelfStructureReportHistoryPath, deleteWireSectionKeys, readWireSectionObject, withWatashiMapRetainedRead } from "../lib/compat/legacyWireContracts";
 import { getCurrentUserId } from "../lib/user";
 import { API_BASE_URL, apiFetch, apiGet, apiPost } from "../lib/apiClient";
 import { getNexusPiecesAsQnaList } from "../lib/nexusApi";
@@ -581,7 +581,7 @@ export default function MainTabs() {
     const storageKey = await getAnalysisSelfStructureLatestSeenStorageKey();
     if (!storageKey || !isOwnerCurrent(ownerRequest)) return false;
     const [statusJson, seenVersionKey] = await Promise.all([
-      apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, ownerRequest.options),
+      apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, withWatashiMapRetainedRead(ownerRequest.options)),
       AsyncStorage.getItem(storageKey),
     ]);
     if (!isOwnerCurrent(ownerRequest)) return false;
@@ -1028,7 +1028,7 @@ export default function MainTabs() {
     const sequence = ++selfStructureStatusSequenceRef.current;
     const checkedAt = Date.now();
     try {
-      const json = await apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, ownerRequest.options);
+      const json = await apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, withWatashiMapRetainedRead(ownerRequest.options));
       if (!isOwnerCurrent(ownerRequest) || AppState.currentState !== "active"
         || sequence !== selfStructureStatusSequenceRef.current) return;
       const hasVisibleContent = json?.has_visible_content === true;
@@ -1047,13 +1047,16 @@ export default function MainTabs() {
           });
       }
       const reportMode = String(json?.saved_report_mode || "").trim().toLowerCase() === "deep" ? "deep" : "standard";
+      const retained = json?.skip_reason === "analysis_previous_map_retained";
       const initialized = selfStructureLatestInitializedRef.current;
       const changed = (selfStructureLatestVersionRef.current || null) !== nextVersionKey;
       const pushMatches = !!nextVersionKey && selfStructurePushVersionRef.current === nextVersionKey;
       selfStructureLatestInitializedRef.current = true;
-      if (nextVersionKey) selfStructureLatestVersionRef.current = nextVersionKey;
+      if (nextVersionKey && (!retained || !selfStructureLatestVersionRef.current)) {
+        selfStructureLatestVersionRef.current = nextVersionKey;
+      }
       if (pushMatches) selfStructurePushVersionRef.current = null;
-      if (nextVersionKey && hasVisibleContent && ((initialized && changed) || pushMatches)) {
+      if (!retained && nextVersionKey && hasVisibleContent && ((initialized && changed) || pushMatches)) {
         showSelfStructureBanner(reportMode, nextVersionKey);
       }
     } catch (error) {

@@ -1171,6 +1171,27 @@ test('restoring source validity for the same saved map is not a new completion',
   assert.equal(h.bannerCount(), 0);
 });
 
+test('MainTabs negotiates retained map reads and announces only newly completed versions', async t => {
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', {
+    mapStatus: { status: 'ok', version_key: 'map-current', has_visible_content: true, map_subscription_tier: 'premium' },
+  });
+  h.control.mapStatus = { ...h.control.mapStatus, version_key: 'map-previous',
+    skip_reason: 'analysis_previous_map_retained' };
+  await h.pollMapStatus();
+  await h.push(mapPush('A', 'map-previous'));
+  assert.equal(h.bannerCount(), 0);
+  h.control.mapStatus = { ...h.control.mapStatus, version_key: 'map-current', skip_reason: null };
+  await h.pollMapStatus();
+  assert.equal(h.bannerCount(), 0);
+  h.control.mapStatus.version_key = 'map-replacement';
+  await h.pollMapStatus();
+  assert.equal(h.bannerCount(), 1);
+  const statusCalls = h.calls.filter(call => call.path === mapStatusPath);
+  assert(statusCalls.length >= 4);
+  assert(statusCalls.every(call => call.owner === 'A' &&
+    call.options.headers['X-Watashi-Map-Retained-Read'] === 'v1'));
+});
+
 test('foreground completion FCM is only a hint and requires a matching visible current version', async t => {
   const h = await harness(t, 'navigation/MainTabs.js', 'following', {
     mapStatus: { version_key: 'map-old', has_visible_content: true },

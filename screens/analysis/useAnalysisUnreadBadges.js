@@ -4,7 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useUnread } from "../../UnreadContext";
 import { apiGet } from "../../lib/apiClient";
 import { supabase } from "../../lib/supabase";
-import { SELF_STRUCTURE_WIRE } from "../../lib/compat/legacyWireContracts";
+import { SELF_STRUCTURE_WIRE, withWatashiMapRetainedRead } from "../../lib/compat/legacyWireContracts";
 import {
   REPORT_READ_STATUS_CHUNK_SIZE,
   SELF_STRUCTURE_HISTORY_FETCH_LIMIT,
@@ -66,7 +66,7 @@ export function useAnalysisUnreadBadges({
 
     const storageKey = await getSelfStructureLatestSeenStorageKey();
     const [statusJson, seenVersionKey] = await Promise.all([
-      apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus),
+      apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, withWatashiMapRetainedRead()),
       AsyncStorage.getItem(storageKey),
     ]);
 

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { apiGet } from "../../lib/apiClient";
-import { SELF_STRUCTURE_WIRE } from "../../lib/compat/legacyWireContracts";
+import { SELF_STRUCTURE_WIRE, withWatashiMapRetainedRead } from "../../lib/compat/legacyWireContracts";
 import { resolveSelfStructureUpdatedAt } from "./analysisRouteModel";
 
 export function useAnalysisReportActions(enabled) {
@@ -11,7 +11,7 @@ export function useAnalysisReportActions(enabled) {
     const sequence = ++refreshSequence.current;
     if (!enabled) return;
     try {
-      const status = await apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus);
+      const status = await apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, withWatashiMapRetainedRead());
       if (sequence !== refreshSequence.current) return;
       setEntryMeta({
         selfStructureLatestDate: status?.has_visible_content ? resolveSelfStructureUpdatedAt(status) : null,

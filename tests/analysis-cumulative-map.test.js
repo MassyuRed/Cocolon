@@ -401,6 +401,9 @@ test('month comparison fetches current separately and preserves the captured pro
   assert.equal(JSON.stringify(stored),before);
   assert(h.calls.some(c=>c[1].includes('month=2026-10-01')));
   assert(h.calls.some(c=>c[1].includes('/latest?ensure=true')));
+  for (const [, url, options] of h.calls) {
+    assert.equal(options?.headers?.['X-Watashi-Map-Retained-Read'], url.includes('/latest?') ? 'v1' : undefined);
+  }
   assert(!button(view,'再取得'),'a successful comparison does not need a retry');
   assert(h.calls.every(c=>!c[1].includes('force=true')),'monthly comparison never forces a fresh analysis');
   assert.equal(JSON.stringify(stored),before);
@@ -1040,6 +1043,40 @@ test('polling presents insufficient analysis without retry and preserves a retai
     assert.equal(h.calls.length, 2);
     await act(async () => view.unmount());
   }
+});
+
+test('Premium keeps the previous map readable without IF actions during a retained refresh', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const premium = planMap('premium');
+  const result = { ...latest(premium), ...scopedPlan('premium') };
+  const h = harness(async (url, options) => {
+    assert.equal(options.headers['X-Watashi-Map-Retained-Read'], 'v1');
+    assert.equal(options.headers['Cache-Control'], 'no-store');
+    if (url.endsWith('/latest/status')) {
+      return { status: 'ok', has_visible_content: true, version_key: premium.projection_of,
+        refresh_status: 'failed', skip_reason: 'analysis_previous_map_retained', ...scopedPlan('premium') };
+    }
+    if (url.includes('ensure=false')) {
+      return { ...result, reason: 'analysis_previous_map_retained', refresh_status: 'failed' };
+    }
+    return { ...result, refresh_status: 'queued' };
+  });
+  h.plan.tier = 'premium';
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen)); });
+  await act(async () => t.mock.timers.tick(3000));
+  assert.deepEqual(h.calls.map(([, url]) => url), [
+    '/self-structure/latest?ensure=true&background=true',
+    '/self-structure/latest/status',
+    '/self-structure/latest?ensure=false&background=true',
+  ]);
+  assert(h.calls.every(([, , options]) => options.expectedUserId === owner));
+  assert(JSON.stringify(view.toJSON()).includes('前回の分析を表示しています。'));
+  await act(async () => view.root.findByProps({ testID: 'semantic-structure-toggle-0' }).props.onPress());
+  await act(async () => view.root.findByProps({ testID: 'semantic-node-n1' }).props.onPress());
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-if-open' }).length, 0);
+  await act(async () => view.unmount());
 });
 
 test('analysis tab displays the update date from its newly retrieved current map', async t => {

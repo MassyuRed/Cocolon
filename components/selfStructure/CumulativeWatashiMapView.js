@@ -8,7 +8,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { SHOW_INTERPRETATION_CORRECTION } from '../../runtime/interpretationCorrectionUi';
 import { apiGet, apiPost } from '../../lib/apiClient';
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from '../../lib/emotionRecordChanges';
-import { SELF_STRUCTURE_WIRE, buildSelfStructureReportDetailPath } from '../../lib/compat/legacyWireContracts';
+import { SELF_STRUCTURE_WIRE, buildSelfStructureReportDetailPath, withWatashiMapRetainedRead } from '../../lib/compat/legacyWireContracts';
 import { getWatashiMapHistoryRetentionLabel } from './watashiMapAccessPolicy';
 import WatashiMapV2Renderer from './WatashiMapV2Renderer';
 import SemanticWatashiMap from './SemanticWatashiMap';
@@ -119,11 +119,15 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
       }
       setState(next);
     };
-    const readMap = (path, renderer = 'semantic.v3') => apiGet(path, {
-      expectedUserId: owner, headers: { 'X-Watashi-Map-Renderer': renderer, 'Cache-Control': 'no-store',
-        ...(renderer === 'semantic.v3' ? { 'X-Watashi-Map-Structure-Relations': 'v1' } : {}) },
-      signal: controller?.signal, timeoutMs: 15000,
-    });
+    const readMap = (path, renderer = 'semantic.v3') => {
+      const options = {
+        expectedUserId: owner, headers: { 'X-Watashi-Map-Renderer': renderer, 'Cache-Control': 'no-store',
+          ...(renderer === 'semantic.v3' ? { 'X-Watashi-Map-Structure-Relations': 'v1' } : {}) },
+        signal: controller?.signal, timeoutMs: 15000,
+      };
+      return apiGet(path, path.split('?')[0] === SELF_STRUCTURE_WIRE.routes.latest
+        ? withWatashiMapRetainedRead(options) : options);
+    };
     const observeAccess = value => {
       const { tier: serverTier } = checkedMapAccess(value);
       if (active() && serverTier) setState(previous => previous.key === key && previous.mapSubscriptionTier
@@ -271,8 +275,8 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     const poll = async () => {
       const startedAt = Date.now();
       try {
-        const data = await apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, {
-          expectedUserId: owner, headers: { 'Cache-Control': 'no-store' }, timeoutMs: 15000 });
+        const data = await apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, withWatashiMapRetainedRead({
+          expectedUserId: owner, headers: { 'Cache-Control': 'no-store' }, timeoutMs: 15000 }));
         if (!active()) return;
         if (data?.status !== 'ok' || typeof data.has_visible_content !== 'boolean'
             || (data.version_key != null && typeof data.version_key !== 'string')) throw new Error('analysis_refresh_status_invalid');
