@@ -299,9 +299,13 @@ jobs:
           if not sdk or int(sdk.group(1)) < int(os.environ["IOS_MIN_TOOLCHAIN_MAJOR"]):
               raise SystemExit("::error::Archived app was not built with the required iPhoneOS SDK")
           print(f"Archived app SDK: {sdk_name}")
-          entitlements = plistlib.loads(subprocess.check_output([
-              "/usr/bin/codesign", "-d", "--entitlements", "-", str(files[0].parent),
-          ]))
+          signed_xml = subprocess.check_output([
+              "/usr/bin/codesign", "--display", "--entitlements", "-", "--xml", str(files[0].parent),
+          ])
+          try:
+              entitlements = plistlib.loads(signed_xml)
+          except plistlib.InvalidFileException:
+              raise SystemExit("::error::Could not read the archived app's signed entitlements as a plist") from None
           domain = os.environ["IOS_ASSOCIATED_DOMAIN"]
           domains = entitlements.get("com.apple.developer.associated-domains")
           if not isinstance(domains, list) or domain not in domains:
