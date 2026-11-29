@@ -385,7 +385,7 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
               : event.kind === "ANSWER" ? `あなたの回答 · ${dateLabel(event.authored_at || event.recorded_at)}`
                 : event.kind === "CORRECTION" ? "あなたからの説明"
                   : event.is_disputed ? "以前の返事（違うと伝えた内容を含みます）" : "以前の返事"}</Text>
-            {event.kind === "CORRECTION" && <Text selectable style={[s.description, textStyle]}>「{event.target_text}」について</Text>}
+            {event.kind === "CORRECTION" && !!event.target_text && <Text selectable style={[s.description, textStyle]}>「{event.target_text}」について</Text>}
             <Text selectable style={[s.body, textStyle]}>{event.text}</Text>
           </View>)}
           </View>}

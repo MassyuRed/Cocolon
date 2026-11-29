@@ -50,7 +50,8 @@ export function useEmlisThread({ userId, enabled: explicitEnabled, api = emlisTh
         event => event.kind === "ANSWER" && event.question_id === c.pending.payload.question_id && event.text === c.pending.payload.answer_text);
       const correctionAccepted = c.pending?.method === "correction" && (dto.timeline || []).some(
         event => event.kind === "CORRECTION" && event.target_event_id === c.pending.payload.target_event_id
-          && event.target_text === c.pending.payload.target_text && event.text === c.pending.payload.explanation
+          && (event.target_text === c.pending.payload.target_text || event.target_text === "")
+          && event.text === c.pending.payload.explanation
           && event.operation_key === c.pending.payload.idempotency_key);
       if (method !== "get" || answerAccepted || correctionAccepted) c.pending = null;
       setState(s => ({ ...s, dto, draft: method === "answer" || answerAccepted || (!c.pending && dto.pending_question?.question_id !== s.dto?.pending_question?.question_id) ? "" : s.draft,

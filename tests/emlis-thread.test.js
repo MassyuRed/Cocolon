@@ -89,6 +89,12 @@ test('normal reader hides correction controls and requests for detail while keep
   assert.match(out, /違うと感じた内容は保存されています。/);
   assert.doesNotMatch(out, /もう少し教えてください|どう違いましたか|説明を送って読み直す/);
 
+  dto = { ...dto, timeline: [{ ...dto.timeline[0], target_text: '' }] };
+  await act(async () => h.value.refresh());
+  out = JSON.stringify(h.root.toJSON());
+  assert.match(out, /まだ心配は残っていました。/);
+  assert.doesNotMatch(out, /「」について/);
+
   dto = { ...original, state: 'AWAITING_ANSWER', pending_question: { question_id: 'next', text: 'どの部分が心配でしたか？' } };
   await act(async () => h.value.refresh());
   out = JSON.stringify(h.root.toJSON());
@@ -106,7 +112,10 @@ test('unknown correction ACK is reconciled by the same operation key without ano
   await act(async () => h.value.correctInterpretation(dto.current_observation, '安心できた', '心配が残っています。', 1));
   assert.equal(h.value.uncertain, true);
   dto = { ...dto, revision: 2, timeline: [{ kind: 'CORRECTION', target_event_id: payload.target_event_id,
-    target_text: payload.target_text, text: payload.explanation, operation_key: payload.idempotency_key }] };
+    target_text: '', text: payload.explanation, operation_key: 'another-operation' }] };
+  await act(async () => h.value.refresh());
+  assert.equal(h.value.uncertain, true);
+  dto = { ...dto, timeline: [{ ...dto.timeline[0], operation_key: payload.idempotency_key }] };
   await act(async () => h.value.refresh());
   assert.equal(h.value.uncertain, false);
   assert.equal(posts, 1);
