@@ -1687,7 +1687,6 @@ test('AccountScreen offers the follow approval choice only for the signed-in own
     'apiPatch("/account/profile/me"',
     'expectedUserId: user?.id',
     'Share.share({ message: code })',
-    'https://emlis.app/u/${code}',
     'readShareCode',
     'readConnectCode',
   ], 'useAccountProfile.js');
@@ -1734,19 +1733,19 @@ test('AccountScreen offers the follow approval choice only for the signed-in own
 
   assertIncludes(accountProfileSection, [
     'export default function AccountProfileSection',
-    'CocolonPressable',
     'フォロー数',
     'フォロワー数',
     'ユーザーID',
-    'プロフィールURLを共有',
     'ユーザーIDを共有',
     '{canShowShareCode ? (',
+    '{!isSelf && user ? (',
+    'onPress={onCopyShareCode}',
     'onToggleFollow',
     'openFollowList("following")',
     'openFollowList("followers")',
   ], 'AccountProfileSection.js');
-  assertNotIncludes(accountProfileSection, ['アカウント設定', 'settings-outline', 'shield-outline', 'isPrivateAccount'],
-    'The account profile shows no settings button or private shield');
+  assertNotIncludes(accountProfileSection, ['プロフィールURLを共有', 'アカウント設定', 'settings-outline', 'shield-outline', 'isPrivateAccount'],
+    'The profile removes the top-right URL share button and does not expose retired account settings');
 
   assertIncludes(accountIdSearchSection, [
     'export default function AccountIdSearchSection',

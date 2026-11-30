@@ -488,7 +488,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   );
 
   const salesEnabled = bootstrap?.sales_enabled !== false;
-  const clientSalesEnabled = bootstrap?.client_sales_enabled !== false;
+  const clientSalesEnabled = bootstrap?.client_sales_enabled === true;
   const clientSalesDisabledReason = asStringOrNull(bootstrap?.client_sales_disabled_reason);
   const effectiveSalesEnabled = runtimeSubscriptionSalesEnabled && salesEnabled && clientSalesEnabled;
   const salesDisabledReason = !runtimeSubscriptionSalesEnabled
@@ -625,7 +625,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
 
   const onSelectPlus = useCallback(async () => {
     if (tier === "plus") return;
-    if (purchaseBusyPlan) return;
+    if (actionBusy || loading || subscriptionBootstrapLoading) return;
 
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData?.session?.access_token ?? null;
@@ -633,6 +633,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
       Alert.alert("ログインが必要です", "お申し込みにはログインが必要です。");
       return;
     }
+    if (sessionData?.session?.user?.id !== user?.id) return;
 
     if (tier === "premium") {
       Alert.alert(
@@ -671,10 +672,12 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
         return;
       }
 
-      if (loading) {
+      const latestBootstrap = await refreshSubscriptionBootstrap({ force: true });
+      if (latestBootstrap?.sales_enabled === false || latestBootstrap?.client_sales_enabled !== true ||
+          latestBootstrap.plans?.plus?.visible === false || latestBootstrap.plans?.plus?.purchasable !== true) {
         Alert.alert(
-          "確認中です",
-          "プラン情報を確認しています。少し時間をおいて、もう一度お試しください。"
+          "現在受付を停止しています",
+          "ただいまPlusプランのお申し込み受付を停止しています。時間をおいてご確認ください。"
         );
         return;
       }
@@ -739,16 +742,19 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
       setPurchaseBusyPlan("");
     }
   }, [
+    actionBusy,
     effectiveSalesEnabled,
     iapReady,
     loading,
     plusPlan,
     plusPurchaseSku,
     onOpenManageSubscription,
-    purchaseBusyPlan,
     refreshScreenState,
+    refreshSubscriptionBootstrap,
     salesDisabledReason,
+    subscriptionBootstrapLoading,
     tier,
+    user?.id,
   ]);
 
   const onSelectPremium = useCallback(async () => {
@@ -952,13 +958,14 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
                 recommended={plusPlan?.recommended !== false && tier !== "premium"}
                 onPress={onSelectPlus}
                 ctaDisabled={
+                  loading || subscriptionBootstrapLoading ||
                   restoreLoading ||
                   (purchaseBusyPlan !== "" && purchaseBusyPlan !== "plus") ||
                   plusPlan?.purchasable === false ||
                   !effectiveSalesEnabled
                 }
                 ctaLoading={purchaseBusyPlan === "plus"}
-                ctaTextOverride={!effectiveSalesEnabled ? "受付停止中" : plusPlan?.purchasable === false ? "現在お申し込みできません" : asStringOrNull(plusPlan?.cta_label)}
+                ctaTextOverride={subscriptionBootstrapLoading ? "販売設定を確認中" : !effectiveSalesEnabled ? "受付停止中" : plusPlan?.purchasable === false ? "現在お申し込みできません" : asStringOrNull(plusPlan?.cta_label)}
                 styles={styles}
                 colors={colors}
               />

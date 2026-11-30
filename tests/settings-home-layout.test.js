@@ -40,6 +40,88 @@ function assertIntroText(root, expected) {
   assert.equal(intro[2].props.style.at(-1).color, colors.TEXT_SUBTLE);
   assert.ok(intro.every(node => !node.props.numberOfLines));
 }
+
+test('Plus purchase waits for a current sales decision while restore stays available', async t => {
+  const open = { sales_enabled: true, client_sales_enabled: true,
+    plans: { plus: { visible: true, purchasable: true, cta_label: 'Plusを申し込む' } } };
+  const closed = { ...open, client_sales_enabled: false };
+  const actions = [];
+  let result = open;
+  let account = 'A';
+  const subscription = { tier: 'free', loading: false,
+    subscriptionBootstrap: open, subscriptionBootstrapLoading: true,
+    refreshSubscriptionBootstrap: async () => { actions.push('refresh'); return result; },
+    refreshTier: async () => null };
+  const native = { View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity',
+    ScrollView: 'ScrollView', StatusBar: 'StatusBar', ActivityIndicator: 'Spinner',
+    Alert: { alert: title => actions.push(title) }, Platform: { OS: 'ios' }, StyleSheet: { create: x => x } };
+  const previousDev = global.__DEV__;
+  global.__DEV__ = false;
+  const dependencies = name => {
+    if (name === 'react') return React;
+    if (name === 'react-native') return native;
+    if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView' };
+    if (name === 'react-native-vector-icons/Ionicons') return 'Ionicons';
+    if (name.endsWith('/CocolonBackButton')) return 'BackButton';
+    if (name.endsWith('/ThemeContext')) return { useTheme: () => ({ colors, themeName: 'light' }) };
+    if (name.endsWith('/SubscriptionContext')) return { useSubscription: () => subscription };
+    if (name.endsWith('/AuthContext')) return { useAuth: () => ({ user: { id: 'A' } }) };
+    if (name.endsWith('/AppRuntimeContext')) return { useAppRuntime: () => ({ isFeatureEnabled: () => true }) };
+    if (name.endsWith('/subscriptionUiAvailability')) return { PREMIUM_UI_ENABLED: false };
+    if (name.endsWith('/uiTokens')) return { makeUiTokens: () => ui };
+    if (name.endsWith('/applyTypographyTokens')) return { applyTypographyTokens: styles => styles };
+    if (name.endsWith('/iapService')) return { ensureIapConnection: async () => {},
+      requestSubscriptionForPlan: async (plan, options) => {
+        actions.push([plan, options.expectedUserId]);
+        return {};
+      } };
+    if (name.endsWith('/iapRuntimeCatalog')) return { getPurchaseSku: () => 'plus', getRecognizedSkusForPlan: () => [],
+      resolveSubscriptionLinks: () => ({}), getSubscriptionPlanConfig: () => ({}), getSubscriptionPolicy: () => ({}) };
+    if (name.endsWith('/iapConfig')) return {};
+    if (name.endsWith('/supabase')) return { supabase: { auth: { getSession: async () => ({
+      data: { session: { access_token: 'fixture', user: { id: account } } },
+    }) } } };
+    assert.fail(`Unexpected subscription-screen import ${name}`);
+  };
+  const Screen = loadSource('screens/SubscriptionSelectScreen.js', dependencies).default;
+  const navigate = {};
+  const render = () => React.createElement(Screen, { navigation: navigate });
+  let root;
+  t.after(() => {
+    if (root) Renderer.act(() => root.unmount());
+    if (previousDev === undefined) delete global.__DEV__;
+    else global.__DEV__ = previousDev;
+  });
+  await Renderer.act(async () => { root = Renderer.create(render()); });
+  const buttonByText = title => root.root.findAllByType('TouchableOpacity').find(button =>
+    button.findAllByType('Text').some(label => label.props.children === title));
+  const restoreButton = root.root.findByProps({ accessibilityLabel: '購入内容を復元' });
+  const loadingPurchase = buttonByText('販売設定を確認中');
+  assert.equal(loadingPurchase.props.disabled, true);
+  assert.equal(restoreButton.props.disabled, false);
+  actions.length = 0;
+  await Renderer.act(async () => { await loadingPurchase.props.onPress(); });
+  assert.deepEqual(actions, []);
+
+  subscription.subscriptionBootstrapLoading = false;
+  Renderer.act(() => root.update(render()));
+  const openPurchase = buttonByText('Plusを申し込む');
+  assert.equal(openPurchase.props.disabled, false);
+  result = closed;
+  await Renderer.act(async () => { await openPurchase.props.onPress(); });
+  assert.deepEqual(actions, ['refresh', '現在受付を停止しています']);
+
+  actions.length = 0;
+  result = open;
+  account = 'B';
+  await Renderer.act(async () => { await openPurchase.props.onPress(); });
+  assert.deepEqual(actions, []);
+
+  account = 'A';
+  await Renderer.act(async () => { await openPurchase.props.onPress(); });
+  assert.deepEqual(actions.slice(0, 2), ['refresh', ['plus', 'A']]);
+});
+
 test('Home shows the Japanese weekday and refreshes the date at local midnight and on app return', t => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: new Date(2026, 10, 6, 23, 59, 59, 750) });
   let appStateListener;

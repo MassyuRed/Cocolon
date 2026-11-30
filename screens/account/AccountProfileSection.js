@@ -8,8 +8,6 @@ import {
 } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
-import CocolonPressable from "../../components/CocolonPressable";
-
 function ProfileRow({ styles, label, labelAction, value, onPress, disabled }) {
   const valueNode =
     typeof value === "string" || typeof value === "number" ? (
@@ -68,29 +66,13 @@ export default function AccountProfileSection({
   targetUserId,
   openNameEdit,
   onCopyShareCode,
-  onShareProfile,
   onToggleFollow,
   openFollowList,
 }) {
   const followForeground = loading || followActionLoading ? colors.TEXT_SUBTLE : isFollowing || isFollowRequested ? colors.ON_SURFACE_TONAL : colors.ACCENT_TEXT;
   return (
     <>
-      {isSelf ? (
-        <View style={styles.profileActionRow}>
-          <CocolonPressable
-            style={styles.profileShareBtn}
-            onPress={onShareProfile}
-            disabled={loading || !user}
-            accessibilityLabel="プロフィールURLを共有"
-          >
-            <Ionicons
-              name="share-outline"
-              size={20}
-              color={colors.TEXT_ON_LIGHT}
-            />
-          </CocolonPressable>
-        </View>
-      ) : user ? (
+      {!isSelf && user ? (
         <TouchableOpacity
           style={[
             styles.followBtn,

@@ -205,20 +205,6 @@ export function useAccountProfile({ user, targetUserId, isSelf }) {
     }
   };
 
-  const onShareProfile = async () => {
-    const code = String(shareCode || "").trim();
-    if (!code) {
-      Alert.alert("準備中", "ユーザーIDがまだ取得できていません。");
-      return;
-    }
-    const url = `https://emlis.app/u/${code}`;
-    try {
-      await Share.share({ message: url });
-    } catch (e) {
-      console.warn("share failed:", e);
-    }
-  };
-
   return {
     displayName,
     shareCode,
@@ -235,6 +221,5 @@ export function useAccountProfile({ user, targetUserId, isSelf }) {
     closeNameEdit,
     saveDisplayName,
     onCopyShareCode,
-    onShareProfile,
   };
 }

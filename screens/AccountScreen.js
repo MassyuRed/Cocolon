@@ -120,7 +120,6 @@ export default function AccountScreen({ navigation, route, viewedUserId }) {
             targetUserId={targetUserId}
             openNameEdit={profile.openNameEdit}
             onCopyShareCode={profile.onCopyShareCode}
-            onShareProfile={profile.onShareProfile}
             onToggleFollow={followState.onToggleFollow}
             openFollowList={followState.openFollowList}
           />
@@ -600,28 +599,6 @@ function createStyles(COLORS, ui) {
       color: COLORS.TEXT_ON_LIGHT,
       minWidth: 0,
       flexShrink: 1,
-    },
-
-    profileActionRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "flex-end",
-      width: "100%",
-      marginTop: 0,
-      marginBottom: 16,
-      flexWrap: "wrap",
-      gap: 8,
-    },
-
-    profileShareBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 16,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: COLORS.FIELD_BG,
-      borderWidth: 1,
-      borderColor: COLORS.CARD_BORDER,
     },
 
     // ---- Modal (display name edit) ----
