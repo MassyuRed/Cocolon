@@ -8,7 +8,9 @@
 
 **11/30 JST・初版の公開範囲と利用経路。** 本番API `3cfbf95` とSupabase移行 `20261130091457` で、記録本文・プロフィール・旧MyModelの直接アクセスを制限した。ログイン済み本人の保存・履歴と、共有IDでの公開情報・感情通知は現行APIが扱う。Plusは月額680円の案内を表示し、購入検証の設定を読み込めないOSでは購入受付を閉じる。現時点では両OSで受付停止。ガイド、チュートリアル、登録前の規約・プライバシーポリシー、再設定のキャンセルはアプリソース `e7380f0` に反映し、端末への配布は次のビルドから。 [初版指摘への修正と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-pro-review-remediation-20261130) · [初版指摘の継続修正](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-pro-review-cmee-followup-20261130) · [時点、履歴、問いと退会の復帰](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-pro-review-time-history-recovery-20261130)
 
-**11/30 JST・現在の通常配備。** APIは `fcc2158`、ワーカーは `f59cbead`。実9Bの架空比較を再生し、Freeの選択強度の読み上げと、Plusの別々の記録を一つの出来事にする誤りを修正した。感情通知の受信資格と端末の所有者を配信直前に照合する。通知送信後のDB通信断、わたしマップの根拠読み取り失敗からの復旧を修正し、履歴検索に購読状態の確定を即時反映する。Supabase移行は `20261130111441`。感情通知の受信者照合はアプリソース `154bd81` に反映した。端末への配布は次のビルドから。 [今回の通常反映と初版の残件](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-pro-review-notification-and-recovery-20261130)
+**12/1 JST・現在の通常配備。** APIとワーカーは `6c56f82`。Freeの以前の感覚と当回の気づき、Plusの同時刻の別記録と前日を含む感情比較を修正した。回答付きPieceの思考・行動・回答を別段落で保ち、わたしマップは同条件の異なる選択に因果を付けない。DeepInsightは応答を失った発行済みの問いを同じIDで復帰する。次の新規9B本文と両OSの受入れは継続する。 [実装・検証と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-ordinary-connected-evidence-and-recovery-20261201)
+
+**11/30 JST・直近の通常配備。** APIは `fcc2158`、ワーカーは `f59cbead`。実9Bの架空比較を再生し、Freeの選択強度の読み上げと、Plusの別々の記録を一つの出来事にする誤りを修正した。感情通知の受信資格と端末の所有者を配信直前に照合する。通知送信後のDB通信断、わたしマップの根拠読み取り失敗からの復旧を修正し、履歴検索に購読状態の確定を即時反映する。Supabase移行は `20261130111441`。感情通知の受信者照合はアプリソース `154bd81` に反映した。端末への配布は次のビルドから。 [今回の通常反映と初版の残件](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-pro-review-notification-and-recovery-20261130)
 
 **11/30 JST・直前の通常配備。** APIは `58d40ce`、ワーカーは `819b9e7`。Freeの時点とPlusの関連履歴の扱いを、新しい架空実9Bの保存本文を使って修正した。退会は削除対象を最後まで取得してから処理する。購読更新は購入記録・利用権・プランを同時に確定し、古い結果が後で届いた場合は再照会する。Supabase移行は `20261130105246`。両OSとも購入受付は停止。Plusのテーマの問い・回答は、通信失敗後に戻った画面で読み直すようアプリソース `2199c58` に反映した。端末への配布は次のビルドから。 [今回の通常反映と初版の残件](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-pro-review-time-history-recovery-20261130)
 
