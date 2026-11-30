@@ -1,3 +1,9 @@
+<a id="first-release-free-plus-premium-deferred-20261130"></a>
+
+# **初回リリースはFree・Plusのみ。Premiumはリリース後、最下位優先。**
+
+**2026-11-30 JST・Mashの決定。** 初版の販売、画面、実機・ストア受入れはFreeとPlusを対象とする。Premium専用機能は後日に回し、初版の完成条件から外す。EmlisAIの第2・第3問とマップ・フレーム参照、DeepInsightの記録由来の問いと通知、わたしマップの構造間の両立・優先と全月次版、もしもルート全体、Pieceの専用装飾・形式選択・無制限、一般履歴の無期限閲覧、Premiumの販売準備が対象。Free・Plusに影響する共通処理、権限と既存データの保全は初版側で対応する。 [初版の作業と後日に回す全項目](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)
+
 > **11/30 JST・EmlisAIの問いの提供条件を決定。** ホームの受け取り切り替えを廃止する。感情入力1件につき、Freeは0問、Plusは最大1問、Premiumは最大3問。Plus・Premiumでは必要なときに問いを出し、本人はスキップできる。この出題条件は本番API・ワーカー `e50516a` で稼働。切り替えの削除はアプリソース `9f73009` に反映し、配布版の画面には次回ビルドから入る。新しい実入力と両OS実機での確認は残る。 [理論本文§2.2](designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-home-question-policy-20261130) · [決定と実入力確認](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-paid-question-20261130) · [前版の検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-question-release-gap-20261130)
 
 > **11/29 JST・今回の両OSのビルドとテスト提出。** 同じアプリ統合版 `c9c8640` を使用。iOS 1.0（10001）は21:04 JSTにApp Store Connectへの送信成功。Android 1.0.0（9303）はPlay Consoleのクローズドテスト `Emlis(1)` に送信し、「審査中の変更」を確認。両OSの既存テスターはMash本人1名。ID検索APIは `2218dc4` として本番に反映し、アプリが参照する経路の認証境界と稼働を確認した。 [両OSの検証と提出記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#session-fixes-mobile-release-20261129)
@@ -344,7 +350,7 @@
 
 **11/23 JSTの通常初回の品質確認。** 現行 `f91bba8` の実4Bで架空3題材×三プランを比較した。8件はメモリ上で同じ本文を再読し、1件は本文内の問いで採用を見送った。関連履歴がある題材ではPlusは本文なし、Premiumは過去を今回の感情の原因として補った。通常の観測・フォローと、根拠のあるプラン差を最優先にする。 [出力全文と試験範囲](designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#emlis-current-initial-quality-20261123)
 
-**11/23 JSTの初版条件と通常初回の候補。** Emlisの敬語での観測と具体的な共感を最優先。Freeは今回、Plusは関連履歴を含む本人への理解、Premiumは加えてわたしマップを踏まえる。Free・Plusを初版の必須とし、Premiumは日程と品質が揃う場合に含める。候補 `043eb61` の実4Bは12件の本文取得とメモリ再読が一致し、一題材でPlusの履歴言及を確認。自然さ、原文にない事情の混入、有料のフォローの深さに改善が必要で、本番配備前。 [全出力と評価](designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#emlis-initial-reply-release-priority-20261123)
+**11/23 JSTの初版条件と通常初回の候補。** Emlisの敬語での観測と具体的な共感を最優先。Freeは今回、Plusは関連履歴を含む本人への理解、Premiumは加えてわたしマップを踏まえる。当時はFree・Plusを必須、Premiumを条件付きとした。現在は[11/30の決定](#first-release-free-plus-premium-deferred-20261130)で初版をFree・Plusに確定している。候補 `043eb61` の実4Bは12件の本文取得とメモリ再読が一致し、一題材でPlusの履歴言及を確認。自然さ、原文にない事情の混入、有料のフォローの深さに改善が必要で、本番配備前。 [全出力と評価](designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#emlis-initial-reply-release-priority-20261123)
 
 **11/23 JSTにMashが確認した観測応答の品質基準。** Freeは期限の題材Dの実4B本文を見本に、当回の話を短く受け止めてEmlisが共感を返す。Plus・Premiumは、参照した履歴やわたしマップが、今日かける言葉の中身を深くすることが合格条件。実装候補の履歴言及は一題材で確認され、その理解を生かした追加フォローは次に本文で確認する。 [三プランの定義と合格基準](designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#emlis-three-plan-support-quality-20261123)
 
@@ -502,15 +508,13 @@ CMEEは三中核を支える共有生成中枢。独立した第四の商品中�
 
 ## 8. プランと、次作業を選ぶときの現在地
 
-**11/25 JST・わたしマップの次の設計を決定。** Freeは主要構造を最大3つ、短い結論と小図1つまで。Plusは選び方が変わる条件を説明し、結論ごとの図を表示。Premiumは構造どうしの両立・優先を本文と図で示し、「もしもルート」はPremium専用。下の表は現行実装の状態。 [プラン別の設計・実出力の受入条件](designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#watashi-map-plan-depth-20261125)
+初回公開は[Free・Plusのみ](#first-release-free-plus-premium-deferred-20261130)。11/25以前のFreeの簡素な図・直近2月次版と、11/21当時のFreeのテーマ出題は、その後の有料制限で更新された。 [わたしマップの閲覧](designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#watashi-map-plan-depth-20261125) · [DeepInsightの利用プラン](designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#deep-insight-paid-access-20261130)
 
-**以下の表は既存表示・権利・コードの状態で、10/31の構想を上書きする確定新プランではない。** Free当回のみ／Plus過去本人入力も照合は維持。旧表のFreeマップ履歴不可・Plus1年等を、新しい累積／月次構想へ無検討で適用しない。11/1採用：現在mapの内容と対象は全plan共通。月次閲覧はFree2回／Plus12回／Premium全期間、プラン変更だけで保存済みmapは削除しない。料金は最新指示でPlus680円／Premium1,480円に確定し、表示設定とfallbackへ反映（§15、実ストアは未確認）。Free／Plus販売2区分、AI月30／100、Piece新規生成5／30は未採用案。配色12・Free初期2色と加入者比率／ロゴ選択は11/7に明示採用。第10回§13には配色DB適用・API指定配置・7501内部Testing、§14には大ボタン・Piece関係の今回修正の本人確認を記録済み。全tier／全状態や現在のlive再確認とは分ける。入力保存・既存成果物再読をAI枠へ従属させず、累積構造を枠で切り捨てない。
-
-| プラン | 仕様・表示上の体験 | 成立状況の限界 |
-|---|---|---|
-| Free | 当回Emlisの確認の問いは0問。全期間を対象にした共通の現在map、月次map直近2回閲覧、Piece月5、入力等の一般履歴は当月＋前月 | 候補code・表示と通常反映／自然な本人理解の品質を分ける |
-| Plus | 適格本人履歴を用いたEmlis。確認の問いは感情入力1件につき最大1問。日・週・月のこころグラフは全プラン共通。現在map・月次map直近12回閲覧、Piece月30 | 履歴参照と有料差の体感は同義でなく、一般品質・本人利用は未完 |
-| Premium | 既存の修正できるframeと本人続行。Emlisの確認の問いは感情入力1件につき最大3問。日・週・月のこころグラフは全プラン共通。現在mapと月次map全期間、一般履歴／Piece無制限、設計上のIF・Saved | 完了後の二入力訂正は全plan共通でコード接続済み。新訂正の有効意味・下流接続とIF／SavedのDB／APIは通常反映済み。本人提示1〜3候補と、本人案なし標準自動3案の限定保存再読・通常API反映は§9.67まで成立。条件／負荷／未知は既存RNで表示。保存した方向の確認表示は§9.68。一般品質・配布／本人利用は未完。旧period版light／standard／deepと新累積map共通を混同しない |
+| プラン | 仕様・表示上の体験 |
+| --- | --- |
+| Free | 当回のEmlisAI応答、確認の問い0問。こころグラフ閲覧、Piece月5、一般履歴は当月と前月。わたしマップは有料案内で、DeepInsightは入口と通知も対象外。 |
+| Plus | 関係する本人履歴とこころグラフを使うEmlisAI。確認の問いは入力1件につき最大1問。DeepInsightのテーマ、わたしマップの現在版・条件別の結論と図・直近12月次版の比較、Piece月30。 |
+| Premium（初版より後） | 最大3問の続行と本人フレーム、EmlisAIでの本人の適格なわたしマップ参照、DeepInsightの記録由来の問い、わたしマップの構造間の関係と月次全期間、もしもルート、Pieceの専用編集と無制限保存、一般履歴の無期限閲覧。 |
 
 10/31最新：Mashの明示指示でPlus月680円／Premium月1,480円へ変更。RNのcatalog・選択画面・account料金helperとAPI fallbackを同期し、Supabase `subscription_plan_catalog`の`price_label`／`note_lines_json`を対象2行だけ更新・独立再読した。料金・案内と`updated_at`以外のDB列は不変。既存APIはPlus／Premiumの`note_lines`を公開時に空にするため、DB案内の更新を画面表示成功とは扱わない。実ストア請求額・税込区分、本人端末表示は未確認。11/1に公開`/subscription/bootstrap`200で680/1480円を直接確認し、RN6601をUploadしたがApple90683となり、修正後の6701で内部配布/本人起動を確認した。10/23時点の月300円／980円は変更前の記録。Pieceの5/30/無制限は保存数で、新AI生成数の上限ではない。旧Emlisの1／3問、新決定の全plan最大3問はいずれもthread単位であり、月間生成費を制限しない。
 

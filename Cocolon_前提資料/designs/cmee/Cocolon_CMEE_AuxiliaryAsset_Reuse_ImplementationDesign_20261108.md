@@ -1,3 +1,5 @@
+> **11/30 JST・初回リリースはFree・Plusのみ。Premiumは公開後、最下位優先。** Premium専用の実装・試験・公開準備は初版の完成条件から外す。Free・Plusで影響を受ける共通処理と既存データの保全は初版対象とする。 [初版の対象と残件](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)
+
 > **11/22 JSTの現行方針。** EmlisAI、Piece、わたしマップv24、DeepInsightをCMEE＋4Bの一単位として並行して進める。着手点・共有する根拠・具体的な修正と通常反映の確認は[§9.227](#cmee-four-feature-normal-adoption-20261122)。
 
 > **11/20 JST　Pieceの通常4Bへの切替、三中核の保存確認とiOS配布。** iPhone版1.0（8102）はAppleで処理完了し、内部グループ「Emlis テスト版配布」のiOS欄でTestingを確認。本人端末での起動・画像保存・通知受信は未確認。 [今回の実測・残件・GPU借り替え](#three-core-device-and-pod-20261120)。 12件のわたしマップの通常保存は [§9.204](#analysis-b61-normal-background-map-20261120)。
@@ -305,7 +307,7 @@ private reportを保存する場合の最小情報は、既存`source_prefix_ref
 
 有効意味checkpointと原文に結び付く問い、短い受け止め／回答後応答の保存・DTOは§9.2に接続した。一般自由文でも問いの要否を扱い、旧有限checkpointを全自然応答の必須入力にしない。保存済みの応答・問い・回答を保持し、従来のクライアントでの読取と本人境界も確認する。
 
-通常入力からの発行と表示を、Freeの0問、Plusの1問上限、Premiumの0〜3問、問い不要の対照で照合する。回答による次の焦点の変化、スキップと終了、上限時の不明保持、本人の答えへの自然な応答と再読を確かめる。試験の具体条件は[最新議事録](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-paid-question-20261130)を参照する。
+初版は通常入力でFreeの0問、Plusの1問上限、問い不要の対照を照合する。Plusの回答更新・未回答スキップと保存再読を確かめる。Premiumの続行、第2・第3問、既回答を保持する終了、4問目の抑止を含む受入れは[公開後](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)に行う。試験の具体条件は[最新議事録](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-paid-question-20261130)を参照する。
 
 #### 2026-11-12 採用 — 応答後の具体的な本人訂正
 
@@ -9423,7 +9425,7 @@ Mashと合わせた優先順位はEmlisAIの観測応答が先。本人がまた
 | **Plus** | 関係する履歴を踏まえ、前と今回で気持ちがどう違うか、何が続いているかまで受け止めます。その理解が今日かける言葉を変えるなら、一段落増える価値があります。 |
 | **Premium** | 履歴とわたしマップを踏まえ、本人が何を大切にしてきたかまで理解して返します。その深さが複数の題材で出せた段階で、Premiumとして届けたいです。 |
 
-初版はFree・Plusを必須とする。Premiumは品質と日程が揃えば初版に含める。
+11/23時点はFree・Plusが必須、Premiumは条件付きだった。[11/30の決定](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)により、初版はFree・Plusのみで、Premiumは公開後に進める。
 
 Mashは題材DのFreeの本文を品質の見本とした。他の入力でも、今回の大事なところを短く受け止め、自然な敬語でEmlisから本人に具体的な共感が届く水準を目指す。この評価は題材Dの本文に対するもので、他の題材にはそれぞれ実出力の評価を適用する。
 
@@ -9499,7 +9501,7 @@ Plus・Premium共通の全文。
 
 ### Mashの決定と初版の優先順位
 
-11/23 JSTに、Mashが[三プランの体験とフォローの品質基準](#emlis-three-plan-support-quality-20261123)を確認した。CMEEの通常反映はEmlisAIの観測応答を最優先に進め、Piece・わたしマップ・DeepInsightは同じ変更単位で並行して接続を確かめる。FreeとPlusの通常稼働を初版の必須とする。Premiumも品質と日程が揃えば含める。初版での訂正の扱いは§9.258を継承する。
+11/23 JSTに、Mashが[三プランの体験とフォローの品質基準](#emlis-three-plan-support-quality-20261123)を確認した。CMEEの通常反映はEmlisAIの観測応答を最優先に進め、Piece・わたしマップ・DeepInsightは同じ変更単位で並行して接続を確かめる。初版の通常稼働と受入れはFreeとPlusを対象とする。11/23当時のPremium条件付き対応は[11/30の決定](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)で公開後へ移った。初版での訂正の扱いは§9.258を継承する。
 
 | 入力・状態 | Emlisが使う範囲 |
 | --- | --- |
