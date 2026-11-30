@@ -1,5 +1,7 @@
 # CMEE V1-A — EmlisAI Observation Vertical 詳細設計
 
+> **2026-11-30・ホームの確認の問いの現行仕様。** [理論本文§2.2](../Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-home-question-policy-20261130)を適用する。ホームの受け取り切り替えを廃止し、感情入力1件につきFreeは0問、Plusは最大1問、Premiumは最大3問。本人は表示された問いをスキップできる。
+
 <a id="emlis-interpretation-correction-20261112"></a>
 ## 2026-11-12 決定 — 根拠ある仮説と、本人の説明による訂正
 
@@ -47,6 +49,8 @@ UI／API／保存・同版再読・履歴へのコード接続は[補助経路§
 ## 2026-11-12 決定 — 全プラン最大3問・本人が選べる問い・回答後の応答
 
 ### 決定の位置づけ
+
+**11/30更新。** 本節は11/12時点の採用と実装の記録。現行の提供プラン、回数、ホームの受け取り切り替えには[理論本文§2.2](../Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-home-question-policy-20261130)を適用する。
 
 Mashとの今回の仕様対話で採用した商品仕様。全プラン最大3問と、以下の問い要否・終了判断を採用し、記載前の確認で「初期ON」「前回の選択を次回へ保持」も確定した。本節を今後のEmlis応答システム／補助経路AR-02の構築時に参照する。旧Free／Plus最大1問、Premiumだけ最大3問という差、および問い前に完成した全文応答を出す旧順序は、今後の構築目標として本節で置き換える。無制限案は採用しない。
 

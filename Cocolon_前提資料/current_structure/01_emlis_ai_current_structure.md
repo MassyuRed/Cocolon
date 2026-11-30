@@ -2,9 +2,9 @@
 
 ### 11/30 — 感情入力から確認の問いを出す通常経路
 
-`screens/input/useEmlisQuestionPreference.js` は初期ONと同じ端末の本人別の前回選択を提供する。ホームの感情入力を保存した後、`screens/InputScreen.js` が応答の取得を開始する。`ai/services/ai_inference/emlis_thread_service.py` が保存した設定と会話の状態を使い、`cocolon_meaning_experience_engine/emlis_question.py` で本人原文と問いの必要性を照合する。APIから質問を取得した `screens/input/EmlisThreadModal.js` が文面と回答・スキップを表示する。本人の答えは発行IDと対応させ、最初の未回答スキップは当回の入力だけで完結する。
+ホームの感情入力を保存した後、`screens/InputScreen.js` が応答の取得を開始する。`ai/services/ai_inference/emlis_thread_service.py` がプランと会話の発行回数を照合し、`cocolon_meaning_experience_engine/emlis_question.py` が本人原文から問いの必要性を判定する。APIから問いを取得した `screens/input/EmlisThreadModal.js` が文面と回答・スキップを表示する。本人の答えは発行IDと対応させ、最初の未回答スキップは当回の入力だけで完結する。
 
-`0998225` ではこの候補が有料履歴の利用条件と連動していた。`5111c2f` では、`emlis_thread_service.py` が当回の気持ちに関する候補の利用可否を新規会話の開始時に固定する。本人の問い設定、原文の必要性、発行上限を引き続き使う。開始済みの会話は当時の条件で再開する。Plus・Premiumの「わたしを知る問い」は専用の通常入口に接続する。現行端末での確認は受入れに残る。 [発行状況と検証](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-question-release-gap-20261130)
+最新決定ではホームの受け取り切り替えを廃止し、感情入力1件につきFreeは0問、Plusは最大1問、Premiumは最大3問とする。Plus・Premiumは必要な場合に出題する。従来のアプリでは `screens/input/useEmlisQuestionPreference.js` が初期オンと本人別の前回選択を扱っていた。過去の発行と回答は発行時の記録として扱う。Plus・Premiumの「わたしを知る問い」は専用の入口に接続する。 [理論本文§2.2](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-home-question-policy-20261130) · [実入力確認](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-paid-question-20261130)
 
 <a id="emlis-question-history-20261126"></a>
 
@@ -405,15 +405,11 @@ NLS v3 Step10 public routingは同file内でdisabledであり、Cycle001 candida
       -> semantic gate
       -> ReplyEnvelope
 
-### 2.3 問い・回答・応答の構築目標（2026-11-12決定）
+### 2.3 問い・回答・応答の構築目標（2026-11-30決定）
 
-現在の構築目標は[全プラン最大3問の採用決定](../designs/cmee/v1/02_emlis_v1a_detailed_design.md#emlis-question-policy-20261112)。入力画面の問い受取は初期ON、本人の前回選択を保持する。OFF／問い不要なら有効な材料で応答する。ONかつ重要な不足があるときは短く受け止め、一点を問う。本人回答で理解を更新し、必要なら次問、十分なら応答へ進む。毎roundの完成全文先行や、問い前後の全文比較を目的にしない。
+最新の[理論本文§2.2](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-home-question-policy-20261130)に従い、ホームの受け取り切り替えを廃止し、元入力1件の会話でFreeは0問、Plusは最大1問、Premiumは最大3問にする。Plus・Premiumで、答えにより理解が変わる一点を短く受け止めて尋ねる。本人回答から読みを更新し、Premiumで必要な不足が残り本人が続ける場合に次の一問へ進む。問い不要、本人スキップ・終了、上限到達時は有効な材料で応答する。
 
-全planで元入力1件のthreadにつき最大3問。0／1／2問終了、本人skip／終了、3問到達を正常な終了として区別し、終了時の有効な本人情報で返す。3問到達を十分理解した証拠にはしない。問いは一つずつ、回答に応じて選び直す。
-
-現naturalのsource-bound問い／回答後更新はAPI eea4761f、公開の初期ON・本人別前回選択保持と入力保存後のOFFはAR-02候補へ接続した。有限ownerに適合しない自由文は通常自然応答を継続し、現一般品質の成立や通常提供・本人端末確認へ換算しない。
-
-問いdecisionとquestion本文はcontrol／derived lineageであり本人sourceではない。本人回答は元入力と別source／版で保持する。ON／OFFや問数の変更から既存の履歴・frame・他coreのsource権利を変更しない。
+既存の問いと回答の結び付け、保存、読み直しを使う。本人回答は元入力と別の本人材料として保持する。問いの文面と判定はシステムが生成したものとして扱う。過去の履歴、frame、他の機能が参照する本人材料は引き続き既存の権利で扱う。一般自由文の問い判断、通常経路での実応答と端末での表示は別途照合する。
 
 ### 2.4 Plan別source・artifact contract
 
@@ -442,7 +438,7 @@ interpretive frameは本人情報から導く処理境界であり、本人が�
 |---|---|---|
 | TodayQuestion product | CURRENT_ACTUAL / 別product route | ai/services/ai_inference/api_today_question.py、ai/services/ai_inference/today_question_store.py。Emlis内部問いと混同しない |
 | Emlis internal question candidate | DORMANT_OR_PARTIAL | ai/services/ai_inference/emlis_ai_internal_question_service.py、ai/services/ai_inference/emlis_ai_question_dominance_guard.pyは存在するがcurrent reply serviceから未接続 |
-| Emlis observation-and-question system | 通常の感情入力に接続。実機での表示・操作の確認は残る | 新naturalは全プラン最大3問。初期ON、本人別の前回選択、入力保存時の設定と発行IDを使う。新finite Q3もOFFと従来の上限を使う。 [現行の通常経路](#emlis-home-question-normal-path-20261130) |
+| Emlis observation-and-question system | 通常の感情入力に接続。実機での表示・操作の確認は残る | 11/30決定は、受け取り切り替えを廃止し、Freeは0問、Plusは最大1問、Premiumは最大3問。問いには発行IDを使い、本人はスキップできる。 [通常経路](#emlis-home-question-normal-path-20261130) |
 
 問い関連fileの存在を、問いsystemの商品完成へ変換しない。
 
