@@ -231,7 +231,48 @@ test('primary structures show the analysis and expand only the selected, explici
   await act(async () => view.unmount());
 });
 
-test('the visible scoped diagrams start open and remember independent toggles for the same saved map', async () => {
+test('Plus renders one, two, or three groups with their own visible figures and dividers after the first group', async () => {
+  const map = copy(fixture);
+  const structures = [
+    { title: '自分の意見を選択に入れたい', description: '集まりで望んだ立ち位置と、実際の決まり方に差がありました。',
+      scope: 'in_this_record', node_refs: ['n1', 'n2'] },
+    { title: '残す風景を自分で選ぶ', description: '自分で選びたいという基準が、残した風景にも表れています。',
+      scope: 'across_records', node_refs: ['n1', 'n3'] },
+    { title: '納得できる進め方を考える', description: '同じ基準で見ても、場面ごとに選ぶ方法が異なっています。\n自分で進め方を選べるときには、残したいものに時間をかけています。返事までに時間がないときには、先に手元の条件を確かめています。\nどちらにも自分で確かめてから決める姿勢が表れています。',
+      scope: 'self_report', node_refs: ['n1', 'n7'] },
+  ];
+  map.nodes[0].explanation = '11月4日の記録：原文の行動1。\n11月8日の記録：原文の行動2。';
+  const relatedEdges = ['e1', 'e2', 'e6'];
+  const Map = loadRenderer();
+  for (const count of [1, 2, 3]) {
+    const contentJson = { ...map, overview: { ...map.overview, primary_structures: structures.slice(0, count) } };
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(Map, { contentJson, mapSubscriptionTier: 'plus' })); });
+    const groups = view.root.findAllByType('Text').filter(node => node.props.accessibilityRole === 'header').map(node => node.parent);
+    const graphs = view.root.findAllByProps({ testID: 'semantic-map-graph' });
+    assert.equal(groups.length, count);
+    assert.equal(graphs.length, count);
+    for (const [index, group] of groups.entries()) {
+      const { title, description, node_refs } = structures[index];
+      const graph = graphs[index];
+      assert.deepEqual(group.children.slice(0, 2).map(node => node.props.children), [title, description]);
+      assert.equal(group.children[1].props.numberOfLines, undefined);
+      assert.equal(group.findByProps({ testID: 'semantic-map-graph' }), graph);
+      assert.deepEqual(graph.findAllByType('TouchableOpacity').map(node => node.props.testID).sort(),
+        [...node_refs.map(ref => `semantic-node-${ref}`), `semantic-edge-${relatedEdges[index]}`].sort());
+      assert.equal(Object.assign({}, ...group.props.style.filter(Boolean)).borderTopWidth, index === 0 ? undefined : 1);
+      assert.equal(group.findAllByProps({ testID: `semantic-structure-toggle-${index}` }).length, 0);
+    }
+    await act(async () => graphs[count - 1].findByProps({ testID: 'semantic-node-n1' }).props.onPress());
+    const modal = view.root.findByType('ModalContent');
+    assert(modal.findAllByType('Text').some(node => node.props.children === structures[count - 1].description));
+    await act(async () => modal.props.onRequestClose());
+    assert.equal(view.root.findAllByProps({ testID: 'semantic-map-graph' }).length, count);
+    await act(async () => view.unmount());
+  }
+});
+
+test('Premium saved map diagrams keep independent toggles', async () => {
   const map = copy(fixture);
   const first = { title: '選ぶ前に確かめること', description: '初めに条件がそろっているかを確認しました。',
     scope: 'across_records', node_refs: ['n1', 'n3'] };
@@ -242,7 +283,7 @@ test('the visible scoped diagrams start open and remember independent toggles fo
   map.overview.primary_structures = [first, second, noRelation];
   map.nodes[0].explanation = '11月4日の記録：原文の行動1。\n11月8日の記録：原文の行動2。';
   const Map = loadRenderer();
-  const render = (contentJson, mapSubscriptionTier = 'plus') => React.createElement(Map, { contentJson, mapSubscriptionTier });
+  const render = (contentJson, mapSubscriptionTier = 'premium') => React.createElement(Map, { contentJson, mapSubscriptionTier });
   let view;
   await act(async () => { view = Renderer.create(render(map)); });
   const graphs = () => view.root.findAllByProps({ testID: 'semantic-map-graph' });
@@ -268,8 +309,9 @@ test('the visible scoped diagrams start open and remember independent toggles fo
   await act(async () => view.update(render(refreshed)));
   assert.equal(graphs().length, 2);
   await act(async () => toggle(0).props.onPress());
-  await act(async () => view.update(render(refreshed, 'premium')));
+  await act(async () => view.update(render(refreshed, 'plus')));
   assert.equal(graphs().length, 2);
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-structure-toggle-0' }).length, 0);
   await act(async () => view.unmount());
 });
 
@@ -279,7 +321,8 @@ test('a primary structure belongs to the saved map and has a known scope and an 
   const read = structures => readSemanticMapProjection({ ...fixture, overview: { ...fixture.overview, primary_structures: structures } });
   assert(read([structure]));
   assert(read([]));
-  for (const invalid of [[structure, structure], [{ ...structure, node_refs: [] }], [{ ...structure, node_refs: ['n42'] }],
+  for (const invalid of [[structure, structure], ['一', '二', '三', '四'].map(title => ({ ...structure, title })),
+    [{ ...structure, node_refs: [] }], [{ ...structure, node_refs: ['n42'] }],
     [{ ...structure, node_refs: ['n1', 'n1'] }], [{ ...structure, node_refs: ['n1', 'n2', 'n3', 'n4', 'n5'] }],
     [{ ...structure, scope: 'personality' }], [{ ...structure, raw_record: 'private' }], null]) {
     assert.equal(read(invalid), null);

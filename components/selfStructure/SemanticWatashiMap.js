@@ -24,7 +24,7 @@ function isScopedDetailText(value, title) {
 
 function StructureRelations({ structures, relations, styles }) {
   if (!relations?.length) return null;
-  return <View testID="semantic-structure-relations" style={styles.structure}>
+  return <View testID="semantic-structure-relations" style={[styles.structure, styles.structureDivider]}>
     <Text accessibilityRole="header" style={styles.sectionTitle}>選び方のつながり</Text>
     {relations.map(({ kind, first_index, second_index, description }, index) => {
       const first = structures[first_index].title;
@@ -110,6 +110,7 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
   }, []);
   if (!projection) return null;
   const compact = mapSubscriptionTier === 'free';
+  const inlineDiagrams = mapSubscriptionTier === 'plus';
   const structures = projection.overview.primary_structures || [];
   const hasStructures = structures.length > 0;
   if (mapSubscriptionTier && !hasStructures) {
@@ -185,17 +186,17 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
         ? diagramOverrides[structure.title] : Boolean(mapSubscriptionTier);
       const figure = figures[index];
       const diagramAction = expanded ? '図を閉じる' : '関係する部分を図で見る';
-      return <View key={structure.title} style={styles.structure}>
+      return <View key={structure.title} style={[styles.structure, index > 0 && styles.structureDivider]}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>{structure.title}</Text>
         <Text style={styles.body}>{structure.description}</Text>
         {!compact ? <Text style={styles.eyebrow}>{scopeLabels[structure.scope]}</Text> : null}
-        {figure.length ? <TouchableOpacity testID={`semantic-structure-toggle-${index}`} accessibilityRole="button"
+        {!inlineDiagrams && figure.length ? <TouchableOpacity testID={`semantic-structure-toggle-${index}`} accessibilityRole="button"
           accessibilityLabel={`${diagramAction}。${structure.title}`}
           accessibilityState={{ expanded }} style={styles.structureButton}
           onPress={() => toggleStructure(structure.title, expanded)}>
           <Text style={styles.actionLabel}>{diagramAction}</Text>
         </TouchableOpacity> : null}
-        {expanded && figure.length ? <SemanticMapDiagram projection={projection} nodeRefs={figure}
+        {(inlineDiagrams || expanded) && figure.length ? <SemanticMapDiagram projection={projection} nodeRefs={figure}
           styles={styles} colors={colors} compact={compact}
           choose={compact ? onCorrectMap : (kind, ref) => choose(kind, ref, structure.title)} /> : null}
       </View>;
@@ -299,7 +300,8 @@ function makeStyles(colors, dark, sectionFrame) {
     actionLabel: { color: accent, fontSize: 14, lineHeight: 23, fontWeight: '600' },
     linear: { gap: 8 }, linearItem: { minHeight: 44, paddingVertical: 12, borderBottomWidth: 1, borderColor: border, gap: 5 },
     sectionTitle: { color: ink, fontSize: 17, lineHeight: 27, fontWeight: '600' },
-    structure: { gap: 7, paddingVertical: 12, borderTopWidth: 1, borderColor: border },
+    structure: { gap: 7, paddingVertical: 12 },
+    structureDivider: { borderTopWidth: 1, borderColor: border },
     structureRelation: { gap: 8, paddingVertical: 6 },
     structureDiagram: { maxWidth: 440, width: '100%', alignSelf: 'center', padding: 12,
       backgroundColor: tonal, borderRadius: 20 },

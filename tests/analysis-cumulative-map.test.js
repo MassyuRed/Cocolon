@@ -174,7 +174,10 @@ test('scoped paid maps show only bound analysis in node and relationship details
       edge.explanation = props.reportId ? analyticalEdge : oldEdgeExplanation;
       let view;
       await act(async () => { view = Renderer.create(React.createElement(Screen, props)); });
-      assert.equal(view.root.findByProps({ testID: 'semantic-structure-toggle-0' }).props.accessibilityState.expanded, true);
+      assert(view.root.findByProps({ testID: 'semantic-map-graph' }));
+      const toggles = view.root.findAllByProps({ testID: 'semantic-structure-toggle-0' });
+      assert.equal(toggles.length, tier === 'premium' ? 1 : 0);
+      if (toggles.length) assert.equal(toggles[0].props.accessibilityState.expanded, true);
       assert.equal(view.root.findAllByProps({ testID: `semantic-node-${isolated.node_ref}` }).length, 0);
       assert(view.root.findByProps({ testID: `semantic-node-${related.node_ref}` }));
       const node = view.root.findByProps({ testID: 'semantic-node-n1' });
