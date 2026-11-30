@@ -1,3 +1,11 @@
+<a id="emlis-home-question-normal-path-20261130"></a>
+
+### 11/30 — 感情入力から確認の問いを出す通常経路
+
+`screens/input/useEmlisQuestionPreference.js` は初期ONと同じ端末の本人別の前回選択を提供する。ホームの感情入力を保存した後、`screens/InputScreen.js` が応答の取得を開始する。`ai/services/ai_inference/emlis_thread_service.py` が保存した設定と会話の状態を使い、`cocolon_meaning_experience_engine/emlis_question.py` で本人原文と問いの必要性を照合する。APIから質問を取得した `screens/input/EmlisThreadModal.js` が文面と回答・スキップを表示する。本人の答えは発行IDと対応させ、最初の未回答スキップは当回の入力だけで完結する。
+
+`0998225` ではこの候補が有料履歴の利用条件と連動していた。`5111c2f` では、`emlis_thread_service.py` が当回の気持ちに関する候補の利用可否を新規会話の開始時に固定する。本人の問い設定、原文の必要性、発行上限を引き続き使う。開始済みの会話は当時の条件で再開する。Plus・Premiumの「わたしを知る問い」は専用の通常入口に接続する。現行端末での確認は受入れに残る。 [発行状況と検証](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-question-release-gap-20261130)
+
 <a id="emlis-question-history-20261126"></a>
 
 ### 11/26 — 当回の問いとFree保存応答の再読
@@ -434,7 +442,7 @@ interpretive frameは本人情報から導く処理境界であり、本人が�
 |---|---|---|
 | TodayQuestion product | CURRENT_ACTUAL / 別product route | ai/services/ai_inference/api_today_question.py、ai/services/ai_inference/today_question_store.py。Emlis内部問いと混同しない |
 | Emlis internal question candidate | DORMANT_OR_PARTIAL | ai/services/ai_inference/emlis_ai_internal_question_service.py、ai/services/ai_inference/emlis_ai_question_dominance_guard.pyは存在するがcurrent reply serviceから未接続 |
-| Emlis observation-and-question system | 新Q3 naturalの根拠付き問い・回答更新と、入力画面の問い設定を候補へ接続／通常反映前 | 全plan最大3問は新natural policy。受取ON／OFF・初期ON／本人別前回保持・入力保存時固定を実装。新finite Q3もOFFを尊重し既存上限不変。二入力訂正は11/13コード接続。実4B確認は意味品質未達、通常反映／本人端末は未完。末尾のAR-02現在地を参照 |
+| Emlis observation-and-question system | 通常の感情入力に接続。実機での表示・操作の確認は残る | 新naturalは全プラン最大3問。初期ON、本人別の前回選択、入力保存時の設定と発行IDを使う。新finite Q3もOFFと従来の上限を使う。 [現行の通常経路](#emlis-home-question-normal-path-20261130) |
 
 問い関連fileの存在を、問いsystemの商品完成へ変換しない。
 
