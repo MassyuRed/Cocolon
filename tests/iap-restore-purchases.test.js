@@ -82,6 +82,37 @@ function loadModule(relativePath, bindings, exports) {
   );
 }
 
+test('subscription catalog waits for server sales status and keeps restoration available', () => {
+  const catalog = loadModule('lib/iap/iapRuntimeCatalog.js', {
+    Platform: { OS: 'ios' },
+    getAllSkus: () => Object.values(SKU),
+    getPlanBasePlanId: (plan) => plan,
+    getPlanSku: (plan) => SKU[plan],
+    SUBSCRIPTION_PUBLIC_CONFIG: {},
+  }, ['buildFallbackSubscriptionBootstrap', 'normalizeSubscriptionBootstrapPayload']);
+
+  for (const unavailable of [catalog.buildFallbackSubscriptionBootstrap(), catalog.normalizeSubscriptionBootstrapPayload({})]) {
+    assert.equal(unavailable.client_sales_enabled, false);
+    assert.ok(unavailable.client_sales_disabled_reason);
+    assert.equal(unavailable.plans.plus.visible, true);
+    assert.equal(unavailable.plans.plus.purchasable, false);
+    assert.equal(unavailable.plans.premium.visible, false);
+    assert.equal(unavailable.plans.premium.purchasable, false);
+    assert.equal(unavailable.policy.restore_enabled, true);
+    assert.equal(unavailable.policy.manage_enabled, true);
+    assert.deepEqual(unavailable.plans.plus.recognized_product_ids.ios, [SKU.plus]);
+  }
+
+  const ready = catalog.normalizeSubscriptionBootstrapPayload({
+    client_sales_enabled: true,
+    plans: { plus: { purchasable: true } },
+  });
+  assert.equal(ready.client_sales_enabled, true);
+  assert.equal(ready.client_sales_disabled_reason, null);
+  assert.equal(ready.plans.plus.purchasable, true);
+  assert.equal(ready.plans.premium.visible, false);
+});
+
 function createService({
   platform = 'ios',
   purchases = async () => [],

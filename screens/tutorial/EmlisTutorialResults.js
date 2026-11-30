@@ -4,6 +4,7 @@ import Ionicons from "react-native-vector-icons/Ionicons";
 
 import CocolonButton from "../../components/CocolonButton";
 import CocolonPressable from "../../components/CocolonPressable";
+import SemanticWatashiMap from "../../components/selfStructure/SemanticWatashiMap";
 import {
   PIECE_LEGACY_THEME_IDS,
   PIECE_THEME_COLORS,
@@ -106,6 +107,44 @@ const SAMPLE_CHART = {
   month: sampleChartPeriod(1, 30),
 };
 
+const SAMPLE_MAP = {
+  schema_version: "cocolon.analysis.semantic_map.v1",
+  wire_kind: "watashi.map.v3",
+  projection_of: "artifact:00000000000000000000000000000000@1",
+  artifact_version: 1,
+  period_label: "練習用のわたしマップ",
+  overview: {
+    title: "練習用のわたしマップ",
+    summary: "先の約束を守れる範囲で手伝いを引き受けています。",
+    primary_structures: [{
+      title: "先の約束を守れる範囲",
+      description: "同僚を手伝うときは、先の約束を守れる範囲を選んでいます。先に引き受けた提出がある日も、別の日に締め切りが近かったときも、資料の確認だけを引き受けていました。",
+      scope: "across_records",
+      node_refs: ["n1", "n2"],
+    }],
+  },
+  nodes: [
+    {
+      node_ref: "n1", node_kind: "SELF_POSITION", title: "先の約束を守る",
+      summary: "先に約束した提出を優先しています。",
+      explanation: "資料の確認を頼まれたときも、先に約束していた提出に間に合うことを大切にしていました。",
+      perspective: "SELF", context: [], unknowns: [], evidence_badge_count: 2,
+    },
+    {
+      node_ref: "n2", node_kind: "CHOICE_OUTPUT", title: "手伝う範囲を選ぶ",
+      summary: "資料の確認だけを引き受けています。",
+      explanation: "締め切りが近いときは連絡を引き受けず、先の約束を守れる範囲で資料の確認だけを申し出ていました。",
+      perspective: "SELF", context: [], unknowns: [], evidence_badge_count: 2,
+    },
+  ],
+  edges: [{
+    edge_ref: "e1", from_ref: "n1", to_ref: "n2", relation_kind: "CRITERION_EXPRESSION",
+    label: "引き受ける範囲を決める基準",
+    explanation: "どちらの記録でも、先の約束を守れるかを基準にして、資料の確認だけを選んでいました。",
+  }],
+  accessibility_linear_order: ["n1", "n2"],
+};
+
 function PieceImagePreview({ themeId, text, styles }) {
   const palette = PIECE_THEME_COLORS[themeId];
   return (
@@ -134,13 +173,11 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
   const [notificationPreview, setNotificationPreview] = useState("unopened");
   const [chartPeriod, setChartPeriod] = useState("today");
   const [selectedDay, setSelectedDay] = useState(null);
-  const [mapDiagram, setMapDiagram] = useState("unopened");
   const pieceText = includeAnswer ? ANSWERED_PIECE_TEXT : RECORD_PIECE_TEXT;
   const differentTheme = pieceTheme !== DEFAULT_PIECE_THEME;
   const notificationsOpen = notificationPreview === "open";
   const weekOpen = chartPeriod === "week";
   const sampleDayOpened = selectedDay === SAMPLE_DATE;
-  const mapOpen = mapDiagram === "open";
 
   if (stage === "piece") {
     return (
@@ -195,7 +232,6 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
           setNotificationPreview("unopened");
           setChartPeriod("today");
           setSelectedDay(null);
-          setMapDiagram("unopened");
           onAdvance();
         }}>
           保存
@@ -274,7 +310,7 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
         <Text accessibilityRole="header" style={styles.title}>ピース</Text>
         <Text accessibilityLiveRegion="polite" style={styles.instruction}>
           {notificationsOpen
-            ? "相手の感情通知をオンにすると、フォロー中の人が感情を記録したときに、あなたに公開した感情通知が届きます。"
+            ? "フォローリストの「フォロー中」で、相手の歯車から「感情通知を受け取る」をオンにすると、あなたに公開した感情通知が届きます。"
             : notificationPreview === "unopened"
               ? "練習の投稿が加わりました。次は「感情通知」を押してみましょう。"
               : "投稿と感情通知を見られました。次は「分析」を開きましょう。"}
@@ -333,7 +369,7 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
         <Text accessibilityLiveRegion="polite" style={styles.instruction}>
           {weekOpen
             ? sampleDayOpened
-              ? "練習で選んだ「平穏・弱」が見つかりました。次は「わたしマップ」を開きましょう。"
+              ? "練習で選んだ「平穏・弱」が見つかりました。次は、Plusで見られる「わたしマップ」を開きましょう。"
               : "「26」を押して、「平穏」の点がついた日の内訳を見てみましょう。"
             : "「週」を押すと、どの感情をどの日に記録したか、点で見られます。"}
         </Text>
@@ -362,40 +398,11 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
     return (
       <View style={styles.stage}>
         <Text accessibilityRole="header" style={styles.title}>わたしマップ</Text>
-        <Text accessibilityLiveRegion="polite" style={styles.instruction}>
-          {mapDiagram === "unopened"
-            ? "わたしマップは、記録をつないで自分の選び方を振り返れます。「関係する部分を図で見る」を押してみましょう。"
-            : "ふたつの記録に共通する選び方が見えました。「まとめを見る」で、練習した操作を振り返りましょう。"}
+        <Text style={styles.instruction}>
+          Plusのわたしマップでは、複数の記録から見えてきた選び方を振り返れます。関係する図は本文の下に表示されます。図の項目や線のラベルを押すと、詳しい説明が開きます。
         </Text>
-        <View style={styles.card}>
-          <Text accessibilityRole="header" style={styles.heading}>先の約束を守れる範囲</Text>
-          <Text style={styles.body}>同僚を手伝うときは、先の約束を守れる範囲を選んでいます。</Text>
-          <CocolonPressable
-            style={styles.mapToggle}
-            onPress={() => setMapDiagram(mapOpen ? "seen" : "open")}
-            accessibilityState={{ expanded: mapOpen }}
-            testID="emlis-tutorial-map-toggle"
-          >
-            <Ionicons name="git-network-outline" size={18} color={colors.TITLE_GOLD} accessible={false} />
-            <Text style={styles.action}>{mapOpen ? "図を閉じる" : "関係する部分を図で見る"}</Text>
-          </CocolonPressable>
-          {mapOpen ? (
-            <>
-              <View
-                accessible
-                accessibilityLabel="先の約束を守れるかを確かめ、引き受ける範囲を選ぶ"
-                testID="emlis-tutorial-map-diagram"
-                style={styles.mapPath}
-              >
-                <View style={styles.mapNode}><Text style={styles.label}>先の約束を守る</Text></View>
-                <Ionicons name="arrow-down" size={20} color={colors.TITLE_GOLD} accessible={false} />
-                <View style={styles.mapNode}><Text style={styles.label}>手伝う範囲を選ぶ</Text></View>
-              </View>
-              <Text style={styles.caption}>別の日も、締め切りに間に合うよう連絡は断り、資料の確認だけを申し出ていました。</Text>
-            </>
-          ) : null}
-        </View>
-        <CocolonButton testID="emlis-tutorial-open-summary" disabled={mapDiagram === "unopened"} onPress={onAdvance}>
+        <SemanticWatashiMap contentJson={SAMPLE_MAP} mapSubscriptionTier="plus" colors={colors} isDark={themeName === "dark"} />
+        <CocolonButton testID="emlis-tutorial-open-summary" onPress={onAdvance}>
           まとめを見る
         </CocolonButton>
       </View>
@@ -417,7 +424,6 @@ function makeStyles(colors, ui) {
     caption: { ...ui.typography.description, color: colors.TEXT_SUBTLE, flexShrink: 1 },
     heading: { ...ui.typography.sectionTitle, color: colors.TITLE_GOLD, flexShrink: 1 },
     label: { ...ui.typography.button, color: colors.TEXT_ON_LIGHT, flexShrink: 1 },
-    action: { ...ui.typography.button, color: colors.TITLE_GOLD, flexShrink: 1 },
     card: {
       gap: 12, padding: 16, borderWidth: 1, borderRadius: ui.radius.card,
       borderColor: colors.CARD_BORDER, backgroundColor: colors.FIELD_BG,
@@ -458,8 +464,5 @@ function makeStyles(colors, ui) {
     emotionLogBadgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
     emotionLogBadge: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: ui.radius.pill },
     emotionLogBadgeText: { ...ui.typography.description },
-    mapToggle: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
-    mapPath: { gap: 4, alignItems: "center" },
-    mapNode: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: ui.radius.md, backgroundColor: colors.SURFACE_TONAL },
   });
 }

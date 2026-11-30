@@ -24,10 +24,10 @@ const RECORD_FIELDS = [
   { id: "action", label: "出来事・行動", value: "先に約束していた提出に間に合うよう、同僚の資料の確認だけ引き受けた。" },
 ];
 const SUMMARY = [
-  ["感情入力", "「ホーム」で記録を保存。「入力履歴」から記録とEmlisの応答を見返す。"],
+  ["感情入力", "「ホーム」で記録を保存。「入力履歴」から記録とEmlisの応答を見返す。Plusでは必要に応じて問いが1件届きます。"],
   ["ピース", "Emlisの応答からピースを作る。「ピース」→「自分のピースを開く」で編集後の画像を確認。"],
   ["フォロー機能", "「ピース」→「投稿」「感情通知」で、相手が公開した内容を見る。"],
-  ["分析", "「分析」→「こころグラフ」「わたしマップ」で、気持ちの変化や選び方を振り返る。"],
+  ["分析", "「分析」→「こころグラフ」で気持ちの変化を振り返る。Plusでは「わたしマップ」で選び方も振り返れます。"],
 ];
 
 function TutorialRecord({ visible, onSave, colors, styles }) {
@@ -102,7 +102,7 @@ function TutorialRecord({ visible, onSave, colors, styles }) {
       {opened && calmWeak && (
         <>
           <Text accessibilityLiveRegion="polite" style={styles.instruction}>
-            {ready ? "「この内容でOK」を押すと記録が保存され、Emlisからの応答を開けます。" : "「どんな場面？」で「仕事」だけを選びましょう。普段は近い場面を複数選べます。"}
+            {ready ? "「この内容でOK」を押して、練習用のEmlisの応答を開きましょう。" : "「どんな場面？」で「仕事」だけを選びましょう。普段は近い場面を複数選べます。"}
           </Text>
           <InputCategorySection
             hasMemoInput
@@ -267,8 +267,9 @@ export default function EmlisTutorialScreen({ navigation, route }) {
               <Text accessibilityRole="header" style={styles.title}>はじめに</Text>
               <Text style={styles.body}>Emlis（エムリス）は、日々の気持ちや考えたことを、自分のために残せるアプリです。記録に書いた文章は自分だけが見られます。</Text>
               <Text style={styles.body}>記録をもとに「ピース」という一枚の画像を作ったり、「分析」で気持ちの変化や自分の選び方を振り返ったりできます。</Text>
+              <Text style={styles.body}>FreeとPlusのどちらでも、記録、Emlisの応答、ピース、こころグラフを使えます。Plusで使える問いへの回答とわたしマップも、この練習で体験できます。</Text>
               <Text style={styles.body}>ピースを投稿するか、感情通知を誰に届けるかは自分で選べます。フォローした相手が公開したピースや感情通知も見られます。</Text>
-              <Text style={styles.body}>ここから、練習用の記録で使い方を順に試しましょう。練習した内容は自分の記録に残りません。</Text>
+              <Text style={styles.body}>練習用の記録で使い方を順に試しましょう。練習した内容は自分の記録に残りません。ピースの保存数に含まれず、投稿や通知も送られません。</Text>
               <CocolonButton title="はじめる" onPress={advance} disabled={closing} />
               <CocolonButton
                 title={firstVisit ? "あとで" : "閉じる"}
@@ -284,7 +285,7 @@ export default function EmlisTutorialScreen({ navigation, route }) {
           {(stage === "question" || replyVisible) && (
             <>
               <Text accessibilityRole="header" style={styles.title}>Emlisからの応答</Text>
-              {!replyVisible && <Text style={styles.instruction}>記録を保存しました。問いが出たときは、答えを書くと、その内容に沿った応答が届きます。</Text>}
+              {!replyVisible && <Text style={styles.instruction}>Freeでは記録への応答を読めます。Plusでは、Emlisが確認したいことがあるとき、1件の記録につき最大1問が届きます。練習では、問いが届いた場合を試します。</Text>}
               <View style={styles.card}>
                 <Text style={styles.body}>資料の確認だけを引き受けて、少しほっとしたんですね。</Text>
                 <Text style={styles.label}>Emlisからの質問</Text>

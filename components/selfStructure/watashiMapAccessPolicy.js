@@ -91,7 +91,7 @@ export function getWatashiMapHistoryLockBody(rawTier) {
     return WATASHI_MAP_PAID_NOTICE;
   }
   if (tier === WATASHI_MAP_TIERS.PLUS) {
-    return "Plusプランでは直近1年分のわたしマップ履歴を振り返れます。";
+    return "Plusプランでは、保存された直近12回分の月次マップを振り返れます。";
   }
   return "Premiumプランではわたしマップ履歴を制限なく振り返れます。";
 }

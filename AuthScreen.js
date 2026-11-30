@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -12,6 +14,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import CocolonButton from "./components/CocolonButton";
 import { useAuth } from "./AuthContext"; // 置いた場所によってパス調整してね
+import { useSubscription } from "./SubscriptionContext";
+import { resolveSubscriptionLinks } from "./lib/iap/iapRuntimeCatalog";
 import { useTheme } from "./theme/ThemeContext";
 import { makeUiTokens } from "./ui/uiTokens";
 
@@ -21,10 +25,19 @@ function normalizeDisplayName(value) {
   return String(value || "").trim();
 }
 
+async function openSignupDocument(url, label) {
+  try {
+    await Linking.openURL(url);
+  } catch {
+    Alert.alert("ページを開けませんでした", `${label}を開けませんでした。時間をおいてもう一度お試しください。`);
+  }
+}
+
 export default function AuthScreen() {
   const { colors, themeName } = useTheme();
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
+  const { subscriptionBootstrap } = useSubscription();
   const {
     signIn,
     signUp,
@@ -44,6 +57,7 @@ export default function AuthScreen() {
   // - forgot: メール入力（パスワード再設定リンク送信）
   // - reset:  新しいパスワード設定（メールのリンクから起動したとき）
   const [mode, setMode] = useState(recoveryMode ? "reset" : "signin");
+  const signupLinks = mode === "signup" ? resolveSubscriptionLinks(subscriptionBootstrap?.links) : null;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -88,8 +102,8 @@ export default function AuthScreen() {
     clearAuthError?.();
   };
 
-  const cancelReset = () => {
-    cancelRecoveryMode?.();
+  const cancelReset = async () => {
+    if (!await cancelRecoveryMode()) return;
     setMode("signin");
     setInfo("");
     setNewPassword("");
@@ -292,7 +306,7 @@ export default function AuthScreen() {
                 title={primaryButtonLabel}
               />
 
-              <TouchableOpacity onPress={cancelReset} style={styles.switchMode}>
+              <TouchableOpacity onPress={cancelReset} disabled={authLoading} style={styles.switchMode}>
                 <Text style={styles.switchText}>キャンセルしてログインに戻る</Text>
               </TouchableOpacity>
             </>
@@ -367,9 +381,23 @@ export default function AuthScreen() {
               )}
 
               {mode === "signup" ? (
-                <Text style={styles.noteText}>
-                  ※ユーザー名は、他ユーザーに公開されます。（{DISPLAY_NAME_MAX_LENGTH}文字まで）
-                </Text>
+                <>
+                  <Text style={styles.noteText}>
+                    ※ユーザー名は、他ユーザーに公開されます。（{DISPLAY_NAME_MAX_LENGTH}文字まで）
+                  </Text>
+                  <View style={styles.signupDocuments}>
+                    <Text style={styles.helpText}>アカウントを作成する前に、利用規約と個人情報・記録の取り扱いを確認できます。</Text>
+                    {[
+                      ["利用規約", signupLinks.terms_url],
+                      ["プライバシーポリシー", signupLinks.privacy_url],
+                    ].map(([label, url]) => (
+                      <TouchableOpacity key={label} style={styles.signupDocumentLink} accessibilityRole="link"
+                        accessibilityHint="ブラウザで開きます" onPress={() => openSignupDocument(url, label)}>
+                        <Text style={styles.switchText}>{label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </>
               ) : null}
 
               {/* 「パスワードを忘れた方はこちら」 */}
@@ -455,6 +483,8 @@ function createStyles(COLORS, ui) {
     error: { ...ui.typography.description, color: COLORS.ERROR, backgroundColor: COLORS.ERROR_BG, padding: 12, borderRadius: 12, marginBottom: 12 },
     info: { ...ui.typography.description, color: COLORS.ON_SURFACE_TONAL, backgroundColor: COLORS.SURFACE_TONAL, padding: 12, borderRadius: 12, marginBottom: 12 },
     noteText: { ...ui.typography.description, color: COLORS.TEXT_SUBTLE, marginBottom: 12 },
+    signupDocuments: { marginBottom: 12 },
+    signupDocumentLink: { minHeight: 44, alignItems: "flex-start", justifyContent: "center" },
     bottomLinks: { marginTop: 8 },
     switchMode: { minHeight: 44, marginTop: 12, alignItems: "center", justifyContent: "center" },
     switchText: { ...ui.typography.description, color: COLORS.TITLE_GOLD, textAlign: "center", textDecorationLine: "underline" },

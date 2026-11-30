@@ -278,9 +278,9 @@ test('the release manual switches between all four chapters and resets the chapt
   assert.deepEqual(h.selected(), ['感情入力']);
   for (const [label, excerpts] of [
     ['感情入力', ['Emlisからの応答と問い', '1件の記録につき最大1問', '今回はスキップ']],
-    ['分析', ['今日・週・月', 'わたしマップ']],
-    ['ピース', ['画像を編集する', 'Freeでは「ソフトペーパー」「静かな夜」の2色', 'Plusプランでは、選べる配色が増え']],
-    ['フォロー機能', ['フォローする', '自分が投稿したピースと、フォロー中の人があなたに公開したピース', '感情・強さ・時刻']],
+    ['分析', ['今日・週・月', 'わたしマップ', '本文の下に表示', '保存された直近12回分']],
+    ['ピース', ['画像を編集する', 'Freeでは「ソフトペーパー」「静かな夜」の2色', 'Plusプランでは、選べる配色が増え', '月に保存できるピースは、Freeで5件、Plusで30件']],
+    ['フォロー機能', ['ID検索', 'フォローする', '申請必要', '相手の歯車', '感情通知を受け取る', '自分が投稿したピースと、フォロー中の人があなたに公開したピース', '感情・強さ・時刻']],
   ]) {
     const previousBody = h.root.root.findByType('ScrollView');
     h.press(h.tabs().find(tab => tab.props.accessibilityLabel === label));
@@ -295,9 +295,14 @@ test('the release manual switches between all four chapters and resets the chapt
     for (const excerpt of excerpts) assert.ok(visibleText.includes(excerpt), excerpt);
     assert.doesNotMatch(visibleText, /Emlisからの問いを受け取る/);
     assert.doesNotMatch(visibleText, /もしもルート|Premium|プレミアム/);
+    assert.doesNotMatch(visibleText, /非公開アカウント|ベルのボタン|三点ボタン/);
     assert.ok(!visibleText.includes('画面の見方'));
     assert.ok(!visibleText.includes('よく出てくる用語'));
   }
+  const followApproval = h.root.root.findAllByType('Text').find(node => node.props.accessibilityRole === 'link' && node.props.children === 'フォロー申請');
+  h.press(followApproval);
+  assert.ok(h.text().includes('アカウントの「フォロー申請」で「申請必要」か「申請不要」を選びます。「申請必要」のとき、届いた申請はフォローリストの「承認待ち」から確認できます。共有されたユーザーIDでの検索は、どちらの設定でもできます。'));
+  h.press(h.root.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === '用語説明を閉じる'));
   h.press(h.root.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === '戻る'));
   assert.deepEqual(h.actions, ['back']);
 });

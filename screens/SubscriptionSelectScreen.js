@@ -31,7 +31,7 @@ import {
 import {
   getPurchaseSku,
   getRecognizedSkusForPlan,
-  getSubscriptionLinks,
+  resolveSubscriptionLinks,
   getSubscriptionPlanConfig,
   getSubscriptionPolicy,
 } from "../lib/iap/iapRuntimeCatalog";
@@ -40,14 +40,6 @@ import { supabase } from "../lib/supabase";
 
 const IOS_MANAGE_SUBSCRIPTIONS_URL =
   "https://apps.apple.com/account/subscriptions";
-
-const SUBSCRIPTION_LEGAL_LINKS = Object.freeze({
-  termsUrl:
-    "https://sunrise-arrow-09e.notion.site/Emlis-32a49f5dde6980358773d45f4c42c037?pvs=143",
-  privacyUrl:
-    "https://sunrise-arrow-09e.notion.site/Emlis-32a49f5dde6980db9adfddb7bfcce6b4?pvs=143",
-  supportUrl: "",
-});
 
 const SUB_TIER_LABEL = {
   free: "Freeプラン",
@@ -399,24 +391,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   const [returningFromStore, setReturningFromStore] = useState(false);
 
   const bootstrap = subscriptionBootstrap || {};
-  const links = useMemo(() => {
-    const runtimeLinks = getSubscriptionLinks() || {};
-    const bootstrapLinks = bootstrap?.links || {};
-    return {
-      terms_url:
-        asStringOrNull(bootstrapLinks?.terms_url) ||
-        asStringOrNull(runtimeLinks?.terms_url) ||
-        SUBSCRIPTION_LEGAL_LINKS.termsUrl,
-      privacy_url:
-        asStringOrNull(bootstrapLinks?.privacy_url) ||
-        asStringOrNull(runtimeLinks?.privacy_url) ||
-        SUBSCRIPTION_LEGAL_LINKS.privacyUrl,
-      support_url:
-        asStringOrNull(bootstrapLinks?.support_url) ||
-        asStringOrNull(runtimeLinks?.support_url) ||
-        asStringOrNull(SUBSCRIPTION_LEGAL_LINKS.supportUrl),
-    };
-  }, [bootstrap]);
+  const links = useMemo(() => resolveSubscriptionLinks(bootstrap.links), [bootstrap.links]);
   const policy = useMemo(
     () => ({
       ...(getSubscriptionPolicy() || {}),

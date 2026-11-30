@@ -70,6 +70,7 @@ export function AuthProvider({ children, initialSceneURL }) {
 
   // パスワード再設定リンクから起動したとき、ログイン済みでも Auth 画面に留めるためのフラグ
   const [recoveryMode, setRecoveryMode] = useState(false);
+  const recoveryCancellationInFlight = useRef(false);
 
   // profiles の ensure（メール確認フローでも必ず1行作る）
   const ensuredProfileUserIdRef = useRef(null);
@@ -474,8 +475,33 @@ export function AuthProvider({ children, initialSceneURL }) {
     }
   };
 
-  const cancelRecoveryMode = () => {
-    setRecoveryMode(false);
+  const cancelRecoveryMode = async () => {
+    if (!recoveryMode || authLoading || recoveryCancellationInFlight.current) return false;
+    const recoveryOwner = session?.user?.id || null;
+    const recoveryOwnerIsCurrent = () => authOwnerUserIdRef.current === recoveryOwner
+      && authOwnerGenerationRef.current === authOwnerGeneration;
+    if (!recoveryOwnerIsCurrent()) return false;
+    if (!recoveryOwner) {
+      setRecoveryMode(false);
+      return true;
+    }
+
+    recoveryCancellationInFlight.current = true;
+    setAuthError("");
+    setAuthLoading(true);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+    } catch {
+      if (recoveryOwnerIsCurrent()) {
+        setAuthError("ログイン画面に戻れませんでした。通信状況を確認してもう一度お試しください。");
+      }
+    } finally {
+      recoveryCancellationInFlight.current = false;
+      setAuthLoading(false);
+    }
+    // SIGNED_OUT reflects the local session, even if remote revocation failed.
+    return authOwnerUserIdRef.current === null;
   };
 
   const screenReadCache = useMemo(() => ({ ownProfile: null, noticeHistory: null }),

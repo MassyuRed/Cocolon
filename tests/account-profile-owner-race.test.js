@@ -42,7 +42,7 @@ function transport(owner = 'A') {
 
 function authProvider(owner = 'A', initialRead = null, { initialUrl = null, initialSceneURL, env = {} } = {}) {
   const api = transport(owner), slots = [], effects = [];
-  const authLinkCalls = [];
+  const authLinkCalls = [], localSignOuts = [];
   let cursor = 0, dirty = false, authCallback, urlCallback, initial = true, value, nativeSignOuts = 0;
   const slot = create => { const i = cursor++; if (!(i in slots)) slots[i] = create(); return i; };
   const getSession = api.auth.getSession;
@@ -53,7 +53,16 @@ function authProvider(owner = 'A', initialRead = null, { initialUrl = null, init
   exchangeCodeForSession: async code => { authLinkCalls.push(['code', code]); return { error: null }; },
   setSession: async tokens => { authLinkCalls.push(['session', tokens]); return { error: null }; },
   verifyOtp: async otp => { authLinkCalls.push(['otp', otp]); return { error: null }; },
-  signOut: async () => { nativeSignOuts++; return { error: null }; } };
+  signOut: async options => {
+    nativeSignOuts++;
+    if (options?.scope !== 'local') return { error: null };
+    localSignOuts.push(options);
+    const closeLocalSession = () => { api.setOwner(null); authCallback('SIGNED_OUT', null); };
+    if (api.localSignOutClearsFirst) closeLocalSession();
+    const result = (await api.localSignOutResult) ?? { error: null };
+    if (!result.error && !api.localSignOutClearsFirst) closeLocalSession();
+    return result;
+  } };
   const bindings = {
     createContext: () => ({}), useContext: () => null,
     useRef: value => slots[slot(() => ({ current: value }))],
@@ -82,7 +91,7 @@ function authProvider(owner = 'A', initialRead = null, { initialUrl = null, init
   const Component = Function(...Object.keys(bindings), source + '\nreturn AuthProvider;')(...Object.values(bindings));
   const render = () => { cursor = 0; dirty = false; value = Component({ children: null, initialSceneURL }); while (effects.length) effects.shift()(); return value; };
   render();
-  return { api, render, authLinkCalls, get value() { return value; }, get nativeSignOuts() { return nativeSignOuts; },
+  return { api, render, authLinkCalls, localSignOuts, get value() { return value; }, get nativeSignOuts() { return nativeSignOuts; },
     openUrl(url) { urlCallback({ url }); },
     switchTo(id) { api.setOwner(id); authCallback(id ? 'SIGNED_IN' : 'SIGNED_OUT', api.session(id)); },
     async settle() { for (let i = 0; i < 8; i += 1) { await tick(); if (dirty) render(); } },
@@ -113,6 +122,57 @@ test('native signup and password reset keep their callback formats and recovery 
   p.openUrl('https://emlis.app/auth/reset#token_hash=otp-fixture&type=recovery');
   await p.settle();
   assert.deepEqual(p.authLinkCalls.at(-1), ['otp', { token_hash: 'otp-fixture', type: 'recovery' }]);
+});
+
+test('recovery cancellation ends only the local session and stays in recovery if sign-out fails', async () => {
+  const p = authProvider('A', null, { initialUrl: 'cocolon://reset-password?code=reset-fixture' });
+  await p.settle();
+  const first = deferred();
+  p.api.localSignOutResult = first.promise;
+  const cancellation = p.value.cancelRecoveryMode();
+  assert.equal(await p.value.cancelRecoveryMode(), false);
+  await p.settle();
+  assert.equal(p.value.authLoading, true);
+  assert.equal(p.value.recoveryMode, true);
+  assert.deepEqual(p.localSignOuts, [{ scope: 'local' }]);
+
+  first.resolve({ error: new Error('offline') });
+  assert.equal(await cancellation, false);
+  await p.settle();
+  assert.equal(p.value.user.id, 'A');
+  assert.equal(p.value.recoveryMode, true);
+  assert.equal(p.value.authLoading, false);
+  assert.match(p.value.authError, /通信状況/);
+
+  p.api.localSignOutResult = null;
+  assert.equal(await p.value.cancelRecoveryMode(), true);
+  await p.settle();
+  assert.equal(p.value.session, null);
+  assert.equal(p.value.recoveryMode, false);
+  assert.deepEqual(p.localSignOuts, [{ scope: 'local' }, { scope: 'local' }]);
+});
+
+test('a stale recovery cancellation cannot sign out a different or newly signed-in account', async () => {
+  const p = authProvider('A', null, { initialUrl: 'cocolon://reset-password?code=reset-fixture' });
+  await p.settle();
+  const cancelPreviousRecovery = p.value.cancelRecoveryMode;
+  p.switchTo('B');
+  assert.equal(await cancelPreviousRecovery(), false);
+  p.switchTo('A');
+  assert.equal(await cancelPreviousRecovery(), false);
+  assert.equal(p.nativeSignOuts, 0);
+});
+
+test('a local SIGNED_OUT still opens login when the SDK later reports a remote revocation error', async () => {
+  const p = authProvider('A', null, { initialUrl: 'cocolon://reset-password?code=reset-fixture' });
+  await p.settle();
+  p.api.localSignOutClearsFirst = true;
+  p.api.localSignOutResult = Promise.resolve({ error: new Error('remote server unavailable') });
+  assert.equal(await p.value.cancelRecoveryMode(), true);
+  await p.settle();
+  assert.equal(p.value.session, null);
+  assert.equal(p.value.recoveryMode, false);
+  assert.equal(p.value.authError, '');
 });
 
 test('a scene connected after background startup keeps its first auth URL', async () => {

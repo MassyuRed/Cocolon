@@ -64,6 +64,42 @@ test('the app opens the same cold notification once through Firebase initial and
   }
 });
 
+test('the reset screen returns to login only after successful recovery cancellation', async () => {
+  let pendingCancellation = deferred();
+  const Screen = load('AuthScreen.js', {
+    'react-native': {
+      ...native, Platform: { OS: 'android' }, KeyboardAvoidingView: 'KeyboardAvoidingView',
+      ScrollView: 'ScrollView', TextInput: 'TextInput', StyleSheet: { create: styles => styles },
+    },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+    './components/CocolonButton': props => React.createElement('AuthButton', props),
+    './AuthContext': { useAuth: () => ({ recoveryMode: true, cancelRecoveryMode: () => pendingCancellation.promise }) },
+    './theme/ThemeContext': { useTheme: () => theme },
+    './SubscriptionContext': { useSubscription: () => ({}) },
+  }).default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen)); });
+  const field = label => view.root.findAllByType('TextInput').find(node => node.props.accessibilityLabel === label);
+  const cancel = () => view.root.findAllByType('TouchableOpacity').find(node => (
+    node.findByType('Text').props.children === 'キャンセルしてログインに戻る'
+  ));
+  const passwordField = '新しいパスワード（6文字以上）';
+  await act(async () => field(passwordField).props.onChangeText('example-password'));
+  let cancellation;
+  await act(async () => { cancellation = cancel().props.onPress(); });
+  assert.equal(field(passwordField).props.value, 'example-password');
+  await act(async () => { pendingCancellation.resolve(false); await cancellation; });
+  assert.equal(field(passwordField).props.value, 'example-password');
+  assert.equal(field('メールアドレス'), undefined);
+
+  pendingCancellation = deferred();
+  await act(async () => { cancellation = cancel().props.onPress(); });
+  await act(async () => { pendingCancellation.resolve(true); await cancellation; });
+  assert.equal(field(passwordField), undefined);
+  assert.ok(field('メールアドレス'));
+  await act(async () => view.unmount());
+});
+
 function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fontScale: 1 }, input = {}) {
   class AnimationValue {
     interpolate({ outputRange }) { return outputRange[1]; }
@@ -79,6 +115,7 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
       useWindowDimensions: () => dimensions,
       ScrollView,
       TextInput: 'TextInput',
+      Modal: ({ visible, children }) => visible ? React.createElement('Modal', null, children) : null,
       StyleSheet: { create: (styles) => styles, hairlineWidth: 1, flatten: (style) => (
         Array.isArray(style) ? Object.assign({}, ...style.filter(Boolean)) : style
       ) },
@@ -95,8 +132,8 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
       },
       Animated: { View: 'AnimatedView', Value: AnimationValue },
     },
-    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
-    'react-native-svg': { __esModule: true, default: 'Svg', Circle: 'Circle', G: 'G' },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', SafeAreaProvider: 'SafeAreaProvider' },
+    'react-native-svg': { __esModule: true, default: 'Svg', Circle: 'Circle', G: 'G', Path: 'Path' },
     'react-native-vector-icons/Ionicons': () => null,
     '../components/CocolonBackButton': (props) => React.createElement('TutorialBack', props),
     '../components/CocolonButton': (props) => React.createElement('TutorialButton', props),
@@ -148,7 +185,8 @@ test('Emlis tutorial carries a sample reply, saved image, practice post and emot
   assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'はじめに');
   for (const phrase of ['Emlis（エムリス）', '気持ちや考えたこと', '記録に書いた文章は自分だけ',
     '一枚の画像', '自分の選び方を振り返ったり', '感情通知を誰に届けるか', 'フォローした相手',
-    '練習用の記録', '練習した内容は自分の記録に残りません']) {
+    '練習用の記録', '練習した内容は自分の記録に残りません', 'FreeとPlusのどちらでも',
+    'Plusで使える問いへの回答とわたしマップ', 'ピースの保存数に含まれず、投稿や通知も送られません']) {
     assert.ok(includesText(phrase), `introduction includes ${phrase}`);
   }
   await press(button('はじめる'));
@@ -171,6 +209,8 @@ test('Emlis tutorial carries a sample reply, saved image, practice post and emot
   await press(choice('仕事カテゴリを選択する'));
   assert.ok(choice('仕事カテゴリを選択する').props.accessibilityState.selected);
   await press(button('この内容でOK'));
+  assert.ok(includesText('Freeでは記録への応答を読めます。Plusでは'));
+  assert.ok(includesText('1件の記録につき最大1問'));
   assert.ok(includesText('どんなところに、いちばんほっとしましたか？'));
   assert.equal(byId('emlis-tutorial-answer-field').props.value, '');
   assert.ok(button('回答を送る').props.disabled);
@@ -252,15 +292,61 @@ test('Emlis tutorial carries a sample reply, saved image, practice post and emot
   assert.ok(byId('emlis-tutorial-chart-detail'));
   assert.ok(includesText('平穏・弱'));
   await press(byId('emlis-tutorial-open-map'));
-  assert.ok(!byId('emlis-tutorial-map-diagram'));
-  await press(byId('emlis-tutorial-map-toggle'));
-  assert.ok(byId('emlis-tutorial-map-diagram'));
+  assert.ok(includesText('Plusのわたしマップ'));
+  assert.ok(byId('semantic-map-graph'));
+  assert.ok(!byId('semantic-structure-toggle-0'));
+  await press(byId('semantic-edge-e1'));
+  assert.ok(includesText('先の約束を守れるかを基準にして'));
+  await press(view.root.findByProps({ accessibilityLabel: '詳しい説明を閉じる' }));
+  assert.ok(byId('semantic-map-graph'));
   await press(byId('emlis-tutorial-open-summary'));
   assert.ok(includesText('Emlisの使い方'));
   assert.ok(includesText('「ピース」→「投稿」「感情通知」'));
   assert.deepEqual(calls, []);
   await press(button('自分の記録をはじめる'));
   assert.deepEqual(calls, ['complete', 'home']);
+  await act(async () => view.unmount());
+});
+
+test('signup opens the existing legal documents without submitting or clearing the form', async () => {
+  const configuredPrivacy = 'https://example.com/privacy';
+  const openCalls = [];
+  const alerts = [];
+  const signupCalls = [];
+  const Screen = load('AuthScreen.js', {
+    'react-native': {
+      ...native, Platform: { OS: 'ios' }, KeyboardAvoidingView: 'KeyboardAvoidingView',
+      ScrollView: 'ScrollView', TextInput: 'TextInput', StyleSheet: { create: styles => styles },
+      Linking: { openURL: async url => { openCalls.push(url); if (url === configuredPrivacy) throw new Error('browser unavailable'); } },
+      Alert: { alert: (...args) => alerts.push(args) },
+    },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+    './components/CocolonButton': props => React.createElement('SignupButton', props),
+    './AuthContext': { useAuth: () => ({ signUp: data => signupCalls.push(data) }) },
+    './theme/ThemeContext': { useTheme: () => theme },
+    './SubscriptionContext': { useSubscription: () => ({ subscriptionBootstrap: { links: { privacy_url: configuredPrivacy } } }) },
+    './iapConfig': { getPlanSku: () => null, getPlanBasePlanId: () => null, getAllSkus: () => [] },
+  }).default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen)); });
+  const links = () => view.root.findAllByType('TouchableOpacity').filter(({ props }) => props.accessibilityRole === 'link');
+  assert.equal(links().length, 0);
+  const openSignup = view.root.findAllByType('TouchableOpacity').find(button => (
+    button.findByType('Text').props.children === 'アカウントを持っていない場合はこちら'
+  ));
+  await act(async () => openSignup.props.onPress());
+  const email = view.root.findByProps({ accessibilityLabel: 'メールアドレス' });
+  await act(async () => email.props.onChangeText('reader@example.com'));
+  const [terms, privacy] = links();
+  assert.equal(terms.findByType('Text').props.children, '利用規約');
+  assert.equal(privacy.findByType('Text').props.children, 'プライバシーポリシー');
+  await act(async () => terms.props.onPress());
+  await act(async () => privacy.props.onPress());
+  assert.match(openCalls[0], /^https:\/\/sunrise-arrow-09e\.notion\.site\/Emlis-/);
+  assert.equal(openCalls[1], configuredPrivacy);
+  assert.match(alerts[0][1], /^プライバシーポリシーを開けませんでした/);
+  assert.equal(email.props.value, 'reader@example.com');
+  assert.deepEqual(signupCalls, []);
   await act(async () => view.unmount());
 });
 
