@@ -8,7 +8,9 @@
 
 **11/30 JST・初版の公開範囲と利用経路。** 本番API `3cfbf95` とSupabase移行 `20261130091457` で、記録本文・プロフィール・旧MyModelの直接アクセスを制限した。ログイン済み本人の保存・履歴と、共有IDでの公開情報・感情通知は現行APIが扱う。Plusは月額680円の案内を表示し、購入検証の設定を読み込めないOSでは購入受付を閉じる。現時点では両OSで受付停止。ガイド、チュートリアル、登録前の規約・プライバシーポリシー、再設定のキャンセルはアプリソース `e7380f0` に反映し、端末への配布は次のビルドから。 [初版指摘への修正と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-pro-review-remediation-20261130) · [初版指摘の継続修正](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-pro-review-cmee-followup-20261130) · [時点、履歴、問いと退会の復帰](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-pro-review-time-history-recovery-20261130)
 
-**12/1 JST・現在の通常配備。** APIとワーカーは `860a154`。直前の架空4件の実9B出力を通常経路で再生し、Freeでは以前からの反応・今朝の気づき・別欄の行動を区別した。Plusでは前日と当回を区別し、当回の原文の理由を保持して、本人が書いていない不安の対象や経過・優先順位を補った箇所を除いた。追修正版での新規実9B出力、他の題材でのフォローと両OSの実機受入れは継続する。 [追修正と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-live-reply-replay-followup-20261201)
+**12/1 JST・現在の通常配備。** APIとワーカーは `fcb777c`。Plusでは関連履歴がなく、案内について本人が書いた理由を確かめられる場合に、Emlis自身の願いを添える。こころグラフからは、間で違う感情を選んでいても、前日と当回に選んだ同じ感情を区別して伝える。目撃したことと今の不確かさを改行した回答をEmlisAIとPieceへ引き継ぐ。わたしマップは、保存の応答が途切れても、今回の保存IDを確認できれば通常の完了通知予約へ進む。新規の実9Bと両OSの実機受入れは継続する。 [実装・検証と稼働](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-plus-follow-kokoro-piece-map-recovery-20261201)
+
+**12/1 JST・前回の通常配備。** APIとワーカーは `860a154`。直前の架空4件の実9B出力を通常経路で再生し、Freeでは以前からの反応・今朝の気づき・別欄の行動を区別した。Plusでは前日と当回を区別し、当回の原文の理由を保持して、本人が書いていない不安の対象や経過・優先順位を補った箇所を除いた。 [追修正と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-live-reply-replay-followup-20261201)
 
 **12/1 JST・前回の通常配備。** APIとワーカーは `ba92719`。Plusの生成材料から気持ちだけが重なった別の出来事を外した。回答付きPieceは本人が改行した回答を保持し、わたしマップは本人の行動を根拠に独立した構造を拾う。DeepInsightは保存した回答の応答が途切れたとき、同じ問いIDで読み直せる。アプリの回答送信の待機はソース `252c2d2` に反映済み。架空4件の実9B比較で、Plusの履歴選択を確認した。 [実装・通常反映と実9B結果](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-independent-authored-evidence-and-answer-receipt-20261201)
 

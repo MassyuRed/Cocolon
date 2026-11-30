@@ -1413,6 +1413,16 @@ Plusの参照範囲は3条件で採用基準を満たした。Freeの時点と�
 - **検証。** 応答・問い・Piece・分析間の統合802件、最終差分を含むPlusの関連11件が通過した。広範囲の旧版検査で見つけたQ2開発用のテスト用代替関数の引数ずれを修正し、Q2の32件が通過した。Q2の修正は検査ソースだけを通常枝に反映した。 [Q2検査差分](https://github.com/MassyuRed/mashos-api/commit/97ec9dd4787653f9622c78066ba13e9e14d4a41b)
 - **通常反映。** `860a154` のワーカーは03:53:18 JST、APIは03:54:48 JSTに稼働。公開ヘルスと両OS向け購読設定は200、認証なしのDeepInsightは401、ワーカーのSupabase待機確認は200。アプリソースは `252c2d2`。追修正は収録した9B出力の隔離再生で評価し、新しい実9B要求は追加していない。Supabase移行、GPU設定変更、iOS・Androidのビルドと配布は行っていない。 [API差分](https://github.com/MassyuRed/mashos-api/compare/ba927198cb7df516cf8e416327936d24f2b66b6b...860a154576cf50f3096635287d7df37b66a13cd1) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc6sc6p5efls73fqkotg) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc6sbravcj2c73f2o1vg)
 
+<a id="cmee-plus-follow-kokoro-piece-map-recovery-20261201"></a>
+
+### 12/1 JST・Plusの声かけ、記録日をまたぐ感情比較、回答と分析の保存復帰
+
+- **EmlisAI Plus。** 前回の実9Bで、関係する履歴がない条件では、根拠のない不安と優先順位を除くと理由を言い直す一文だけが残った。案内を褒められた出来事と、誰にどの場所が伝わるか確かめたかった本人の理由がそろう場合、出来事を戻し、Emlis自身の願いとして声を返す。「その案内が届いていたらいいなとEmlisは思いました。」は届いた結果を断定しない。本人の否定・別の作者・すでに具体的なフォローがある応答・関連履歴ありは対照で照合した。この形以外の新規9Bの自然さは継続して確かめる。
+- **こころグラフとEmlisAI。** 前日と当回に平穏を選び、当回と同じ日の先行記録では悲しみを選んだとき、従来は前日の平穏が応答の比較から抜けていた。前日・当回と同じ日の先行記録・当回を、それぞれ記録上の選択として伝える。3件の時点と強さ、非公開化または選択の変更で比較を再掲しないこと、以前の保存版の同じ比較を確認した。複数感情で同日の記録に当回と共通する選択がある場合は従来の比較を使う。
+- **EmlisAIからPiece。** 本人が目撃したことと今の不確かさを、回答内で改行して分けると、初回の応答だけが残ってPieceへ渡らなかった。本人が書いた時点と元の段落を保ち、EmlisAIの回答後と、元の思考欄＋回答2段落のPieceの非公開保存・同版再読を照合した。本文内で改行がある場合も、出来事を今の気持ちの原因に自動では結び付けない。
+- **わたしマップ。** 新しい現在版が保存された後に応答だけが途切れると、通常経路が503で止まり、次回に保存版を表示しても完了通知の予約が抜けていた。同じ本人の現在枠で今回の成果物IDを確認して続行し、通知を1回予約する。新しい版で本文と図が揃い、前の月次版を再読できること、保存を確認できない場合は503になることを隔離DBで確認した。通知試験は予約まで。
+- **検証と通常反映。** 応答・問い・こころグラフ・Piece・わたしマップ・DeepInsightを含む隔離統合937件が通過した。旧テストのFreeでの根拠閲覧条件を現行仕様に合わせ、同じ本人がPlusに戻った後の月次版の再読を含む11件も通過した。この差分はテストのみ。`fcb777c` のワーカーは07:36:34 JST、APIは07:37:25 JSTから稼働。公開ヘルスと両OS向け購読設定は200、未認証のDeepInsightは401、ワーカーのSupabase待機確認は200。収録済みの実出力と架空記録を隔離環境で再生し、保存と再読を評価した。新規の実9B、通知の実配送、モバイルビルドと配布は行っていない。 [API差分](https://github.com/MassyuRed/mashos-api/commit/fcb777c734dc92fead28b4ddb919f807f273b7b1) · [権限のテスト差分](https://github.com/MassyuRed/mashos-api/commit/cc70cd817b7805b8f680bcbbaf689bdb42553b5b) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc6vkojrjlhs73ee7t00) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc6vkf95efls73cfnvjg)
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
