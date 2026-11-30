@@ -23,10 +23,13 @@ function harness(getSession, options = {}) {
   };
   vm.runInNewContext(code, {
     module, exports: module.exports, require: requireStub, process: { env: {} },
-    AbortController: abortController, setTimeout, clearTimeout,
-    fetch: async (url, options) => {
-      sent.push({ url, options });
-      return { ok: true, status: 200, text: async () => '{"ok":true}' };
+    AbortController: abortController,
+    setTimeout: options.setTimeout ?? setTimeout,
+    clearTimeout: options.clearTimeout ?? clearTimeout,
+    fetch: async (url, request) => {
+      sent.push({ url, options: request });
+      return options.fetch ? options.fetch(url, request)
+        : { ok: true, status: 200, text: async () => '{"ok":true}' };
     },
   });
   return { api: module.exports, sent };
@@ -83,4 +86,40 @@ test('active owner request preserves authorization, body and parsed response', a
   assert.equal(sent[0].url, 'https://api.invalid/account/profile');
   assert.equal(sent[0].options.headers.Authorization, 'Bearer synthetic-token-A');
   assert.equal(sent[0].options.body, '{"display_name":"A"}');
+});
+
+
+test('a confirmed DeepInsight answer can arrive after two bounded storage calls', async () => {
+  const timers = new Map();
+  let finishResponse;
+  let markFetchStarted;
+  const fetchStarted = new Promise(resolve => { markFetchStarted = resolve; });
+  const { api, sent } = harness(sessionA, {
+    setTimeout(callback, delay) { timers.set(callback, delay); return callback; },
+    clearTimeout(callback) { timers.delete(callback); },
+    fetch: (_, request) => new Promise((resolve, reject) => {
+      request.signal.addEventListener('abort', () => reject(new Error('fetch aborted')), { once: true });
+      finishResponse = resolve;
+      markFetchStarted();
+    }),
+  });
+  const module = { exports: {} };
+  const source = fs.readFileSync(path.join(__dirname, '../lib/api/home/deepInsightApi.js'), 'utf8');
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  vm.runInNewContext(code, { module, exports: module.exports, require(name) {
+    assert.equal(name, '../client');
+    return api;
+  } });
+  const question = { id: 'saved-theme-question', answer_text: '目印があると安心します。', answered_at: '2026-12-01T03:00:00Z' };
+  const pending = module.exports.saveDeepInsightAnswer(question.id, question.answer_text, { expectedUserId: 'owner-A' });
+  await fetchStarted;
+  for (const [callback, delay] of timers) {
+    if (delay <= 16000) callback();
+  }
+  finishResponse({ ok: true, status: 200, text: async () => JSON.stringify({ question }) });
+  assert.deepEqual({ ...(await pending).question }, question);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].url, 'https://api.invalid/deep-insight/answers');
+  assert.equal(sent[0].options.headers.Authorization, 'Bearer synthetic-token-A');
+  assert.deepEqual(JSON.parse(sent[0].options.body), { question_id: question.id, answer_text: question.answer_text });
 });
