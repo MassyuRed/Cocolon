@@ -1,4 +1,4 @@
-"""Exercise a dated, fictional Emlis history on three fixed local owners."""
+"""Exercise a dated, fictional Emlis history on fixed local owners."""
 
 from argparse import ArgumentParser
 from datetime import date, datetime, time, timedelta, timezone
@@ -17,6 +17,7 @@ from cmee_live_core import _operation_key, input_payload, run_emlis, run_piece
 
 
 TIERS = ("free", "plus", "premium")
+FIRST_RELEASE_TIERS = ("free", "plus")
 STAGES = ("baseline", "contrast", "followup")
 JST = timezone(timedelta(hours=9))
 THEME = "人間関係"
@@ -50,7 +51,7 @@ RECORDS = (
 )
 
 
-def timeline(day):
+def timeline(day, *, first_release=False):
     return [
         {
             "case_id": identifier,
@@ -60,8 +61,11 @@ def timeline(day):
             "emotions": [{"type": emotion, "strength": strength}],
             "memo": memo,
             "memo_action": action,
-            "is_secret": secret,
-            "emlis_question_action": "disabled" if identifier in {"CML-01", "CML-02", "CML-06"} else "leave_pending",
+            "is_secret": secret and not first_release,
+            "emlis_question_action": (
+                "leave_pending" if first_release or identifier not in {"CML-01", "CML-02", "CML-06"}
+                else "disabled"
+            ),
         }
         for identifier, stage, offset, hour, categories, emotion, strength, memo, action, secret in RECORDS
     ]
@@ -119,9 +123,9 @@ def local_call(origin, method, path, *, payload=None, headers=None, timeout=40):
         return result.code, payload
 
 
-def load_owners(path):
+def load_owners(path, tiers=TIERS):
     owners = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(owners, dict) or set(owners) != set(TIERS):
+    if not isinstance(owners, dict) or set(owners) != set(tiers):
         raise ValueError("provide exactly one fixture profile for each tier")
     seen = set()
     for tier, fixture in owners.items():
@@ -137,7 +141,7 @@ def load_owners(path):
     return owners
 
 
-def authenticate(api, supabase, key, fixture):
+def authenticate(api, supabase, key, fixture, *, first_release=False):
     api = local_origin(api)
     status, grant = local_call(supabase, "POST", "/auth/v1/token?grant_type=password",
                                payload={key: fixture[key] for key in ("email", "password")},
@@ -145,7 +149,7 @@ def authenticate(api, supabase, key, fixture):
     if status != 200 or (grant.get("user") or {}).get("id") != fixture["owner_id"]:
         raise RuntimeError(f"local fixture sign-in or owner match failed (HTTP {status})")
     token = grant.get("access_token")
-    analysis = LiveAnalysisClient(api, token, allow_http_loopback=True)
+    analysis = LiveAnalysisClient(api, token, allow_http_loopback=True, retained_map_read=first_release)
 
     def request(method, path, *, json=None, headers=None, timeout=40):
         return local_call(api, method, path, payload=json,
@@ -164,7 +168,7 @@ def history_readback(request, owner_id, known_count):
     return {str(item.get("id") or item.get("emotion_id")): item for item in body["items"]}
 
 
-def check_owner(request, analysis, tier, owner, expected_input_ids):
+def check_owner(request, analysis, tier, owner, expected_input_ids, *, first_release=False):
     status, subscription = request("GET", "/subscription/me")
     if (status != 200 or subscription.get("user_id") != owner
             or subscription.get("subscription_tier") != tier):
@@ -176,13 +180,52 @@ def check_owner(request, analysis, tier, owner, expected_input_ids):
     if set(history_readback(request, owner, len(expected_input_ids))) != expected_input_ids:
         raise RuntimeError(f"{tier}: visible history does not match this evaluation's saved inputs")
     state = analysis.deep_insight_state()
-    if state.get("can_use_theme") is not True or state.get("can_use_records") != (tier == "premium"):
+    theme_allowed = not first_release or tier != "free"
+    if state.get("can_use_theme") is not theme_allowed or state.get("can_use_records") is not (tier == "premium"):
         raise RuntimeError(f"{tier}: DeepInsight access does not match the expected tier")
+    if not theme_allowed and (state.get("theme") or state.get("records") or state.get("history") != []):
+        raise RuntimeError("Free DeepInsight state exposed paid content")
     return {"subscription": subscription, "follow_counts": {
         key: following[key] for key in ("follower_count", "following_count")
     }, "deep_insight_access": {
         key: state.get(key) for key in ("can_use_theme", "can_use_records")
     }, "prior_input_ids": sorted(expected_input_ids)}
+
+
+def search_library_history(request, owner, tier, expected_input_ids):
+    query = "返却本"
+    rows = history_readback(request, owner, len(expected_input_ids))
+    if set(rows) != expected_input_ids:
+        raise RuntimeError(f"{tier}: unrecognized record in the owner's library history")
+    expected = [key for key, row in sorted(rows.items(), key=lambda pair: (pair[1]["created_at"], pair[0]), reverse=True)
+                if any(query in (row.get(field) or "") for field in ("memo", "memo_action"))]
+    status, body = request("POST", "/emotion/history/search", json={
+        "query": query, "timezone": "Asia/Tokyo", "secret_filter": "all", "order": "desc", "offset": 0, "limit": 50,
+    })
+    mode = {"free": "current_and_previous_month_jst", "plus": "rolling_365d"}[tier]
+    meta = body.get("meta") or {}
+    retention = (meta.get("applied") or {}).get("retention") or {}
+    actual = [str(row.get("id") or row.get("emotion_id")) for row in body.get("items") or []]
+    if (status != 200 or body.get("user_id") != owner or actual != expected or meta.get("has_more") is not False
+            or retention.get("tier") != tier or retention.get("mode") != mode):
+        raise RuntimeError(f"{tier}: owner search or documented history limit did not match")
+    return {"query": query, "input_ids": actual, "retention": retention}
+
+
+def free_map_access(analysis):
+    status = analysis.map_status()
+    monthly = analysis.read_monthly_maps(limit=1)
+    if (status.get("map_subscription_tier") != "free" or status.get("has_visible_content") is not False
+            or status.get("version_key") or status.get("refresh_status") or monthly.get("items") != []
+            or monthly.get("subscription_tier") != "free"):
+        raise RuntimeError("Free map status or history exposed paid content")
+    try:
+        analysis.read_current_map()
+    except AnalysisAPIError as error:
+        if error.status == 403 and error.code == "watashi_map_paid_plan_required":
+            return {"current_status": error.status, "current_code": error.code, "monthly_count": 0}
+        raise
+    raise RuntimeError("Free current map was not rejected")
 
 
 def verified_input(request, owner, case, observed, expected_input_ids):
@@ -244,8 +287,8 @@ def map_readback(analysis, wait, before):
     return result
 
 
-def deep_insight(analysis, log):
-    for lane in ("theme", "records"):
+def deep_insight(analysis, log, *, first_release=False):
+    for lane in (("theme",) if first_release else ("theme", "records")):
         try:
             issued = analysis.issue_deep_insight(lane, THEME if lane == "theme" else None)
             question = issued.get("question")
@@ -366,13 +409,13 @@ def if_route(analysis, tier, report, log, run_id):
             {"http_status": error.status, "code": error.code})
 
 
-def review_answers(path, rows):
+def review_answers(path, rows, tiers=TIERS):
     if path is None:
         return {}
     answers = {}
     for item in json.loads(path.read_text(encoding="utf-8")):
         tier, lane = item["tier"], item["lane"]
-        if tier not in TIERS or lane not in ("theme", "records") or (lane == "records" and tier != "premium"):
+        if tier not in tiers or lane not in ("theme", "records") or (lane == "records" and tier != "premium"):
             raise ValueError("invalid fixture answer lane or tier")
         key = (tier, lane)
         matching = [row["body"]["reopened"] for row in rows if row.get("tier") == tier
@@ -421,8 +464,9 @@ def piece_from_records_answer(request, analysis, answer, input_ids, log, run_id)
     log("piece_from_records_answer", {**mark, "result": result})
 
 
-def evaluate(stage, day, cases, owners, sessions, trace, answers, *, map_wait, emlis_wait):
+def evaluate(stage, day, cases, owners, sessions, trace, answers, *, map_wait, emlis_wait, first_release=False):
     previous = [json.loads(line) for line in trace.read().splitlines()]
+    tiers = FIRST_RELEASE_TIERS if first_release else TIERS
 
     def log(event, body, tier=None):
         entry = {"event": event, "stage": stage, "tier": tier,
@@ -431,9 +475,10 @@ def evaluate(stage, day, cases, owners, sessions, trace, answers, *, map_wait, e
         trace.flush()
         os.fsync(trace.fileno())
 
-    run_id = "cmee-longitudinal:" + day.isoformat() + ":" + ":".join(owners[tier]["owner_id"] for tier in TIERS)
-    identity = {"run_id": run_id, "owners": {tier: owners[tier]["owner_id"] for tier in TIERS},
-                "timeline": [{"case": case["case_id"], "stage": case["stage"], "payload": input_payload(case)}
+    run_id = "cmee-longitudinal:" + day.isoformat() + ":" + ":".join(owners[tier]["owner_id"] for tier in tiers)
+    identity = {"run_id": run_id, "owners": {tier: owners[tier]["owner_id"] for tier in tiers},
+                "timeline": [{"case": case["case_id"], "stage": case["stage"],
+                              "payload": input_payload(case, app_input=first_release)}
                              for case in cases]}
     if previous and (previous[0]["body"] != identity or previous[0]["event"] != "identity"):
         raise RuntimeError("timeline day or fixture owner changed; use the original run")
@@ -443,18 +488,21 @@ def evaluate(stage, day, cases, owners, sessions, trace, answers, *, map_wait, e
         raise RuntimeError("stages must be completed in order; inspect an interrupted stage before continuing")
     known = {
         tier: {item["body"]["id"] for item in previous if item["tier"] == tier and item["event"] == "input_reopened"}
-        for tier in TIERS
+        for tier in tiers
     }
-    reviewed = review_answers(answers, previous)
-    preflight = {tier: check_owner(*sessions[tier], tier, owners[tier]["owner_id"], known[tier]) for tier in TIERS}
-    prior = {tier: {"status": analysis.map_status(), "current": analysis.read_current_map()}
-             for tier, (_, analysis) in sessions.items()}
-    if stage == "followup":
+    reviewed = review_answers(answers, previous, ("plus",) if first_release else tiers)
+    preflight = {tier: check_owner(*sessions[tier], tier, owners[tier]["owner_id"], known[tier],
+                                   first_release=first_release) for tier in tiers}
+    prior = {tier: {"status": sessions[tier][1].map_status(), "current": sessions[tier][1].read_current_map()}
+             for tier in tiers if not (first_release and tier == "free")}
+    if first_release:
+        preflight["free"]["map_access"] = free_map_access(sessions["free"][1])
+    elif stage == "followup":
         check_prior_premium_map(prior["premium"], stage_cutoff(cases, stage))
     if not previous:
         log("identity", identity)
     log("stage_started", {"cases": [case["case_id"] for case in cases if case["stage"] == stage]})
-    for tier in TIERS:
+    for tier in tiers:
         request, analysis = sessions[tier]
         owner = owners[tier]["owner_id"]
         tier_run = run_id + ":" + tier
@@ -463,8 +511,8 @@ def evaluate(stage, day, cases, owners, sessions, trace, answers, *, map_wait, e
             log(event, body, tier)
 
         owned_log("owner_context", preflight[tier])
-        before = prior[tier]["status"]
-        owned_log("prior_map", prior[tier])
+        if tier in prior:
+            owned_log("prior_map", prior[tier])
         if stage == "followup":
             for lane in ("theme", "records"):
                 if answer := reviewed.get((tier, lane)):
@@ -472,27 +520,34 @@ def evaluate(stage, day, cases, owners, sessions, trace, answers, *, map_wait, e
                     if lane == "records":
                         piece_from_records_answer(request, analysis, reopened, known[tier], owned_log, tier_run)
         for case in (item for item in cases if item["stage"] == stage):
-            owned_log("input_request", {"case": case["case_id"], "payload": input_payload(case)})
-            observed = run_emlis(request, case, run_id=tier_run, wait_seconds=emlis_wait)
+            owned_log("input_request", {"case": case["case_id"], "payload": input_payload(case, app_input=first_release)})
+            question_limit = (0 if tier == "free" else 1) if first_release else None
+            observed = run_emlis(request, case, run_id=tier_run, wait_seconds=emlis_wait, question_limit=question_limit)
             owned_log("emlis", {"case": case["case_id"], "result": observed})
             row = verified_input(request, owner, case, observed, known[tier])
             known[tier].add(observed["input_id"])
             owned_log("input_reopened", {"case": case["case_id"], "id": observed["input_id"], "row": row})
+            if observed.get("stop") == "question_limit_mismatch":
+                raise RuntimeError(f"{tier}: Emlis exceeded or misreported its first-release question limit")
             if case["case_id"] in {"CML-05", "CML-07"}:
                 owned_log("piece", {"case": case["case_id"], "result": run_piece(
                     request, case, observed, run_id=tier_run,
                 )})
         graph_cases = [case for case in cases if STAGES.index(case["stage"]) <= STAGES.index(stage)]
         owned_log("common", capture_graphs(request, owner, day, known[tier], graph_cases))
+        if first_release and stage == "followup":
+            owned_log("history_search", search_library_history(request, owner, tier, known[tier]))
+        if tier not in prior:
+            continue
         try:
-            report = map_readback(analysis, map_wait, before)
+            report = map_readback(analysis, map_wait, prior[tier]["status"])
             owned_log("map", report)
         except AnalysisAPIError as error:
             owned_log("map", {"http_status": error.status, "code": error.code})
             report = None
         if stage == "contrast":
-            deep_insight(analysis, owned_log)
-        elif stage == "followup" and report is not None:
+            deep_insight(analysis, owned_log, first_release=first_release)
+        elif stage == "followup" and report is not None and not first_release:
             if_route(analysis, tier, report, owned_log, tier_run)
     log("stage_finished", {"inputs_reopened_by_tier": {tier: len(ids) for tier, ids in known.items()}})
 
@@ -500,6 +555,7 @@ def evaluate(stage, day, cases, owners, sessions, trace, answers, *, map_wait, e
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--day", type=date.fromisoformat, required=True, help="JST day of the three latest records")
+    parser.add_argument("--first-release", action="store_true", help="Use the current Free and Plus app input and access")
     parser.add_argument("--plan", action="store_true", help="Print exact fictional inputs without contacting any service")
     parser.add_argument("--stage", choices=STAGES)
     parser.add_argument("--api", type=local_origin)
@@ -510,9 +566,11 @@ def main():
     parser.add_argument("--map-wait", type=float, default=120)
     parser.add_argument("--emlis-wait", type=float, default=30)
     args = parser.parse_args()
-    cases = timeline(args.day)
+    tiers = FIRST_RELEASE_TIERS if args.first_release else TIERS
+    cases = timeline(args.day, first_release=args.first_release)
     if args.plan:
-        print(json.dumps([{**case, "payload": input_payload(case)} for case in cases], ensure_ascii=False, indent=2))
+        print(json.dumps([{**case, "payload": input_payload(case, app_input=args.first_release)}
+                          for case in cases], ensure_ascii=False, indent=2))
         return
     if not all((args.stage, args.api, args.supabase, args.owners, args.trace)) or args.api == args.supabase:
         parser.error("local execution requires --stage, distinct --api and --supabase, --owners and --trace")
@@ -530,13 +588,14 @@ def main():
     if not key:
         parser.error("CMEE_LOCAL_PUBLISHABLE_KEY is required")
     os.umask(0o077)
-    owners = load_owners(args.owners)
+    owners = load_owners(args.owners, tiers)
     with args.trace.open("a+", encoding="utf-8") as trace:
         flock(trace.fileno(), LOCK_EX | LOCK_NB)
         trace.seek(0)
-        sessions = {tier: authenticate(args.api, args.supabase, key, owners[tier]) for tier in TIERS}
+        sessions = {tier: authenticate(args.api, args.supabase, key, owners[tier],
+                                       first_release=args.first_release) for tier in tiers}
         evaluate(args.stage, args.day, cases, owners, sessions, trace, args.answers,
-                 map_wait=args.map_wait, emlis_wait=args.emlis_wait)
+                 map_wait=args.map_wait, emlis_wait=args.emlis_wait, first_release=args.first_release)
 
 
 if __name__ == "__main__":

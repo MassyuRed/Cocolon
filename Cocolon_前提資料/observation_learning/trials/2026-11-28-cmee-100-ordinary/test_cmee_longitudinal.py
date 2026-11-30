@@ -1,25 +1,29 @@
 from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 from unittest import TestCase
 from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 import json
 
-from cmee_live_analysis import AnalysisAPIError
+from cmee_live_analysis import AnalysisAPIError, LiveAnalysisClient
 from cmee_live_core import run_piece
-from cmee_longitudinal import TIERS, evaluate, if_route, local_call, local_origin, review_answers, stage_cutoff, timeline
+from cmee_longitudinal import (
+    FIRST_RELEASE_TIERS, TIERS, evaluate, if_route, local_call, local_origin, review_answers, stage_cutoff, timeline,
+)
 
 
 DAY = date(2026, 11, 27)
 
 
 class FixtureSession:
-    def __init__(self, tier, index):
+    def __init__(self, tier, index, *, first_release=False):
         self.tier = tier
         self.owner_id = str(UUID(int=index))
         self.sequence = index * 100
@@ -29,6 +33,11 @@ class FixtureSession:
         self.map_waiting = False
         self.prior_map = None
         self.answer_piece_source = None
+        self.first_release = first_release
+        self.question_limit = 0 if tier == "free" else 1
+        self.history_wrong_owner = False
+        self.issued_lanes = []
+        self.map_refresh_requests = 0
 
     def request(self, method, path, *, json=None, headers=None, timeout=None):
         self.sent.append((method, path))
@@ -40,18 +49,37 @@ class FixtureSession:
             return 200, {"user_id": self.owner_id}
         if path == "/emotion/submit":
             assert json["send_emotion_notification"] is False
+            if self.first_release:
+                assert json["is_secret"] is False
+                assert "receive_emlis_questions" not in json
             assert not self.rows or self.rows[-1]["created_at"] < json["created_at"]
             self.sequence += 1
             row = {**json, "id": str(UUID(int=self.sequence)), "emotion_details": json["emotions"]}
             self.rows.append(row)
             return 200, {"id": row["id"], "created_at": row["created_at"]}
         if path.startswith("/emlis/threads/by-input/"):
-            return 200, {"state": "COMPLETED", "current_observation": {"text": "fixture transport only"}}
+            body = {"state": "COMPLETED", "current_observation": {"text": "fixture transport only"}}
+            if self.first_release:
+                expects_question = self.tier == "plus" and len(self.rows) == 5
+                body.update(issued_count=int(expects_question), question_limit=self.question_limit)
+                if expects_question:
+                    body.update(state="AWAITING_ANSWER", pending_question={"question_id": str(UUID(int=511))})
+            return 200, body
         if path == "/emotion/history/search":
             flags = {"public": False, "secret": True}
             visible = [row for row in self.rows
                        if json["secret_filter"] == "all" or row["is_secret"] == flags[json["secret_filter"]]]
-            return 200, {"user_id": self.owner_id, "items": visible, "meta": {"has_more": False}}
+            owner = self.owner_id
+            meta = {"has_more": False}
+            if query := json.get("query"):
+                assert json["timezone"] == "Asia/Tokyo"
+                visible = [row for row in reversed(visible)
+                           if any(query in (row.get(field) or "") for field in ("memo", "memo_action"))]
+                mode = {"free": "current_and_previous_month_jst", "plus": "rolling_365d"}[self.tier]
+                meta["applied"] = {"retention": {"tier": self.tier, "mode": mode}}
+                if self.history_wrong_owner:
+                    owner = str(UUID(int=991))
+            return 200, {"user_id": owner, "items": visible, "meta": meta}
         if path.startswith("/analysis/kokoro-weather?"):
             query = parse_qs(urlsplit(path).query)
             assert query["anchor"] == [DAY.isoformat()]
@@ -71,9 +99,11 @@ class FixtureSession:
         history = []
         if self.question and self.question["answered_at"]:
             history.append({**self.question, "piece_source_input_id": self.answer_piece_source})
-        return {"can_use_theme": True, "can_use_records": self.tier == "premium", "history": history}
+        return {"can_use_theme": not self.first_release or self.tier != "free",
+                "can_use_records": self.tier == "premium", "history": history}
 
     def issue_deep_insight(self, lane, theme):
+        self.issued_lanes.append(lane)
         if lane == "records" and self.tier != "premium":
             raise AnalysisAPIError("POST", "/deep-insight/questions", status=403, code="deep_insight_records_locked")
         identity = str(UUID(int=self.sequence + (50 if lane == "theme" else 51)))
@@ -91,16 +121,21 @@ class FixtureSession:
         return {"question": self.question}
 
     def map_status(self):
+        if self.first_release and self.tier == "free":
+            return {"map_subscription_tier": "free", "has_visible_content": False, "refresh_status": None}
         version = self.prior_map["meta"]["projection_of"] if self.prior_map else "unchanged"
         return {"refresh_status": "running" if self.map_waiting else "ready", "version_key": version}
 
     def request_current_map(self):
+        self.map_refresh_requests += 1
         return self.map_status()
 
     def wait_current_map(self, **kwargs):
         raise TimeoutError
 
     def read_current_map(self):
+        if self.first_release and self.tier == "free":
+            raise AnalysisAPIError("GET", "/self-structure/latest", status=403, code="watashi_map_paid_plan_required")
         return self.prior_map or {"has_visible_content": False, "map_subscription_tier": self.tier}
 
     def read_map_report(self, report_id):
@@ -111,7 +146,7 @@ class FixtureSession:
         }}
 
     def read_monthly_maps(self, limit):
-        return {"items": []}
+        return {"items": [], "subscription_tier": self.tier}
 
     def read_if_scenario_sets(self, limit):
         raise AnalysisAPIError("GET", "/analysis/if-route/scenario-sets", status=403, code="analysis_if_locked")
@@ -125,11 +160,12 @@ class LongitudinalTests(TestCase):
         self.owners = {tier: {"owner_id": client.owner_id} for tier, client in self.clients.items()}
         self.cases = timeline(DAY)
 
-    def run_stage(self, stage, answers=None):
+    def run_stage(self, stage, answers=None, *, first_release=False):
         sessions = {tier: (client.request, client) for tier, client in self.clients.items()}
         with self.trace_path.open("a+", encoding="utf-8") as trace:
             trace.seek(0)
-            evaluate(stage, DAY, self.cases, self.owners, sessions, trace, answers, map_wait=0.1, emlis_wait=0)
+            evaluate(stage, DAY, self.cases, self.owners, sessions, trace, answers, map_wait=0.1, emlis_wait=0,
+                     first_release=first_release)
 
     def trace(self):
         return [json.loads(line) for line in self.trace_path.read_text().splitlines()]
@@ -170,6 +206,74 @@ class LongitudinalTests(TestCase):
         self.assertTrue(any(row["event"] == "answer" and row["body"]["exact_answer_reopened"] for row in self.trace()))
         self.assertFalse(any(row["event"] == "if_route" and row["body"].get("status") == "GENERATED"
                              for row in self.trace()))
+
+    def use_first_release_fixtures(self):
+        self.clients = {tier: FixtureSession(tier, index, first_release=True)
+                        for index, tier in enumerate(FIRST_RELEASE_TIERS, 1)}
+        self.owners = {tier: {"owner_id": client.owner_id} for tier, client in self.clients.items()}
+        self.cases = timeline(DAY, first_release=True)
+
+    def test_first_release_uses_app_input_and_checks_free_and_plus_owner_routes(self):
+        self.use_first_release_fixtures()
+        self.run_stage("baseline", first_release=True)
+        self.run_stage("contrast", first_release=True)
+        question = self.clients["plus"].question
+        answers = Path(self.folder) / "first-release-answers.json"
+        answers.write_text(json.dumps([{
+            "tier": "plus", "lane": "theme", "question_id": question["id"],
+            "question_text": question["question_text"], "answer_text": "集計が先に終わるか確かめます。",
+        }]))
+        self.run_stage("followup", answers, first_release=True)
+
+        rows = self.trace()
+        self.assertEqual([row["body"]["inputs_reopened_by_tier"] for row in rows if row["event"] == "stage_finished"],
+                         [{"free": count, "plus": count} for count in (2, 6, 7)])
+        self.assertEqual([row["body"]["result"]["issued_count"] for row in rows
+                          if row["tier"] == "free" and row["event"] == "emlis"], [0] * 7)
+        self.assertEqual(sum(row["body"]["result"]["issued_count"] for row in rows
+                             if row["tier"] == "plus" and row["event"] == "emlis"), 1)
+        self.assertEqual(self.clients["free"].issued_lanes, [])
+        self.assertEqual(self.clients["plus"].issued_lanes, ["theme"])
+        self.assertEqual(self.clients["free"].map_refresh_requests, 0)
+        self.assertEqual(self.clients["plus"].map_refresh_requests, 3)
+        self.assertTrue(all(row["body"]["map_access"]["current_status"] == 403 for row in rows
+                            if row["tier"] == "free" and row["event"] == "owner_context"))
+        self.assertEqual([(row["tier"], row["body"]["exact_answer_reopened"]) for row in rows
+                          if row["event"] == "answer"], [("plus", True)])
+        for row in (row for row in rows if row["event"] == "history_search"):
+            expected = [self.clients[row["tier"]].rows[index]["id"] for index in (6, 2, 1, 0)]
+            self.assertEqual(row["body"]["input_ids"], expected)
+        self.assertEqual(sum(row["event"] == "history_search" for row in rows), 2)
+
+    def test_first_release_does_not_treat_a_misreported_free_question_limit_as_completion(self):
+        self.use_first_release_fixtures()
+        self.clients["free"].question_limit = 1
+        with self.assertRaisesRegex(RuntimeError, "first-release question limit"):
+            self.run_stage("baseline", first_release=True)
+        rows = self.trace()
+        self.assertTrue(any(row["event"] == "input_reopened" for row in rows))
+        self.assertFalse(any(row["event"] == "stage_finished" for row in rows))
+
+    def test_first_release_rejects_another_owner_from_history_search(self):
+        self.use_first_release_fixtures()
+        self.run_stage("baseline", first_release=True)
+        self.run_stage("contrast", first_release=True)
+        self.clients["plus"].history_wrong_owner = True
+        with self.assertRaisesRegex(RuntimeError, "plus: owner search"):
+            self.run_stage("followup", first_release=True)
+
+    def test_free_map_denial_preserves_api_code_and_uses_retained_read_header(self):
+        client = LiveAnalysisClient("http://127.0.0.1:8000", "fixture", allow_http_loopback=True, retained_map_read=True)
+        body = BytesIO(b'{"detail":"watashi_map_paid_plan_required"}')
+
+        def send(request, **kwargs):
+            self.assertEqual(request.get_header("X-watashi-map-retained-read"), "v1")
+            self.assertEqual(parse_qs(urlsplit(request.full_url).query)["ensure"], ["false"])
+            raise HTTPError(request.full_url, 403, "Forbidden", {}, body)
+
+        with patch.object(client._opener, "open", side_effect=send):
+            with self.assertRaisesRegex(AnalysisAPIError, "watashi_map_paid_plan_required"):
+                client.read_current_map()
 
     def test_contrast_is_ready_before_the_followup_cutoff(self):
         between = datetime.fromisoformat("2026-11-27T10:00:00+09:00")

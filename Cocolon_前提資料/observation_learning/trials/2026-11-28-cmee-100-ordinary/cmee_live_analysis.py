@@ -49,7 +49,7 @@ def _response_code(error: HTTPError) -> str:
     except (OSError, ValueError, AttributeError):
         return "http_error"
     if isinstance(detail, str) and re.fullmatch(
-        r"(?:analysis_|deep_insight_)[a-z0-9_]{1,94}", detail
+        r"(?:analysis_|deep_insight_|watashi_map_)[a-z0-9_]{1,94}", detail
     ):
         return detail
     return "http_error"
@@ -82,7 +82,7 @@ def _text_list(values, *, name, max_items):
 class LiveAnalysisClient:
     def __init__(
         self, base_url: str, access_token: str, *, request_timeout: float = 20.0,
-        allow_http_loopback: bool = False,
+        allow_http_loopback: bool = False, retained_map_read: bool = False,
     ):
         url = urlsplit(base_url)
         loopback = allow_http_loopback and url.scheme == "http" and url.hostname in {"127.0.0.1", "::1"}
@@ -96,6 +96,7 @@ class LiveAnalysisClient:
         self._base = base_url.rstrip("/")
         self._token = access_token
         self._timeout = request_timeout
+        self._retained_map_read = retained_map_read
         self._opener = (build_opener(ProxyHandler({}), _NoRedirects()) if loopback
                         else build_opener(_NoRedirects()))
 
@@ -110,6 +111,8 @@ class LiveAnalysisClient:
         }
         if map_headers:
             headers.update(_MAP_HEADERS)
+        if self._retained_map_read and path in {"/self-structure/latest", "/self-structure/latest/status"}:
+            headers["X-Watashi-Map-Retained-Read"] = "v1"
         data = None
         if payload is not None:
             data = json.dumps(payload, ensure_ascii=False).encode("utf-8")

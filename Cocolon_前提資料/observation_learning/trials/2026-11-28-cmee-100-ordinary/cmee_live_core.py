@@ -50,7 +50,7 @@ def _call(request, steps, step, method, path, *, payload=None, headers=None, tim
     return status, body
 
 
-def input_payload(case):
+def input_payload(case, *, app_input=False):
     stamp = case.get("created_at")
     if stamp is None:
         timestamp = datetime.now(timezone.utc)
@@ -65,8 +65,9 @@ def input_payload(case):
         "created_at": timestamp.isoformat().replace("+00:00", "Z"),
         "is_secret": bool(case.get("is_secret", False)),
         "send_emotion_notification": False,
-        "receive_emlis_questions": case.get("emlis_question_action", "skip") != "disabled",
     }
+    if not app_input:
+        payload["receive_emlis_questions"] = case.get("emlis_question_action", "skip") != "disabled"
     if case.get("memo_action"):
         payload["memo_action"] = case["memo_action"]
     if case.get("category"):
@@ -100,7 +101,7 @@ def _observation(trace):
     return current if isinstance(current, dict) else {}
 
 
-def run_emlis(request, case, *, run_id, wait_seconds=80, input_id=None):
+def run_emlis(request, case, *, run_id, wait_seconds=80, input_id=None, question_limit=None):
     """Submit, read, optionally answer or skip, and reread the persisted thread."""
     case_id = case["case_id"]
     action = case.get("emlis_question_action", "answer" if case.get("answer_text") else "skip")
@@ -113,7 +114,7 @@ def run_emlis(request, case, *, run_id, wait_seconds=80, input_id=None):
         raise ValueError("invalid existing input ID")
     pending_input = False
     if result["input_id"] is None:
-        payload = input_payload({**case, "emlis_question_action": action})
+        payload = input_payload({**case, "emlis_question_action": action}, app_input=question_limit is not None)
         status, submitted = _call(request, result["steps"], "submit", "POST", "/emotion/submit",
                                   payload=payload, timeout=120)
         if status != 200 or not (saved_id := _read_uuid(submitted.get("id"))):
@@ -131,6 +132,15 @@ def run_emlis(request, case, *, run_id, wait_seconds=80, input_id=None):
         result["stop"] = "invalid_pending_question"
         return result
     question_id = pending.get("question_id")
+    if question_limit is not None:
+        issued = first.get("issued_count")
+        result["question_limit"] = first.get("question_limit")
+        result["issued_count"] = issued
+        if (type(result["question_limit"]) is not int or result["question_limit"] != question_limit
+                or type(issued) is not int
+                or not 0 <= issued <= question_limit or (question_id and not issued)):
+            result["stop"] = "question_limit_not_verified" if not first else "question_limit_mismatch"
+            return result
     if action in {"disabled", "leave_pending"} or not question_id:
         if question_id and action == "disabled":
             result["stop"] = "question_dispatched_when_disabled"
@@ -155,6 +165,9 @@ def run_emlis(request, case, *, run_id, wait_seconds=80, input_id=None):
     reread = _read_thread(request, result, "after_action_read", wait_seconds=wait_seconds)
     result["final_state"] = reread.get("state")
     result["same_thread"] = result["thread_id"] == _read_uuid(reread.get("thread_id"))
+    if question_limit is not None and reread.get("issued_count") != result["issued_count"]:
+        result["stop"] = "question_limit_mismatch"
+        return result
     observed = _observation(written)
     result["same_observation"] = observed == _observation(reread) if observed.get("event_id") else None
     if action == "answer" and result["same_thread"]:
