@@ -35,6 +35,13 @@ function paidPlanRequired(error) {
   return error?.status === 403 && error.body?.detail === "deep_insight_paid_plan_required";
 }
 
+function saveMayHaveCompleted(error) {
+  return error?.name !== "AbortError" && error?.name !== "AccountChangedError"
+    && (error?.status == null || error.status === 408 || error.status >= 500);
+}
+
+const invalidateRead = (previous) => ({ ...previous, stamp: null });
+
 function reusableSnapshot(cache, accessKey, notification, expiresAt) {
   const entry = cache.snapshot;
   return entry?.accessKey === accessKey && entry.notification === notification && !pastExpiry(entry, expiresAt)
@@ -108,13 +115,13 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       if (paidPlanRequired(error)) denyAccess(request);
       else if (isCurrent(request) && error?.name !== "AccountChangedError") {
         setQuestionErrors((prev) => ({ ...prev, [lane]: true }));
-        if (lane === "records" && request.view) publish(request, { ...request.view, stamp: null });
+        if (lane === "records" || saveMayHaveCompleted(error)) changeData(request, invalidateRead);
       }
     } finally {
       request.lanes.delete(lane);
       if (isCurrent(request)) setQuestionLoads((prev) => ({ ...prev, [lane]: false }));
     }
-  }, [changeData, denyAccess, isCurrent, publish]);
+  }, [changeData, denyAccess, isCurrent]);
 
   const issueIfAvailable = useCallback((request) => {
     if (!request.focused || !request.autoIssueRecords || request.notifiedQuestionId) return;
@@ -349,6 +356,9 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         denyAccess(request);
         return;
       }
+      // A lost reply can leave a saved answer on the server. The next focus
+      // reads it again without submitting the draft a second time.
+      if (saveMayHaveCompleted(error)) changeData(request, invalidateRead);
       throw error;
     } finally {
       request.answers.delete(question.id);
