@@ -1,8 +1,11 @@
 <a id="first-release-free-plus-premium-deferred-20261130"></a>
 
-# **初回リリースはFree・Plusのみ。Premiumはリリース後、最下位優先。**
+# **初版の作業はFree・Plus。Premium関連と訂正機能は将来実装。**
 
 **2026-11-30 JST・Mashの決定。** 初版の販売、画面、実機・ストア受入れはFreeとPlusを対象とする。Premium専用機能は後日に回し、初版の完成条件から外す。EmlisAIの第2・第3問とマップ・フレーム参照、DeepInsightの記録由来の問いと通知、わたしマップの構造間の両立・優先と全月次版、もしもルート全体、Pieceの専用装飾・形式選択・無制限、一般履歴の無期限閲覧、Premiumの販売準備が対象。Free・Plusに影響する共通処理、権限と既存データの保全は初版側で対応する。 [初版の作業と後日に回す全項目](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)
+
+**11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
+
 
 > **11/30 JST・EmlisAIの問いの提供条件を決定。** ホームの受け取り切り替えを廃止する。感情入力1件につき、Freeは0問、Plusは最大1問、Premiumは最大3問。Plus・Premiumでは必要なときに問いを出し、本人はスキップできる。本番API・ワーカー `b4ebc36` で稼働。別の架空入力からPlusで1問が出て、スキップまたは回答後の本文を保存・再読した。切り替えの削除はアプリソース `9f73009` に反映し、配布版の画面には次回ビルドから入る。以前の同じ問いへの別回答は当回の回答と区別する。EmlisAIが関連履歴を使うとき、語尾だけで一致した候補はPlusの新規確定応答の生成材料から外す。こころグラフの比較は感情選択・強さ・時刻を使う。当回のメモの文型による比較の制限を外した。応答が本人の気づきを具体的に言い直す場合は、本人が書いた時点を保つ。両OSの実機での確認と、個々の応答の文体・履歴の関連性の改善は残る。 [理論本文§2.2](designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-home-question-policy-20261130) · [決定と実入力確認](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-paid-question-20261130) · [前版の検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-question-release-gap-20261130) · [通常反映と確認状況](weekly_reviews/Cocolon_Weekly_Review_20261128.md#free-first-real-replies-and-plus-followup-20261130) · [別題材での問いと回答の保存](weekly_reviews/Cocolon_Weekly_Review_20261128.md#free-plus-diverse-and-watashi-map-three-20261130) · [11/30の継続修正](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-live-timing-history-and-piece-20261130) · [Free・Plus実入力とCMEE修正](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-map-deep-next-20261130) · [Plus観測、マップの追加比較、Piece連携](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-postal-map-continuity-piece-20261130) · [感情の強弱、本人回答の時点、訂正後の比較](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-mixed-emotion-answer-times-and-correction-20261130)
 
