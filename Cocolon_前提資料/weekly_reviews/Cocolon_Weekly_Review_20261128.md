@@ -923,6 +923,16 @@ FreeのF01は、伝達が「スムーズだった」という評価を省き、�
 
 **わたしマップ。** モデルの返した分析計画・根拠候補の形式を確認しても主要構造が残らず、比較する二つの本人記録が分析計画にあるときは、候補に行動欄の引用が欠けていても、本人の行動欄全体に戻って照合する。F04・P05の実行済み行動が各一件に絞れた場合に、二つの場面の条件差を図と本文に出す。本人の訂正などの除外条件があればこの処理を使わず、同じ資料に対応する既存版は強制更新しない。元の13件で、行動欄を選ばず照合できない3候補を返す模擬応答を前後で同じように再生した。修正前は保存0、修正後は保存1。同じID・本文・図の再読を確認した。13件を処理し、表示で直接根拠にしたのはF04・P05の2件。本番再検証でこの比較が成立するか、D02・D03が最終マップにどう使われるかは未確認。追加の実9Bは実行していない。
 
+<a id="session-fixes-mobile-release-20261130"></a>
+
+#### 11/30 JST・今回の修正を含むiOSとAndroidのテスト版
+
+両OSは前回配布版 `c9c8640` を含む同じアプリ統合版 `7ed6b4d` でビルドした。入力履歴からの観測応答とPiece、ID検索後の画面位置、記録の改行、画像編集、削除確認、プランとガイドの表示、FreeのわたしマップとDeepInsightの制限を収録した。観測応答とわたしマップのサーバー側修正は本番API・ワーカー `0998225` で稼働。 [アプリ統合版](https://github.com/MassyuRed/Cocolon/commit/7ed6b4da2b32f21a82d1df641cfbb8b49ab6fcee) · [本番API・ワーカーの版](https://github.com/MassyuRed/mashos-api/commit/09982257c34d87586fd32c843599b54046407353)
+
+**Android 1.0.0（9304）。** 署名付きAABを作成し、`com.anonymous.cocolonmvp`、版番号9304、対象API 36、Billing 8.0.0、64ビットライブラリ26件の16 KB整列を照合した。Play ConsoleがAABを受理し、既存クローズドトラック `Emlis(1)` で、ログインしているMash本人と一致する1名のメーリングリストだけが選択されていることを確認した。公開概要で9304の変更1件を審査へ送信し、「審査中の変更」を確認した。管理対象の公開はオン。 [Android署名ビルド](https://github.com/MassyuRed/Cocolon/actions/runs/46324405548) · [Play Consoleの公開概要](https://play.google.com/console/u/0/developers/7752287706870365620/app/4972828192011858581/publishing)
+
+**iOS 1.0（10101）。** iOS 27シミュレータのコールド起動、署名付きアーカイブ、SDK・UIScene・Associated Domains・写真アクセス目的文の検査、IPAの書き出しを通過した。09:20 JSTにApp Store Connectがビルド10101を受領し、「Processing」と表示した。既存の内部グループ「Emlis テスト版配布」の対象はMash本人1名。 [iOS署名ビルドと送信](https://github.com/MassyuRed/Cocolon/actions/runs/46324334762/job/141539516593) · [App Store Connectの受領一覧](https://appstoreconnect.apple.com/teams/74023f34-b77e-4e39-92fd-618d60dc7904/apps/6757227422/testflight/ios)
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
