@@ -277,7 +277,7 @@ test('the release manual switches between all four chapters and resets the chapt
   assert.deepEqual(h.tabs().map(tab => tab.props.accessibilityLabel), ['感情入力', '分析', 'ピース', 'フォロー機能']);
   assert.deepEqual(h.selected(), ['感情入力']);
   for (const [label, excerpts] of [
-    ['感情入力', ['Emlisからの応答と問い', 'Emlisからの問いを受け取る']],
+    ['感情入力', ['Emlisからの応答と問い', '1件の記録につき最大1問', '今回はスキップ']],
     ['分析', ['今日・週・月', 'わたしマップ']],
     ['ピース', ['画像を編集する', 'Freeでは「ソフトペーパー」「静かな夜」の2色', 'Plusプランでは、選べる配色が増え']],
     ['フォロー機能', ['フォローする', '自分が投稿したピースと、フォロー中の人があなたに公開したピース', '感情・強さ・時刻']],
@@ -293,6 +293,7 @@ test('the release manual switches between all four chapters and resets the chapt
       )).join('')
     )).join('\n');
     for (const excerpt of excerpts) assert.ok(visibleText.includes(excerpt), excerpt);
+    assert.doesNotMatch(visibleText, /Emlisからの問いを受け取る/);
     assert.doesNotMatch(visibleText, /もしもルート|Premium|プレミアム/);
     assert.ok(!visibleText.includes('画面の見方'));
     assert.ok(!visibleText.includes('よく出てくる用語'));
@@ -301,10 +302,13 @@ test('the release manual switches between all four chapters and resets the chapt
   assert.deepEqual(h.actions, ['back']);
 });
 
-test('restoring the Premium switch brings back both guide chapters and keeps the ordinary descriptions', t => {
+test('the Premium guide presents entitlement and keeps ordinary descriptions', t => {
+  const home = mountGuide(t, { screenId: 'home' }, undefined, true);
   const map = mountGuide(t, { screenId: 'analysis' }, undefined, true);
   const piece = mountGuide(t, { screenId: 'piece' }, undefined, true);
   const guideText = h => JSON.stringify(h.root.toJSON());
+  assert.match(guideText(home), /Plusは最大1問、Premiumは最大3問です。/);
+  assert.match(guideText(home), /今回はスキップ/);
   assert.match(guideText(map), /こころグラフ/);
   assert.match(guideText(map), /わたしマップ/);
   assert.match(guideText(map), /この分岐を考える/);

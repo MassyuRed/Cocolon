@@ -267,11 +267,20 @@ test('paid action shows the waiting notice for skip and retry only', async t => 
     ['continue', { ...active, state: 'AWAITING_CONTINUE', can_continue: true }, false],
     ['stop', { ...active, state: 'AWAITING_CONTINUE', can_continue: true }, false],
   ]) {
-    let resolveAction, sending;
+    let resolveAction, sending, actionBody;
     const h = await mountPollingReader(t, { get: async () => dto,
-      action: () => new Promise(resolve => { resolveAction = resolve; }) }, undefined, { subscriptionTier: 'plus' });
+      action: (_, body) => new Promise(resolve => { actionBody = body; resolveAction = resolve; }) },
+    undefined, { subscriptionTier: 'plus' });
     await act(async () => h.value.open('input'));
-    await act(async () => { sending = h.value.action(action); });
+    if (action === 'skip') {
+      const skip = h.root.root.findAllByType('Button').find(node => node.props.children === '今回はスキップ');
+      assert.equal(skip.props.disabled, false);
+      await act(async () => { sending = skip.props.onPress(); });
+      assert.equal(actionBody.action, 'skip');
+      assert.equal(actionBody.question_id, dto.pending_question.question_id);
+    } else {
+      await act(async () => { sending = h.value.action(action); });
+    }
     assert.equal(displaysReplyWaitNotice(h), shouldWait, action);
     await act(async () => { resolveAction({ ...active, state: 'COMPLETED' }); await sending; });
     assert.equal(displaysReplyWaitNotice(h), false, action);

@@ -21,9 +21,7 @@ name: Piece RN preview and owner contracts
       - tests/emlis-thread.test.js
       - tests/emlis-question-preference.test.js
       - tests/account-local-cleanup.test.js
-      - screens/input/useEmlisQuestionPreference.js
       - screens/input/InputActionArea.js
-      - lib/emlisQuestionPreferenceStorage.js
       - lib/accountLocalCleanup.js
       - tests/emlis-piece-refined-choice.test.js
       - screens/input/EmlisThreadModal.js
