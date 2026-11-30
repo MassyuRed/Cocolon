@@ -50,6 +50,12 @@ export function resolveNotificationTargetRoute(remoteMessage) {
   const type = String(data?.type || "").trim().toLowerCase();
   const screen = String(data?.screen || "").trim();
 
+  if (type === "emotion_log") {
+    const expectedUserId = String(data?.user_id || "").trim();
+    if (data.target !== "emotion_log" || !expectedUserId) return null;
+    return { name: "Piece", expectedUserId, params: { screen: "EmotionLog", initial: false } };
+  }
+
   if (type === "follow_request") {
     const expectedUserId = String(data?.user_id || "").trim();
     if (!expectedUserId || !String(data?.request_id || "").trim()) return null;
@@ -97,7 +103,7 @@ export function resolveNotificationTargetRoute(remoteMessage) {
   if (type === ANALYSIS_WIRE.routes.reportType || screen === "Analysis" || screen === LEGACY_ANALYSIS_ROUTE_NAME) {
     return { name: "Analysis", params: buildAnalysisNotificationParams(data) };
   }
-  return { name: "Piece", params: { screen: "EmotionLog" } };
+  return null;
 }
 
 

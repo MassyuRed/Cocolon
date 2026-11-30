@@ -124,7 +124,7 @@ test('App root wires providers through Phase 9 navigation/runtime split modules'
     'export function requestOpenRouteFromNotification',
     'screen === "Input"',
     'type === "report_distribution"',
-    'return { name: "Piece", params: { screen: "EmotionLog" } };',
+    'return { name: "Piece", expectedUserId, params: { screen: "EmotionLog", initial: false } };',
   ], 'notificationRouting.js');
 
   assertIncludes(linkingRuntime, [

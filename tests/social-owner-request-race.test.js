@@ -248,8 +248,8 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       for (const entry of timers.filter(item => item.active && item.ms === 30000)) entry.callback();
       await tick();
     }); },
-    async push(data) { await act(async () => {
-      for (const listener of [...pushListeners]) listener({ data }); await tick();
+    async push(data, fields) { await act(async () => {
+      for (const listener of [...pushListeners]) listener({ data, ...fields }); await tick();
     }); },
     pushListeners,
     bannerCount: () => root.root.findAllByType('Text').filter(node => node.props.children === 'わたしマップが更新されました').length,
@@ -659,6 +659,48 @@ test('the dedicated emotion log clears prior rows on foreground and ignores an o
   assert.notEqual(latest, obsolete);
   await h.resolve(latest, { items: [] });
   assert.equal(textVisible(), false);
+});
+
+test('the dedicated emotion log uses the timestamp of the visible notification and opens only current follow settings', async t => {
+  const path = '/emotion-log/feed';
+  const displayed = [];
+  const visibleAt = '2026-11-29T03:15:00Z';
+  const newestAt = '2026-11-29T04:30:00Z';
+  const h = await harness(t, 'screens/EmotionLogScreen.js', undefined, {
+    holdRead: call => call.path === path,
+    screenProps: {
+      emotionLogUnreadStatus: { hasUnread: true, headCreatedAt: newestAt, lastReadAt: null },
+      onEmotionLogDisplayed: date => displayed.push(date),
+    },
+  });
+  const items = [[newestAt, '後から届いた相手'], [visibleAt, '表示した相手']].map(([created_at, owner_name]) => ({
+    id: created_at, owner_name, created_at, items: [{ type: '平穏', strength: 'medium' }],
+  }));
+  await h.resolve(h.calls.find(call => call.path === path), { items });
+  const viewLayout = (height, y = 0) => ({ nativeEvent: { layout: { height, y } } });
+  const scroll = h.find('ScrollView');
+  const row = label => h.root.root.findAllByType('View').findLast(node => node.props.onLayout &&
+    node.findAllByType('Text').some(text => text.props.children === label));
+  const feed = h.root.root.findAllByType('View').find(node => node.props.onLayout &&
+    items.every(item => node.findAllByType('Text').some(text => text.props.children === item.owner_name)));
+  await act(async () => {
+    scroll.props.onLayout(viewLayout(200));
+    scroll.props.onScroll({ nativeEvent: { contentOffset: { y: 300 } } });
+    feed.props.onLayout(viewLayout(500, 80));
+    row('後から届いた相手').props.onLayout(viewLayout(120));
+    row('表示した相手').props.onLayout(viewLayout(130, 240));
+  });
+  await h.fireTimers();
+  assert.deepEqual(displayed, [visibleAt]);
+
+  const follow = () => h.root.root.findByProps({ accessibilityLabel: 'フォロー一覧を開く' }).props.onPress;
+  const oldFollow = follow();
+  await act(async () => oldFollow());
+  assert.deepEqual(h.routes, [['FollowListScreen', { viewedUserId: 'A', targetUserId: 'A', initialTab: 'following' }]]);
+  await h.switchTo('B');
+  await act(async () => { oldFollow(); follow()(); });
+  assert.deepEqual(h.routes.at(-1), ['FollowListScreen', { viewedUserId: 'B', targetUserId: 'B', initialTab: 'following' }]);
+  assert.equal(h.routes.length, 2);
 });
 
 test('MainTabs refreshes the unread badge without prefetching protected emotion feed rows', async t => {
@@ -1748,6 +1790,31 @@ test('follow request notification waits for the receiving account and opens its 
   assert.ok(Number.isFinite(h.routes[0][1].params.followRequestNotificationAt));
 });
 
+test('an emotion push tap opens the existing feed only under its receiving account', () => {
+  const message = { data: { type: 'emotion_log', target: 'emotion_log', user_id: 'A' } };
+  const h = notificationNavigationHarness();
+  h.routing.requestOpenRouteFromNotification(message);
+  h.ready(true); h.nav.tryOpenRouteIfPending();
+  assert.deepEqual(h.routes, []);
+  h.nav.setNotificationNavigationOwner('A', true);
+  assert.deepEqual(h.routes, [['Piece', { screen: 'EmotionLog', initial: false }]]);
+  h.nav.tryOpenRouteIfPending();
+  assert.equal(h.routes.length, 1);
+
+  const switched = notificationNavigationHarness();
+  switched.routing.requestOpenRouteFromNotification(message);
+  switched.nav.setNotificationNavigationOwner('B', true);
+  switched.ready(true); switched.nav.setNotificationNavigationOwner('A', true);
+  assert.deepEqual(switched.routes, []);
+  switched.nav.setNotificationNavigationOwner('B', true);
+  switched.routing.requestOpenRouteFromNotification(message);
+  for (const data of [{ ...message.data, target: 'Input' }, { ...message.data, user_id: '', screen: 'Input' }, {}]) {
+    switched.routing.requestOpenRouteFromNotification({ data });
+  }
+  switched.routing.requestOpenRouteFromNotification({ notification: { body: '感情通知が届きました' } });
+  assert.deepEqual(switched.routes, [], 'a different receiver, malformed event and legacy push without receiver do not open a feed');
+});
+
 test('signed-out, switched-owner and superseded-generation pending map taps never open a later account', () => {
   for (const nextOwner of [null, 'B']) {
     const h = notificationNavigationHarness();
@@ -1962,6 +2029,41 @@ test('foreground follow push refreshes the approval badge and shows one owner-bo
   assert.equal(h.routes[0].expectedUserId, 'A');
   assert.equal(h.routes[0].params.params.initialTab, 'requests');
   await h.push(request);
+  assert.equal(banners().length, 0);
+});
+
+test('foreground emotion push refreshes unread and opens the feed without displaying remote details or marking it read', async t => {
+  const h = await harness(t, 'navigation/MainTabs.js');
+  const data = { type: 'emotion_log', target: 'emotion_log', user_id: 'A' };
+  const fields = { messageId: 'push-1', notification: { title: 'sender name', body: 'private text' } };
+  const unreadReads = () => h.calls.filter(call => call.path === '/emotion-log/unread-status').length;
+  const banners = () => h.root.root.findAllByType('TouchableOpacity')
+    .filter(node => node.findAllByType('Text').some(text => text.props.children === '感情通知が届きました'));
+  const initialReads = unreadReads();
+  await h.push({ ...data, user_id: 'B' }, fields);
+  await h.push({ ...data, target: 'other' }, fields);
+  assert.equal(unreadReads(), initialReads);
+  assert.equal(banners().length, 0);
+
+  await h.push(data, fields);
+  assert.equal(unreadReads(), initialReads + 1);
+  assert.equal(banners().length, 1);
+  assert.ok(h.root.root.findAllByType('Text').every(node => !['sender name', 'private text'].includes(node.props.children)));
+  assert.equal(h.root.root.findByType('InputStackNavigator').props.deepInsightReadyKey, null);
+  const tap = banners()[0].props.onPress;
+  await act(async () => tap());
+  assert.deepEqual(h.routes, [{ name: 'Piece', expectedUserId: 'A', params: { screen: 'EmotionLog', initial: false } }]);
+  assert.equal(h.mutations().filter(call => call.path === '/emotion-log/unread/read-feed').length, 0,
+    'receiving or opening a push never marks its content read');
+
+  await h.push(data, fields);
+  assert.equal(banners().length, 0);
+  assert.equal(unreadReads(), initialReads + 1);
+  await h.push(data, { ...fields, messageId: 'push-2' });
+  const oldTap = banners()[0].props.onPress;
+  await h.switchTo('B');
+  await act(async () => oldTap());
+  assert.equal(h.routes.length, 1);
   assert.equal(banners().length, 0);
 });
 

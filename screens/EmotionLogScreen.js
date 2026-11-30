@@ -18,7 +18,6 @@ import {
 } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
-import { supabase } from "../lib/supabase";
 import { useTheme } from "../theme/ThemeContext";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
@@ -80,29 +79,6 @@ function buildErrorMessage(err) {
   const msg = String(err.message || err);
   if (/Network/i.test(msg)) return "サーバーへの接続に失敗しました。";
   return `エラー：${msg}`;
-}
-
-async function getAuthContext() {
-  let userId = null;
-  let accessToken = null;
-
-  try {
-    const { data, error } = await supabase.auth.getUser();
-    if (!error) {
-      userId = data?.user?.id ?? null;
-    }
-  } catch (e) {
-    console.warn("EmotionLogScreen: failed to resolve userId", e);
-  }
-
-  try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    accessToken = sessionData?.session?.access_token ?? null;
-  } catch (e) {
-    console.warn("EmotionLogScreen: failed to resolve auth session", e);
-  }
-
-  return { userId, accessToken };
 }
 
 export default function EmotionLogScreen(props) {
@@ -533,7 +509,7 @@ export default function EmotionLogScreen(props) {
     return () => clearTimeout(timer.current);
   }, [scheduleVisibleRead]);
 
-  const handleOpenFollowList = useCallback(async () => {
+  const handleOpenFollowList = useCallback(() => {
     if (isTutorialMode) {
       Alert.alert(
         "チュートリアル",
@@ -542,45 +518,19 @@ export default function EmotionLogScreen(props) {
       return;
     }
 
+    if (!isOwnerCurrent(ownerRequest) || navigation?.isFocused?.() === false) return;
     try {
-      const { userId } = await getAuthContext();
-      if (!userId) {
-        throw new Error("ログイン情報が取得できませんでした。");
-      }
-
-      if (navigation?.navigate) {
-        navigation.navigate("FollowListScreen", {
-          viewedUserId: userId,
-          targetUserId: userId,
-          initialTab: "following",
-        });
-        return;
-      }
-    } catch (e) {
-      const msg = buildErrorMessage(e);
-      Alert.alert("フォロー一覧を開けません", msg);
-      return;
-    }
-
-    try {
-      const parent =
-        typeof navigation?.getParent === "function" ? navigation.getParent() : null;
-      if (parent && typeof parent.navigate === "function") {
-        const { userId } = await getAuthContext();
-        if (!userId) {
-          throw new Error("ログイン情報が取得できませんでした。");
-        }
-        parent.navigate("FollowListScreen", {
-          viewedUserId: userId,
-          targetUserId: userId,
-          initialTab: "following",
-        });
-      }
+      const followNavigation = typeof navigation?.navigate === "function" ? navigation : navigation?.getParent?.();
+      followNavigation?.navigate?.("FollowListScreen", {
+        viewedUserId: ownerRequest.owner,
+        targetUserId: ownerRequest.owner,
+        initialTab: "following",
+      });
     } catch (e) {
       const msg = buildErrorMessage(e);
       Alert.alert("フォロー一覧を開けません", msg);
     }
-  }, [isTutorialMode, navigation]);
+  }, [isOwnerCurrent, isTutorialMode, navigation, ownerRequest]);
 
   const handleCompleteTutorial = useCallback(async () => {
     if (!isTutorialMode || !hasTutorialEmotionLog) return;

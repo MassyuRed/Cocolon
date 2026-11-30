@@ -61,6 +61,7 @@ const INCOMING_PUSH_BANNER_MESSAGES = {
   deep_insight_theme_ready: "わたしを知る問いで新しいテーマの問いを受け取れます",
   deep_insight_record_ready: "わたしを知る問いに新しいふりかえりの問いが届きました",
   follow_request: "フォロー申請が届きました",
+  emotion_log: "感情通知が届きました",
 };
 
 async function resolveCurrentUserId() {
@@ -1054,21 +1055,26 @@ export default function MainTabs() {
           const target = resolveNotificationTargetRoute(remoteMessage);
           if (!target) return;
           const isFollowRequest = data.type === "follow_request";
-          const canOpenPush = () => isFollowRequest || (deepInsightScopeRef.current === deepInsightScope
+          const isEmotionLog = data.type === "emotion_log";
+          if (isEmotionLog && isTutorialMode) return;
+          const isSocialPush = isFollowRequest || isEmotionLog;
+          const canOpenPush = () => isSocialPush || (deepInsightScopeRef.current === deepInsightScope
             && canOpenDeepInsight(deepInsightScope.tier, target.params?.params?.notification?.lane));
           if (!canOpenPush()) return;
-          const notificationKey = `${data.type}:${isFollowRequest ? data.request_id : data.question_id}`;
-          if (isFollowRequest) void refreshEmotionLogUnreadState(true);
+          const notificationId = isEmotionLog ? remoteMessage.messageId : isFollowRequest ? data.request_id : data.question_id;
+          const notificationKey = notificationId ? `${data.type}:${notificationId}` : null;
+          if (notificationKey && incomingPushNotifiedRef.current.has(notificationKey)) return;
+          if (isSocialPush) void refreshEmotionLogUnreadState(true);
           const allowed = await hasPushNotificationPermission().catch(() => false);
           if (!allowed || !canOpenPush() || !isOwnerCurrent(ownerRequest) || AppState.currentState !== "active"
-            || incomingPushNotifiedRef.current.has(notificationKey)) return;
-          incomingPushNotifiedRef.current.add(notificationKey);
-          if (!isFollowRequest) setDeepInsightReady({ scope: ownerRequest, deepInsightScope, key: notificationKey });
+            || (notificationKey && incomingPushNotifiedRef.current.has(notificationKey))) return;
+          if (notificationKey) incomingPushNotifiedRef.current.add(notificationKey);
+          if (!isSocialPush) setDeepInsightReady({ scope: ownerRequest, deepInsightScope, key: notificationKey });
           setIncomingPushBanners((previous) => [...previous.filter((item) => item.type !== data.type), {
             type: data.type,
             remoteMessage,
             scope: ownerRequest,
-            deepInsightScope: isFollowRequest ? null : deepInsightScope,
+            deepInsightScope: isSocialPush ? null : deepInsightScope,
           }]);
           return;
         }
@@ -1081,7 +1087,7 @@ export default function MainTabs() {
     } catch {
       return undefined; // The existing status check also works without push permission.
     }
-  }, [canReadWatashiMap, deepInsightScope, isAppActive, mapPollScope, ownerRequest, isOwnerCurrent, refreshSelfStructureLatestStatus, refreshEmotionLogUnreadState]);
+  }, [canReadWatashiMap, deepInsightScope, isAppActive, isTutorialMode, mapPollScope, ownerRequest, isOwnerCurrent, refreshSelfStructureLatestStatus, refreshEmotionLogUnreadState]);
 
   useEffect(() => {
     if (!canReadWatashiMap || !isAppActive) return undefined;
