@@ -1615,6 +1615,18 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [API・ワーカーのコード](https://github.com/MassyuRed/mashos-api/commit/cd13239ad48bc76cec33f8409db9b4863e16c2f5) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7896s0916s73et5o5g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7896p5efls73fivbc0) · [単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc786t3rjlhs7396mga0)
 
 
+<a id="piece-plus-image-editor-and-right-align-20261201"></a>
+
+### 12/1 JST・PlusのPiece画像編集に書体、背景柄、右揃えを追加
+
+- **Mashの決定。** Freeの画像編集は従来の仕様。Plusはゴシック・明朝を選べる。配色と背景の柄はそれぞれ選択でき、柄は単色・小さな水玉・細い斜めストライプ・小花。小花はひとまとまりの花びらと葉を左右の余白に配置するオリジナルで、画像素材は外部から読み込まない。右揃えは、既存の左揃え・中央揃えに加える。
+- **配色と文字サイズ。** Plusで新規に選べる配色は、同じ背景を使う四組から各一方を残し、深い青緑とコーラルを加えた13種類。旧配色は保存済み作品の設定として読む。文字サイズの新しい初期候補は、4:5のエッセイで小さめ38・標準48・大きめ60。従来の44・48・52より標準との差が広がる。長い本文を収めるため段階的な縮小を残し、旧サイズの保存済み作品は元の見た目で読み戻す。
+- **保存と検証。** Plusの新機能に対応したアプリだけが新設定を編集・描画する。既存のプレビュー発行、同じ版の保存・詳細再読、PNG書き出しに同じ設定を渡す。iOS・Androidの背景描画を隔離して比較した28件の画素が一致し、内訳の従来柄24件は変更前とも一致。右揃えの配置計算60件を測定し、アプリ側で適用した設定は両OSの描画要求まで確認した。Piece関連アプリ1,691件が通過。API関連530件が通過し、隔離PostgreSQL 16.2で旧設定と両OSの新設定を保存・再読した。アプリからDBまでを一続きにする隔離試験は、実行環境の制限で完走していない。
+- **通常反映。** ワーカーは18:00:33 JST、APIは18:00:44 JSTに `bd19f47` で稼働。公開ヘルスとワーカーからのキュー照会はHTTP 200。Supabase移行 `20261201085812` の適用、制約の検証済み状態、GitHubと適用済みSQLの一致を確認。iOS・Androidのビルドと配布は実施していない。新項目は対応アプリをビルド・配布した後に使え、端末上での表示とPNGはその時点で確認する。
+
+[アプリの実装](https://github.com/MassyuRed/Cocolon/commit/ae816a4bb752b92041594080644b1462c48b3bb9) · [API・DBの実装](https://github.com/MassyuRed/mashos-api/commit/bd19f471d944b2ce8f218a1e86678e244c27ad85) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc78oss0916s73eui6o0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc78ot95efls73fkda3g)
+
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
