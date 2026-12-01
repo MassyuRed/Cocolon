@@ -33,17 +33,28 @@ function fixture() {
     render_reproducibility_version:'piece.render_reproducibility.v1', renderer_version:'piece.rn_native_preview.prototype.v3'};
 }
 function harness({os='ios', version=35, record=fixture(), confirmImageUse=false} = {}) {
-  const calls = [], files = new Map(), state = {current:true, canvas:true, png:legacyPng, validPng:true, hash:'a'.repeat(64), granted:true};
+  const calls = [], files = new Map(), modified = new Map(), contents = new Map();
+  const state = {current:true, canvas:true, png:legacyPng, validPng:true, hash:'a'.repeat(64), granted:true, now:Date.now()};
   const FileSystem = {
     exists: async p => files.has(p),
-    mkdir: async p => {calls.push(['mkdir',p]); if(files.has(p)) throw Error('EEXIST'); files.set(p,'directory');},
-    ls: async p => {calls.push(['ls',p]); if(state.rawListWait) await state.rawListWait.promise;
-      if(state.rawListError) throw Error('PRIVATE '+p); return ['piece-old.png','foreign.png'];},
+    mkdir: async p => {calls.push(['mkdir',p]); if(files.has(p)) throw Error('EEXIST');
+      if (p.startsWith('/cache/piece-export/')) files.set('/cache/piece-export', 'directory');
+      files.set(p,'directory'); modified.set(p, state.now);},
+    ls: async p => {calls.push(['ls',p]);
+      if (p === '/cache/piece-capture') {
+        if(state.rawListWait) await state.rawListWait.promise;
+        if(state.rawListError) throw Error('PRIVATE '+p);
+        return ['piece-old.png','foreign.png'];
+      }
+      return [...files.keys()].filter(file => file.startsWith(`${p}/`) && !file.slice(p.length + 1).includes('/'))
+        .map(file => file.slice(p.length + 1));},
     unlink: async p => { calls.push(['unlink',p]);
       if(state.cleanupError && p.startsWith('/cache/piece-export/') || state.rawUnlinkError && p.startsWith('/cache/piece-capture/')) throw Error('PRIVATE '+p);
-      files.delete(p); },
-    cp: async (a,b) => {calls.push(['cp',a,b]);files.set(b,'file');},
-    stat: async p => ({type:files.get(p),size:state.png.length}),
+      for (const file of files.keys()) if (file === p || file.startsWith(`${p}/`)) files.delete(file); },
+    cp: async (a,b) => {calls.push(['cp',a,b]);files.set(b,'file');modified.set(b, state.now);},
+    stat: async p => ({type:files.get(p),size:contents.get(p)?.length ?? state.png.length,lastModified:modified.get(p)}),
+    writeFile: async (p, data) => {files.set(p, 'file');contents.set(p, data);modified.set(p, state.now);},
+    readFile: async p => contents.get(p),
     readFileChunk: async (p, offset, length) => state.validPng ? state.png.subarray(offset, offset + length).toString('base64') : 'bad',
     hash: async () => { if(state.hashWait) await state.hashWait.promise; return state.hash; },
   };
@@ -54,6 +65,7 @@ function harness({os='ios', version=35, record=fixture(), confirmImageUse=false}
     return state.shareResult;
   };
   const context = vm.createContext({ crypto:crypto.webcrypto, Uint8Array, FileSystem, Dirs:{CacheDir:'/cache'},
+    Date: class extends Date { static now() { return state.now; } },
     Platform:{OS:os,Version:version},
     PermissionsAndroid:{PERMISSIONS:{WRITE_EXTERNAL_STORAGE:'write'},RESULTS:{GRANTED:'granted'},request:async()=>{
       calls.push(['permission']); if(state.permissionWait) await state.permissionWait.promise; return state.granted?'granted':'denied';}},
@@ -80,6 +92,7 @@ function harness({os='ios', version=35, record=fixture(), confirmImageUse=false}
     ['features/piece/pieceOwnerModel.js',['readPieceOwnerDisplay']],
     ['features/piece/pieceLayout.js',['preparePieceNativeSavedDisplay','PIECE_NATIVE_PREVIEW_VERSION','PIECE_BITMAP_RENDERER_VERSION','PIECE_BITMAP_RENDERER_V2_VERSION','PIECE_ANDROID_BITMAP_RENDERER_VERSION']],
     ['features/piece/pieceExportPngProfile.js',['verifyPieceExportPngStructure']],
+    ['features/piece/pieceExportCache.js',['keepPieceExportCopy','preparePieceExportCache','readPieceRawCapturePath']],
   ]) {
     const source=fs.readFileSync(path.join(ROOT,file),'utf8').replace(/^import .*;$/gm,'').replace(/^export /gm,'');
     vm.runInContext(`{${source}\n${names.map(n=>`globalThis.${n}=${n};`).join('\n')}}`,context);
@@ -106,9 +119,12 @@ function harness({os='ios', version=35, record=fixture(), confirmImageUse=false}
   const source=fs.readFileSync(path.join(ROOT,'features/piece/pieceExport.js'),'utf8').replace(/^import .*;$/gm,'').replace(/^export /gm,'');
   vm.runInContext(`{${source}\nglobalThis.prepare=preparePieceExportPrototype;}`,context);
   const target=()=>({...context.preparePieceNativeSavedDisplay(record),node:{},isCurrent:()=>state.canvas});
-  return {calls,state,files,record,target,nativeModules:context.NativeModules, prepare:()=>context.prepare({pieceId:record.piece_id,expectedUserId:'owner',confirmImageUse,isCurrent:()=>{ state.currentCalls=(state.currentCalls||0)+1; if(state.currentCalls===state.revokeAtCurrent) queueMicrotask(()=>{state.current=false;}); return state.current; }})};
+  return {calls,state,files,modified,record,target,nativeModules:context.NativeModules,
+    sweep: context.preparePieceExportCache,
+    prepare:()=>context.prepare({pieceId:record.piece_id,expectedUserId:'owner',confirmImageUse,isCurrent:()=>{ state.currentCalls=(state.currentCalls||0)+1; if(state.currentCalls===state.revokeAtCurrent) queueMicrotask(()=>{state.current=false;}); return state.current; }})};
 }
 const count=(h,kind)=>h.calls.filter(c=>c[0]===kind).length;
+const rawLists = h => h.calls.filter(call => call[0] === 'ls' && call[1] === '/cache/piece-capture').length;
 const failure=p=>assert.rejects(p,e=>e.code==='PIECE_TEMPORARILY_UNAVAILABLE');
 for (const version of ['piece.rn_bitmap_renderer.ios.v1','piece.rn_bitmap_renderer.ios.v2']) test(`explicit iOS bitmap ${version} capture preserves renderer and requires private native identity options`, async()=>{
   const h=harness({record:{...fixture(),renderer_version:version}}),job=await h.prepare();
@@ -277,7 +293,7 @@ for (const stage of ['rawListError','rawUnlinkError']) test(`failed raw cleanup 
   assert.equal(count(h,'ls'),2); assert.equal(count(h,'capture'),0);
   const asset=await job.capture(h.target()); await asset.dispose();
   await h.prepare();
-  assert.equal(count(h,'ls'),2); assert.equal(count(h,'capture'),1);
+  assert.equal(rawLists(h),2); assert.equal(count(h,'capture'),1);
   assert.equal(h.calls.some(c=>c[0]==='unlink'&&c[1].endsWith('foreign.png')),false);
 });
 test('concurrent preparations share a failed cleanup and its later pending recovery before capture',async()=>{
@@ -296,7 +312,7 @@ test('concurrent preparations share a failed cleanup and its later pending recov
   assert.equal(ready,2);
   const asset=await job.capture(h.target()); await asset.dispose();
   await h.prepare();
-  assert.equal(count(h,'ls'),2); assert.equal(count(h,'capture'),1);
+  assert.equal(rawLists(h),2); assert.equal(count(h,'capture'),1);
 });
 test('bad saved hashes, unsupported platform and stale runtime never capture',async()=>{
   for(const mutate of [h=>h.record.piece_text_hash='0'.repeat(64), h=>h.state.current=false]) {
@@ -381,6 +397,59 @@ test('new export retries only known-safe cleanup; a copy with unknown share comp
   assert.equal(h.calls.filter(call => call[0] === 'unlink' && call[1] === sharedDirectory).length, 0);
   assert.ok(h.files.has(sharedDirectory));
   assert.equal(count(h, 'share'), 2);
+});
+
+test('startup cache sweep removes stale owned PNGs only and leaves recent or unrelated files', async () => {
+  const h = harness(), root = '/cache/piece-export', previous = h.state.now - 49 * 60 * 60 * 1000;
+  const png = 'cocolon-piece_' + 'a'.repeat(32) + '_' + 'b'.repeat(12) + '_4x5.png';
+  const older = `${root}/${'1'.repeat(32)}`, recent = `${root}/${'2'.repeat(32)}`;
+  const unrelated = `${root}/${'3'.repeat(32)}`, external = `/photos/${png}`;
+  h.files.set(root, 'directory');
+  for (const directory of [older, recent, unrelated]) {
+    h.files.set(directory, 'directory'); h.modified.set(directory, previous);
+    h.files.set(`${directory}/${png}`, 'file'); h.modified.set(`${directory}/${png}`, previous);
+  }
+  h.modified.set(`${recent}/${png}`, h.state.now);
+  h.files.set(`${unrelated}/foreign.png`, 'file'); h.files.set(external, 'file');
+  await h.sweep();
+  assert.equal(h.files.has(older), false);
+  assert.ok(h.files.has(`${recent}/${png}`));
+  assert.ok(h.files.has(`${unrelated}/foreign.png`));
+  assert.ok(h.files.has(external));
+  assert.equal(count(h, 'photo') + count(h, 'share') + count(h, 'detail'), 0);
+});
+
+test('Android keeps live share bytes and grants a fresh cache grace period after target selection', async () => {
+  const h = harness({ os:'android' }), asset = await image(h), hours = 60 * 60 * 1000;
+  h.state.shareWait = deferred();
+  h.state.shareResult = { success:true };
+  const sharing = asset.openShare();
+  await new Promise(resolve => setImmediate(resolve));
+  const output = h.calls.find(call => call[0] === 'cp')[2];
+  assert.equal(count(h, 'share'), 1);
+  h.state.now += 49 * hours;
+  await h.sweep();
+  assert.ok(h.files.has(output));
+  h.state.shareWait.resolve(); await sharing;
+  h.state.now += 47 * hours;
+  await h.sweep();
+  assert.ok(h.files.has(output));
+  h.state.now += 2 * hours;
+  await h.sweep();
+  assert.equal(h.files.has(output), false);
+});
+
+test('handoff marker bounds retention if filesystem modification timestamps are unavailable', async () => {
+  const h = harness(), asset = await image(h);
+  h.state.shareResult = {};
+  await asset.openShare();
+  const output = h.calls.find(call => call[0] === 'cp')[2];
+  h.modified.clear();
+  await h.sweep();
+  assert.ok(h.files.has(output));
+  h.state.now += 49 * 60 * 60 * 1000;
+  await h.sweep();
+  assert.equal(h.files.has(output), false);
 });
 
 for (const os of ['android', 'ios']) test(`checked ${os} file share dispatch has no wrapper preflight gap and preserves native options`, async () => {

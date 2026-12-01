@@ -396,7 +396,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
               style: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT } }, preview.piece_text) : null,
             recovery),
           received ? element(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } },
-            ...[['Emlisに投稿', 'piece-post', onPost], ['画像化して端末保存', 'piece-save-image', onSaveImage]].map(([title, testID, press]) =>
+            ...[['Emlisに投稿', 'piece-post', onPost], ['画像化して共有する', 'piece-save-image', onSaveImage]].map(([title, testID, press]) =>
               element(View, { key: testID, style: { flexGrow: 1, flexBasis: 130 } },
                 element(Button, { variant: 'secondary', title, accessibilityLabel: title, testID, disabled: !canSave || typeof press !== 'function',
                   onPress: canSave && typeof press === 'function' ? () => press(saveIdentity, saveToken) : undefined })))) : null,
@@ -450,7 +450,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
       element(View, { style: { paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.CARD_BORDER,
         flexDirection: 'row', alignItems: 'center', gap: 6, height: controlHeight + 8 } },
         actionItem('閉じる', close, 50),
-        savedAppearance ? element(Button, { variant: 'primary', style: actionSize, title: '端末保存へ',
+        savedAppearance ? element(Button, { variant: 'primary', style: actionSize, title: '共有へ',
           disabled: savedAppearance.busy || !!savedAppearance.draft && savedAppearance.fit?.isCurrent() !== true,
           onPress: onSaveImage }) :
           preview ? element(ScrollView, { horizontal: true, style: { flex: 1 },

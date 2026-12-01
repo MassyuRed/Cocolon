@@ -1202,7 +1202,7 @@ for (const initialAction of ['post', 'image']) {
       'piece_v2_export_enabled'].includes(name) };
     u.mount(); await u.host.resolveSavedInput(); u.host.start(); await pieceTick();
     assert.equal(uiButton(u, '自分のピースに保存'), undefined);
-    const press = uiButton(u, initialAction === 'post' ? 'Emlisに投稿' : '画像化して端末保存').props.onPress;
+    const press = uiButton(u, initialAction === 'post' ? 'Emlisに投稿' : '画像化して共有する').props.onPress;
     press();
     if (initialAction === 'post') {
       assert.match(u.alerts[0][1], /フォロワー/);

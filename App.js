@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from "react";
+import { AppState } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { NavigationContainer } from "@react-navigation/native";
 import messaging from "@react-native-firebase/messaging";
@@ -14,6 +15,7 @@ import { appLinking } from "./navigation/linkingRuntime";
 import { requestOpenRouteFromNotification } from "./navigation/notificationRouting";
 import { navigationRef, tryOpenRouteIfPending } from "./navigation/navigationRef";
 import { captureClientError, initProductionMonitoring } from "./lib/monitoring";
+import { preparePieceExportCache } from "./features/piece/pieceExportCache";
 
 export { navigationRef } from "./navigation/navigationRef";
 
@@ -25,6 +27,15 @@ export default function App({ initialSceneURL } = {}) {
 
   useEffect(() => {
     initProductionMonitoring();
+  }, []);
+
+  useEffect(() => {
+    const cleanPieceCache = (state) => {
+      if (state === "active") void preparePieceExportCache().catch(() => {});
+    };
+    cleanPieceCache(AppState.currentState);
+    const subscription = AppState.addEventListener("change", cleanPieceCache);
+    return () => subscription.remove();
   }, []);
 
   useEffect(() => {

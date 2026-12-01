@@ -32,8 +32,11 @@ const forever = () => new Promise(()=>{});
 test('the app opens the same cold notification once through Firebase initial and event delivery', async () => {
   for (const initialFirst of [true, false]) {
     const initial = deferred(), routed = [];
-    let opened;
+    let opened, appStateChanged, cacheChecks = 0;
     const App = load('App.js', {
+      'react-native': { ...native, AppState: { currentState: 'active', addEventListener: (_event, callback) => {
+        appStateChanged = callback; return { remove: no };
+      } } },
       'react-native-safe-area-context': { SafeAreaProvider: 'SafeAreaProvider' },
       '@react-navigation/native': { NavigationContainer: 'NavigationContainer' },
       '@react-native-firebase/messaging': () => ({
@@ -51,9 +54,13 @@ test('the app opens the same cold notification once through Firebase initial and
       './navigation/notificationRouting': { requestOpenRouteFromNotification: message => routed.push(message) },
       './navigation/navigationRef': { tryOpenRouteIfPending: no },
       './lib/monitoring': { initProductionMonitoring: no, captureClientError: no },
+      './features/piece/pieceExportCache': { preparePieceExportCache: async () => { cacheChecks++; } },
     }).default;
     let view;
     await act(async () => { view = Renderer.create(React.createElement(App)); });
+    assert.equal(cacheChecks, 1);
+    appStateChanged('background'); assert.equal(cacheChecks, 1);
+    appStateChanged('active'); assert.equal(cacheChecks, 2);
     const cold = { messageId: 'cold-tap' }, warm = { messageId: 'later-tap' };
     if (!initialFirst) opened(cold);
     await act(async () => initial.resolve(cold));
@@ -163,7 +170,7 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
   return Renderer.create(React.createElement(Screen, { navigation, route: { params: { entry } } }));
 }
 
-test('Emlis tutorial branches from the sample Piece text to image export and posting before showing the same post in history', async () => {
+test('Emlis tutorial branches from the sample Piece text to image sharing and posting before showing the same post in history', async () => {
   const calls = [];
   let view;
   await act(async () => { view = renderTutorial('first', calls); });
@@ -185,7 +192,7 @@ test('Emlis tutorial branches from the sample Piece text to image export and pos
 
   assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'はじめに');
   for (const phrase of ['Emlis（エムリス）', '気持ちや考えたこと', '記録に書いた文章は自分だけ',
-    '画像で残したり', '自分の選び方を振り返れます', '感情通知を誰に届けるか', 'フォローした相手',
+    '画像で共有したり', '自分の選び方を振り返れます', '感情通知を誰に届けるか', 'フォローした相手',
     '練習用の記録', '練習はこの画面内で完結し', 'FreeとPlusのどちらでも',
     'Plusで使える問いへの回答とわたしマップ', '画像化の利用件数にも含まれません']) {
     assert.ok(includesText(phrase), `introduction includes ${phrase}`);
@@ -224,7 +231,7 @@ test('Emlis tutorial branches from the sample Piece text to image export and pos
 
   const textBody = byId('emlis-tutorial-piece-body').findByType('Text').props.children;
   assert.ok(byId('emlis-tutorial-open-post'));
-  assert.ok(byId('emlis-tutorial-open-image'));
+  assert.ok(button('画像化して共有する'));
   assert.ok(!button('保存'));
   assert.ok(!byId('emlis-tutorial-piece-preview'));
   await press(byId('emlis-tutorial-open-image'));
@@ -237,8 +244,13 @@ test('Emlis tutorial branches from the sample Piece text to image export and pos
   assert.notEqual(startingColor, selectedColor);
   await press(byId('emlis-tutorial-image-destination'));
   assert.equal(color(), selectedColor);
+  assert.ok(!byId('emlis-tutorial-save-image'));
+  await press(byId('emlis-tutorial-open-image-share'));
+  assert.ok(byId('emlis-tutorial-image-share-options'));
+  assert.ok(button('共有メニューを開く'));
+  assert.ok(button('写真に保存'));
   await press(byId('emlis-tutorial-save-image'));
-  assert.ok(includesText('練習用の画像を確かめました。'));
+  assert.ok(includesText('画像化から行き先を選ぶまでの練習ができました。'));
   assert.ok(!byId('emlis-tutorial-open-post-history'));
   await press(byId('emlis-tutorial-back-to-piece-text'));
   assert.equal(byId('emlis-tutorial-piece-body').findByType('Text').props.children, textBody);

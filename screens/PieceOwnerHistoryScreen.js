@@ -390,6 +390,22 @@ export class PieceOwnerHistoryHost extends React.Component {
       }
     }
   }
+  chooseImageDestination(attempt) {
+    if (!this.exportCurrent(attempt) || attempt.choice || attempt.busy || !attempt.job || !attempt.target?.isCurrent()) return;
+    const choice = {};
+    attempt.choice = choice;
+    const clear = () => {
+      if (attempt.choice !== choice) return false;
+      attempt.choice = null;
+      return true;
+    };
+    const select = action => () => { if (clear()) return this.exportImage(attempt, action); };
+    Alert.alert('画像の共有', undefined, [
+      { text: 'キャンセル', style: 'cancel', onPress: clear },
+      { text: '写真に保存', onPress: select('saveToPhotos') },
+      { text: '共有メニューを開く', onPress: select('openShare') },
+    ], { cancelable: true, onDismiss: clear });
+  }
   async exportImage(attempt, action) {
     if (!this.exportCurrent(attempt) || attempt.busy || !attempt.job ||
         !['saveToPhotos', 'openShare'].includes(action) || !attempt.target?.isCurrent()) return;
@@ -525,7 +541,7 @@ export class PieceOwnerHistoryHost extends React.Component {
                 title: record.visibility_scope === 'public' ? '投稿を取り下げる' : 'Emlisに投稿',
                 onPress: () => this.confirmVisibility(record) })) : null,
             exportEnabled ? h(View, { style: { flexGrow: 1, flexBasis: 130 } },
-              h(Button, { variant: 'secondary', title: '画像化して端末保存',
+              h(Button, { variant: 'secondary', title: '画像化して共有する',
                 disabled: exporting || needsReread, onPress: () => this.openImageEditor(record) })) : null,
           ) : null,
           needsReread ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '同じPieceを読み込み直す',
@@ -534,10 +550,8 @@ export class PieceOwnerHistoryHost extends React.Component {
             accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants',
             style: { position: 'absolute', left: -10000, top: 0, width: 1080 } },
             h(PieceExportCanvas, { key: attempt.serial, savedRecord: attempt.job.record, onCaptureTargetChange: attempt.onTarget, onCaptureUnavailable: attempt.onUnavailable })) : null,
-          attempt?.job ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '写真に保存', disabled: exporting || !exportReady,
-            onPress: () => this.exportImage(attempt, 'saveToPhotos') }) : null,
-          attempt?.job ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '画像を共有', disabled: exporting || !exportReady,
-            onPress: () => this.exportImage(attempt, 'openShare') }) : null,
+          attempt?.job ? h(Button, { variant: 'primary', style: { marginTop: 12 }, title: '共有する', disabled: exporting || !exportReady,
+            onPress: () => this.chooseImageDestination(attempt) }) : null,
           exportOwnsArtwork ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '画像の準備をやめる', disabled: exporting,
             onPress: () => {
               if (this.exportCurrent(attempt) && !attempt.busy) {

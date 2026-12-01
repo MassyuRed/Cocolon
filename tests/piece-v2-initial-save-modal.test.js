@@ -153,7 +153,7 @@ test('text preview shows the authored paragraphs and two equally presented desti
   assert.ok(!button(tree, '画像を保存'));
   assert.ok(!button(tree, '自分のピースに保存'));
   assert.equal(initial(tree).length, 0);
-  for (const title of ['Emlisに投稿', '画像化して端末保存']) {
+  for (const title of ['Emlisに投稿', '画像化して共有する']) {
     const item = button(tree, title);
     assert.equal(item.props.variant, 'secondary');
     item.props.onPress();

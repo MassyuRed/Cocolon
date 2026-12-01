@@ -6,71 +6,17 @@
 import { Platform, PermissionsAndroid, NativeModules } from 'react-native';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
-import { Dirs, FileSystem } from 'react-native-file-access';
+import { FileSystem } from 'react-native-file-access';
 import { requestPieceOwner, PieceApiError } from './pieceApi';
 import { readPieceOwnerDisplay } from './pieceOwnerModel';
 import { verifyPieceExportPngSrgb, verifyPieceExportPngStructure } from './pieceExportPngProfile';
 import { preparePieceNativeSavedDisplay, PIECE_ANDROID_BITMAP_RENDERER_VERSION, PIECE_BITMAP_RENDERER_VERSION, PIECE_BITMAP_RENDERER_V2_VERSION } from './pieceLayout';
+import { keepPieceExportCopy, preparePieceExportCache, readPieceRawCapturePath } from './pieceExportCache';
 
 const failed = () => new PieceApiError('PIECE_TEMPORARILY_UNAVAILABLE');
 export class PieceExportReceiptRetryError extends Error {}
 const IOS_RECEIPT_RENDERERS = [PIECE_BITMAP_RENDERER_VERSION, PIECE_BITMAP_RENDERER_V2_VERSION];
 const hashPattern = /^[0-9a-f]{64}$/;
-let rawCleanup;
-const pendingExportCleanup = new Map();
-
-function roots() {
-  const base = Dirs.CacheDir;
-  if (typeof base !== 'string' || !base.startsWith('/') || base.endsWith('/')) throw failed();
-  return { raw: `${base}/piece-capture`, exports: `${base}/piece-export` };
-}
-
-function rawPath(value, root) {
-  if (typeof value !== 'string') throw failed();
-  const path = value.startsWith('file://') ? value.slice(7) : value;
-  if (!path.startsWith(`${root}/`) || !/^piece-[A-Za-z0-9-]+\.png$/.test(path.slice(root.length + 1))) throw failed();
-  return path;
-}
-
-// First use in a fresh JS process, before any prototype capture. Only exact
-// owned raw names are removed; shared files, common caches and photos are not.
-async function prepareRawCache(root) {
-  if (!rawCleanup) rawCleanup = (async () => {
-    // RNFA on Android rejects mkdir for an existing directory after restart.
-    if (!await FileSystem.exists(root)) await FileSystem.mkdir(root);
-    if ((await FileSystem.stat(root)).type !== 'directory') throw failed();
-    const names = await FileSystem.ls(root);
-    for (const name of names) {
-      if (/^piece-[A-Za-z0-9-]+\.png$/.test(name)) await FileSystem.unlink(`${root}/${name}`);
-    }
-  })();
-  const pending = rawCleanup;
-  try { await pending; }
-  catch (error) {
-    // Keep successful cleanup one-time and concurrent callers on one promise.
-    // A failed attempt may be retried only by a later explicit preparation.
-    if (rawCleanup === pending) rawCleanup = undefined;
-    throw error;
-  }
-}
-
-// Only copies with no external reader enter this queue. Unknown or active
-// share handoffs never enter it, including when a different export starts.
-function removeExportCopy(directory) {
-  const pending = pendingExportCleanup.get(directory);
-  if (pending) return pending;
-  const removal = Promise.resolve().then(async () => {
-    try {
-      if (await FileSystem.exists(directory)) await FileSystem.unlink(directory);
-      pendingExportCleanup.delete(directory);
-    } catch {
-      pendingExportCleanup.set(directory, null);
-      throw failed();
-    }
-  });
-  pendingExportCleanup.set(directory, removal);
-  return removal;
-}
 
 function sessionId() {
   const bytes = new Uint8Array(16);
@@ -106,10 +52,8 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
   current();
   const input = preparePieceNativeSavedDisplay(record);
   if (!input) throw failed();
-  const dirs = roots();
-  try { await prepareRawCache(dirs.raw); } catch { throw failed(); }
-  current();
-  await Promise.allSettled(Array.from(pendingExportCleanup.keys(), removeExportCopy));
+  let dirs;
+  try { dirs = await preparePieceExportCache(); } catch { throw failed(); }
   current();
   const androidBitmap = record.renderer_version === PIECE_ANDROID_BITMAP_RENDERER_VERSION;
   let busy = false, captured = false;
@@ -123,11 +67,12 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
         (typeof target.bitmapToken !== 'string' || !target.bitmapToken ||
          typeof target.bitmapBinding !== 'string' || !target.bitmapBinding)) throw failed();
     check(); busy = true;
-    let raw = null, directory = null, path = null, handedOff = false, operating = false;
+    let raw = null, copy = null, path = null, handedOff = false, operating = false;
     const cleanup = async () => {
-      if (directory && !handedOff && !operating) {
-        await removeExportCopy(directory);
-        directory = null;
+      if (copy && !operating) {
+        const currentCopy = copy;
+        try { await currentCopy.release(handedOff); } catch { throw failed(); }
+        if (copy === currentCopy) copy = null;
       }
     };
     try {
@@ -135,15 +80,16 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
         width: input.width, height: input.height, snapshotContentContainer: false, cocolonPieceCache: true,
         ...([PIECE_BITMAP_RENDERER_VERSION, PIECE_BITMAP_RENDERER_V2_VERSION].includes(record.renderer_version) ? {
           useRenderInContext: true, cocolonPieceBitmapToken: target.bitmapToken, cocolonPieceBitmapBinding: target.bitmapBinding } : {}) });
-      const source = rawPath(raw, dirs.raw);
+      const source = readPieceRawCapturePath(raw, dirs.raw);
       check();
       const token = sessionId();
       const exportDirectory = `${dirs.exports}/${token}`;
       await FileSystem.mkdir(exportDirectory);
-      directory = exportDirectory;
+      copy = keepPieceExportCopy(exportDirectory);
+      await copy.markActivity();
       check();
       const filename = `cocolon-piece_${record.piece_id.replace(/-/g, '')}_${record.visual_recipe_hash.slice(0, 12)}_${record.visual_recipe.aspect_ratio.replace(':', 'x')}.png`;
-      path = `${directory}/${filename}`;
+      path = `${exportDirectory}/${filename}`;
       await FileSystem.cp(source, path);
       check();
       const assetHash = await pngIdentity(path, input.width, input.height, requireReceipt);
@@ -276,6 +222,10 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
             // exact iOS option normalization and failOnCancel:false result.
             const options = { type: 'image/png', filename, failOnCancel: false,
               ...(Platform.OS === 'ios' ? { urls: [uri], filenames: [filename] } : { url: uri }) };
+            // Android reports target selection before the recipient has read
+            // the file. Start the cache grace period at the actual handoff.
+            await copy.markActivity();
+            check(); if (disposed) throw failed();
             handedOff = true;
             const sharing = NativeModules.RNShare.open(options);
             nativeStatus = 'started';
@@ -299,6 +249,7 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
             }
             throw failed();
           } finally {
+            if (handedOff && copy) await copy.markActivity().catch(() => {});
             operating = false;
             if (retryReceipt && !disposed) {
               consumed = false;
@@ -324,7 +275,7 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
       if (raw) {
         // Never pass an arbitrary returned URI to library cleanup.
         try {
-          const source = rawPath(raw, dirs.raw);
+          const source = readPieceRawCapturePath(raw, dirs.raw);
           if (androidBitmap) await FileSystem.unlink(source);
           else releaseCapture(raw);
         } catch { /* Next-process cleanup. */ }

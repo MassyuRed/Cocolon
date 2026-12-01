@@ -2822,13 +2822,13 @@ test('Kokoro graph uses live periods for all plans and excludes the old report f
   assertIncludes(guide, [
     '「今日・週・月」で切り替えます',
     '今日の感情',
-    '日・週・月のグラフは全プランで見られます。',
+    '全プランで記録の全期間を見返せます。',
     '[[term:self_analysis|わたしマップ]]',
   ], 'guide describes the Free graphs and retains the map');
 
   assertIncludes(terms, [
     'display: "こころグラフ"',
-    '「今日・週・月」を切り替えて、記録した感情とその強さの集計を全プランで見られます。',
+    '「今日・週・月」を切り替えて、記録した感情とその強さの集計を見られます。全プランで記録の全期間を見返せます。',
   ], 'guide/termsJa.js graph terms');
 
   assertIncludes(tutorialData, ['export const TUTORIAL_KOKORO_WEATHER'], 'tutorial has illustrative graph data');

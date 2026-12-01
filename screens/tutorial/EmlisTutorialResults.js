@@ -182,14 +182,15 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
   if (stage === "piece" && imageStep) {
     const imageInstructions = {
       edit: differentTheme
-        ? `「${PIECE_THEME_LABELS[pieceTheme]}」に変わりました。「端末保存へ」から進みましょう。`
+        ? `「${PIECE_THEME_LABELS[pieceTheme]}」に変わりました。「共有へ」から進みましょう。`
         : "「配色」で、画像の見た目を変えられます。",
-      destination: "「写真に保存」を選ぶと、プレビューの画像が端末の写真に残ります。",
-      saved: "練習用の画像を確かめました。実際の利用では写真に画像が残ります。",
+      ready: "画像を確認して、「共有する」を押しましょう。",
+      destination: "写真に残すか、共有メニューから渡すアプリを選べます。",
+      complete: "画像化から行き先を選ぶまでの練習ができました。",
     };
     return (
       <View style={styles.stage}>
-        <Text accessibilityRole="header" style={styles.title}>画像化して端末保存</Text>
+        <Text accessibilityRole="header" style={styles.title}>画像化して共有する</Text>
         <Text accessibilityLiveRegion="polite" style={styles.instruction}>{imageInstructions[imageStep]}</Text>
         {imageStep === "edit" ? (
           <CocolonButton
@@ -228,13 +229,23 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
         ) : null}
         <PieceImagePreview themeId={pieceTheme} text={pieceText} styles={styles} />
         {imageStep === "edit" ? (
-          <CocolonButton testID="emlis-tutorial-image-destination" onPress={() => setImageStep("destination")}>
-            端末保存へ
+          <CocolonButton testID="emlis-tutorial-image-destination" onPress={() => setImageStep("ready")}>
+            共有へ
+          </CocolonButton>
+        ) : imageStep === "ready" ? (
+          <CocolonButton testID="emlis-tutorial-open-image-share" onPress={() => setImageStep("destination")}>
+            共有する
           </CocolonButton>
         ) : imageStep === "destination" ? (
-          <CocolonButton testID="emlis-tutorial-save-image" onPress={() => setImageStep("saved")}>
-            写真に保存
-          </CocolonButton>
+          <View style={styles.card} testID="emlis-tutorial-image-share-options">
+            <Text accessibilityRole="header" style={styles.heading}>共有画面の例</Text>
+            <CocolonButton testID="emlis-tutorial-share-image" onPress={() => setImageStep("complete")}>
+              共有メニューを開く
+            </CocolonButton>
+            <CocolonButton variant="secondary" testID="emlis-tutorial-save-image" onPress={() => setImageStep("complete")}>
+              写真に保存
+            </CocolonButton>
+          </View>
         ) : null}
         <CocolonButton variant="secondary" testID="emlis-tutorial-back-to-piece-text" onPress={() => setImageStep(null)}>
           ピースの本文に戻る
@@ -247,7 +258,7 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
     return (
       <View style={styles.stage}>
         <Text accessibilityRole="header" style={styles.title}>ピースの作成</Text>
-        <Text style={styles.instruction}>本文を確かめて、行き先を選びましょう。「画像化して端末保存」で画像を試せます。「Emlisに投稿」を練習すると、投稿履歴を開けます。</Text>
+        <Text style={styles.instruction}>本文を確かめて、行き先を選びましょう。「画像化して共有する」で画像の共有を試せます。「Emlisに投稿」を練習すると、投稿履歴を開けます。</Text>
         <View style={styles.card} testID="emlis-tutorial-piece-body">
           <Text style={styles.body}>{pieceText}</Text>
         </View>
@@ -278,7 +289,7 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
             setPaletteOpen(false);
             setImageStep("edit");
           }}>
-            画像化して端末保存
+            画像化して共有する
           </CocolonButton>
         ) : null}
       </View>
