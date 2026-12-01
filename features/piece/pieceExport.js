@@ -89,7 +89,7 @@ async function pngIdentity(path, width, height, requireSrgb = false) {
   return hash;
 }
 
-export async function preparePieceExportPrototype({ pieceId, expectedUserId, isCurrent, signal } = {}) {
+export async function preparePieceExportPrototype({ pieceId, expectedUserId, isCurrent, signal, confirmImageUse = false } = {}) {
   if (!['ios', 'android'].includes(Platform.OS)) throw failed();
   const current = () => {
     if (signal?.aborted || typeof isCurrent !== 'function' || isCurrent() !== true) throw failed();
@@ -185,7 +185,20 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
           }
           check(); if (disposed) throw failed();
         }
+        if (confirmImageUse) {
+          try {
+            await requestPieceOwner('imageUse', { piece_id: pieceId, expected_row_version: record.row_version,
+              piece_text_hash: record.piece_text_hash, visual_recipe_hash: record.visual_recipe_hash }, { expectedUserId, signal });
+          } catch (error) {
+            check(); if (disposed) throw failed();
+            if (error?.code === 'PIECE_TEMPORARILY_UNAVAILABLE') throw new PieceExportReceiptRetryError();
+            throw error;
+          }
+          check(); if (disposed) throw failed();
+        }
       };
+      const stoppedBeforeHandoff = error => nativeStatus === 'not_started' &&
+        ['PIECE_FEATURE_DISABLED', 'PIECE_QUOTA_EXHAUSTED', 'PIECE_CONFLICT', 'PIECE_HASH_MISMATCH'].includes(error?.code);
       return Object.freeze({
         // Candidate metadata only. No body, local URI, recipient or formal receipt.
         get nativeStatus() { return nativeStatus; },
@@ -226,8 +239,8 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
             if (error instanceof PieceExportReceiptRetryError) {
               retryReceipt = true; throw error;
             }
-            if (nativeStatus === 'not_started' && error?.code === 'PIECE_FEATURE_DISABLED') {
-              featureStopped = true; throw new PieceApiError('PIECE_FEATURE_DISABLED');
+            if (stoppedBeforeHandoff(error)) {
+              featureStopped = true; throw error;
             }
             throw failed();
           } finally {
@@ -249,12 +262,12 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
           begin();
           let outcome = null, cleanupFailed = false, retryReceipt = false, featureStopped = false;
           try {
+            if (typeof NativeModules.RNShare?.open !== 'function') throw failed();
             await verify();
             check(); if (disposed) throw failed();
             // Hand off conservatively until a platform's session-end result is
             // known. Backgrounding, dispose and a rejected/unknown result do
             // not establish that an external reader has finished.
-            if (typeof NativeModules.RNShare?.open !== 'function') throw failed();
             const uri = `file://${path}`;
             // This is always our checked, non-base64 file. The pinned Share
             // wrapper awaits an Android isBase64File bridge query before
@@ -281,8 +294,8 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
             if (error instanceof PieceExportReceiptRetryError) {
               retryReceipt = true; throw error;
             }
-            if (nativeStatus === 'not_started' && error?.code === 'PIECE_FEATURE_DISABLED') {
-              featureStopped = true; throw new PieceApiError('PIECE_FEATURE_DISABLED');
+            if (stoppedBeforeHandoff(error)) {
+              featureStopped = true; throw error;
             }
             throw failed();
           } finally {

@@ -156,7 +156,9 @@ export function createPieceCreateController(configuration = {}) {
           canResumeSharedSave(saveEnabled),
         message: savePhase === 'saved' ? 'Pieceを保存しました。' :
           saveCode === 'PIECE_TEMPORARILY_UNAVAILABLE'
-            ? '保存結果を確認できませんでした。同じ保存要求で結果を確認できます。'
+            ? saveIntent.request.defer_image_quota === true
+              ? '操作の結果を確認できませんでした。もう一度結果を確認できます。'
+              : '保存結果を確認できませんでした。同じ保存要求で結果を確認できます。'
             : saveCode === 'PIECE_QUOTA_EXHAUSTED'
               ? '今月のPiece保存回数の上限に達したため、このPieceは保存されていません。保存枠が変わった後に、同じ保存要求で再試行できます。'
             : saveCode ? new PieceApiError(saveCode).message : '' });
@@ -165,7 +167,7 @@ export function createPieceCreateController(configuration = {}) {
       return Object.freeze({ ...view, phase: cancelPhase, preview: null,
         loadingKind: 'cancel', retryKind: 'cancel',
         canRetry: cancelPhase === 'unavailable' && cancelCode === 'PIECE_TEMPORARILY_UNAVAILABLE',
-        message: cancelPhase === 'cancelled' ? '候補を取り消しました。保存回数は消費していません。' :
+        message: cancelPhase === 'cancelled' ? '候補を取り消しました。' :
           cancelCode === 'PIECE_TEMPORARILY_UNAVAILABLE'
             ? '取消結果を確認できませんでした。同じ候補の取消を再試行できます。'
             : cancelCode ? new PieceApiError(cancelCode).message : '' });
@@ -744,7 +746,7 @@ export function createPieceCreateController(configuration = {}) {
     await runCancellation();
   }
 
-  async function commitPreview(identity, displayToken, idempotencyKey, isAdmitted) {
+  async function commitPreview(identity, displayToken, idempotencyKey, isAdmitted, deferImageQuota = false) {
     if (disposed || !enabled || !saveEnabled || !operation || boundaryCode || active ||
         visualRecovery || visualDraft || cancelIntent || saveIntent || !displayToken || displayToken !== state.ticket ||
         typeof idempotencyKey !== 'string' || !/^[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?$/.test(idempotencyKey)) return;
@@ -765,6 +767,7 @@ export function createPieceCreateController(configuration = {}) {
       preview_id: preview.preview_id, expected_preview_revision: preview.preview_revision,
       piece_text_hash: preview.piece_text_hash, content_payload_hash: preview.content_payload_hash,
       visual_recipe_hash: preview.visual_recipe_hash, visibility_scope: 'private',
+      ...(deferImageQuota ? { defer_image_quota: true } : {}),
     }) });
     const store = configuration.getSaveRecovery?.();
     if (store) {
@@ -797,7 +800,7 @@ export function createPieceCreateController(configuration = {}) {
   }
 
   function saveTextPreview(identity, displayToken, idempotencyKey) {
-    return commitPreview(identity, displayToken, idempotencyKey, configuration.isTextSaveAdmitted);
+    return commitPreview(identity, displayToken, idempotencyKey, configuration.isTextSaveAdmitted, true);
   }
 
   function restoreSaveRecovery({ savedInputId, expectedUserId, idempotencyKey, saveEnabled: allowSave,

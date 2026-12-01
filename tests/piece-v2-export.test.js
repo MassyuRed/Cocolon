@@ -32,7 +32,7 @@ function fixture() {
     export_contract_version:'piece.export_contract.v1', render_interface_version:'piece.render_interface.v1',
     render_reproducibility_version:'piece.render_reproducibility.v1', renderer_version:'piece.rn_native_preview.prototype.v3'};
 }
-function harness({os='ios', version=35, record=fixture()} = {}) {
+function harness({os='ios', version=35, record=fixture(), confirmImageUse=false} = {}) {
   const calls = [], files = new Map(), state = {current:true, canvas:true, png:legacyPng, validPng:true, hash:'a'.repeat(64), granted:true};
   const FileSystem = {
     exists: async p => files.has(p),
@@ -86,6 +86,11 @@ function harness({os='ios', version=35, record=fixture()} = {}) {
   }
   context.verifyPieceExportPngSrgb=async()=>{ calls.push(['profile']); if(state.profileError) throw Error('bad profile'); return true; };
   context.requestPieceOwner=async(action,body,options)=>{
+    if (action === 'imageUse') {
+      calls.push(['image-use', clone(body), clone(options)]);
+      if (state.imageUseError) throw state.imageUseError;
+      return { piece_id: record.piece_id, consumption_id: '40000000-0000-4000-8000-000000000004', idempotency_replayed: false };
+    }
     if (action === 'exportReceipt') {
       calls.push(['receipt',clone(body),clone(options)]);
       if (state.receiptWait) await state.receiptWait.promise;
@@ -101,7 +106,7 @@ function harness({os='ios', version=35, record=fixture()} = {}) {
   const source=fs.readFileSync(path.join(ROOT,'features/piece/pieceExport.js'),'utf8').replace(/^import .*;$/gm,'').replace(/^export /gm,'');
   vm.runInContext(`{${source}\nglobalThis.prepare=preparePieceExportPrototype;}`,context);
   const target=()=>({...context.preparePieceNativeSavedDisplay(record),node:{},isCurrent:()=>state.canvas});
-  return {calls,state,files,record,target,nativeModules:context.NativeModules, prepare:()=>context.prepare({pieceId:record.piece_id,expectedUserId:'owner',isCurrent:()=>{ state.currentCalls=(state.currentCalls||0)+1; if(state.currentCalls===state.revokeAtCurrent) queueMicrotask(()=>{state.current=false;}); return state.current; }})};
+  return {calls,state,files,record,target,nativeModules:context.NativeModules, prepare:()=>context.prepare({pieceId:record.piece_id,expectedUserId:'owner',confirmImageUse,isCurrent:()=>{ state.currentCalls=(state.currentCalls||0)+1; if(state.currentCalls===state.revokeAtCurrent) queueMicrotask(()=>{state.current=false;}); return state.current; }})};
 }
 const count=(h,kind)=>h.calls.filter(c=>c[0]===kind).length;
 const failure=p=>assert.rejects(p,e=>e.code==='PIECE_TEMPORARILY_UNAVAILABLE');
@@ -117,6 +122,49 @@ for (const version of ['piece.rn_bitmap_renderer.ios.v1','piece.rn_bitmap_render
   await failure(android.prepare());assert.equal(count(android,'capture'),0);
 });
 async function image(h) {return (await h.prepare()).capture(h.target());}
+
+test('an explicit verified export confirms image use before Photos, while capture or permission failure leaves quota untouched', async () => {
+  const h = harness({confirmImageUse:true}), asset = await image(h);
+  assert.equal(count(h, 'image-use'), 0);
+  await asset.saveToPhotos();
+  assert.deepEqual(h.calls.filter(call => ['detail', 'image-use', 'photo'].includes(call[0])).map(call => call[0]),
+    ['detail', 'detail', 'image-use', 'photo']);
+  assert.deepEqual(h.calls.find(call => call[0] === 'image-use')[1], {
+    piece_id: h.record.piece_id, expected_row_version: h.record.row_version,
+    piece_text_hash: h.record.piece_text_hash, visual_recipe_hash: h.record.visual_recipe_hash,
+  });
+  const dismissed = harness({confirmImageUse:true});
+  await (await image(dismissed)).dispose();
+  assert.equal(count(dismissed, 'image-use'), 0);
+  const broken = harness({confirmImageUse:true});
+  broken.state.validPng = false;
+  await failure(image(broken));
+  assert.equal(count(broken, 'image-use'), 0);
+  const denied = harness({os:'android', version:28, confirmImageUse:true});
+  denied.state.granted = false;
+  await failure((await image(denied)).saveToPhotos());
+  assert.equal(count(denied, 'permission'), 1);
+  assert.equal(count(denied, 'image-use'), 0);
+});
+
+test('image allowance refusal stops native handoff and a lost acknowledgement retries the same image identity', async () => {
+  for (const code of ['PIECE_QUOTA_EXHAUSTED', 'PIECE_CONFLICT', 'PIECE_HASH_MISMATCH']) {
+    const h = harness({confirmImageUse:true}), asset = await image(h);
+    h.state.imageUseError = { code };
+    await assert.rejects(asset.saveToPhotos(), error => error.code === code);
+    assert.equal(count(h, 'photo'), 0);
+  }
+  const uncertain = harness({confirmImageUse:true});
+  const asset = await image(uncertain);
+  uncertain.state.imageUseError = { code: 'PIECE_TEMPORARILY_UNAVAILABLE' };
+  await assert.rejects(asset.saveToPhotos()); assert.equal(count(uncertain, 'photo'), 0);
+  uncertain.state.imageUseError = null;
+  await asset.saveToPhotos();
+  const uses = uncertain.calls.filter(call => call[0] === 'image-use');
+  assert.equal(uses.length, 2);
+  assert.deepEqual(uses[0][1], uses[1][1]);
+  assert.equal(count(uncertain, 'photo'), 1);
+});
 
 for (const os of ['android', 'ios']) test(`rejected ${os} native capture cannot create an export copy or reach the OS and can be retried`, async () => {
   const h = harness({ os });

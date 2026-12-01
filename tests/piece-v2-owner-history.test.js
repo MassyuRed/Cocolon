@@ -95,6 +95,25 @@ test('owner history and detail use dedicated no-store routes with both session c
   assert.equal(h.controller.getView().record.piece_text, record().piece_text);
 });
 
+test('image use sends only the exact current identity, verifies receipt and exposes quota exhaustion', async () => {
+  const saved = record();
+  const input = { piece_id: saved.piece_id, expected_row_version: saved.row_version,
+    piece_text_hash: saved.piece_text_hash, visual_recipe_hash: saved.visual_recipe_hash };
+  const reply = { piece_id: saved.piece_id, consumption_id: RID, idempotency_replayed: false };
+  const h = harness({ send: () => packet(reply) });
+  assert.deepEqual(copy(await h.requestPieceOwner('imageUse', input, options)), reply);
+  assert.equal(h.calls[0][0], `/emotion/piece/${saved.piece_id}/image-use`);
+  assert.equal(h.calls[0][1].method, 'POST');
+  const { piece_id, ...body } = input;
+  assert.deepEqual(JSON.parse(h.calls[0][1].body), body);
+  await assert.rejects(h.requestPieceOwner('imageUse', { ...input, piece_text: saved.piece_text }, options), err('PIECE_REQUEST_INVALID'));
+  assert.equal(h.calls.length, 1);
+  const wrong = harness({ send: () => packet({ ...reply, piece_id: RID }) });
+  await assert.rejects(wrong.requestPieceOwner('imageUse', input, options), err('PIECE_TEMPORARILY_UNAVAILABLE'));
+  const exhausted = harness({ send: () => packet({ code: 'PIECE_QUOTA_EXHAUSTED' }, 409) });
+  await assert.rejects(exhausted.requestPieceOwner('imageUse', input, options), err('PIECE_QUOTA_EXHAUSTED'));
+});
+
 test('expanded palette records coexist with unchanged legacy records in owner history, detail and export', async () => {
   const legacy = record();
   const palette = record({ piece_id: RID, public_id: 'piece:' + RID, saved_at: '2026-10-10T00:59:00+00:00',
@@ -990,7 +1009,7 @@ test('confirmed direct-entry delete leaves history available and never offers to
   await host.openSavedDetail(host.targetKey(), PID);
   assert.equal(h.calls.length, 2);
   await button(host, '同じ削除要求で結果を確認').props.onPress();
-  assert.match(texts(host.render()).join(' '), /Pieceを削除しました/);
+  assert.match(texts(host.render()).join(' '), /ピースを削除しました/);
   assert.equal(button(host, '保存したPieceを読み込む'), undefined);
   await host.openSavedDetail(host.targetKey(), PID);
   h.background('background'); h.background('active'); await tick();
@@ -1036,13 +1055,13 @@ test('returning to the same saved entry can confirm a delete that committed befo
   finishFirst(packet({ piece_id: PID, receipt_id: RID, outcome: 'succeeded', idempotency_replayed: false }));
   await first; await tick();
   assert.equal(host.controller.getView().canRetryDelete, true);
-  assert.doesNotMatch(texts(host.render()).join(' '), /Pieceを削除しました/);
+  assert.doesNotMatch(texts(host.render()).join(' '), /ピースを削除しました/);
   await retry.props.onPress();
   assert.equal(deletes, 2);
   assert.equal(h.calls[2][0], h.calls[1][0]);
   assert.equal(h.calls[2][1].body, h.calls[1][1].body);
   assert.equal(h.calls[2][1].headers['Idempotency-Key'], h.calls[1][1].headers['Idempotency-Key']);
-  assert.match(texts(host.render()).join(' '), /Pieceを削除しました/);
+  assert.match(texts(host.render()).join(' '), /ピースを削除しました/);
   assert.equal(button(host, '保存したPieceを読み込む'), undefined);
   host.componentWillUnmount();
 });
@@ -1151,7 +1170,7 @@ for (const ordinary of [false, true]) {
         u.finishFirst(packet({ piece_id: PID, receipt_id: RID, outcome: 'succeeded', idempotency_replayed: false }));
         await u.pending;
         assert.equal(u.host.controller.getView().canRetryDelete, true);
-        assert.ok(!texts(u.host.render()).includes('Pieceを削除しました。保存回数は戻りません。'));
+        assert.ok(!texts(u.host.render()).includes('ピースを削除しました。使用済みの画像化回数は戻りません。'));
       }
       const retry = button(u.host, '同じ削除要求で結果を確認');
       const next = retry.props.onPress();
@@ -1162,7 +1181,7 @@ for (const ordinary of [false, true]) {
       assert.equal(requests[1][0], u.originalRequest[0]);
       assert.equal(requests[1][1].body, u.originalRequest[1].body);
       assert.equal(requests[1][1].headers['Idempotency-Key'], u.originalRequest[1].headers['Idempotency-Key']);
-      assert.ok(texts(u.host.render()).includes('Pieceを削除しました。保存回数は戻りません。'));
+      assert.ok(texts(u.host.render()).includes('ピースを削除しました。使用済みの画像化回数は戻りません。'));
       assert.equal(u.host.controller.getView().canRetryDelete, false);
       assert.equal(button(u.host, '保存したPieceを読み込む'), undefined);
       if (!ordinary) {

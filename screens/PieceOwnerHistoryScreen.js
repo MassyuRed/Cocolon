@@ -356,7 +356,7 @@ export class PieceOwnerHistoryHost extends React.Component {
     try {
       const { preparePieceExportPrototype } = require('../features/piece/pieceExport');
       const job = await preparePieceExportPrototype({ pieceId: record.piece_id, expectedUserId: this.props.owner,
-        signal: attempt.abort.signal, isCurrent: () => this.exportCurrent(attempt) });
+        signal: attempt.abort.signal, isCurrent: () => this.exportCurrent(attempt), confirmImageUse: true });
       if (!this.exportCurrent(attempt)) return;
       const identity = value => JSON.stringify([value.piece_id, value.row_version, value.piece_text_hash,
         value.content_payload_hash, value.visual_recipe_hash, value.renderer_version]);
@@ -439,6 +439,16 @@ export class PieceOwnerHistoryHost extends React.Component {
           this.setState(s => ({ revision: s.revision + 1 }));
           return;
         }
+        const needsReread = ['PIECE_CONFLICT', 'PIECE_HASH_MISMATCH'].includes(error?.code);
+        if (needsReread || error?.code === 'PIECE_QUOTA_EXHAUSTED') {
+          this.cancelExport();
+          this.exportMessage = { text: needsReread
+            ? 'ピースが更新されています。詳細を読み直してから画像を準備してください。'
+            : '今月のピースの画像化回数が上限に達しました。',
+          displayed: attempt.displayed, stamp: attempt.stamp, needsReread };
+          this.setState(s => ({ revision: s.revision + 1 }));
+          return;
+        }
         this.cancelExport(); this.exportMessage = {text:'画像を保存・共有できませんでした。権限や接続を確認して、もう一度お試しください。',displayed:attempt.displayed,stamp:attempt.stamp};
         this.setState(s => ({ revision: s.revision + 1 }));
       }
@@ -458,7 +468,7 @@ export class PieceOwnerHistoryHost extends React.Component {
   }
   confirmDelete(record) {
     Alert.alert('Pieceを削除しますか？',
-      'Cocolon内のこのPieceを削除します。すでに端末へ保存・外部共有された画像は回収できません。削除しても保存回数は戻りません。',
+      'Cocolon内のこのピースを削除します。すでに端末へ保存・外部共有された画像は回収できません。削除しても使用済みの画像化回数は戻りません。',
       [{ text: 'キャンセル', style: 'cancel' }, { text: '削除する', style: 'destructive',
         onPress: () => this.act('deleteConfirmed', record) }]);
   }

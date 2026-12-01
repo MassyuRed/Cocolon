@@ -1188,11 +1188,12 @@ for (const initialAction of ['post', 'image']) {
   test(`text-first ${initialAction} selects the same saved ID, with publication cancellation before save`, async () => {
     const navigations = [], source = request().source_ref;
     const candidate = { ...response(), renderer_version: 'piece.rn_bitmap_renderer.ios.v2' };
+    candidate.quota = { ...candidate.quota, saved_count: candidate.quota.save_limit, remaining_count: 0, can_save: false };
     let saveRequests = 0;
     const u = previewUiHarness({ send: async (url, init) => {
       if (!url.endsWith('/save')) return pieceHttp(init.method === 'GET' ? source : candidate);
       if (++saveRequests === 1) throw Error('lost ACK');
-      return pieceHttp(uiSaveReceipt({ idempotency_replayed: true }));
+      return pieceHttp(uiSaveReceipt({ consumption_id: null, idempotency_replayed: true }));
     } });
     u.host.props = { textFirst: true, savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
       idempotencyKey: 'saved-preview-action-key' }, navigation: { getParent: () => ({ navigate: (...args) => navigations.push(args) }) } };
@@ -1213,6 +1214,8 @@ for (const initialAction of ['post', 'image']) {
     assert.equal(saveRequests, 2);
     assert.equal(u.calls[2][1].headers['Idempotency-Key'], u.calls[3][1].headers['Idempotency-Key']);
     assert.equal(JSON.parse(u.calls[3][1].body).visibility_scope, 'private');
+    assert.equal(JSON.parse(u.calls[3][1].body).defer_image_quota, true);
+    assert.ok(!u.calls.some(([url]) => url.endsWith('/image-use')));
     dismissPiecePreview(u);
     const handoff = navigations[0][1].params.savedPiece;
     assert.equal(handoff.pieceId, candidate.preview_id);

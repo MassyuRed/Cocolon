@@ -89,7 +89,7 @@ const MESSAGES = Object.freeze({
   PIECE_PREVIEW_EXPIRED: 'プレビューの有効期限が切れています。',
   PIECE_CONFLICT: '入力またはプレビューの状態が変わっています。',
   PIECE_HASH_MISMATCH: 'プレビューの内容を確認できませんでした。',
-  PIECE_QUOTA_EXHAUSTED: '今月のピースの利用枠を使い切りました。',
+  PIECE_QUOTA_EXHAUSTED: '今月のピースの画像化回数が上限に達しました。',
   PIECE_SOURCE_NOT_ELIGIBLE: 'この入力からは現在Pieceを作成できません。',
   PIECE_PUBLICATION_NOT_ALLOWED: 'このピースはEmlisに投稿できません。',
   PIECE_FORMAT_NOT_ELIGIBLE: 'この形式は現在選択できません。',
@@ -516,15 +516,18 @@ export async function requestPieceSave(value, options = {}) {
   try {
     const fields = ['preview_id', 'expected_preview_revision', 'piece_text_hash',
       'content_payload_hash', 'visual_recipe_hash'];
-    if (!object(options) || !(exact(value, fields) || exact(value, [...fields, 'visibility_scope']))) {
+    const validFields = input => exact(input, fields) || exact(input, [...fields, 'visibility_scope']) ||
+      exact(input, [...fields, 'visibility_scope', 'defer_image_quota']) && input.defer_image_quota === true;
+    if (!object(options) || !validFields(value)) {
       reject('PIECE_REQUEST_INVALID');
     }
     const input = JSON.parse(JSON.stringify(value));
-    if (!(exact(input, fields) || exact(input, [...fields, 'visibility_scope'])) ||
+    if (!validFields(input) ||
         !pieceUuid(input.preview_id) || !positive(input.expected_preview_revision) ||
         !fields.slice(2).every(key => hash(input[key]))) reject('PIECE_REQUEST_INVALID');
     if (input.visibility_scope === undefined || input.visibility_scope === null) input.visibility_scope = 'private';
-    if (!['private', 'public'].includes(input.visibility_scope)) reject('PIECE_REQUEST_INVALID');
+    if (!['private', 'public'].includes(input.visibility_scope) ||
+        input.defer_image_quota === true && input.visibility_scope !== 'private') reject('PIECE_REQUEST_INVALID');
     const { expectedUserId, idempotencyKey } = options;
     signal = options.signal;
     checkAbort(signal);
@@ -548,7 +551,8 @@ export async function requestPieceSave(value, options = {}) {
     }
     if (!exact(result, ['piece_id', 'consumption_id', 'lifecycle_status', 'visibility_scope',
       'row_version', 'saved_at', 'idempotency_replayed']) || result.piece_id !== input.preview_id ||
-        !pieceUuid(result.consumption_id) || result.lifecycle_status !== 'saved' ||
+        (input.defer_image_quota === true ? result.consumption_id !== null : !pieceUuid(result.consumption_id)) ||
+        result.lifecycle_status !== 'saved' ||
         !['private', 'public'].includes(result.visibility_scope) ||
         (result.idempotency_replayed !== true && result.visibility_scope !== input.visibility_scope) ||
         !positive(result.row_version) ||
@@ -750,6 +754,15 @@ export async function requestPieceOwner(action, value = {}, options = {}) {
         body = JSON.stringify(input.receipt);
         headers[receiptHeader] = '1';
         headers['Idempotency-Key'] = idempotencyKey;
+      } else if (action === 'imageUse') {
+        if (!exact(input, ['piece_id', 'expected_row_version', 'piece_text_hash', 'visual_recipe_hash']) ||
+            !positive(input.expected_row_version) || !hash(input.piece_text_hash) || !hash(input.visual_recipe_hash)) {
+          reject('PIECE_REQUEST_INVALID');
+        }
+        method = 'POST'; endpoint += '/image-use';
+        Object.assign(headers, rendererHeaders());
+        const { piece_id, ...confirmation } = input;
+        body = JSON.stringify(confirmation);
       } else if (action === 'visibility') {
         if (!exact(input, ['piece_id', 'expected_row_version', 'visibility_scope']) ||
             !positive(input.expected_row_version) || !['private', 'public'].includes(input.visibility_scope)) reject('PIECE_REQUEST_INVALID');
@@ -801,6 +814,7 @@ export async function requestPieceOwner(action, value = {}, options = {}) {
         'PIECE_TEMPORARILY_UNAVAILABLE', 'PIECE_FEATURE_DISABLED', ...(method === 'GET' ? [] : ['PIECE_CONFLICT'])];
       if (action === 'visibility' && input.visibility_scope === 'public') codes.push('PIECE_PUBLICATION_NOT_ALLOWED');
       if (action === 'changeAppearance') codes.push('PIECE_VISUAL_SELECTION_NOT_ALLOWED');
+      if (action === 'imageUse') codes.push('PIECE_QUOTA_EXHAUSTED', 'PIECE_HASH_MISMATCH');
       reject(exact(result, ['code']) && codes.includes(result.code) && STATUS[result.code] === response.status
         ? result.code : 'PIECE_TEMPORARILY_UNAVAILABLE');
     }
@@ -839,6 +853,11 @@ export async function requestPieceOwner(action, value = {}, options = {}) {
           !positive(result.row_version) || result.row_version < input.expected_row_version || !hash(result.visual_recipe_hash)) {
         reject('PIECE_TEMPORARILY_UNAVAILABLE');
       }
+      return freeze(JSON.parse(JSON.stringify(result)));
+    }
+    if (action === 'imageUse') {
+      if (!exact(result, ['piece_id', 'consumption_id', 'idempotency_replayed']) || result.piece_id !== input.piece_id ||
+          !pieceUuid(result.consumption_id) || typeof result.idempotency_replayed !== 'boolean') reject('PIECE_TEMPORARILY_UNAVAILABLE');
       return freeze(JSON.parse(JSON.stringify(result)));
     }
     if (action === 'exportReceipt') {

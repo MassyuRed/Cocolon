@@ -786,7 +786,7 @@ test('save returns only matching closed server errors and does not infer public 
 test('quota exhaustion is a save error and never a preview rejection or save admission', async () => {
   const api = load({ send: async () => ({ status: 409, json: async () => ({ code: 'PIECE_QUOTA_EXHAUSTED' }) }) });
   await assert.rejects(api.requestPieceSave(saveRequest(), options()), error => {
-    assert.equal(error.message, '今月のピースの利用枠を使い切りました。');
+    assert.equal(error.message, '今月のピースの画像化回数が上限に達しました。');
     return isCode('PIECE_QUOTA_EXHAUSTED')(error);
   });
   await assert.rejects(api.requestPiecePreview(request(), options()), isCode('PIECE_TEMPORARILY_UNAVAILABLE'));
