@@ -904,6 +904,37 @@ for (const postFirst of [true, false]) test(`one saved Piece keeps both destinat
   host.componentWillUnmount();
 });
 
+test('a newer saved appearance needs a detail reread before preparing an image', async () => {
+  let saved = record();
+  let preparations = 0;
+  const h = harness({ send: (url, init) => {
+    assert.equal(init.method, 'GET');
+    if (url.endsWith('/appearance')) {
+      saved = { ...saved, row_version: saved.row_version + 1 };
+      return packet({ piece_id: PID, row_version: saved.row_version, plan_capabilities: {
+        format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
+        aspect_ratios: ['4:5'], branding_modes: ['required_subtle'],
+      } });
+    }
+    return packet(saved);
+  }, exportPrepare: async () => { preparations++; } });
+  const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
+  host.componentDidMount(); await tick();
+  await button(host, '画像化して共有する').props.onPress();
+  const modal = imageEditorModal(host);
+  assert.equal(modal.props.display.phase, 'unavailable');
+  assert.match(modal.props.display.message, /詳細を読み直して/);
+  assert.equal(modal.props.onSaveImage, null);
+  assert.equal(preparations, 0);
+  await modal.props.onReloadSavedAppearance();
+  assert.equal(imageEditorModal(host), undefined);
+  assert.equal(preparations, 0);
+  assert.equal(host.controller.getView().record.row_version, saved.row_version);
+  assert.ok(button(host, '画像化して共有する'));
+  assert.ok(button(host, 'Emlisに投稿'));
+  host.componentWillUnmount();
+});
+
 test('a private reread or a definitive publication refusal cannot show 投稿完了', async () => {
   for (const refused of [false, true]) {
     const h = harness({ send: (_url, init) => init.method !== 'PATCH' ? packet(record()) : refused

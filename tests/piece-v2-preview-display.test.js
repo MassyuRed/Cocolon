@@ -162,6 +162,7 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
   }
   return { host, calls, alerts, timers, appListeners, read: context.displayReader, digest: context.digestUnderTest,
     mount: () => host.componentDidMount(), tree, nodes, openPicker,
+    renderModal: props => expand(React.createElement(context.PiecePreviewModal, props)),
     background: state => { AppState.currentState = state; [...appListeners].forEach(fn => fn(state)); },
     settleVisual: async () => {
       for (const [id, timer] of [...timers]) if (timer.delay === 750) { timers.delete(id); timer.callback(); }
@@ -194,6 +195,19 @@ function dismissPiecePreview(u) {
   shell.props.onDismiss();
 }
 const receivedView = value => ({ phase: 'received', preview: value, canSave: true, canExport: true, hashVerified: true });
+
+test('a stale saved appearance shows a detail reread action in place of sharing', () => {
+  const u = previewUiHarness();
+  let rereads = 0;
+  const buttons = u.nodes(u.renderModal({ visible: true, savedAppearance: { busy: false },
+    display: { phase: 'unavailable', message: 'ピースが更新されました。' },
+    onReloadSavedAppearance: () => { rereads++; } })).filter(n => n.type === 'Button');
+  assert.equal(buttons.some(n => n.props.title === '共有へ'), false);
+  const reload = buttons.find(n => n.props.title === '詳細を読み直す');
+  assert.equal(reload.props.disabled, false);
+  reload.props.onPress();
+  assert.equal(rereads, 1);
+});
 
 for (const format of ['short_essay', 'quote', 'declaration']) {
   test(`display verifies all three ${format} identities without changing text or granting save/export`, () => {

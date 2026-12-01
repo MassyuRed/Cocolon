@@ -35,7 +35,7 @@ const textSwatches = { '#111827': '墨色', '#FFFFFF': '白', '#334155': 'スレ
 const backgroundSwatches = { '#FFFFFF': '白', '#FAF1DF': 'アイボリー', '#F8E4E8': 'ローズ',
   '#EFE6FF': 'ラベンダー', '#E3F0FA': 'ミストブルー', '#E6F1E2': 'セージ', '#182745': 'ネイビー', '#102821': '深緑' };
 
-export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onSaveFitChange }) {
+export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange }) {
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
   const window = useWindowDimensions();
@@ -450,9 +450,11 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
       element(View, { style: { paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.CARD_BORDER,
         flexDirection: 'row', alignItems: 'center', gap: 6, height: controlHeight + 8 } },
         actionItem('閉じる', close, 50),
-        savedAppearance ? element(Button, { variant: 'primary', style: actionSize, title: '共有へ',
-          disabled: savedAppearance.busy || !!savedAppearance.draft && savedAppearance.fit?.isCurrent() !== true,
-          onPress: onSaveImage }) :
+        savedAppearance ? element(Button, { variant: 'primary', style: actionSize,
+          title: onReloadSavedAppearance ? '詳細を読み直す' : '共有へ',
+          disabled: savedAppearance.busy || (!onReloadSavedAppearance &&
+            (!onSaveImage || !!savedAppearance.draft && savedAppearance.fit?.isCurrent() !== true)),
+          onPress: onReloadSavedAppearance ?? onSaveImage }) :
           preview ? element(ScrollView, { horizontal: true, style: { flex: 1 },
           contentContainerStyle: { gap: 8, alignItems: 'center' } },
           save ? actionItem('保存', save) : null,

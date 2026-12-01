@@ -291,7 +291,8 @@ export class PieceOwnerHistoryHost extends React.Component {
     }
   }
   async closeImageEditor(editor, prepare = false) {
-    if (!this.imageEditorCurrent(editor) || editor.busy) return;
+    if (!this.imageEditorCurrent(editor) || editor.busy ||
+        (prepare && editor.needsRefresh && !editor.capabilities)) return;
     if (prepare && editor.draft && !await this.applyImageAppearance(editor)) return;
     if (!this.imageEditorCurrent(editor)) return;
     this.cancelImageEditor();
@@ -501,6 +502,7 @@ export class PieceOwnerHistoryHost extends React.Component {
     const target = targetKey === this.deletedSavedTarget ? null : this.savedTarget();
     const attempt = this.exportCurrent(this.exportAttempt) ? this.exportAttempt : null;
     const imageEditor = this.imageEditorCurrent(this.imageEditor) ? this.imageEditor : null;
+    const rereadBeforeExport = imageEditor?.needsRefresh === true && !imageEditor.capabilities;
     const operation = this.exportOperationFor(record);
     const pendingOperation = operation?.phase === 'running';
     const exportStopped = this.current() && this.exportStopStamp === this.stamp();
@@ -579,7 +581,8 @@ export class PieceOwnerHistoryHost extends React.Component {
         display: { phase: imageEditor.busy ? 'loading' : imageEditor.capabilities ? 'received' : 'unavailable',
           message: imageEditor.message },
         onClose: () => this.closeImageEditor(imageEditor),
-        onSaveImage: () => this.closeImageEditor(imageEditor, true),
+        onSaveImage: rereadBeforeExport ? null : () => this.closeImageEditor(imageEditor, true),
+        onReloadSavedAppearance: rereadBeforeExport ? () => this.closeImageEditor(imageEditor) : null,
         onVisualChange: !imageEditor.busy ? selection => this.chooseImageAppearance(imageEditor, selection) : null }) : null,
     );
   }
