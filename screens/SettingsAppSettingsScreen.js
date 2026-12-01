@@ -12,7 +12,6 @@ import { EMOTION_NOTIFICATION_WIRE, readEmotionNotificationOwnerId } from "../li
 import {
   THEME_LABELS_JA,
   THEME_PALETTES,
-  THEME_VARIANTS,
   useTheme,
 } from "../theme/ThemeContext";
 import {
@@ -171,19 +170,22 @@ function SettingChoiceRow({
   themeKey,
   label,
   selected,
+  locked,
   onPress,
-  rightText,
 }) {
   const { colors, ui } = useAnalysisMenuStyles();
   const localStyles = useMemo(() => createLocalStyles(colors, ui), [colors, ui]);
+  const status = locked ? "サブスク専用" : selected ? "選択中" : null;
+  const statusIcon = locked ? "lock-closed-outline" : selected ? "checkmark-circle" : "ellipse-outline";
 
   return (
     <CocolonPressable
       style={[localStyles.optionRow, localStyles.themeChoice, selected && localStyles.optionRowSelected]}
-      onPress={onPress}
+      onPress={locked ? undefined : onPress}
+      disabled={locked}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
-      accessibilityLabel={`${label}${selected ? " 現在選択中" : ""}`}
+      accessibilityState={{ selected, disabled: locked }}
+      accessibilityLabel={`${label}${locked ? " サブスクプラン専用" : selected ? " 現在選択中" : ""}`}
     >
       <View style={localStyles.optionRowInner}>
         <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ width: 24, height: 24, flexShrink: 0, borderRadius: 12, borderWidth: 1, borderColor: THEME_PALETTES[themeKey].TITLE_GOLD, backgroundColor: THEME_PALETTES[themeKey].BG_SILVER, alignItems: 'center', justifyContent: 'center' }}>
@@ -191,9 +193,9 @@ function SettingChoiceRow({
         </View>
         <Text style={[localStyles.optionLabel, selected && { color: colors.ON_SURFACE_TONAL }]}>{label}</Text>
         <View style={localStyles.optionMetaWrap}>
-          {rightText ? <Text style={[localStyles.optionMetaText, selected && { color: colors.ON_SURFACE_TONAL }]}>{rightText}</Text> : null}
+          {status ? <Text style={[localStyles.optionMetaText, selected && { color: colors.ON_SURFACE_TONAL }]}>{status}</Text> : null}
           <Ionicons
-            name={selected ? "checkmark-circle" : "ellipse-outline"}
+            name={statusIcon}
             size={20}
             color={selected ? colors.ON_SURFACE_TONAL : colors.TEXT_SUBTLE}
           />
@@ -244,7 +246,7 @@ function SettingSwitchRow({
 }
 
 export default function SettingsAppSettingsScreen({ navigation, embedded = false }) {
-  const { colors, themeName, setThemeName } = useTheme();
+  const { colors, themeName, setThemeName, canSelectTheme } = useTheme();
   const { user, authLoading, authOwnerGeneration } = useAuth();
   const ownerRequestRef = useRef(null);
   const { ui } = useAnalysisMenuStyles();
@@ -264,12 +266,6 @@ export default function SettingsAppSettingsScreen({ navigation, embedded = false
 
   const failedNotificationLabels = Object.entries({ push: '全ての通知', emotion: '感情通知' })
     .filter(([key]) => !!user?.id && notificationReadFailures[key] === user.id).map(([, label]) => label);
-
-  const themeOptions = [
-    { key: THEME_VARIANTS.DEFAULT },
-    { key: THEME_VARIANTS.LIGHT },
-    { key: THEME_VARIANTS.DARK },
-  ];
 
   useEffect(() => {
     const controller = new AbortController();
@@ -452,14 +448,14 @@ export default function SettingsAppSettingsScreen({ navigation, embedded = false
 
       {expandedSection === "theme" ? (
         <View style={localStyles.groupWrap}>
-          {themeOptions.map((option, index) => (
-            <View key={option.key} style={index > 0 ? { marginTop: 6 } : null}>
+          {Object.entries(THEME_LABELS_JA).map(([key, label], index) => (
+            <View key={key} style={index > 0 ? { marginTop: 6 } : null}>
               <SettingChoiceRow
-                themeKey={option.key}
-                label={THEME_LABELS_JA[option.key] ?? option.key}
-                selected={themeName === option.key}
-                rightText={themeName === option.key ? "選択中" : undefined}
-                onPress={() => setThemeName(option.key)}
+                themeKey={key}
+                label={label}
+                selected={themeName === key}
+                locked={!canSelectTheme(key)}
+                onPress={() => setThemeName(key)}
               />
             </View>
           ))}

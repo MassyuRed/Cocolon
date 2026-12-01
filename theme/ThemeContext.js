@@ -1,5 +1,14 @@
-import React, { createContext, useContext, useMemo, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useMemo, useState, useEffect, useCallback, useLayoutEffect, useRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useAuth } from "../AuthContext";
+import { useSubscription } from "../SubscriptionContext";
+import {
+  SUBSCRIPTION_THEME_IDS,
+  SUBSCRIPTION_THEME_PALETTES,
+  SUBSCRIPTION_THEME_LABELS_JA,
+  SUBSCRIPTION_THEME_LABELS_EN,
+  subscriptionThemeStorageKey,
+} from "./subscriptionThemes";
 
 /**
  * Cocolon / Emlis 用テーマコンテキスト
@@ -116,59 +125,95 @@ const PALETTES = {
 };
 
 const THEME_STORAGE_KEY = "cocolon.themeName";
+const isBaseTheme = (name) => typeof name === "string" && Object.prototype.hasOwnProperty.call(PALETTES, name);
+const isSubscriptionTheme = (name) => SUBSCRIPTION_THEME_IDS.includes(name);
+
+export const THEME_PALETTES = { ...PALETTES, ...SUBSCRIPTION_THEME_PALETTES };
 
 const ThemeContext = createContext({
   themeName: THEME_VARIANTS.DEFAULT,
   setThemeName: (_name) => {},
+  canSelectTheme: isBaseTheme,
   colors: PALETTES[THEME_VARIANTS.DEFAULT],
 });
 
 export function ThemeProvider({ children }) {
-  const [themeName, setThemeNameState] = useState(THEME_VARIANTS.DEFAULT);
+  const { user, authLoading, authOwnerGeneration } = useAuth();
+  const subscription = useSubscription();
+  const ownerId = user?.id ?? null;
+  const hasSubscriptionThemes = !authLoading && !!ownerId && subscription.ownerId === ownerId && subscription.isPaid;
+  const [baseThemeName, setBaseThemeName] = useState(null);
+  const [ownerTheme, setOwnerTheme] = useState(null);
 
-  // 起動時に保存済みテーマを復元（なければ default）
+  const scope = useMemo(() => ({ ownerId, hasSubscriptionThemes }), [ownerId, authOwnerGeneration, hasSubscriptionThemes]);
+  const activeScope = useRef(null);
+  useLayoutEffect(() => {
+    activeScope.current = scope;
+    return () => { activeScope.current = null; };
+  }, [scope]);
+
   useEffect(() => {
     let cancelled = false;
 
-    const loadSavedTheme = async () => {
-      try {
-        const saved = await AsyncStorage.getItem(THEME_STORAGE_KEY);
-        if (cancelled) return;
-
-        // 保存値が不正な場合は無視して default のまま
-        if (saved && PALETTES[saved]) {
-          setThemeNameState(saved);
-        }
-      } catch (e) {
-        console.warn("ThemeProvider: load theme failed", e);
+    AsyncStorage.getItem(THEME_STORAGE_KEY).then((saved) => {
+      if (!cancelled && isBaseTheme(saved)) {
+        setBaseThemeName((current) => current ?? saved);
       }
-    };
+    }).catch((error) => console.warn("ThemeProvider: load theme failed", error));
 
-    loadSavedTheme();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // テーマ更新時に永続化（SettingsScreen から setThemeName が呼ばれる想定）
-  const setThemeName = useCallback((next) => {
-    setThemeNameState((prev) => {
-      const resolved = typeof next === "function" ? next(prev) : next;
-      const normalized = PALETTES[resolved] ? resolved : THEME_VARIANTS.DEFAULT;
+  useEffect(() => {
+    if (!ownerId) return;
+    let cancelled = false;
 
-      if (normalized !== prev) {
-        AsyncStorage.setItem(THEME_STORAGE_KEY, normalized).catch(() => {
-          // noop
-        });
+    AsyncStorage.getItem(subscriptionThemeStorageKey(ownerId)).then((saved) => {
+      if (!cancelled) {
+        setOwnerTheme((current) => current?.ownerId === ownerId
+          ? current
+          : { ownerId, themeName: isSubscriptionTheme(saved) ? saved : null });
       }
-      return normalized;
-    });
-  }, []);
+    }).catch((error) => console.warn("ThemeProvider: load subscription theme failed", error));
 
-  const value = useMemo(() => {
-    const colors = PALETTES[themeName] || PALETTES[THEME_VARIANTS.DEFAULT];
-    return { themeName, setThemeName, colors };
-  }, [themeName, setThemeName]);
+    return () => {
+      cancelled = true;
+    };
+  }, [ownerId, authOwnerGeneration]);
+
+  const subscriptionTheme = hasSubscriptionThemes && ownerTheme?.ownerId === ownerId ? ownerTheme.themeName : null;
+  const themeName = subscriptionTheme ?? baseThemeName ?? THEME_VARIANTS.DEFAULT;
+  const canSelectTheme = useCallback((name) => (
+    isBaseTheme(name) || (hasSubscriptionThemes && isSubscriptionTheme(name))
+  ), [hasSubscriptionThemes]);
+
+  const setThemeName = useCallback((next) => {
+    if (activeScope.current !== scope) return;
+    const name = typeof next === "function" ? next(themeName) : next;
+    if (!canSelectTheme(name)) return;
+
+    if (isSubscriptionTheme(name)) {
+      setOwnerTheme({ ownerId, themeName: name });
+      AsyncStorage.setItem(subscriptionThemeStorageKey(ownerId), name).catch(() => {});
+      return;
+    }
+
+    setBaseThemeName(name);
+    AsyncStorage.setItem(THEME_STORAGE_KEY, name).catch(() => {});
+    if (hasSubscriptionThemes) {
+      setOwnerTheme({ ownerId, themeName: null });
+      AsyncStorage.removeItem(subscriptionThemeStorageKey(ownerId)).catch(() => {});
+    }
+  }, [scope, themeName, canSelectTheme, ownerId, hasSubscriptionThemes]);
+
+  const value = useMemo(() => ({
+    themeName,
+    setThemeName,
+    canSelectTheme,
+    colors: THEME_PALETTES[themeName],
+  }), [themeName, setThemeName, canSelectTheme]);
 
   return (
     <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
@@ -184,6 +229,7 @@ export const THEME_LABELS_JA = {
   [THEME_VARIANTS.DEFAULT]: "デフォルト",
   [THEME_VARIANTS.LIGHT]: "ホワイト＆ゴールド",
   [THEME_VARIANTS.DARK]: "ブラック＆ネイビー",
+  ...SUBSCRIPTION_THEME_LABELS_JA,
 };
 
 // UI 表示用ラベル（英語 / 将来の英語版UI向け）
@@ -191,7 +237,5 @@ export const THEME_LABELS_EN = {
   [THEME_VARIANTS.DEFAULT]: "Default",
   [THEME_VARIANTS.LIGHT]: "White & Gold",
   [THEME_VARIANTS.DARK]: "Black & Navy",
+  ...SUBSCRIPTION_THEME_LABELS_EN,
 };
-
-// 必要ならパレット自体を参照できるようにエクスポート
-export const THEME_PALETTES = PALETTES;

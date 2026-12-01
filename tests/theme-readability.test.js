@@ -8,16 +8,33 @@ const ts = require('typescript');
 const ROOT = path.resolve(__dirname, '..');
 const read = (relativePath) => fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
 
-// Read the actual palette declarations; do not copy the colors under test.
-// This tests color values/bindings, not React Native rendering or device behavior.
+function loadModule(relativePath, dependencies = {}) {
+  const source = ts.transpileModule(read(relativePath), {
+    fileName: relativePath.replace(/\.js$/, '.tsx'),
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React },
+  }).outputText;
+  const module = { exports: {} };
+  Function('module', 'exports', 'require', source)(module, module.exports, name => {
+    assert.ok(Object.hasOwn(dependencies, name), `Unexpected import in ${relativePath}: ${name}`);
+    return dependencies[name];
+  });
+  return module.exports;
+}
+
+// Read the same palette exports the app uses for colors and labels.
 const themeSource = read('theme/ThemeContext.js');
-const start = themeSource.indexOf('export const THEME_VARIANTS =');
-const end = themeSource.indexOf('const THEME_STORAGE_KEY =', start);
-assert.ok(start >= 0 && end > start, 'theme palette declarations must be present');
-const { variants, palettes } = Function(
-  themeSource.slice(start, end).replace(/export\s+const\s+/g, 'const ') +
-  '\nreturn { variants: THEME_VARIANTS, palettes: PALETTES };'
-)();
+const subscriptionThemes = loadModule('theme/subscriptionThemes.js');
+const { SUBSCRIPTION_THEME_IDS: subscriptionIds } = subscriptionThemes;
+const {
+  THEME_VARIANTS: variants, THEME_PALETTES: palettes,
+  THEME_LABELS_JA: labelsJa, THEME_LABELS_EN: labelsEn,
+} = loadModule('theme/ThemeContext.js', {
+  react: { createContext: value => value },
+  '@react-native-async-storage/async-storage': {},
+  '../AuthContext': {},
+  '../SubscriptionContext': {},
+  './subscriptionThemes': subscriptionThemes,
+});
 
 // WCAG 2.2 relative luminance and contrast ratio, using unrounded sRGB values.
 // https://www.w3.org/TR/WCAG22/#dfn-relative-luminance
@@ -57,14 +74,31 @@ test('contrast arithmetic: black/white, equal colors, and old low-contrast pairs
 
 test('theme IDs, storage key, labels, and palette shape stay compatible', () => {
   assert.deepEqual(variants, { DEFAULT: 'default', LIGHT: 'light', DARK: 'dark' });
-  assert.deepEqual(Object.keys(palettes).sort(), ['dark', 'default', 'light']);
+  const legacyIds = Object.values(variants);
   assert.match(themeSource, /const THEME_STORAGE_KEY = "cocolon\.themeName";/);
-  for (const label of ['デフォルト', 'ホワイト＆ゴールド', 'ブラック＆ネイビー', 'White & Gold', 'Black & Navy']) {
-    assert.ok(themeSource.includes(`"${label}"`));
-  }
+  assert.deepEqual(legacyIds.map(id => labelsJa[id]), ['デフォルト', 'ホワイト＆ゴールド', 'ブラック＆ネイビー']);
+  assert.deepEqual(legacyIds.map(id => labelsEn[id]), ['Default', 'White & Gold', 'Black & Navy']);
+  const themeIds = [...legacyIds, ...subscriptionIds].sort();
+  assert.deepEqual(Object.keys(palettes).sort(), themeIds);
+  assert.deepEqual(Object.keys(labelsJa).sort(), themeIds);
+  assert.deepEqual(Object.keys(labelsEn).sort(), themeIds);
   for (const palette of Object.values(palettes)) {
     assert.deepEqual(Object.keys(palette).sort(), COLOR_KEYS);
     for (const color of Object.values(palette)) assert.match(color, /^#[0-9a-f]{6}$/i);
+  }
+});
+
+test('the five subscription themes have distinct tinted backgrounds, accents and paired labels', () => {
+  assert.deepEqual(subscriptionIds, ['blue_mist', 'orange_sand', 'green_fern', 'purple_lilac', 'pink_rose']);
+  for (const token of ['BG_SILVER', 'SURFACE_TONAL', 'GOLD_BUTTON']) {
+    assert.equal(new Set(subscriptionIds.map(id => palettes[id][token])).size, subscriptionIds.length, token);
+  }
+  for (const id of subscriptionIds) {
+    const palette = palettes[id];
+    assert.match(labelsJa[id], /^[^＆]+＆[^＆]+$/);
+    assert.match(labelsEn[id], /^[^&]+ & [^&]+$/);
+    assert.ok(luminance(palette.PANEL_BG) > luminance(palette.BG_SILVER), `${id} panel`);
+    assert.ok(luminance(palette.SURFACE_TONAL) < luminance(palette.BG_SILVER), `${id} tonal surface`);
   }
 });
 
@@ -142,8 +176,7 @@ test('Black & Navy switches show a distinct ON track against the surface, OFF tr
   }
 });
 
-for (const theme of ['default', 'light', 'dark']) {
-  const palette = palettes[theme];
+for (const [theme, palette] of Object.entries(palettes)) {
   test(`${theme}: body, secondary labels, and selected controls remain readable`, () => {
     for (const surface of [...SURFACES, 'SURFACE_TONAL']) {
       assertReadable(palette.TEXT_ON_LIGHT, palette[surface], `${theme} body/${surface}`);
@@ -165,6 +198,16 @@ for (const theme of ['default', 'light', 'dark']) {
     assertReadable(palette.ACCENT_TEXT, palette.GOLD_BUTTON, `${theme} retry label/spinner`);
   });
 }
+
+test('subscription themes keep the selected tab label and switch track distinct', () => {
+  for (const id of subscriptionIds) {
+    const palette = palettes[id];
+    assertReadable(palette.TITLE_GOLD, palette.SURFACE_TONAL, `${id} selected tab label`);
+    for (const adjacent of [palette.BG_SILVER, palette.PANEL_BG, palette.CARD_BORDER, '#FFFFFF']) {
+      assert.ok(contrast(palette.SWITCH_TRACK_ON, adjacent) >= 3, `${id} switch track/${adjacent}`);
+    }
+  }
+});
 
 test('GlobalFrameLayout retains the actual header foreground/background bindings', () => {
   const source = read('components/GlobalFrameLayout.js');
@@ -261,9 +304,10 @@ test('shared UI tokens keep body text, spacing, type sizes, and press motion', (
     assert.ok(ui.typography.body.lineHeight >= ui.typography.body.fontSize * 1.6);
     assert.ok(ui.typography.screenTitle.fontSize > ui.typography.body.fontSize);
     assert.deepEqual(ui.motion, { pressScale: 0.97, pressDurationMs: 100 });
-    assert.equal(ui.sectionFrame.borderWidth, theme === 'default' ? 0 : 1);
+    const hasSectionOutline = theme === 'light' || theme === 'dark';
+    assert.equal(ui.sectionFrame.borderWidth, hasSectionOutline ? 1 : 0);
     assert.equal(ui.sectionFrame.borderColor, palette.SECTION_BORDER);
-    if (theme !== 'default') {
+    if (hasSectionOutline) {
       for (const surface of [...SURFACES, 'SURFACE_TONAL']) {
         assert.ok(contrast(ui.sectionFrame.borderColor, palette[surface]) >= 3, `${theme} section boundary/${surface}`);
       }

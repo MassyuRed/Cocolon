@@ -283,8 +283,13 @@ test('loading plan never presents a fabricated Plus subscription',t=>{
   assert.deepEqual(h.button('現在のプランと加入状況を開く').props.accessibilityValue, { text: '確認中' });
 });
 
-test('settings plan card describes each active tier without pricing in all three themes', t => {
-  const { THEME_PALETTES } = loadSource('theme/ThemeContext.js', name => name === 'react' ? React : {});
+test('settings plan card describes each active tier without pricing in every theme', t => {
+  const catalog = loadSource('theme/subscriptionThemes.js', name => assert.fail(`Unexpected theme catalog import ${name}`));
+  const { THEME_PALETTES } = loadSource('theme/ThemeContext.js', name => {
+    if (name === 'react') return React;
+    if (name === './subscriptionThemes') return catalog;
+    return {};
+  });
   const { makeUiTokens } = loadSource('ui/uiTokens.js', name => assert.fail(`Unexpected UI token import ${name}`));
   const plans = [
     ['free', 'Free', '今日の気持ちを、そっと残す。'],
@@ -306,6 +311,147 @@ test('settings plan card describes each active tier without pricing in all three
       assert.deepEqual(h.navigated, ['SubscriptionSelect']);
     }
   }
+});
+
+async function mountThemeSettings(t, { storage, pendingReads = new Map(), ownerId = null, tier = 'free' }) {
+  let auth = { user: ownerId ? { id: ownerId } : null, authOwnerGeneration: 0 };
+  let subscription = { ownerId, isPaid: tier === 'plus' || tier === 'premium' };
+  const native = {
+    View: 'View', Text: 'Text', Pressable: 'Pressable',
+    StyleSheet: {
+      create: styles => styles,
+      flatten: styles => Object.assign({}, ...styles.filter(Boolean)),
+    },
+    Animated: { Value: class {}, View: 'AnimatedView', timing: () => ({ start() {} }) },
+  };
+  const modules = new Map();
+  function load(file) {
+    if (!modules.has(file)) {
+      modules.set(file, loadSource(file, name => {
+        if (name === 'react') return React;
+        if (name === 'react-native') return native;
+        if (name.endsWith('/Ionicons')) return 'Icon';
+        if (name === '../AuthContext') return { useAuth: () => auth };
+        if (name === '../SubscriptionContext') return { useSubscription: () => subscription };
+        if (name === '@react-native-async-storage/async-storage') return {
+          getItem: async key => pendingReads.get(key) ?? storage.get(key) ?? null,
+          setItem: async (key, value) => { storage.set(key, value); },
+          removeItem: async key => { storage.delete(key); },
+        };
+        if (name === '../lib/apiClient') return { apiGet: async () => ({}) };
+        if (name === './AnalysisMenuCommon') return {
+          useAnalysisMenuStyles: () => ({ colors: theme.useTheme().colors, ui }),
+        };
+        return load(path.normalize(path.join(path.dirname(file), name + '.js')));
+      }));
+    }
+    return modules.get(file);
+  }
+  const theme = load('theme/ThemeContext.js');
+  const Settings = load('screens/SettingsAppSettingsScreen.js').default;
+  let currentTheme;
+  function SettingsHost() {
+    currentTheme = theme.useTheme();
+    return React.createElement(Settings, { embedded: true });
+  }
+  const render = () => React.createElement(theme.ThemeProvider, null, React.createElement(SettingsHost));
+  let root;
+  await Renderer.act(async () => { root = Renderer.create(render()); });
+  t.after(() => Renderer.act(() => root.unmount()));
+  const row = label => root.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === label);
+  await Renderer.act(async () => row('カラーテーマの設定を開く').props.onPress());
+  return {
+    row, theme, get current() { return currentTheme; },
+    setSession: (id, confirmedTier, confirmedOwner = id, authLoading = false) => Renderer.act(async () => {
+      auth = { user: id ? { id } : null, authLoading,
+        authOwnerGeneration: auth.authOwnerGeneration + (id !== (auth.user?.id ?? null) ? 1 : 0) };
+      subscription = { ownerId: confirmedOwner, isPaid: confirmedTier === 'plus' || confirmedTier === 'premium' };
+      root.update(render());
+    }),
+  };
+}
+
+test('the settings theme list keeps five accessible locks until the active account is confirmed paid', async t => {
+  const deviceKey = 'cocolon.themeName';
+  const ownerKey = 'cocolon.themeName.subscription.A';
+  const storage = new Map([[deviceKey, 'dark'], [ownerKey, 'blue_mist']]);
+  const h = await mountThemeSettings(t, { storage });
+  const options = Object.entries(h.theme.THEME_LABELS_JA);
+  assert.equal(options.length, 8);
+  function assertLocks() {
+    for (const [, label] of options.slice(3)) {
+      const option = h.row(`${label} サブスクプラン専用`);
+      assert.deepEqual(option.props.accessibilityState, { selected: false, disabled: true });
+      assert.equal(option.props.disabled, true);
+      assert.equal(option.props.onPress, undefined);
+      assert.equal(option.findByType('Icon').props.name, 'lock-closed-outline');
+    }
+    for (const [key, label] of options.slice(0, 3)) {
+      const option = h.row(key === h.current.themeName ? `${label} 現在選択中` : label);
+      assert.equal(option.props.disabled, false);
+    }
+  }
+  assert.equal(h.current.themeName, 'dark');
+  assertLocks();
+
+  await h.setSession('A', 'plus', 'B');
+  assertLocks();
+  await h.setSession('A', 'plus', 'A', true);
+  assertLocks();
+  await h.setSession('A', 'unknown');
+  assertLocks();
+  await Renderer.act(async () => h.current.setThemeName('orange_sand'));
+  assert.equal(storage.get(ownerKey), 'blue_mist');
+
+  await h.setSession('A', 'plus');
+  assert.equal(h.current.themeName, 'blue_mist');
+  assert.equal(h.current.colors, h.theme.THEME_PALETTES.blue_mist);
+  const selectOrange = h.row(h.theme.THEME_LABELS_JA.orange_sand).props.onPress;
+  await Renderer.act(async () => selectOrange());
+  assert.equal(h.current.themeName, 'orange_sand');
+  assert.equal(storage.get(ownerKey), 'orange_sand');
+
+  await h.setSession('A', 'free');
+  assert.equal(h.current.themeName, 'dark');
+  assertLocks();
+  await Renderer.act(async () => h.current.setThemeName('light'));
+  assert.equal(storage.get(deviceKey), 'light');
+  assert.equal(storage.get(ownerKey), 'orange_sand');
+
+  await h.setSession('A', 'premium');
+  assert.equal(h.current.themeName, 'orange_sand');
+  await Renderer.act(async () => h.current.setThemeName('default'));
+  assert.equal(storage.has(ownerKey), false);
+  await Renderer.act(async () => selectOrange());
+  assert.equal(h.current.themeName, 'default');
+  assert.equal(storage.has(ownerKey), false);
+});
+
+test('late theme reads and controls never apply a previous account’s paid theme', async t => {
+  const ownerKey = id => `cocolon.themeName.subscription.${id}`;
+  const storage = new Map([['cocolon.themeName', 'light']]);
+  let resolveA, resolveB;
+  const pendingReads = new Map([
+    [ownerKey('A'), new Promise(resolve => { resolveA = resolve; })],
+    [ownerKey('B'), new Promise(resolve => { resolveB = resolve; })],
+  ]);
+  const h = await mountThemeSettings(t, { storage, pendingReads, ownerId: 'A', tier: 'plus' });
+  const staleSelection = h.current.setThemeName;
+  await h.setSession('B', 'plus', 'A');
+  assert.equal(h.current.themeName, 'light');
+  await h.setSession('B', 'plus');
+  await Renderer.act(async () => staleSelection('pink_rose'));
+  assert.equal(storage.has(ownerKey('A')), false);
+  assert.equal(h.current.themeName, 'light');
+  await Renderer.act(async () => h.current.setThemeName('green_fern'));
+  await Renderer.act(async () => { resolveA('blue_mist'); resolveB('purple_lilac'); });
+  assert.equal(h.current.themeName, 'green_fern');
+  assert.equal(storage.get(ownerKey('B')), 'green_fern');
+
+  await h.setSession(null, 'plus', 'B');
+  assert.equal(h.current.themeName, 'light');
+  await h.setSession('A', 'premium');
+  assert.equal(h.current.themeName, 'blue_mist');
 });
 
 function mountGuide(t, params, viewport = { width: 390, fontScale: 1 }, premiumUiEnabled) {

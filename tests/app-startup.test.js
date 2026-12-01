@@ -408,7 +408,9 @@ async function renderAuthEntry(t, platform, palette, auth = {}) {
 }
 
 test('Android auth entry fields stay readable and offer the correct autofill types in every app theme', async t => {
-  const { THEME_PALETTES } = load('theme/ThemeContext.js', { '@react-native-async-storage/async-storage': {} });
+  const { THEME_PALETTES } = load('theme/ThemeContext.js', {
+    '@react-native-async-storage/async-storage': {}, '../AuthContext': {}, '../SubscriptionContext': {},
+  });
   for (const [themeName, colors] of Object.entries(THEME_PALETTES)) {
     const h = await renderAuthEntry(t, 'android', { themeName, colors });
     const labels = () => h.fields().map(node => node.props.accessibilityLabel);

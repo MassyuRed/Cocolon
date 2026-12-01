@@ -18,7 +18,7 @@ function load(relative, mocks) {
   return module.exports;
 }
 
-test('deleted account cleanup removes its old question preference without affecting another owner', async () => {
+test('deleted account cleanup removes its question and subscriber theme preferences without affecting another owner', async () => {
   const values = new Map(), calls = [];
   const key = owner => `cocolon.emlisQuestionPreference.v1:${owner}`;
   values.set(key('A'), 'false');
@@ -32,19 +32,26 @@ test('deleted account cleanup removes its old question preference without affect
   const deepInsightDrafts = load('lib/deepInsightDraftStorage.js', {
     '@react-native-async-storage/async-storage': storageMock,
   });
+  const subscriptionThemes = load('theme/subscriptionThemes.js', {});
   const cleanup = load('lib/accountLocalCleanup.js', {
     '@react-native-async-storage/async-storage': storageMock,
     './deepInsightDraftStorage': deepInsightDrafts,
     './inputDraftStorage': { clearInputDraft: async owner => calls.push(['draft', owner]) },
+    '../theme/subscriptionThemes': subscriptionThemes,
   });
   for (const owner of ['A', 'B']) {
+    values.set(subscriptionThemes.subscriptionThemeStorageKey(owner), 'purple_lilac');
     values.set(`${cleanup.RESONANCE_HISTORY_SEEN_KEY}:${owner}`, 'synthetic-cursor');
     values.set(`${cleanup.ANALYSIS_KOKORO_SEEN_REVISIONS_KEY}:${owner}:week`, 'synthetic-graph');
     values.set(`cocolon.deepInsightDraft.v1:${owner}:theme-question`, 'synthetic-answer');
   }
+  values.set('cocolon.themeName', 'light');
   await cleanup.clearDeletedAccountLocalState('A');
   assert.equal(values.has(key('A')), false);
   assert.equal(values.get(key('B')), 'false');
+  assert.equal(values.has(subscriptionThemes.subscriptionThemeStorageKey('A')), false);
+  assert.equal(values.get(subscriptionThemes.subscriptionThemeStorageKey('B')), 'purple_lilac');
+  assert.equal(values.get('cocolon.themeName'), 'light');
   for (const [key, suffix] of [[cleanup.RESONANCE_HISTORY_SEEN_KEY, ''], [cleanup.ANALYSIS_KOKORO_SEEN_REVISIONS_KEY, ':week']]) {
     assert.equal(values.has(`${key}:A${suffix}`), false);
     assert.equal(values.has(`${key}:B${suffix}`), true);
@@ -63,6 +70,7 @@ test('local cleanup failures do not block completed account deletion', async () 
     } },
     './deepInsightDraftStorage': { clearDeepInsightDrafts: async () => { throw Error('storage failure'); } },
     './inputDraftStorage': { clearInputDraft: async owner => { clearedOwner = owner; throw Error('storage failure'); } },
+    '../theme/subscriptionThemes': load('theme/subscriptionThemes.js', {}),
   });
   await cleanup.clearDeletedAccountLocalState(' A ');
   assert.equal(clearedOwner, 'A');

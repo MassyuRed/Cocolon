@@ -67,10 +67,10 @@ export default function App({ initialSceneURL } = {}) {
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
-        <AppRuntimeProvider>
-          <AuthProvider initialSceneURL={initialSceneURL}>
-            <SubscriptionProvider>
+      <AppRuntimeProvider>
+        <AuthProvider initialSceneURL={initialSceneURL}>
+          <SubscriptionProvider>
+            <ThemeProvider>
               <TutorialProvider>
                 <AppRuntimeBootstrapGate>
                   <NavigationContainer
@@ -84,10 +84,10 @@ export default function App({ initialSceneURL } = {}) {
                   </NavigationContainer>
                 </AppRuntimeBootstrapGate>
               </TutorialProvider>
-            </SubscriptionProvider>
-          </AuthProvider>
-        </AppRuntimeProvider>
-      </ThemeProvider>
+            </ThemeProvider>
+          </SubscriptionProvider>
+        </AuthProvider>
+      </AppRuntimeProvider>
     </SafeAreaProvider>
   );
 }
