@@ -1002,3 +1002,49 @@ test('Premium layout negotiation requires native support and rejects unsupported
     ...input.visual_selection, line_spacing: 'infinite',
   } }, options()), isCode('PIECE_VISUAL_SELECTION_NOT_ALLOWED'));
 });
+
+test('negotiates the Plus editor only with a matching native bridge and reads prior Plus recipes during rollout', async () => {
+  const data = preview();
+  data.renderer_version = 'piece.rn_bitmap_renderer.ios.v2';
+  Object.assign(data.quota, { subscription_tier: 'plus', save_limit: null, remaining_count: null });
+  Object.assign(data.plan_capabilities, {
+    format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night', 'rose_paper', 'sand_umber', 'mist_slate',
+      'lavender_ink', 'forest_mint', 'ocean_ice', 'sage_paper', 'peach_paper', 'slate_paper', 'deep_teal', 'warm_coral'],
+    aspect_ratios: ['4:5', '9:16'], branding_modes: ['required_subtle', 'off'],
+    font_style_ids: ['system_readable', 'serif_readable'], text_color_ids: [], text_alignments: ['left', 'center', 'right'],
+    text_sizes: ['small_expanded', 'standard', 'large_expanded'],
+    background_styles: ['solid', 'dot_pattern', 'stripe_pattern', 'floral_pattern'],
+    frame_styles: [], accent_styles: [], custom_colors: false,
+    line_spacing_ids: [], paragraph_spacing_ids: [], content_margin_ids: [], text_position_ids: [],
+  });
+  data.visual_recipe.branding.branding_mode = 'required_subtle';
+  Object.assign(data.visual_recipe.theme, { theme_id: 'deep_teal', background_style: 'floral_pattern' });
+  Object.assign(data.visual_recipe.font_style, { font_style_id: 'serif_readable', text_size: 'large_expanded', text_alignment: 'right' });
+  data.visual_recipe_hash = digest(JSON.stringify(canonical(data.visual_recipe)));
+  const bridge = { bitmapRendererVersion: data.renderer_version, visualStyleVersion: 'piece.visual_style.v1',
+    gradientBackdropVersion: 'piece.gradient_backdrop.v1', appearanceBackdropVersion: 'piece.appearance_backdrop.v1',
+    layoutEditVersion: 'piece.layout_edit.v1' };
+  const h = load({ native: { Platform: { OS: 'ios' }, NativeModules: { PieceTextMetrics: bridge } },
+    send: async () => ({ status: 200, json: async () => data }) });
+  await assert.rejects(h.requestPiecePreview(request(), options()), isCode('PIECE_TEMPORARILY_UNAVAILABLE'));
+  assert.equal(h.calls.at(-1)[1].headers['X-Piece-Plus-Editor'], undefined);
+  bridge.plusEditorBackdropVersion = 'piece.plus_editor_backdrop.v1';
+  const visual = { theme_id: 'deep_teal', aspect_ratio: '4:5', branding_mode: 'required_subtle',
+    background_style: 'floral_pattern', font_style_id: 'serif_readable', text_size: 'large_expanded', text_alignment: 'right' };
+  assert.deepEqual(copy(await h.requestPiecePreview({ ...request(), visual_selection: visual }, options())), data);
+  assert.equal(h.calls.at(-1)[1].headers['X-Piece-Plus-Editor'], '11');
+  assert.deepEqual(JSON.parse(h.calls.at(-1)[1].body).visual_selection, visual);
+  const expectedRevision = data.preview_revision;
+  data.preview_revision++;
+  data.row_version++;
+  assert.deepEqual(copy(await h.requestPiecePreviewVisualChange({ preview_id: data.preview_id,
+    expected_preview_revision: expectedRevision, visual_selection: visual }, { expectedUserId: OWNER })), data);
+  assert.equal(h.calls.at(-1)[1].headers['X-Piece-Plus-Editor'], '11');
+
+  data.visual_recipe.theme = { theme_id: 'rose_berry', theme_version: 1 };
+  data.visual_recipe.font_style = { font_style_id: 'system_readable', font_style_version: 1, text_size: 'small' };
+  data.visual_recipe_hash = digest(JSON.stringify(canonical(data.visual_recipe)));
+  assert.deepEqual(copy(await h.requestPiecePreview(request(), options())), data);
+  data.plan_capabilities.theme_ids.push('rose_berry');
+  await assert.rejects(h.requestPiecePreview(request(), options()), isCode('PIECE_TEMPORARILY_UNAVAILABLE'));
+});

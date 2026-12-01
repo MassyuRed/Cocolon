@@ -12,6 +12,7 @@ import Button from '../CocolonButton';
 import { useTheme } from '../../theme/ThemeContext';
 import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 import { makeUiTokens, MODAL_ORIENTATIONS } from '../../ui/uiTokens';
+import { hasPiecePlusEditorOptions } from '../../features/piece/pieceApi';
 import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, normalizePieceHexColor, pieceAppearanceBackdrop, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceLayoutEditSelection, pieceThemeVisualSelection, resolvePieceThemeColors } from '../../features/piece/piecePalette';
 
 const element = React.createElement;
@@ -21,13 +22,15 @@ const branding = { required_small: 'あり', required_subtle: 'あり', off: '�
 const themes = PIECE_THEME_LABELS;
 const fontStyles = { system_readable: 'ゴシック', serif_readable: '明朝' };
 const textColors = { null: 'テーマに合わせる', neutral_ink: 'ニュートラル' };
-const alignments = { left: '左揃え', center: '中央揃え' };
-const textSizes = { small: '小さめ', standard: '標準', large: '大きめ' };
+const alignments = { left: '左揃え', center: '中央揃え', right: '右揃え' };
+const textSizes = { small: '小さめ', standard: '標準', large: '大きめ', small_expanded: '小さめ', large_expanded: '大きめ' };
+const retainedTextSizes = { ...textSizes, small: '従来の小さめ', large: '従来の大きめ' };
 const spacingLabels = { compact: '狭め', default: '標準', relaxed: '広め' };
 const marginLabels = { narrow: '狭め', default: '標準', wide: '広め' };
 const positionLabels = { top: '上寄せ', center: '中央', bottom: '下寄せ' };
 const backgrounds = { solid: '単色', gradient: 'グラデーション', color_bands: '3色の帯',
   color_wash: '3色のぼかし', dot_pattern: 'ドット', stripe_pattern: '斜めストライプ' };
+const plusBackgrounds = { ...backgrounds, dot_pattern: '小さな水玉', stripe_pattern: '細い斜めストライプ', floral_pattern: '小花' };
 const frames = { none: '追加なし', line: '一重線', double_line: '二重線' };
 const accents = { none: '追加なし', top_rule: '上部の飾り線', corner_marks: '四隅の飾り' };
 const textSwatches = { '#111827': '墨色', '#FFFFFF': '白', '#334155': 'スレート', '#78350F': '琥珀',
@@ -56,6 +59,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const picture = display.visualEdit?.draftDisplay ?? baseDisplay;
   const recipe = picture?.preview?.visual_recipe ?? preview?.visual_recipe;
   const caps = savedAppearance?.capabilities ?? preview?.plan_capabilities;
+  const plusEditor = hasPiecePlusEditorOptions(caps);
   const activePicker = pickerState?.previewId === previewId ? pickerState?.key : null;
   const openPicker = key => {
     setHexDraft('');
@@ -134,7 +138,9 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
           `${selected ? '✓ ' : ''}${labels?.[value] || value}`));
       }));
   const paletteOptions = caps?.theme_ids;
-  const visibleThemes = caps?.font_style_ids ? PIECE_STYLE_THEME_IDS : PIECE_THEME_IDS;
+  const retainedTheme = plusEditor && !paletteOptions.includes(selection.theme_id) ? selection.theme_id : null;
+  const visibleThemes = plusEditor ? (retainedTheme ? [...paletteOptions, retainedTheme] : paletteOptions)
+    : caps?.font_style_ids ? PIECE_STYLE_THEME_IDS : PIECE_THEME_IDS;
   const palettePicker = preview
     ? element(ScrollView, { testID: 'piece-visual-theme_id', style: { flex: 1 }, accessibilityLabel: '配色',
       contentContainerStyle: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingBottom: 4 } },
@@ -142,7 +148,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         ...visibleThemes.filter(value => !paletteOptions.includes(value))].map(value => {
           const { canvas, surface, text, border } = PIECE_THEME_COLORS[value];
           const selected = selection.theme_id === value;
-          const locked = !paletteOptions.includes(value);
+          const locked = value !== retainedTheme && !paletteOptions.includes(value);
           const disabled = !locked && (selected || typeof onVisualChange !== 'function');
           return element(Pressable, { key: value, accessibilityRole: 'button',
             testID: `piece-theme-option-${value}`,
@@ -216,14 +222,16 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   };
   const alignmentPicker = caps?.text_alignments?.length ? choices('文字の配置', 'text_alignment',
     caps.text_alignments, caps.text_alignments, alignments) : null;
-  const textSizePicker = caps?.text_sizes?.length ? choices('文字サイズ', 'text_size', caps.text_sizes, caps.text_sizes,
-    textSizes, '本文が収まるように文字サイズを調整します。') : null;
+  const retainedSize = plusEditor && !caps.text_sizes.includes(selection.text_size) ? selection.text_size : null;
+  const sizeOptions = retainedSize ? [...caps.text_sizes, retainedSize] : caps?.text_sizes;
+  const textSizePicker = sizeOptions?.length ? choices('文字サイズ', 'text_size', sizeOptions, sizeOptions,
+    plusEditor ? retainedTextSizes : textSizes, '本文が収まるように文字サイズを調整します。') : null;
   const layoutPicker = (label, field, names) => {
     const allowed = caps?.[`${field}_ids`];
     return [field, label, allowed?.length ? choices(label, field, allowed, allowed, names) : null];
   };
-  const backgroundPicker = caps?.background_styles?.length ? choices('背景の表現', 'background_style',
-    caps.background_styles, caps.background_styles, backgrounds) : null;
+  const backgroundPicker = caps?.background_styles?.length ? choices(plusEditor ? '背景の柄' : '背景の表現', 'background_style',
+    caps.background_styles, caps.background_styles, plusEditor ? plusBackgrounds : backgrounds) : null;
   const framePicker = caps?.frame_styles?.length ? choices('飾り枠', 'frame_style',
     caps.frame_styles, caps.frame_styles, frames) : null;
   const accentPicker = caps?.accent_styles?.length ? choices('ワンポイント', 'accent_style',
@@ -325,9 +333,10 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const editorSections = [
     { id: 'colors', label: '配色', items: [
       ['theme_id', 'テーマ', palettePicker],
+      ...(plusEditor ? [['background_style', '背景の柄', backgroundPicker]] : []),
       ...(PREMIUM_UI_ENABLED ? [
         ['background_color', '背景色', caps?.custom_colors === true ? customColorPicker('background_color', '背景色', backgroundSwatches) : null],
-        ['background_style', '背景の表現', backgroundPicker],
+        ['background_style', '背景の表現', plusEditor ? null : backgroundPicker],
         ['text_color', '文字色', caps?.custom_colors === true ? customColorPicker('text_color', '文字色', textSwatches) : null],
         ['text_color_id', '文字色', legacyTextColorPicker],
       ] : []),
@@ -335,8 +344,9 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     { id: 'text', label: '文字', items: [
       ['text_size', '文字サイズ', textSizePicker],
       ['text_alignment', '文字の配置', alignmentPicker],
+      ...(plusEditor ? [['font_style_id', '書体', fontPicker]] : []),
       ...(PREMIUM_UI_ENABLED ? [
-        ['font_style_id', '書体', fontPicker],
+        ['font_style_id', '書体', plusEditor ? null : fontPicker],
         layoutPicker('行間', 'line_spacing', spacingLabels),
         preview?.content_payload.body_blocks.length > 1 ? layoutPicker('段落間隔', 'paragraph_spacing', spacingLabels) : null,
         layoutPicker('上下位置', 'text_position', positionLabels),

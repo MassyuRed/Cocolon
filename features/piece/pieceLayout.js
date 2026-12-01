@@ -42,6 +42,11 @@ function pieceFitSizes(format, ratio, preference) {
   const standard = nativeScales[format][ratio];
   if (preference === 'small') return standard.slice(1);
   if (preference === 'large') return [standard[0] + (standard[0] - standard[1]), ...standard];
+  if (preference === 'small_expanded') return standard.map(size => Math.round(size * 80 / 100));
+  if (preference === 'large_expanded') {
+    const size = standard[0];
+    return [Math.round(size * 125 / 100), Math.round(size * 112 / 100), ...standard];
+  }
   return [...standard];
 }
 const frozenNative = value => {
@@ -161,6 +166,12 @@ export function pieceNativeBodyOffset(input, totalHeight) {
   if (input.textPosition === 'top') return 0;
   if (input.textPosition === 'bottom') return remaining;
   return remaining / 2;
+}
+
+export function pieceNativeAlignmentOffset(input, rowWidth) {
+  const remaining = input.contentWidth - rowWidth;
+  if (input.alignment === 'right') return remaining;
+  return input.alignment === 'center' ? remaining / 2 : 0;
 }
 
 const nativeFinite = n => typeof n === 'number' && Number.isFinite(n);

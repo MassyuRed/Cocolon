@@ -415,11 +415,12 @@ function rawHarness(p = sample(), nativeInspect, saved = false, nativeCandidates
     performance: { now: () => monotonic },
     Date: class extends Date { static now() { return now; } } });
   const modules = [
-    ['features/piece/piecePalette.js', ['PIECE_THEME_COLORS', 'PIECE_LEGACY_THEME_IDS', 'PIECE_THEME_IDS', 'PIECE_STYLE_THEME_IDS', 'PIECE_BACKGROUND_STYLES', 'PIECE_APPEARANCE_BACKGROUND_STYLES', 'PIECE_THEME_APPEARANCE_DEFAULTS', 'PIECE_FRAME_STYLES', 'PIECE_ACCENT_STYLES', 'PIECE_CUSTOM_COLOR_FIELDS', 'PIECE_LAYOUT_EDIT_IDS', 'PIECE_LAYOUT_EDIT_DEFAULTS', 'isPieceExpandedAppearance', 'pieceAppearanceBackdrop', 'PIECE_FONT_STYLE_IDS', 'PIECE_TEXT_ALIGNMENTS', 'PIECE_TEXT_COLOR_IDS', 'PIECE_TEXT_SIZES', 'PIECE_SERIF_FONT', 'pieceBackgroundGradient', 'pieceDefaultTextAlignment', 'pieceNeutralInk', 'PIECE_VISUAL_CATALOG_V1']],
+    ['features/piece/piecePalette.js', ['PIECE_THEME_COLORS', 'PIECE_LEGACY_THEME_IDS', 'PIECE_THEME_IDS', 'PIECE_STYLE_THEME_IDS', 'PIECE_BACKGROUND_STYLES', 'PIECE_APPEARANCE_BACKGROUND_STYLES', 'PIECE_THEME_APPEARANCE_DEFAULTS', 'PIECE_FRAME_STYLES', 'PIECE_ACCENT_STYLES', 'PIECE_CUSTOM_COLOR_FIELDS', 'PIECE_LAYOUT_EDIT_IDS', 'PIECE_LAYOUT_EDIT_DEFAULTS', 'isPieceExpandedAppearance', 'pieceAppearanceBackdrop', 'PIECE_FONT_STYLE_IDS', 'PIECE_TEXT_ALIGNMENTS', 'PIECE_TEXT_COLOR_IDS', 'PIECE_TEXT_SIZES', 'PIECE_SERIF_FONT', 'pieceBackgroundGradient', 'pieceDefaultTextAlignment', 'pieceNeutralInk', 'PIECE_VISUAL_CATALOG_V1',
+      'PIECE_PLUS_THEME_IDS', 'PIECE_PLUS_BACKGROUND_STYLES', 'PIECE_PLUS_TEXT_SIZES', 'PIECE_PLUS_TEXT_ALIGNMENTS']],
     ['features/piece/pieceApi.js', ['PieceApiError', 'readPiecePreviewSnapshot', 'readPieceOwnerSnapshot', 'supportsPieceVisualStyle', 'supportsPieceGradientBackdrop', 'supportsPieceAppearanceBackdrop', 'supportsPieceLayoutEdit']],
     ['features/piece/piecePreviewModel.js', ['readPiecePreviewDisplay', 'verifyPieceArtifactHashes']],
     ['features/piece/pieceOwnerModel.js', ['readPieceOwnerDisplay']],
-    ['features/piece/pieceLayout.js', ['PIECE_BITMAP_RENDERER_VERSION', 'PIECE_BITMAP_RENDERER_V2_VERSION', 'PIECE_ANDROID_BITMAP_RENDERER_VERSION', 'PIECE_BITMAP_PREVIEW_VERSION', 'PIECE_ANDROID_BITMAP_PREVIEW_VERSION', 'PIECE_NATIVE_PREVIEW_VERSION', 'PIECE_NATIVE_PREVIEW_V4_VERSION', 'PIECE_NATIVE_PREVIEW_V5_VERSION', 'PIECE_NATIVE_PREVIEW_V6_VERSION', 'PIECE_NATIVE_PREVIEW_V7_VERSION', 'PIECE_NATIVE_PREVIEW_V8_VERSION', 'PIECE_NATIVE_PREVIEW_V9_VERSION', 'PIECE_NATIVE_PREVIEW_CONTAINMENT_V1_VERSION', 'PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION', 'preparePieceNativeSavedDisplay', 'preparePieceNativeCard', 'preparePieceNativePreview', 'createPieceNativeMeasurement', 'pieceNativeTypography', 'recordPieceNativeMeasurement']],
+    ['features/piece/pieceLayout.js', ['PIECE_BITMAP_RENDERER_VERSION', 'PIECE_BITMAP_RENDERER_V2_VERSION', 'PIECE_ANDROID_BITMAP_RENDERER_VERSION', 'PIECE_BITMAP_PREVIEW_VERSION', 'PIECE_ANDROID_BITMAP_PREVIEW_VERSION', 'PIECE_NATIVE_PREVIEW_VERSION', 'PIECE_NATIVE_PREVIEW_V4_VERSION', 'PIECE_NATIVE_PREVIEW_V5_VERSION', 'PIECE_NATIVE_PREVIEW_V6_VERSION', 'PIECE_NATIVE_PREVIEW_V7_VERSION', 'PIECE_NATIVE_PREVIEW_V8_VERSION', 'PIECE_NATIVE_PREVIEW_V9_VERSION', 'PIECE_NATIVE_PREVIEW_CONTAINMENT_V1_VERSION', 'PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION', 'preparePieceNativeSavedDisplay', 'preparePieceNativeCard', 'preparePieceNativePreview', 'createPieceNativeMeasurement', 'pieceNativeAlignmentOffset', 'pieceNativeTypography', 'recordPieceNativeMeasurement']],
     ['features/piece/pieceRenderer.js', ['supportsPieceBitmapCreation', 'isPieceBitmapSaveAdmitted', 'pieceBitmapNativeView', 'pieceGradientNativeView', 'pieceBitmapDeadlineCurrent', 'renderPieceBitmapCanvas', 'releasePieceBitmapCanvas', 'readPieceBitmapCanvas', 'pieceAndroidBitmapNativeView', 'readPieceAndroidBitmapCanvas',
       'renderPieceAndroidBitmapCanvas', 'releasePieceAndroidBitmapCanvas', 'capturePieceAndroidBitmapCanvas', 'inspectPieceText', 'readPieceTextInspection', 'inspectPieceSelectedLine', 'readPieceSelectedLineInspection', 'readPieceSelectedLineV2Inspection', 'inspectPieceSelectedLineV2', 'readPieceSelectedLineV3Inspection', 'inspectPieceSelectedLineV3', 'readPieceSelectedLineV4Inspection', 'inspectPieceSelectedLineV4', 'pieceContainmentV2DeadlineCurrent', 'measurePieceCandidates']],
     ['features/piece/pieceMeasuredWrap.js', ['planPieceMeasuredRows']],
@@ -2789,7 +2790,9 @@ function bitmapReply(request) {
       const brand = row.kind === 'branding', l = brand ? 100 : request.margin + 2, t = 10, r = l + 200, b = brand ? 30 : 50;
       const width = Math.max(row.line_width, r - (brand ? 0 : request.margin)) - Math.min(0, l - (brand ? 0 : request.margin));
       const p = brand ? [request.margin, request.height - request.margin - request.branding_zone]
-        : [request.alignment === 'center' ? (request.content_width - width) / 2 : 0, top + (request.line_height - (b - t)) / 2 - t];
+        : [request.alignment === 'right' ? request.content_width - width
+          : request.alignment === 'center' ? (request.content_width - width) / 2 : 0,
+        top + (request.line_height - (b - t)) / 2 - t];
       if (!brand) top += request.line_height + row.gap_after;
       return { tag: row.tag, font_size: row.font_size, width: row.width, height: row.height,
         utf16_length: row.text.length, boundaries: [0, ...[...new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(row.text)].map(s => s.index + s.segment.length)],
@@ -2963,6 +2966,70 @@ test('the selected Piece text sizes keep the existing fit floor for a 420-graphe
       }
     }
   } finally { h.card.componentWillUnmount(); }
+});
+test('Plus Piece uses distinct palettes and the same flower, right alignment and wider sizes in preview, detail and export', async () => {
+  const fontSizes = {
+    small_expanded: [38, 35, 32, 29],
+    standard: [48, 44, 40, 36],
+    large_expanded: [60, 54, 48, 44, 40, 36],
+  };
+  for (const platform of ['ios', 'android']) {
+    const p = sample('short_essay', '4:5', 'deep_teal', 'off');
+    const version = platform === 'ios' ? 'piece.rn_bitmap_renderer.ios.v2' : 'piece.rn_bitmap_renderer.android.v1';
+    p.renderer_version = version;
+    const h = platform === 'ios' ? bitmapHarness(value => value, { version })
+      : androidBitmapHarness(undefined, sample(), { product: true });
+    const { NativeModules, PIECE_THEME_COLORS, PIECE_PLUS_THEME_IDS, PIECE_PLUS_BACKGROUND_STYLES,
+      PIECE_PLUS_TEXT_SIZES, PIECE_PLUS_TEXT_ALIGNMENTS } = h.context;
+    const bridge = NativeModules.PieceTextMetrics;
+    Object.assign(bridge, { bitmapRendererVersion: version, visualStyleVersion: 'piece.visual_style.v1',
+      gradientBackdropVersion: 'piece.gradient_backdrop.v1', appearanceBackdropVersion: 'piece.appearance_backdrop.v1',
+      layoutEditVersion: 'piece.layout_edit.v1' });
+    p.quota.subscription_tier = 'plus';
+    Object.assign(p.plan_capabilities, { theme_ids: copy(PIECE_PLUS_THEME_IDS), format_selection: 'automatic',
+      font_style_ids: ['system_readable', 'serif_readable'], text_color_ids: [],
+      text_alignments: copy(PIECE_PLUS_TEXT_ALIGNMENTS), text_sizes: copy(PIECE_PLUS_TEXT_SIZES),
+      background_styles: copy(PIECE_PLUS_BACKGROUND_STYLES), frame_styles: [], accent_styles: [],
+      custom_colors: false, line_spacing_ids: [], paragraph_spacing_ids: [], content_margin_ids: [], text_position_ids: [] });
+    try {
+      assert.equal(PIECE_PLUS_THEME_IDS.length, 13);
+      assert.equal(new Set(PIECE_PLUS_THEME_IDS.map(id => PIECE_THEME_COLORS[id].surface)).size, 13);
+      p.visual_recipe.theme.background_style = 'floral_pattern';
+      p.visual_recipe.font_style.font_style_id = 'serif_readable';
+      p.visual_recipe.font_style.text_alignment = 'right';
+      p.visual_recipe_hash = hash(JSON.stringify(canonical(p.visual_recipe)));
+      assert.equal(h.preparePieceNativeSavedDisplay({ ...savedSample(p), renderer_version: version }), null);
+      bridge.plusEditorBackdropVersion = 'piece.plus_editor_backdrop.v1';
+      for (const [size, sizes] of Object.entries(fontSizes)) {
+        if (size === 'standard') delete p.visual_recipe.font_style.text_size;
+        else p.visual_recipe.font_style.text_size = size;
+        p.visual_recipe_hash = hash(JSON.stringify(canonical(p.visual_recipe)));
+        const preview = h.preparePieceNativePreview(display(p));
+        const saved = { ...savedSample(p), renderer_version: version };
+        const detail = h.preparePieceNativeSavedDisplay(saved);
+        const exported = h.preparePieceNativeCard({ savedRecord: saved, exportCanvas: true });
+        assert.deepEqual(copy(preview.sizes), sizes);
+        assert.equal(preview.fontFamily, platform === 'ios' ? 'HiraMinProN-W3' : 'serif');
+        assert.equal(preview.alignment, 'right');
+        assert.deepEqual(copy(preview.appearanceBackdrop), {
+          background_style: 'floral_pattern', colors: ['#206968', '#438581'], ink: '#BFE9DB',
+          frame_style: 'none', accent_style: 'none',
+        });
+        const { key, ...appearance } = copy(preview);
+        assert.deepEqual({ ...copy(detail), key }, { ...appearance, key });
+        assert.deepEqual(copy(detail), copy(exported));
+      }
+      if (platform === 'ios') {
+        h.card.props = { ...h.card.props, display: display(p) };
+        h.bind(h.token);
+      } else h.replace(p);
+      await finishBitmap(h);
+      const request = platform === 'ios' ? h.bitmapCalls.at(-1) : h.calls.at(-1);
+      assert.equal(h.card.state.measurement.phase, 'native_checked');
+      assert.equal(request.alignment, 'right');
+      assert.equal(request.appearance_backdrop.background_style, 'floral_pattern');
+    } finally { h.card.componentWillUnmount(); }
+  }
 });
 test('explicit bitmap admission verifies current closed artifact and bridge without drawing or replacing live fit', async () => {
   const h = bitmapHarness(v => v, { version: 'piece.rn_bitmap_renderer.ios.v1' });
@@ -3581,8 +3648,9 @@ function androidBitmapReply(request, rightAligned = false) {
       const brand = row.kind === 'branding';
       const lineLeft = brand ? 250 : rightAligned ? request.content_width - Math.max(row.line_width, 200) - 2 : 0;
       const local = brand ? [250, 6, 350, 26] : [lineLeft, 10, lineLeft + 200, 50];
+      const remaining = request.content_width - Math.max(row.line_width, 200);
       const x = brand ? request.margin : request.margin - lineLeft +
-        (request.alignment === 'center' ? (request.content_width - Math.max(row.line_width, 200)) / 2 : 0);
+        (request.alignment === 'right' ? remaining : request.alignment === 'center' ? remaining / 2 : 0);
       const y = brand ? request.height - request.margin - request.branding_zone
         : top + (request.line_height - (local[3] - local[1])) / 2 - local[1];
       if (!brand) top += request.line_height + row.gap_after;

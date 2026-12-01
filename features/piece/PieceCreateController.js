@@ -33,7 +33,7 @@
  * Receipt alone is NOT hash verification or renderer/save/export admission.
  * The display reader and native renderer own their separate checks.
  */
-import { PieceApiError, preparePiecePreviewRequest, preparePieceVisualChange, requestPiecePreview, requestPiecePreviewVisualChange, requestPiecePreviewCancellation, requestPieceSave } from './pieceApi';
+import { PieceApiError, hasPiecePlusEditorOptions, preparePiecePreviewRequest, preparePieceVisualChange, requestPiecePreview, requestPiecePreviewVisualChange, requestPiecePreviewCancellation, requestPieceSave } from './pieceApi';
 import { PIECE_CUSTOM_COLOR_FIELDS, PIECE_LAYOUT_EDIT_DEFAULTS, PIECE_THEME_APPEARANCE_DEFAULTS, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceLayoutEditSelection, pieceRecipeWithSelection, pieceThemeVisualSelection } from './piecePalette';
 import { createPiecePreviewState, closePiecePreview, beginPiecePreview, completePiecePreview, failPiecePreview, retryPiecePreview, readPiecePreviewView, readPiecePreviewDisplay, verifyPieceArtifactHashes, expirePiecePreview, pieceVisualRecipeHash } from './piecePreviewModel';
 
@@ -631,7 +631,11 @@ export function createPieceCreateController(configuration = {}) {
       const mutation = preparePieceVisualChange({ preview_id: preview.preview_id,
         expected_preview_revision: preview.preview_revision, visual_selection: selection });
       const choice = mutation.visual_selection, caps = preview.plan_capabilities;
-      if (!caps.theme_ids.includes(choice.theme_id) || !caps.aspect_ratios.includes(choice.aspect_ratio) ||
+      const keepLegacy = hasPiecePlusEditorOptions(caps);
+      const themeAllowed = caps.theme_ids.includes(choice.theme_id) || keepLegacy && choice.theme_id === preview.visual_recipe.theme.theme_id;
+      const textSizeAllowed = choice.text_size === undefined || caps.text_sizes?.includes(choice.text_size ?? 'standard') ||
+        keepLegacy && choice.text_size === preview.visual_recipe.font_style.text_size;
+      if (!themeAllowed || !caps.aspect_ratios.includes(choice.aspect_ratio) ||
           !caps.branding_modes.includes(choice.branding_mode) ||
           Object.entries(PIECE_THEME_APPEARANCE_DEFAULTS).some(([field, fallback]) =>
             choice[field] !== undefined && !caps[`${field}s`]?.includes(choice[field] ?? fallback)) ||
@@ -643,7 +647,7 @@ export function createPieceCreateController(configuration = {}) {
             choice[field] !== undefined && !caps[`${field}_ids`]?.includes(choice[field] ?? fallback)) ||
           (choice.text_alignment !== undefined && (!caps.text_alignments?.length ||
             (choice.text_alignment !== null && !caps.text_alignments.includes(choice.text_alignment)))) ||
-          (choice.text_size !== undefined && !caps.text_sizes?.includes(choice.text_size ?? 'standard'))) return;
+          !textSizeAllowed) return;
       return mutation;
     } catch { return; }
   }

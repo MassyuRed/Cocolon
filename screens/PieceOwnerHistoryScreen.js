@@ -6,7 +6,7 @@ import { useAuth } from '../AuthContext';
 import { useAppRuntime } from '../AppRuntimeContext';
 import { useTutorial } from '../TutorialContext';
 import { createPieceOwnerHistoryController } from '../features/piece/PieceOwnerHistoryController';
-import { PieceApiError, requestPieceOwner } from '../features/piece/pieceApi';
+import { PieceApiError, hasPiecePlusEditorOptions, requestPieceOwner } from '../features/piece/pieceApi';
 import { consumePiecePublication, piecePublicationAudience, readPieceOwnerDisplay } from '../features/piece/pieceOwnerModel';
 import { preparePieceNativeSavedDisplay, supportsPieceSavedImage } from '../features/piece/pieceLayout';
 import { isPieceExpandedAppearance, PIECE_LAYOUT_EDIT_DEFAULTS, PIECE_THEME_APPEARANCE_DEFAULTS, pieceRecipeWithSelection } from '../features/piece/piecePalette';
@@ -243,7 +243,8 @@ export class PieceOwnerHistoryHost extends React.Component {
     const selection = { ...visualSelection };
     for (const [field, allowed] of Object.entries({ theme_id: caps.theme_ids,
       aspect_ratio: caps.aspect_ratios, branding_mode: caps.branding_modes })) {
-      if (!allowed.includes(selection[field])) selection[field] = allowed[0];
+      const keepTheme = field === 'theme_id' && hasPiecePlusEditorOptions(caps) && selection.theme_id === record.visual_recipe.theme.theme_id;
+      if (!allowed.includes(selection[field]) && !keepTheme) selection[field] = allowed[0];
     }
     const recipe = pieceRecipeWithSelection(record.visual_recipe, {
       font_style_id: null, text_color_id: null, text_color: null, background_color: null,

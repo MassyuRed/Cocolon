@@ -2,7 +2,7 @@
  * Results are local drawing evidence, never server fit/save/export authority.
  */
 import { NativeModules, Platform, findNodeHandle, requireNativeComponent, UIManager } from 'react-native';
-import { PIECE_NATIVE_PREVIEW_V4_VERSION, PIECE_NATIVE_PREVIEW_V5_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION, PIECE_ANDROID_BITMAP_PREVIEW_VERSION, PIECE_ANDROID_BITMAP_RENDERER_VERSION, PIECE_BITMAP_PREVIEW_VERSION, PIECE_BITMAP_RENDERER_VERSION, PIECE_BITMAP_RENDERER_V2_VERSION, pieceNativeBodyOffset, preparePieceNativePreview } from './pieceLayout';
+import { PIECE_NATIVE_PREVIEW_V4_VERSION, PIECE_NATIVE_PREVIEW_V5_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION, PIECE_ANDROID_BITMAP_PREVIEW_VERSION, PIECE_ANDROID_BITMAP_RENDERER_VERSION, PIECE_BITMAP_PREVIEW_VERSION, PIECE_BITMAP_RENDERER_VERSION, PIECE_BITMAP_RENDERER_V2_VERSION, pieceNativeAlignmentOffset, pieceNativeBodyOffset, preparePieceNativePreview } from './pieceLayout';
 
 const pieceNoStart = new Set(Array.from('、。，．,？！!?：；:;)]）］｝】〉》」』〕〗〙〛ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ'));
 const pieceNoEnd = new Set(Array.from('([（［｛【〈《「『〔〖〘〚'));
@@ -104,7 +104,7 @@ export function readPieceBitmapCanvas(value, expected) {
     const [l, t, r, b] = row.local_ink, left = l - (brand ? 0 : input.margin), right = r - (brand ? 0 : input.margin);
     const width = Math.max(source.lineWidth, right) - Math.min(0, left);
     const origin = brand ? [input.margin, input.height - input.margin - input.brandingZone]
-      : [-Math.min(0, left) + (input.alignment === 'center' ? (input.contentWidth - width) / 2 : 0), rowTop + (lineHeight - (b - t)) / 2 - t];
+      : [-Math.min(0, left) + pieceNativeAlignmentOffset(input, width), rowTop + (lineHeight - (b - t)) / 2 - t];
     if (row.origin.some((v, i) => v !== origin[i])) throw measurementError();
     const [pl, pt, pr, pb] = row.ink, top = brand ? input.height - input.margin - input.brandingZone : rowTop;
     overflow ||= width > input.contentWidth || b - t > (brand ? 40 : lineHeight) || pr - pl > input.contentWidth ||
@@ -206,8 +206,7 @@ export function readPieceAndroidBitmapCanvas(value, { input, rows, bindingToken,
     const rowLeft = Math.min(row.line_left, left);
     const width = Math.max(row.line_left + source.lineWidth, right) - rowLeft;
     const brandTop = input.height - input.margin - input.brandingZone;
-    const x = brand ? input.margin : input.margin - rowLeft +
-      (input.alignment === 'center' ? (input.contentWidth - width) / 2 : 0);
+    const x = brand ? input.margin : input.margin - rowLeft + pieceNativeAlignmentOffset(input, width);
     const y = brand ? brandTop : rowTop + (lineHeight - (bottom - top)) / 2 - top;
     const [l, t, r, b] = row.ink;
     const slotTop = brand ? brandTop : rowTop, slotHeight = brand ? input.brandingZone : lineHeight;

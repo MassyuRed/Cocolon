@@ -232,9 +232,10 @@ function deferredPieceResponse() {
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 }
-function controllerHarness({ send, session, clock = () => NOW, abort = AbortController, configuration = {} } = {}) {
+function controllerHarness({ send, session, clock = () => NOW, abort = AbortController, configuration = {}, native = {} } = {}) {
   const calls = [], sessions = [];
   const context = vm.createContext({
+    ...native,
     AbortController: abort,
     apiFetch: async (...args) => {
       calls.push(args);
@@ -362,6 +363,48 @@ test('paid Piece visual change binds the saved hash and retains placement and si
   assert.equal(JSON.parse(calls[2][1].body).visual_recipe_hash, after.visual_recipe_hash);
   assert.equal(intent.visualSelection.text_alignment, 'center');
   assert.equal(intent.visualSelection.text_size, 'large');
+});
+
+test('Plus can edit a previous recipe without replacing its retained theme or size', async () => {
+  const before = response();
+  before.renderer_version = 'piece.rn_bitmap_renderer.ios.v2';
+  Object.assign(before.quota, { subscription_tier: 'plus', save_limit: null, remaining_count: null });
+  before.plan_capabilities = { format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night', 'rose_paper',
+    'sand_umber', 'mist_slate', 'lavender_ink', 'forest_mint', 'ocean_ice', 'sage_paper', 'peach_paper', 'slate_paper',
+    'deep_teal', 'warm_coral'], aspect_ratios: ['4:5', '9:16'], branding_modes: ['required_subtle', 'off'],
+  font_style_ids: ['system_readable', 'serif_readable'], text_color_ids: [], text_alignments: ['left', 'center', 'right'],
+  text_sizes: ['small_expanded', 'standard', 'large_expanded'], background_styles: ['solid', 'dot_pattern', 'stripe_pattern', 'floral_pattern'],
+  frame_styles: [], accent_styles: [], custom_colors: false,
+  line_spacing_ids: [], paragraph_spacing_ids: [], content_margin_ids: [], text_position_ids: [] };
+  before.visual_recipe.theme.theme_id = 'rose_berry';
+  before.visual_recipe.font_style.text_size = 'small';
+  before.visual_recipe.branding.branding_mode = 'required_subtle';
+  before.visual_recipe_hash = hash(JSON.stringify(canonical(before.visual_recipe)));
+  const after = clone(before);
+  after.preview_revision++;
+  after.row_version++;
+  after.visual_recipe.theme.background_style = 'floral_pattern';
+  Object.assign(after.visual_recipe.font_style, { font_style_id: 'serif_readable', text_alignment: 'right' });
+  after.visual_recipe_hash = hash(JSON.stringify(canonical(after.visual_recipe)));
+  const bridge = { bitmapRendererVersion: before.renderer_version, visualStyleVersion: 'piece.visual_style.v1',
+    gradientBackdropVersion: 'piece.gradient_backdrop.v1', appearanceBackdropVersion: 'piece.appearance_backdrop.v1',
+    layoutEditVersion: 'piece.layout_edit.v1', plusEditorBackdropVersion: 'piece.plus_editor_backdrop.v1' };
+  const { controller: c, calls } = controllerHarness({
+    native: { Platform: { OS: 'ios' }, NativeModules: { PieceTextMetrics: bridge } },
+    send: async (_url, init) => pieceHttp(init.method === 'PATCH' ? after : before),
+  });
+  c.setContext(controllerInput());
+  await c.start();
+  const selection = { theme_id: 'rose_berry', aspect_ratio: '4:5', branding_mode: 'required_subtle',
+    background_style: 'floral_pattern', font_style_id: 'serif_readable', text_size: 'small', text_alignment: 'right' };
+  const identity = saveIdentity(before), token = c.getView().visualToken;
+  await c.changeVisual({ ...selection, theme_id: 'mist_teal' }, identity, token);
+  await c.changeVisual({ ...selection, text_size: 'large' }, identity, token);
+  assert.equal(calls.length, 1, 'hidden old fields may be retained only at their current values');
+  await c.changeVisual(selection, identity, token);
+  assert.deepEqual(JSON.parse(calls[1][1].body).visual_selection, selection);
+  assert.equal(c.getView().preview.visual_recipe_hash, after.visual_recipe_hash);
+  assert.equal(c.getView().preview.piece_text_hash, before.piece_text_hash);
 });
 
 test('save rejects stale display tokens, identities, expired candidates, invalid keys and hash damage', async () => {

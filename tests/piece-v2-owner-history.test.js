@@ -48,8 +48,8 @@ function harness({ send, session, random, exportPrepare, os = 'ios', pieceTextMe
   // Each ESM module retains a distinct scope, as in the application bundle.
   const exports = [
     ['lib/nexusFeedChanges.js', ['subscribeNexusFeedChanges', 'notifyNexusFeedChange']],
-    ['features/piece/piecePalette.js', ['PIECE_THEME_COLORS', 'PIECE_THEME_LABELS', 'PIECE_LEGACY_THEME_IDS', 'PIECE_THEME_IDS', 'PIECE_STYLE_THEME_IDS', 'PIECE_BACKGROUND_STYLES', 'PIECE_APPEARANCE_BACKGROUND_STYLES', 'PIECE_THEME_APPEARANCE_DEFAULTS', 'PIECE_FRAME_STYLES', 'PIECE_ACCENT_STYLES', 'isPieceExpandedAppearance', 'pieceAppearanceBackdrop', 'PIECE_FONT_STYLE_IDS', 'PIECE_TEXT_ALIGNMENTS', 'PIECE_TEXT_COLOR_IDS', 'PIECE_TEXT_SIZES', 'PIECE_LAYOUT_EDIT_IDS', 'PIECE_LAYOUT_EDIT_DEFAULTS', 'PIECE_SERIF_FONT', 'pieceBackgroundGradient', 'pieceDefaultTextAlignment', 'pieceNeutralInk', 'PIECE_VISUAL_CATALOG_V1', 'pieceRecipeWithSelection', 'resolvePieceThemeColors', 'PIECE_CUSTOM_COLOR_FIELDS', 'normalizePieceHexColor']],
-    ['features/piece/pieceApi.js', ['PieceApiError', 'readPiecePreviewSnapshot', 'preparePiecePreviewRequest', 'requestPieceOwner', 'readPieceOwnerSnapshot', 'isPieceHistoryRecordOlder', 'supportsPieceVisualStyle', 'supportsPieceGradientBackdrop', 'supportsPieceAppearanceBackdrop']],
+    ['features/piece/piecePalette.js', ['PIECE_THEME_COLORS', 'PIECE_PLUS_THEME_IDS', 'PIECE_PLUS_TEXT_SIZES', 'PIECE_PLUS_TEXT_ALIGNMENTS', 'PIECE_PLUS_BACKGROUND_STYLES', 'PIECE_THEME_LABELS', 'PIECE_LEGACY_THEME_IDS', 'PIECE_THEME_IDS', 'PIECE_STYLE_THEME_IDS', 'PIECE_BACKGROUND_STYLES', 'PIECE_APPEARANCE_BACKGROUND_STYLES', 'PIECE_THEME_APPEARANCE_DEFAULTS', 'PIECE_FRAME_STYLES', 'PIECE_ACCENT_STYLES', 'isPieceExpandedAppearance', 'pieceAppearanceBackdrop', 'PIECE_FONT_STYLE_IDS', 'PIECE_TEXT_ALIGNMENTS', 'PIECE_TEXT_COLOR_IDS', 'PIECE_TEXT_SIZES', 'PIECE_LAYOUT_EDIT_IDS', 'PIECE_LAYOUT_EDIT_DEFAULTS', 'PIECE_SERIF_FONT', 'pieceBackgroundGradient', 'pieceDefaultTextAlignment', 'pieceNeutralInk', 'PIECE_VISUAL_CATALOG_V1', 'pieceRecipeWithSelection', 'resolvePieceThemeColors', 'PIECE_CUSTOM_COLOR_FIELDS', 'normalizePieceHexColor']],
+    ['features/piece/pieceApi.js', ['PieceApiError', 'hasPiecePlusEditorOptions', 'readPiecePreviewSnapshot', 'preparePiecePreviewRequest', 'requestPieceOwner', 'readPieceOwnerSnapshot', 'isPieceHistoryRecordOlder', 'supportsPieceVisualStyle', 'supportsPieceGradientBackdrop', 'supportsPieceAppearanceBackdrop']],
     ['features/piece/piecePreviewModel.js', ['verifyPieceArtifactHashes', 'pieceVisualRecipeHash']],
     ['features/piece/pieceOwnerModel.js', ['readPieceOwnerDisplay', 'pieceOwnerPermissions',
       'piecePublicationAudience', 'rememberPiecePublication', 'consumePiecePublication']],
@@ -901,6 +901,52 @@ for (const postFirst of [true, false]) test(`one saved Piece keeps both destinat
   assert.ok(button(host, '投稿を取り下げる'));
   assert.ok(button(host, '画像化して共有する'));
   assert.equal(h.calls.some(([url]) => url.endsWith('/save')), false);
+  host.componentWillUnmount();
+});
+
+test('a saved Plus Piece can add right alignment while retaining its previous theme and size', async () => {
+  let saved = record({ renderer_version: 'piece.rn_bitmap_renderer.ios.v2' });
+  const previousTextHash = saved.piece_text_hash;
+  const bridge = { bitmapRendererVersion: saved.renderer_version, visualStyleVersion: 'piece.visual_style.v1',
+    gradientBackdropVersion: 'piece.gradient_backdrop.v1', appearanceBackdropVersion: 'piece.appearance_backdrop.v1',
+    layoutEditVersion: 'piece.layout_edit.v1', plusEditorBackdropVersion: 'piece.plus_editor_backdrop.v1' };
+  const h = harness({ pieceTextMetrics: bridge, send: (url, init) => {
+    assert.equal(init.headers['X-Piece-Plus-Editor'], '11');
+    if (url.endsWith('/appearance') && init.method === 'GET') return packet({ piece_id: PID, row_version: saved.row_version,
+      plan_capabilities: { format_selection: 'automatic', theme_ids: copy(h.PIECE_PLUS_THEME_IDS),
+        aspect_ratios: ['4:5', '9:16'], branding_modes: ['required_subtle', 'off'],
+        font_style_ids: ['system_readable', 'serif_readable'], text_color_ids: [], text_alignments: ['left', 'center', 'right'],
+        text_sizes: copy(h.PIECE_PLUS_TEXT_SIZES), background_styles: copy(h.PIECE_PLUS_BACKGROUND_STYLES),
+        frame_styles: [], accent_styles: [], custom_colors: false,
+        line_spacing_ids: [], paragraph_spacing_ids: [], content_margin_ids: [], text_position_ids: [] } });
+    if (url.endsWith('/appearance')) {
+      const selection = JSON.parse(init.body).visual_selection;
+      assert.equal(selection.theme_id, 'rose_berry');
+      assert.equal(selection.text_size, 'small');
+      assert.equal(selection.text_alignment, 'right');
+      const visual_recipe = h.pieceRecipeWithSelection(saved.visual_recipe, selection);
+      saved = { ...saved, visual_recipe, visual_recipe_hash: h.pieceVisualRecipeHash(visual_recipe), row_version: saved.row_version + 1 };
+      return packet({ piece_id: PID, row_version: saved.row_version, visual_recipe_hash: saved.visual_recipe_hash });
+    }
+    return packet(saved);
+  }, exportPrepare: async () => ({ record: saved, capture: () => { throw Error('not needed for this test'); } }) });
+  Object.assign(saved.visual_recipe.theme, { theme_id: 'rose_berry' });
+  Object.assign(saved.visual_recipe.font_style, { text_size: 'small' });
+  saved.visual_recipe_hash = h.pieceVisualRecipeHash(saved.visual_recipe);
+  const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
+  host.componentDidMount(); await tick();
+  await button(host, '画像化して共有する').props.onPress();
+  const modal = imageEditorModal(host);
+  modal.props.onVisualChange({ theme_id: 'rose_berry', aspect_ratio: '4:5', branding_mode: 'required_subtle',
+    text_size: 'small', text_alignment: 'right' });
+  const editor = modal.props.savedAppearance;
+  assert.equal(editor.draft.visual_recipe.theme.theme_id, 'rose_berry');
+  assert.equal(editor.draft.visual_recipe.font_style.text_alignment, 'right');
+  const draftHash = editor.draft.visual_recipe_hash;
+  editor.onFit({ key: h.preparePieceNativeSavedDisplay(editor.draft).key, isCurrent: () => true }, null);
+  await imageEditorModal(host).props.onSaveImage(); await tick();
+  assert.equal(host.controller.getView().record.visual_recipe_hash, draftHash);
+  assert.equal(host.controller.getView().record.piece_text_hash, previousTextHash);
   host.componentWillUnmount();
 });
 

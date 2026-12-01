@@ -960,7 +960,8 @@ RCT_EXPORT_MODULE();
   if ([UIFont fontWithName:@"HiraMinProN-W3" size:36]) {
     return @{ @"bitmapRendererVersion": @"piece.rn_bitmap_renderer.ios.v2", @"visualStyleVersion": @"piece.visual_style.v1",
       @"gradientBackdropVersion": @"piece.gradient_backdrop.v1",
-      @"appearanceBackdropVersion": @"piece.appearance_backdrop.v1", @"layoutEditVersion": @"piece.layout_edit.v1" };
+      @"appearanceBackdropVersion": @"piece.appearance_backdrop.v1", @"layoutEditVersion": @"piece.layout_edit.v1",
+      @"plusEditorBackdropVersion": @"piece.plus_editor_backdrop.v1" };
   }
   return @{ @"bitmapRendererVersion": @"piece.rn_bitmap_renderer.ios.v2" };
 }
@@ -1674,7 +1675,7 @@ PIECE_BITMAP_LAYER_SET(CGColorRef,setBackgroundColor,self.backgroundColor==value
 - (void)replaceSublayer:(CALayer *)old with:(CALayer *)layer { [self invalidateBitmap]; [super replaceSublayer:old with:layer]; }
 @end
 
-enum class PieceBackdropFill { Solid, Gradient, Bands, Wash, Dots, Stripes };
+enum class PieceBackdropFill { Solid, Gradient, Bands, Wash, Dots, Stripes, Floral };
 enum class PieceBackdropFrame { None, Line, DoubleLine };
 enum class PieceBackdropAccent { None, TopRule, CornerMarks };
 struct PieceBackdropAppearance {
@@ -1702,7 +1703,7 @@ static BOOL PieceAppearanceColor(id value, unsigned int *rgb) {
 
 static BOOL PieceReadBackdropAppearance(NSDictionary *value, PieceBackdropAppearance *appearance) {
   if (!PieceBitmapFields(value, @[@"background_style", @"colors", @"ink", @"frame_style", @"accent_style"])) return NO;
-  NSUInteger fill = [@[@"solid", @"gradient", @"color_bands", @"color_wash", @"dot_pattern", @"stripe_pattern"]
+  NSUInteger fill = [@[@"solid", @"gradient", @"color_bands", @"color_wash", @"dot_pattern", @"stripe_pattern", @"floral_pattern"]
     indexOfObject:value[@"background_style"]];
   NSUInteger frame = [@[@"none", @"line", @"double_line"] indexOfObject:value[@"frame_style"]];
   NSUInteger accent = [@[@"none", @"top_rule", @"corner_marks"] indexOfObject:value[@"accent_style"]];
@@ -1732,9 +1733,24 @@ static unsigned int PieceBackdropBlend(unsigned int a, unsigned int b, size_t st
   return value;
 }
 
+static bool PieceFlowerCircle(int x, int y) {
+  return x * x + y * y <= 25;
+}
+
+static bool PieceFlowerPixel(int x, int y) {
+  const int side = x < 0 ? -x : x;
+  if (side > 14 || y < -13 || y > 17) return false;
+  const bool petals = PieceFlowerCircle(x, y + 8) || PieceFlowerCircle(side - 8, y + 2) || PieceFlowerCircle(side - 5, y - 6);
+  const int leafX = side - 8, leafY = y - 13;
+  const int diagonal = leafX + leafY, crossDiagonal = leafX - leafY;
+  return (petals && x * x + y * y > 4) || (side <= 1 && y >= 8) ||
+    diagonal * diagonal + 5 * crossDiagonal * crossDiagonal <= 40;
+}
+
 static void PiecePaintBackdropAppearance(PieceOwnedPixels &pixels, const PieceBackdropAppearance &appearance) {
   const bool dots = appearance.fill == PieceBackdropFill::Dots;
   const bool stripes = appearance.fill == PieceBackdropFill::Stripes;
+  const bool floral = appearance.fill == PieceBackdropFill::Floral;
   const size_t steps = pixels.height - 1;
   for (size_t y = 0; y < pixels.height; y++) {
     unsigned int base = appearance.colors[0];
@@ -1749,12 +1765,22 @@ static void PiecePaintBackdropAppearance(PieceOwnedPixels &pixels, const PieceBa
     UInt8 *row = pixels.data + y * pixels.stride;
     const size_t topBottom = MIN(y, pixels.height - y - 1);
     const int dotY = (int)(y % 28) - 14;
+    // The same staggered margins are drawn by the Android Piece renderer.
+    const int rowIndex = (int)y, height = (int)pixels.height;
+    const int flowerY = rowIndex % 144 - 72, oppositeY = (rowIndex + 70) % 144 - 72;
+    const int flowerX = 22 + (rowIndex / 144 % 2) * 10, oppositeX = 22 + ((rowIndex + 70) / 144 % 2) * 10;
+    const bool nearFlower = floral && rowIndex - flowerY >= 24 && rowIndex - flowerY < height - 24;
+    const bool nearOpposite = floral && rowIndex - oppositeY >= 24 && rowIndex - oppositeY < height - 24;
     for (size_t x = 0; x < pixels.width; x++) {
       unsigned int rgb = base;
       if (dots) {
         const int dotX = (int)((x + ((y / 28) % 2) * 14) % 28) - 14;
         if (dotX * dotX + dotY * dotY <= 9) rgb = appearance.colors[1];
       } else if (stripes && (x + y) % 32 < 5) {
+        rgb = appearance.colors[1];
+      } else if ((nearFlower && x < 47 && PieceFlowerPixel((int)x - flowerX, flowerY)) ||
+                 (nearOpposite && pixels.width - x <= 47 &&
+                  PieceFlowerPixel((int)(pixels.width - x - 1) - oppositeX, oppositeY))) {
         rgb = appearance.colors[1];
       }
       const size_t leftRight = MIN(x, pixels.width - x - 1);
@@ -1830,6 +1856,7 @@ static void PiecePaintBackdropAppearance(PieceOwnedPixels &pixels, const PieceBa
   PieceBackdropAppearance appearance{};
   if (!PieceReadBackdropAppearance(_appearance, &appearance)) return;
   const bool needsFullWidth = appearance.fill == PieceBackdropFill::Dots || appearance.fill == PieceBackdropFill::Stripes ||
+    appearance.fill == PieceBackdropFill::Floral ||
     appearance.frame != PieceBackdropFrame::None || appearance.accent != PieceBackdropAccent::None;
   try {
     PieceOwnedPixels pixels;
@@ -2180,8 +2207,9 @@ RCT_EXPORT_METHOD(renderBitmapCanvas:(NSDictionary *)request resolver:(RCTPromis
     double cw=[request[@"content_width"] doubleValue],ch=[request[@"content_height"] doubleValue],lh=[request[@"line_height"] doubleValue],total=[request[@"total_height"] doubleValue];
     double standardMargin=h==1920?108:96, marginDelta=fabs(m-standardMargin);
     NSString *mode=request[@"branding_mode"];
+    NSString *alignment=request[@"alignment"];
     if(w!=1080 || (h!=1350 && h!=1920) || (marginDelta!=0 && marginDelta!=24) || bz!=(h==1920?84:72) || cw!=w-2*m || ch!=h-2*m-bz ||
-       total>ch || ![@[@"left",@"center"] containsObject:request[@"alignment"]] ||
+       total>ch || ![@[@"left",@"center",@"right"] containsObject:alignment] ||
        ![@[@"required_small",@"required_subtle",@"off"] containsObject:mode] || !current()) {fail();return;}
     host.bitmapSize=CGSizeMake(w,h);
     if (gradient) {
@@ -2232,6 +2260,7 @@ RCT_EXPORT_METHOD(renderBitmapCanvas:(NSDictionary *)request resolver:(RCTPromis
     // Local scan selects p; it is never reused as the placed mask.
     double remaining=ch-total;
     double bodyTop=m+([textPosition isEqual:@"top"]?0:[textPosition isEqual:@"bottom"]?remaining:remaining/2);
+    const bool centered=[alignment isEqual:@"center"],rightAligned=[alignment isEqual:@"right"];
     double rowTop=bodyTop; BOOL overflow=NO;
     for(NSUInteger i=0;i<rows.count;i++) {
       NSDictionary *row=rows[i],*s=sources[i]; BOOL brand=i==bodyCount;
@@ -2240,7 +2269,9 @@ RCT_EXPORT_METHOD(renderBitmapCanvas:(NSDictionary *)request resolver:(RCTPromis
       if(!PieceBitmapPaint(s,[row[@"font_size"] doubleValue],CGPointZero,opacity,budget,current,local,&extent,&ink)){fail();return;}
       double left=CGRectGetMinX(ink)-(brand?0:m),right=CGRectGetMaxX(ink)-(brand?0:m);
       double rowWidth=MAX([row[@"line_width"] doubleValue],right)-MIN(0,left);
-      CGPoint p=brand?CGPointMake(m,h-m-bz):CGPointMake(-MIN(0,left)+([request[@"alignment"] isEqual:@"center"]?(cw-rowWidth)/2:0),rowTop+(lh-ink.size.height)/2-ink.origin.y);
+      double spareWidth=cw-rowWidth;
+      double alignmentOffset=rightAligned?spareWidth:centered?spareWidth/2:0;
+      CGPoint p=brand?CGPointMake(m,h-m-bz):CGPointMake(-MIN(0,left)+alignmentOffset,rowTop+(lh-ink.size.height)/2-ink.origin.y);
       if(rowWidth>cw || ink.size.height>(brand?40:lh))overflow=YES;
       [resultRows addObject:[@{@"tag":row[@"tag"],@"font_size":row[@"font_size"],@"width":row[@"width"],@"height":row[@"height"],
         @"utf16_length":@([row[@"text"] length]),@"boundaries":s[@"boundaries"],@"line_ends":@[@([row[@"text"] length])],

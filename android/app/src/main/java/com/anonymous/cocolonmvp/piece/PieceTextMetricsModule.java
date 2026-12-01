@@ -68,6 +68,7 @@ public final class PieceTextMetricsModule extends ReactContextBaseJavaModule {
     capabilities.put("gradientBackdropVersion", "piece.gradient_backdrop.v1");
     capabilities.put("appearanceBackdropVersion", "piece.appearance_backdrop.v1");
     capabilities.put("layoutEditVersion", "piece.layout_edit.v1");
+    capabilities.put("plusEditorBackdropVersion", "piece.plus_editor_backdrop.v1");
     return capabilities;
   }
   @Override public void invalidate() {
@@ -564,7 +565,8 @@ public final class PieceTextMetricsModule extends ReactContextBaseJavaModule {
     double totalHeight = request.getDouble("total_height");
     require(lineHeight <= 160 && Double.isFinite(totalHeight) && totalHeight > 0 && totalHeight <= contentHeight);
     String alignment = request.getString("alignment");
-    require("left".equals(alignment) || "center".equals(alignment));
+    boolean centered = "center".equals(alignment), rightAligned = "right".equals(alignment);
+    require("left".equals(alignment) || centered || rightAligned);
     String textPosition = request.hasKey("text_position") ? request.getString("text_position") : "center";
     require(!request.hasKey("text_position") || "top".equals(textPosition) || "bottom".equals(textPosition));
     String brandingMode = request.getString("branding_mode");
@@ -661,8 +663,9 @@ public final class PieceTextMetricsModule extends ReactContextBaseJavaModule {
           if (rowWidth > contentWidth || local.height() > maxInkHeight) return bitmapReply(request, canvasTag, null, null);
           double slotTop = source.brand ? height - margin - brandingZone : rowTop;
           double slotBottom = slotTop + (source.brand ? brandingZone : lineHeight);
-          double x = source.brand ? margin : margin - rowLeft +
-              ("center".equals(alignment) ? (contentWidth - rowWidth) / 2 : 0);
+          double spareWidth = contentWidth - rowWidth;
+          double alignmentOffset = rightAligned ? spareWidth : centered ? spareWidth / 2 : 0;
+          double x = source.brand ? margin : margin - rowLeft + alignmentOffset;
           double y = source.brand ? slotTop : slotTop + (lineHeight - local.height()) / 2.0 - local.top;
           int wholeX = (int) Math.floor(x), wholeY = (int) Math.floor(y);
           Rect pixels = paintAndMeasure(source, scratch, scan, pad, x - wholeX, y - wholeY, alpha, deadline);
@@ -886,6 +889,7 @@ public final class PieceTextMetricsModule extends ReactContextBaseJavaModule {
       case "gradient":
       case "dot_pattern":
       case "stripe_pattern":
+      case "floral_pattern":
         colorCount = 2;
         break;
       case "color_bands":

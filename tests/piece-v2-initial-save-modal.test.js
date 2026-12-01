@@ -30,6 +30,7 @@ const renderPromise = Promise.resolve((() => {
     "import { useTheme } from '../../theme/ThemeContext';",
     "import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';",
     "import { makeUiTokens, MODAL_ORIENTATIONS } from '../../ui/uiTokens';",
+    "import { hasPiecePlusEditorOptions } from '../../features/piece/pieceApi';",
     "import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, normalizePieceHexColor, pieceAppearanceBackdrop, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceLayoutEditSelection, pieceThemeVisualSelection, resolvePieceThemeColors } from '../../features/piece/piecePalette';",
   ]);
   const marker = name => ({ component: name });
@@ -44,8 +45,11 @@ const renderPromise = Promise.resolve((() => {
   const executable = source.replace(/^import .*;$/gm, '').replace(/^export default /gm, '');
   const palette = fs.readFileSync(path.join(root, 'features/piece/piecePalette.js'), 'utf8')
     .replace(/^export /gm, '');
+  const pieceApi = fs.readFileSync(path.join(root, 'features/piece/pieceApi.js'), 'utf8')
+    .replace(/^import .*;$/gm, '').replace(/^export /gm, '');
   const uiTokens = fs.readFileSync(path.join(root, 'ui/uiTokens.js'), 'utf8').replace(/^export /gm, '');
-  vm.runInContext(uiTokens + '\n' + palette + '\n' + executable + '\nglobalThis.renderModal = PiecePreviewModal;', context,
+  vm.runInContext(uiTokens + '\n' + palette + `\n{${pieceApi}\nglobalThis.hasPiecePlusEditorOptions = hasPiecePlusEditorOptions;}` +
+    '\n' + executable + '\nglobalThis.renderModal = PiecePreviewModal;', context,
     { filename: 'components/piece/PiecePreviewModal.js' });
   return context;
 })());
@@ -392,6 +396,44 @@ test('negotiated Piece options keep Plus on background colors and bind Premium s
   assert.equal(calls.at(-1)[0].background_style, 'gradient');
   assert.ok(calls.every(args => args[1].visual_recipe_hash === preview.visual_recipe_hash && args[2] === display.visualToken));
 });
+test('Plus exposes the curated palette, four backgrounds, fonts and wider sizes with Premium UI hidden', async () => {
+  const display = fixture(), calls = [];
+  const preview = display.preview;
+  preview.quota.subscription_tier = 'plus';
+  preview.visual_recipe.theme.theme_id = 'rose_berry';
+  preview.visual_recipe.font_style = { font_style_id: 'system_readable', text_size: 'small' };
+  preview.visual_recipe.branding.branding_mode = 'required_subtle';
+  Object.assign(preview.plan_capabilities, {
+    format_selection: 'automatic', theme_ids: ['soft_paper', 'deep_teal', 'warm_coral'],
+    font_style_ids: ['system_readable', 'serif_readable'], text_alignments: ['left', 'center', 'right'],
+    text_sizes: ['small_expanded', 'standard', 'large_expanded'],
+    background_styles: ['solid', 'dot_pattern', 'stripe_pattern', 'floral_pattern'],
+  });
+  const surface = await editor(display, { premiumUiEnabled: false, onVisualChange: (...args) => calls.push(args) });
+  const find = (tree, id) => nodes(tree).find(node => node.props.testID === id);
+  const palette = surface.panel('theme_id');
+  assert.deepEqual(nodes(palette).filter(node => node.props.testID?.startsWith('piece-theme-option-'))
+    .map(node => node.props.testID), ['soft_paper', 'deep_teal', 'warm_coral', 'rose_berry'].map(id => `piece-theme-option-${id}`));
+  assert.equal(find(palette, 'piece-theme-option-rose_berry').props.disabled, true);
+  const pattern = surface.panel('background_style');
+  assert.equal(find(pattern, 'piece-option-background_style-floral_pattern').props.accessibilityLabel, '背景の柄：小花');
+  find(pattern, 'piece-option-background_style-floral_pattern').props.onPress();
+  assert.equal(calls[0][0].background_style, 'floral_pattern');
+  assert.equal(calls[0][0].theme_id, 'rose_berry');
+  assert.equal(calls[0][0].text_size, 'small');
+  find(surface.panel('font_style_id'), 'piece-option-font_style_id-serif_readable').props.onPress();
+  assert.equal(calls[1][0].font_style_id, 'serif_readable');
+  const sizes = surface.panel('text_size');
+  assert.equal(find(sizes, 'piece-option-text_size-small').props.accessibilityState.selected, true);
+  find(sizes, 'piece-option-text_size-large_expanded').props.onPress();
+  assert.equal(calls[2][0].text_size, 'large_expanded');
+  const right = find(surface.panel('text_alignment'), 'piece-option-text_alignment-right');
+  assert.equal(right.props.accessibilityLabel, '文字の配置：右揃え');
+  right.props.onPress();
+  assert.equal(calls[3][0].text_alignment, 'right');
+  assert.equal(find(surface.panel('background_style'), 'piece-editor-tab-background_color'), undefined);
+});
+
 test('Premium appearance choices keep the other selected styles and stay absent for Plus', async () => {
   const display = fixture(), calls = [];
   const { preview } = display;

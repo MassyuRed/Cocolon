@@ -23,6 +23,8 @@ export const PIECE_THEME_COLORS = Object.freeze({
   sage_paper: palette('#E5EEE0', '#E5EEE0', '#273727', '#4A5D48', '#4C674B', '#B4C6AC', '#E5EEE0'),
   peach_paper: palette('#F8E4D8', '#F8E4D8', '#462D27', '#654941', '#884834', '#D7B4A3', '#F8E4D8'),
   slate_paper: palette('#E3E7EF', '#E3E7EF', '#293447', '#4B586C', '#4C5F7A', '#B8C2D2', '#E3E7EF'),
+  deep_teal: palette('#105A5B', '#206968', '#F8FFFC', '#D5EEE8', '#BFE9DB', '#45908B', '#287776'),
+  warm_coral: palette('#F3A895', '#F7C0AE', '#421F19', '#61332B', '#843D35', '#B96A5B', '#FBD4C5'),
 });
 Object.values(PIECE_THEME_COLORS).forEach(Object.freeze);
 
@@ -42,17 +44,28 @@ export const PIECE_THEME_LABELS = Object.freeze({
   sage_paper: 'セージペーパー',
   peach_paper: 'ピーチペーパー',
   slate_paper: 'スレートペーパー',
+  deep_teal: '深い青緑',
+  warm_coral: 'コーラル',
 });
 
 export const PIECE_LEGACY_THEME_IDS = Object.freeze(['soft_paper', 'quiet_night']);
 const extraThemeIds = ['sage_paper', 'peach_paper', 'slate_paper'];
-export const PIECE_THEME_IDS = Object.freeze(Object.keys(PIECE_THEME_COLORS).filter(id => !extraThemeIds.includes(id)));
+const plusNewThemeIds = ['deep_teal', 'warm_coral'];
+const alternateInkThemeIds = ['rose_berry', 'sand_olive', 'mist_teal', 'lavender_plum'];
+export const PIECE_THEME_IDS = Object.freeze(Object.keys(PIECE_THEME_COLORS)
+  .filter(id => !extraThemeIds.includes(id) && !plusNewThemeIds.includes(id)));
 export const PIECE_STYLE_THEME_IDS = Object.freeze([...PIECE_THEME_IDS, ...extraThemeIds]);
+export const PIECE_PLUS_THEME_IDS = Object.freeze([
+  ...PIECE_STYLE_THEME_IDS.filter(id => !alternateInkThemeIds.includes(id)),
+  ...plusNewThemeIds,
+]);
 export const PIECE_FONT_STYLE_IDS = Object.freeze(['system_readable', 'serif_readable']);
 export const PIECE_TEXT_COLOR_IDS = Object.freeze(['neutral_ink']);
 export const PIECE_CUSTOM_COLOR_FIELDS = Object.freeze(['text_color', 'background_color']);
 export const PIECE_TEXT_ALIGNMENTS = Object.freeze(['left', 'center']);
+export const PIECE_PLUS_TEXT_ALIGNMENTS = Object.freeze([...PIECE_TEXT_ALIGNMENTS, 'right']);
 export const PIECE_TEXT_SIZES = Object.freeze(['small', 'standard', 'large']);
+export const PIECE_PLUS_TEXT_SIZES = Object.freeze(['small_expanded', 'standard', 'large_expanded']);
 const spacing = Object.freeze(['compact', 'default', 'relaxed']);
 export const PIECE_LAYOUT_EDIT_IDS = Object.freeze({
   line_spacing: spacing,
@@ -66,13 +79,14 @@ export const PIECE_LAYOUT_EDIT_DEFAULTS = Object.freeze({
 export const PIECE_BACKGROUND_STYLES = Object.freeze(['solid', 'gradient']);
 export const PIECE_APPEARANCE_BACKGROUND_STYLES = Object.freeze([...PIECE_BACKGROUND_STYLES,
   'color_bands', 'color_wash', 'dot_pattern', 'stripe_pattern']);
+export const PIECE_PLUS_BACKGROUND_STYLES = Object.freeze(['solid', 'dot_pattern', 'stripe_pattern', 'floral_pattern']);
 export const PIECE_FRAME_STYLES = Object.freeze(['none', 'line', 'double_line']);
 export const PIECE_ACCENT_STYLES = Object.freeze(['none', 'top_rule', 'corner_marks']);
 export const PIECE_THEME_APPEARANCE_DEFAULTS = Object.freeze({ background_style: 'solid',
   frame_style: 'none', accent_style: 'none' });
 export const PIECE_SERIF_FONT = 'HiraMinProN-W3';
 
-const darkThemes = ['quiet_night', 'forest_mint', 'ocean_ice'];
+const darkThemes = ['quiet_night', 'forest_mint', 'ocean_ice', 'deep_teal'];
 
 export function pieceNeutralInk(themeId) {
   return darkThemes.includes(themeId) ? '#F1F5F9' : '#334155';
@@ -202,6 +216,8 @@ export function pieceAppearanceBackdrop(theme) {
     }
   } else if (backgroundStyle === 'dot_pattern' || backgroundStyle === 'stripe_pattern') {
     colors = [themeColors.surface, mixColor(themeColors.surface, themeColors.text, 10)];
+  } else if (backgroundStyle === 'floral_pattern') {
+    colors = [themeColors.surface, mixColor(themeColors.surface, themeColors.accent, 22)];
   }
   return { background_style: backgroundStyle, colors, ink: themeColors.accent,
     frame_style: frameStyle, accent_style: accentStyle };
