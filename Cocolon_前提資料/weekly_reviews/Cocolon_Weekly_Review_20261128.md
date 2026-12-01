@@ -1515,6 +1515,15 @@ Free・Plusの新しい自己理解の応答は、今回分かった条件・両
 
 Mashの「頼られること」の例、両立と以前の見方からの変化を架空の入力で比較した。API・隔離DBでの発行、回答、スキップ、同じ本文の再読を検証した。応答と問いの関連検査は643件通過。生成には試験応答を使った。修正版での新規実9B本文と両OSの実機確認は継続する。 [統合修正](https://github.com/MassyuRed/mashos-api/commit/cc93ae978e55b9f4c4c30ea65052afac5dd048ec) · [本番API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc763cm8bjmc73f6t310)
 
+<a id="cmee-self-input-and-month-start-20261201"></a>
+
+### 12/1 JST・自己理解の入力、Piece、DeepInsight、月初の保存
+
+- **自己理解。** 入力のAPIに単独選択の検査を追加し、通常感情との混在と重複の保存を拒否する。保存用の内部値は既存形式にそろえる。本番の保存済み214件では混在や強度の不整合は0件だった。画面では、自己理解に切り替えると感情通知の操作を隠し、通常の感情に戻ると操作できる。応答の代替表示でも「記録の種類」として示す。Plusで思考欄に本人の明確な迷いがあり、行動欄が独立した行動であると確認できる場合は、両欄があっても迷いについて1問出す。行動欄が答えや同じ題材を含む対照では聞き直さない。発行、回答、スキップ、同じ本文の再読を隔離DBで確認した。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/e89ed7cfd718675e6828b227da85d3ad51f42a82)
+- **PieceとDeepInsight。** 引用内の句読点で短文の作成を止めない。引用の表記を保ち、本文の文数上限を判定する。Free・Plusの保存と再読を確認した。DeepInsightは「どちらにするか決めていますか」のような確認で終わる問いを、本人が何を決め手にするか答えられる問いへ書き直す。通常の発行、同じ問いIDの再読、本人回答のわたしマップへの引き渡しを隔離環境で検証した。
+- **わたしマップ。** 毎月1日、日本時間の月初前に保存された採用済みの版を参照する。分析を再生成せず、月初より後に完成した初回マップは現在版にだけ保存する。12月分は本番に残っていた月初前の版から2件を復旧した。既存の `daily-rollover` は検証した版を配備する専用ブランチから取得する設定とした。過去に消えた月初版の復元は未確認。長期の分割処理は、架空101件で履歴全体の読み取り後のJSON解析が126回から3回、分割準備の中央値が約129msから52msになり、12分割の生成材料は一致した。新しい入力ごとの全履歴読み直しを減らす差分更新は継続する。
+- **反映と確認。** API統合検査786件、月次の重点11件が通過。応答・生成の検証には試験応答を使用し、修正版の実9Bによる新規生成と両OSの実機確認は未実施。 [統合修正](https://github.com/MassyuRed/mashos-api/commit/599b153762a0c4627f7393b31858b137b9cae798) · [本番API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc76bfutlv9c73dgc91g) · [分析ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc76bp6tlv9c73dgctug) · [定期処理](https://dashboard.render.com/cron/crn-d6h7gvcr85hc7399s6j0/deploys/dep-dc76cbs0916s73ennj2g)
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
