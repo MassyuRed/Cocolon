@@ -1524,6 +1524,16 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 - **わたしマップ。** 毎月1日、日本時間の月初前に保存された採用済みの版を参照する。分析を再生成せず、月初より後に完成した初回マップは現在版にだけ保存する。12月分は本番に残っていた月初前の版から2件を復旧した。既存の `daily-rollover` は検証した版を配備する専用ブランチから取得する設定とした。過去に消えた月初版の復元は未確認。長期の分割処理は、架空101件で履歴全体の読み取り後のJSON解析が126回から3回、分割準備の中央値が約129msから52msになり、12分割の生成材料は一致した。新しい入力ごとの全履歴読み直しを減らす差分更新は継続する。
 - **反映と確認。** API統合検査786件、月次の重点11件が通過。応答・生成の検証には試験応答を使用し、修正版の実9Bによる新規生成と両OSの実機確認は未実施。 [統合修正](https://github.com/MassyuRed/mashos-api/commit/599b153762a0c4627f7393b31858b137b9cae798) · [本番API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc76bfutlv9c73dgc91g) · [分析ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc76bp6tlv9c73dgctug) · [定期処理](https://dashboard.render.com/cron/crn-d6h7gvcr85hc7399s6j0/deploys/dep-dc76cbs0916s73ennj2g)
 
+<a id="phase6-guard-and-cmee-followup-20261201"></a>
+
+### 12/1 JST・契約検査の復旧とCMEEの継続修正
+
+- **契約検査。** 直近のGitHub Actionsは、パスワード変更の通信が既存の共通通信モジュールの外にあったため、`phase6-contract-guards` で失敗していた。通信を `lib/apiClient.js` に移し、本人のセッショントークン、現在のパスワードと必要時の確認コード、処理中断の信号を維持した。関連するアプリ検査98件が通過し、修正版のGitHub Actionsで既存のガードとAPI契約119件の成功を確認した。 [修正版のActions](https://github.com/MassyuRed/Cocolon/actions/runs/46590350596/job/142446381741)
+- **自己理解。** Plusで、前の独立した文に本の題名などの引用があっても、引用の外に本人の具体的な迷いが書かれていれば確認の問いを出す。迷い自体が引用内にある場合や他人の発言では質問を発行しない。回答・スキップと、受領済みの最終応答を保存途中から再開した際の同じ本文を確認した。
+- **DeepInsight。** テーマの問いで「どちらを選び、いつ伝えるか」のように一文で二つの回答を求める候補を検出し、一つの判断に絞る。選択対象を説明した上で決め手だけを聞く一問は保持する。発行と同じIDでの再読を検証した。
+- **わたしマップ。** 根拠が同じ保存済みマップを再利用する場合は、根拠本文をAPIへ全件取り直す処理と新しいマップの保存を省く。毎月1日の履歴用の参照と、返却前の根拠・閲覧権限の確認は維持した。新しい根拠が追加された場合の差分更新は別途残る。月初境界・権限変更・根拠変更・完了通知を対象にした検査8件が通過した。拡張検査の20件は変更前にも同じ箇所で失敗していた。
+- **反映先と確認範囲。** サーバーの修正は同じコミット `4148486` を指定した。AI応答の確認には架空入力と試験応答を使用した。修正後の実9B・実機は未確認で、iOS・Androidのビルドは実施していない。 [GitHubの差分](https://github.com/MassyuRed/mashos-api/compare/25521e8b10a29a90371dacdf17020cc3d99ef57b...4148486bbf3b532e5c0a641de46c5ab4a941904f) · [APIの配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc76jk40916s73eod34g) · [ワーカーの配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc76jrrrjlhs73920b10)
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
