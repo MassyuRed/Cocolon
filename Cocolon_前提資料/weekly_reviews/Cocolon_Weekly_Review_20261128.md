@@ -1602,6 +1602,19 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [API・ワーカーのコード](https://github.com/MassyuRed/mashos-api/commit/553c3d518f1a8a473b6106a3e2338f5311c466ae) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc782s68bjmc73fceacg) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc782sk9v7es73amf750) · [単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc781bkipgvc73fk3csg)
 
 
+<a id="cmee-free-self-reception-and-map-stage-retry-20261201"></a>
+
+### 12/1 JST・Freeの自己理解、わたしマップの再開と実9Bの保存、DeepInsightの問いの時点
+
+- **EmlisAIの自己理解。** 稼働版 `553c3d5` から自己理解の四種類の返し方を試し、17:21:12〜17:23:09 JSTのMash承認済みRender単発ジョブ1回で五段階が応答を保存・同版再読した。Free初回の絵の記録は一人で描くことと途中で友人に見せることを両立させ、別欄の窓際の行動や完成後という推測を入れずに返せた。従来版は問いの付け足しで停止し、前回候補では完成後に見せたいと推測した。実際に生成した指示と材料を、Freeとして始めた未発行・未回答の初回だけへ通常反映した。Plusの履歴付き初回の脱字、問い前の復唱、回答後の書かれていない変化、未回答後の人柄評価は残り、Plusの四段階で既存の生成指示と材料が保たれることを比較した。
+- **わたしマップの新規実9B。** ジョブ内で稼働済みの `553c3d5` の通常ワーカーへ架空Plusの4記録を渡した。取得した三段階がすべて正常終了し、「受付机の移動を引き受ける条件」と「折り畳み傘立てを買う条件」の2構造、4項目、条件ごとの選択を並べる比較線2本を試験用保存先に保存した。現在版・詳細で同じID、本文、図を再読し、通知予約1件を試験内で確認した。実9Bの今回の新規保存はこの4件の一例。反例を追記した後の実9Bの保存確認、DeepInsightの回答がマップの見え方を変える実9Bの確認は継続する。
+- **わたしマップの再開。** 従来の通常ワーカーは、最後の関係の生成が途中で切れると、同じ記録で次の試行も計画と項目を取り直していた。同じワーカーかつ同じ記録・生成条件の再試行では、照合済みの計画と項目を再利用し、失敗した段階から再開する。旧試験で途中まで返った関係の実応答と、今回最後まで返った3段階の実応答を、改修した通常ワーカーで取得時と同じ材料へ再生した。最後の段階だけが再試行され、本文と図が一致した。隔離PostgreSQLでは同じ入力での再開、記録を足した場合の再生成、検証済みの独立構造と旧月次版の保持を試験応答で照合した。新しい入力をまたぐモデル処理の再利用は残る。
+- **DeepInsightとPiece。** 「日々の過ごし方」の実9B質問で、翌朝に予定がある仮の晩を「今夜」と言い換えていた箇所を「その晩」に修正。通常APIで同じ発行条件、発行済み質問の保存、IDでの再読を確認した。Pieceは架空題材の実9Bで取得した引用と二つの行動を再生し、記録由来の問いに保存した架空回答を作品へ選択した。本人の回答を別段落に保持し、非公開保存後の詳細と書き出しで同じ本文を再読した。本人回答付きPieceの新規9B生成は未確認。
+- **通常反映。** API、ワーカーとも17:26:58 JSTに同じ `cd13239` で稼働。APIの公開ヘルスとワーカーのキュー照会はHTTP 200。統合版の重点52件が通過。本番Supabaseはキュー件数の照合のみ。GPUの再起動、iOS・Androidアプリのビルドと配布は行っていない。
+
+[API・ワーカーのコード](https://github.com/MassyuRed/mashos-api/commit/cd13239ad48bc76cec33f8409db9b4863e16c2f5) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7896s0916s73et5o5g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7896p5efls73fivbc0) · [単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc786t3rjlhs7396mga0)
+
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。

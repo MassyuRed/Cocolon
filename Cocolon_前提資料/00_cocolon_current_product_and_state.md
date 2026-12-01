@@ -6,6 +6,8 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
+**12/1 JST・Freeの自己理解、わたしマップの再開とDeepInsightを通常反映。** APIとワーカーは `cd13239`。実9Bで気づきの両立と時点を保ったFreeの新規初回応答を通常反映。わたしマップは同じワーカー・同じ記録の再試行で検証済みの段階を使い、実9Bの架空4記録で本文・図の保存と同版再読を確認した。DeepInsightは仮の晩を尋ねる問いの時点をそろえた。Plusの自己理解、入力追加をまたぐモデル処理の再利用、本人回答付きPieceの新規推論は継続。 [実応答・保存・通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-self-reception-and-map-stage-retry-20261201)
+
 **12/1 JST・わたしマップの反例とDeepInsight回答を通常反映。** APIとワーカーは `553c3d5`。生成材料に入った本人の原文に同じ条件で逆の選択がある場合は、該当する説明と図の線を現在版から外す。独立した構造と旧月次版は保持し、「始めたい」「選びたくない」などの回答は意向として扱う。自己理解の候補は実9Bで5段階を保存・再読できたが、別欄の行動の混入と復唱が残った。実9Bのマップ新規保存、追記時のモデル処理再利用と実機は継続。 [試験の内容と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-original-counterevidence-and-answer-wishes-20261201)
 
 **12/1 JST・実9Bの本文確認と通常反映。** APIとワーカーは `44103a7`。一回の架空試験でEmlisAIの12段階、Pieceの1本文、DeepInsightの五テーマを既存9Bで確認した。Plus通常の肯否反転2本文は修正版で本人の否定と理由を保持した。自己理解では作者が余分な問いを添えた3段階の応答が止まり、修正が残る。Pieceは完全に一致する行動の余分な複製を取り除き、わたしマップは「私は、」が文頭にある反例を扱う。実9Bの新規マップ、入力追加時のモデル分割再利用、両OSの実機は継続。 [実本文・試験・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-one-off-live-9b-and-replay-20261201)
