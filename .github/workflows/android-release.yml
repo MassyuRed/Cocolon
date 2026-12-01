@@ -1,12 +1,8 @@
 name: Android Release AAB
 
 on:
-  workflow_dispatch:
-    inputs:
-      version_code:
-        description: 'Unused Play Console version code (check the current maximum first)'
-        required: true
-        type: string
+  push:
+    branches: ['agent/emlis-dual-build-20261201']
 
 permissions:
   contents: read
@@ -16,11 +12,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      RELEASE_VERSION_CODE: ${{ inputs.version_code }}
+      RELEASE_VERSION_CODE: "9306"
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          ref: '6534e66318d2d0a16f14216eb26200a877b3ee24'
       - name: Validate release version
         run: |
           node -e 'const v=process.env.RELEASE_VERSION_CODE; if(!/^[1-9][0-9]*$/.test(v)||BigInt(v)>2100000000n) process.exit(1)'
@@ -50,7 +47,7 @@ jobs:
       - name: Save signed AAB
         uses: actions/upload-artifact@v4
         with:
-          name: cocolon-android-${{ inputs.version_code }}-${{ github.sha }}
+          name: cocolon-android-9306-6534e66318d2d0a16f14216eb26200a877b3ee24
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 7
