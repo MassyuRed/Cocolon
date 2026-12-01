@@ -1,3 +1,5 @@
+import { SELF_INSIGHT } from "./inputOptions";
+
 const STRENGTH_SCORE = Object.freeze({ weak: 1, medium: 2, strong: 3 });
 
 export function strengthScoreForFeedback(strength) {
@@ -21,6 +23,14 @@ export function buildInputFeedbackEmotionMeta(values) {
   if (items.length === 0) {
     return {
       emotionSummary: "",
+      dominantSummary: "",
+      dominantLabel: "",
+    };
+  }
+
+  if (items.length === 1 && items[0].type === SELF_INSIGHT) {
+    return {
+      emotionSummary: `記録の種類：${SELF_INSIGHT}`,
       dominantSummary: "",
       dominantLabel: "",
     };

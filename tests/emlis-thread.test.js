@@ -601,6 +601,35 @@ test('original record fallback keeps thought and action labels paired with their
   }
 });
 
+test('SelfInsight hides follower notification and retains the save action', async t => {
+  const Action = load('screens/input/InputActionArea.js', {
+    'react-native': { Platform: { OS: 'ios' }, Text: 'Text', View: 'View' },
+    'react-native-vector-icons/Ionicons': 'Icon',
+    '../../components/CocolonButton': 'Button',
+    '../../components/CocolonSwitch': 'Switch',
+  }).default;
+  let root, saved = 0;
+  t.after(async () => { if (root) await act(async () => root.unmount()); });
+  const props = { canSubmit: true, handleOk: () => saved++, colors: {}, styles: {} };
+  await act(async () => { root = Renderer.create(React.createElement(Action, props)); });
+  assert.equal(root.root.findAllByType('Switch').length, 1);
+  await act(async () => root.update(React.createElement(Action, { ...props, isSelfInsightSelected: true })));
+  assert.equal(root.root.findAllByType('Switch').length, 0);
+  await act(async () => root.root.findByType('Button').props.onPress());
+  assert.equal(saved, 1);
+  await act(async () => root.update(React.createElement(Action, props)));
+  assert.equal(root.root.findAllByType('Switch').length, 1);
+});
+
+test('a fallback SelfInsight receipt labels the record without ranking it as a feeling', () => {
+  const { buildInputFeedbackEmotionMeta } = load('screens/input/inputFeedbackModel.js', {
+    './inputOptions': load('screens/input/inputOptions.js'),
+  });
+  assert.deepEqual(buildInputFeedbackEmotionMeta([{ type: '自己理解', strength: 'medium' }]), {
+    emotionSummary: '記録の種類：自己理解', dominantSummary: '', dominantLabel: '',
+  });
+});
+
 test('real input sections expose all nine scenes, fifteen emotion strengths and distinct text controls', async t => {
   const native = { Text: 'Text', TextInput: 'TextInput', View: 'View',
     useWindowDimensions: () => ({ width: 390, fontScale: 1 }),

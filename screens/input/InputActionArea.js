@@ -10,6 +10,7 @@ export default function InputActionArea({
   pieceButtonRef,
   okButtonRef,
   doNotSendEmotionNotification,
+  isSelfInsightSelected,
   isTutorialMode,
   registerInputInteraction,
   setSendEmotionNotification,
@@ -23,45 +24,47 @@ export default function InputActionArea({
 }) {
   return (
     <View style={styles.heroActionArea}>
-      <View
-        ref={notificationRef}
-        collapsable={false}
-        style={[styles.preferenceCard, styles.preferenceCardInActionArea]}
-      >
-        <View style={styles.preferenceRow}>
-          <View style={styles.preferenceLeft}>
-            <Ionicons
-              name="notifications-outline"
-              size={18}
-              color={colors.TEXT_SUBTLE}
-              style={styles.preferenceIcon}
-            />
-            <View style={styles.preferenceTextWrap}>
-              <Text style={styles.preferenceTitle}>今回だけ感情通知を送らない</Text>
-              <Text style={styles.preferenceDesc}>
-                この記録の感情通知を、公開を許可している相手にも送りません。
-              </Text>
+      {!isSelfInsightSelected && (
+        <View
+          ref={notificationRef}
+          collapsable={false}
+          style={[styles.preferenceCard, styles.preferenceCardInActionArea]}
+        >
+          <View style={styles.preferenceRow}>
+            <View style={styles.preferenceLeft}>
+              <Ionicons
+                name="notifications-outline"
+                size={18}
+                color={colors.TEXT_SUBTLE}
+                style={styles.preferenceIcon}
+              />
+              <View style={styles.preferenceTextWrap}>
+                <Text style={styles.preferenceTitle}>今回だけ感情通知を送らない</Text>
+                <Text style={styles.preferenceDesc}>
+                  この記録の感情通知を、公開を許可している相手にも送りません。
+                </Text>
+              </View>
             </View>
+            <CocolonSwitch
+              value={doNotSendEmotionNotification}
+              onValueChange={(v) => {
+                if (isTutorialMode) return;
+                registerInputInteraction?.();
+                setSendEmotionNotification(!v);
+              }}
+              thumbColor={
+                Platform.OS === "android"
+                  ? doNotSendEmotionNotification
+                    ? "#FFFFFF"
+                    : "#F9FAFB"
+                  : undefined
+              }
+              disabled={isTutorialMode}
+              accessibilityLabel="今回だけ感情通知を送らない"
+            />
           </View>
-          <CocolonSwitch
-            value={doNotSendEmotionNotification}
-            onValueChange={(v) => {
-              if (isTutorialMode) return;
-              registerInputInteraction?.();
-              setSendEmotionNotification(!v);
-            }}
-            thumbColor={
-              Platform.OS === "android"
-                ? doNotSendEmotionNotification
-                  ? "#FFFFFF"
-                  : "#F9FAFB"
-                : undefined
-            }
-            disabled={isTutorialMode}
-            accessibilityLabel="今回だけ感情通知を送らない"
-          />
         </View>
-      </View>
+      )}
 
       {isTutorialMode ? <View ref={pieceButtonRef} collapsable={false} style={styles.buttonWrapper}>
         <CocolonButton

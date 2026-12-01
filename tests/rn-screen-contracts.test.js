@@ -32,11 +32,14 @@ function assertNotIncludes(source, tokens, context) {
 }
 
 function loadInputFeedbackModelForContractTest() {
+  const inputOptions = read('screens/input/inputOptions.js').replace(/^export /gm, '');
   const source = read('screens/input/inputFeedbackModel.js')
+    .replace('import { SELF_INSIGHT } from "./inputOptions";', '')
     .replace(/export\s+const\s+([A-Za-z0-9_]+)/g, 'const $1')
     .replace(/export\s+function\s+([A-Za-z0-9_]+)/g, 'function $1');
 
   return Function(`
+    ${inputOptions}
     ${source}
     return {
       buildInputFeedbackEmotionMeta,

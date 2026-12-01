@@ -855,7 +855,7 @@ const safeInsets = useSafeAreaInsets();
       memo,
       created_at: new Date().toISOString(),
       is_secret: false,
-      [EMOTION_NOTIFICATION_WIRE.submitField]: sendEmotionNotification,
+      [EMOTION_NOTIFICATION_WIRE.submitField]: !isSelfInsightSelected && sendEmotionNotification,
     };
 
     if (hasMemoInput && selectedCategories.length > 0) {
@@ -869,6 +869,7 @@ const safeInsets = useSafeAreaInsets();
     return payload;
   }, [
     hasMemoInput,
+    isSelfInsightSelected,
     memo,
     memoAction,
     selectedCategories,
@@ -1258,6 +1259,7 @@ ${String(error?.message || error)}`
                 pieceButtonRef={pieceButtonRef}
                 okButtonRef={okButtonRef}
                 doNotSendEmotionNotification={doNotSendEmotionNotification}
+                isSelfInsightSelected={isSelfInsightSelected}
                 isTutorialMode={isTutorialMode}
                 registerInputInteraction={registerInputInteraction}
                 setSendEmotionNotification={setSendEmotionNotification}

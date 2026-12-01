@@ -369,6 +369,7 @@ test('self insight replaces ordinary emotions, remains exclusive and submits the
   }
   h.find('InputEmotionSection').props.toggleEmotion('自己理解'); h.render();
   assert.equal(h.find('InputEmotionSection').props.isSelfInsightSelected, true);
+  assert.equal(h.find('InputActionArea').props.isSelfInsightSelected, true);
   for (const emotion of INPUT_EMOTIONS) {
     h.find('InputEmotionSection').props.toggleEmotion(emotion); h.render();
   }
@@ -381,6 +382,7 @@ test('self insight replaces ordinary emotions, remains exclusive and submits the
   await h.submit();
   assert.deepEqual(h.submits[0].payload.emotions, [{ type: '自己理解', strength: 'medium' }]);
   assert.deepEqual(h.submits[0].payload.category, ['人生']);
+  assert.equal(h.submits[0].payload.send_emotion_notification, false);
   h.dispose();
 });
 
@@ -846,9 +848,13 @@ test('old question fields in restored drafts never affect a new submission', asy
   assert.equal(h.find('InputActionArea').props.canSubmit, true);
   await h.submit(); h.render();
   assert.equal(Object.hasOwn(h.submits[0].payload, 'receive_emlis_questions'), false);
-  assert.equal(h.submits[0].payload.send_emotion_notification, true);
+  assert.equal(h.submits[0].payload.send_emotion_notification, false);
   assert.equal(h.submits[0].payload.memo, '復元した原入力');
-  h.finishObservation(); h.fill('次の原入力'); await h.submit();
+  h.finishObservation(); h.fill('次の原入力');
+  h.find('InputEmotionSection').props.toggleEmotion('自己理解'); h.render();
+  h.find('InputEmotionSection').props.toggleEmotion('喜び'); h.render();
+  await h.submit();
   assert.equal(Object.hasOwn(h.submits[1].payload, 'receive_emlis_questions'), false);
+  assert.equal(h.submits[1].payload.send_emotion_notification, true);
   h.dispose();
 });
