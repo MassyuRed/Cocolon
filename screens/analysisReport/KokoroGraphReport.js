@@ -5,15 +5,21 @@ import Ionicons from "react-native-vector-icons/Ionicons";
 import { useAuth } from "../../AuthContext";
 import { useSubscription } from "../../SubscriptionContext";
 import CocolonPressable from "../../components/CocolonPressable";
-import { buildKokoroGraphReport, buildKokoroGraphReportHtml } from "../../features/analysis/kokoroGraphPdf";
+import {
+  buildKokoroGraphReport, buildKokoroGraphReportHtml, formatKokoroReportDate, initialKokoroReportRange,
+  isKokoroReportRange, kokoroReportMonth, lastKokoroReportDate,
+} from "../../features/analysis/kokoroGraphPdf";
 import { saveAnalysisPdf } from "../../features/analysis/shareAnalysisPdf";
 import { useOwnerRequestScope } from "../../hooks/useOwnerRequestScope";
 import { getEmotionRecordRevision } from "../../lib/emotionRecordChanges";
 import { applyTypographyTokens } from "../../ui/applyTypographyTokens";
 import { useKokoroWeather } from "../analysis/useKokoroWeather";
+import KokoroReportCalendar from "./KokoroReportCalendar";
 
-export default function KokoroGraphReport({ initialMonth, onClose, colors, ui, refreshRevision }) {
-  const [month, setMonth] = useState(initialMonth);
+export default function KokoroGraphReport({ initialDate, availability, onClose, colors, ui, refreshRevision }) {
+  const [range, setRange] = useState(() => initialKokoroReportRange(initialDate, availability));
+  const [calendarMonth, setCalendarMonth] = useState(() => kokoroReportMonth(initialDate));
+  const [selecting, setSelecting] = useState("start");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -25,9 +31,11 @@ export default function KokoroGraphReport({ initialMonth, onClose, colors, ui, r
   const { scope, isCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
   const { tier, planCode, entitlementStatus, expiresAt } = useSubscription();
   const focused = useIsFocused();
-  const { data, loading, error, retry } = useKokoroWeather("month", month, refreshRevision, true, focused, null,
-    { includeRecords: true });
-  const report = useMemo(() => buildKokoroGraphReport(data, month), [data, month]);
+  const { startDate, endDate } = range;
+  const validRange = isKokoroReportRange(range, availability);
+  const { data, loading, error, retry } = useKokoroWeather("month", null, refreshRevision, validRange, focused, null,
+    { includeRecords: true, startDate, endDate });
+  const report = useMemo(() => buildKokoroGraphReport(data, range), [data, range]);
   const exportTarget = useMemo(() => ({ scope, report, tier, planCode, entitlementStatus, expiresAt }),
     [scope, report, tier, planCode, entitlementStatus, expiresAt]);
   const styles = useMemo(() => makeStyles(colors, ui), [colors, ui]);
@@ -52,12 +60,27 @@ export default function KokoroGraphReport({ initialMonth, onClose, colors, ui, r
     latest.current = null;
     onClose();
   };
-  const move = anchor => {
-    if (!anchor || savingRef.current) return;
+  const openField = field => {
+    if (savingRef.current || (field === "end" && !startDate)) return;
+    setSelecting(field);
+    setCalendarMonth(kokoroReportMonth(field === "start" ? startDate : endDate || startDate) || calendarMonth);
+  };
+  const endpoint = selecting === "end";
+  const maxEndDate = lastKokoroReportDate(startDate);
+  const calendarMin = endpoint ? startDate : availability.minDate;
+  const calendarMax = endpoint && maxEndDate && maxEndDate < availability.maxDate ? maxEndDate : availability.maxDate;
+  const chooseDate = date => {
+    if (savingRef.current || (calendarMin && date < calendarMin) || date > calendarMax) return;
     latest.current = null;
     setSaveError(false);
     setSaved(false);
-    setMonth(anchor);
+    if (endpoint) {
+      const next = { startDate, endDate: date };
+      if (isKokoroReportRange(next, availability)) setRange(next);
+    } else {
+      setRange({ startDate: date, endDate: null });
+      setSelecting("end");
+    }
   };
   const save = async () => {
     const selected = latest.current;
@@ -74,7 +97,7 @@ export default function KokoroGraphReport({ initialMonth, onClose, colors, ui, r
     try {
       const stored = await saveAnalysisPdf({
         html: buildKokoroGraphReportHtml(selected.report),
-        fileName: `kokoro-graph-${selected.report.month.slice(0, 7)}`,
+        fileName: `kokoro-graph-${selected.report.startDate}-to-${selected.report.endDate}`,
         canShare,
       });
       if (mounted.current && stored) setSaved(true);
@@ -86,7 +109,6 @@ export default function KokoroGraphReport({ initialMonth, onClose, colors, ui, r
     }
   };
 
-  const monthLabel = `${month.slice(0, 4)}年${Number(month.slice(5, 7))}月`;
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
       <View style={styles.screen}>
@@ -99,16 +121,28 @@ export default function KokoroGraphReport({ initialMonth, onClose, colors, ui, r
           </View>
           <View style={styles.card}>
             <View style={styles.row}>
-              <CocolonPressable style={styles.control} accessibilityRole="button" accessibilityLabel="レポートの前月"
-                disabled={!report?.previousAnchor || saving} onPress={() => move(report?.previousAnchor)}>
-                <Ionicons name="chevron-back" size={19} color={report?.previousAnchor ? colors.TITLE_GOLD : colors.TEXT_SUBTLE} />
+              <CocolonPressable containerStyle={styles.dateFieldSlot}
+                style={[styles.dateField, selecting === "start" && styles.activeField]}
+                accessibilityRole="button" accessibilityLabel={`開始日 ${formatKokoroReportDate(startDate) || "未選択"}`}
+                accessibilityState={{ selected: selecting === "start", disabled: saving }}
+                disabled={saving} onPress={() => openField("start")}>
+                <Text style={styles.detail}>開始日</Text>
+                <Text style={styles.dateValue}>{formatKokoroReportDate(startDate) || "日付を選択"}</Text>
               </CocolonPressable>
-              <Text style={styles.month}>{monthLabel}</Text>
-              <CocolonPressable style={styles.control} accessibilityRole="button" accessibilityLabel="レポートの翌月"
-                disabled={!report?.nextAnchor || saving} onPress={() => move(report?.nextAnchor)}>
-                <Ionicons name="chevron-forward" size={19} color={report?.nextAnchor ? colors.TITLE_GOLD : colors.TEXT_SUBTLE} />
+              <CocolonPressable containerStyle={styles.dateFieldSlot}
+                style={[styles.dateField, selecting === "end" && styles.activeField]}
+                accessibilityRole="button" accessibilityLabel={`終了日 ${formatKokoroReportDate(endDate) || "未選択"}`}
+                accessibilityState={{ selected: selecting === "end", disabled: !startDate || saving }}
+                disabled={!startDate || saving} onPress={() => openField("end")}>
+                <Text style={styles.detail}>終了日</Text>
+                <Text style={styles.dateValue}>{formatKokoroReportDate(endDate) || "日付を選択"}</Text>
               </CocolonPressable>
             </View>
+            <Text style={styles.detail}>開始日と終了日を含めて31日間まで選べます。</Text>
+            <KokoroReportCalendar month={calendarMonth} onMonthChange={setCalendarMonth}
+              startDate={startDate} endDate={endDate} minDate={calendarMin} maxDate={saving ? null : calendarMax}
+              selecting={selecting} onDatePress={chooseDate} colors={colors} ui={ui} />
+            {!validRange && endDate ? <Text style={styles.detail}>閲覧できる範囲で日付を選び直してください。</Text> : null}
             {loading ? <ActivityIndicator color={colors.TITLE_GOLD} accessibilityLabel="レポートを読み込んでいます" /> :
               report ? <>
                 <Text style={styles.body}>{report.range}（日本時間）</Text>
@@ -121,7 +155,7 @@ export default function KokoroGraphReport({ initialMonth, onClose, colors, ui, r
                 </CocolonPressable>
               </> : null}
           </View>
-          <Text style={styles.detail}>月の全体像、週ごとの感情と強さ、日ごとの記録が1つのPDFにまとまります。</Text>
+          <Text style={styles.detail}>選んだ期間の全体像、週ごとの感情と強さ、日ごとの記録が1つのPDFにまとまります。</Text>
           {saved ? <Text accessibilityLiveRegion="polite" style={styles.detail}>PDFを保存しました。</Text> : null}
           {saveError ? <Text accessibilityLiveRegion="polite" style={styles.detail}>PDFを保存できませんでした。もう一度お試しください。</Text> : null}
           <CocolonPressable style={[styles.save, (!report || saving) && styles.disabled]} accessibilityRole="button"
@@ -142,7 +176,11 @@ function makeStyles(colors, ui) {
     card: { backgroundColor: colors.FIELD_BG, borderRadius: 24, padding: 12, gap: 8, ...ui?.sectionFrame },
     row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
     title: { color: colors.TEXT_ON_LIGHT, flex: 1 },
-    month: { color: colors.TEXT_ON_LIGHT, textAlign: "center", flex: 1 },
+    dateFieldSlot: { flex: 1, minWidth: 0 },
+    dateField: { minHeight: 52, paddingVertical: 7, paddingHorizontal: 4,
+      borderRadius: 12, borderWidth: 1, borderColor: colors.CARD_BORDER },
+    activeField: { borderColor: colors.TITLE_GOLD, backgroundColor: colors.SURFACE_TONAL },
+    dateValue: { color: colors.TEXT_ON_LIGHT, marginHorizontal: 8 },
     body: { color: colors.TEXT_ON_LIGHT, marginHorizontal: 8 },
     detail: { color: colors.TEXT_SUBTLE, marginHorizontal: 8 },
     control: { minWidth: 44, minHeight: 44, justifyContent: "center", alignItems: "center" },
@@ -151,5 +189,5 @@ function makeStyles(colors, ui) {
       backgroundColor: colors.GOLD_BUTTON, borderColor: colors.GOLD_BUTTON_BORDER, borderWidth: 1, paddingHorizontal: 12 },
     disabled: { opacity: 0.5 },
     saveText: { color: colors.ACCENT_TEXT, textAlign: "center" },
-  }, ui, { title: "sectionTitle", month: "sectionTitle", body: "description", detail: "meta", link: "button", saveText: "button" }));
+  }, ui, { title: "sectionTitle", dateValue: "button", body: "description", detail: "meta", link: "button", saveText: "button" }));
 }

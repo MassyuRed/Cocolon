@@ -30,11 +30,17 @@ function anchoredToday(date) {
 }
 
 const EMOTION_KEYS = ['joy', 'sadness', 'anger', 'anxiety', 'calm'];
-function monthReportPayload({ anchor = '2026-11-01', partial = true } = {}) {
+function monthReportPayload({ startDate = '2026-11-03', endDate = '2026-11-08', partial = true } = {}) {
   const data = clone(fixtures.month);
-  data.history_start = partial ? '2026-11-03T12:30:00+09:00' : '2026-11-01T00:00:00+09:00';
-  data.partial_history = partial;
-  data.previous_anchor = partial ? null : '2026-10-01';
+  const partialDay = partial && startDate === '2026-11-03';
+  data.start_date = startDate;
+  data.end_date = endDate;
+  data.history_start = `${startDate}T${partialDay ? '12:30' : '00:00'}:00+09:00`;
+  data.partial_history = partialDay;
+  data.previous_anchor = null;
+  data.next_anchor = null;
+  data.available_start_date = partial ? '2026-11-03' : '2026-10-01';
+  data.available_end_date = '2026-11-08';
   const emotions = [
     [{ key: 'joy', weight: 1, strength: 'weak' }, { key: 'anxiety', weight: 3, strength: 'strong' }],
     [{ key: 'joy', weight: 2, strength: null }],
@@ -55,32 +61,24 @@ function monthReportPayload({ anchor = '2026-11-01', partial = true } = {}) {
     if (sum) share.joy += 100 - Object.values(share).reduce((total, count) => total + count, 0);
     return { input_count: records.length, emotion_weights: weights, emotion_share_pct: share, description: 'PDFに含めない試験説明' };
   };
-  if (anchor === '2026-10-01') {
-    data.start_date = anchor;
-    data.end_date = '2026-10-31';
-    data.history_start = '2026-10-01T00:00:00+09:00';
-    data.partial_history = false;
-    data.previous_anchor = null;
-    data.next_anchor = '2026-11-01';
-    data.items = Array.from({ length: 31 }, (_, index) => ({
-      ...aggregate([]), date: `2026-10-${String(index + 1).padStart(2, '0')}`,
-      status: 'no_observation', records: [], partial_history: false,
-    }));
-    data.summary = { ...aggregate([]), status: 'no_observation', recorded_days: 0 };
-    return data;
-  }
-  data.items = data.items.map(({ date }) => {
+  const start = Date.parse(`${startDate}T00:00:00Z`);
+  const end = Date.parse(`${endDate}T00:00:00Z`);
+  data.items = Array.from({ length: (end - start) / 86400000 + 1 }, (_, index) => {
+    const date = new Date(start + index * 86400000).toISOString().slice(0, 10);
     const records = rows[date] ?? [];
     return { date, records, ...aggregate(records),
-      status: partial && date < '2026-11-03' ? 'outside_history' : records.length ? 'ok' : 'no_observation',
-      partial_history: partial && date === '2026-11-03' };
+      status: records.length ? 'ok' : 'no_observation',
+      partial_history: partialDay && index === 0 };
   });
-  data.summary = { ...aggregate(Object.values(rows).flat()), status: 'ok', recorded_days: 2 };
+  const recorded = data.items.filter(item => item.records.length);
+  data.summary = { ...aggregate(recorded.flatMap(item => item.records)),
+    status: recorded.length ? 'ok' : 'no_observation', recorded_days: recorded.length };
   return data;
 }
 
-async function mount(t, { hold = false, hookOnly = false, parent = false, analysisRoute = false, unread = false, themeName = 'light', tier = 'free' } = {}) {
-  const control = { owner: 'A', generation: 0, tier, focused: true, period: 'today', anchor: null, revision: 0, hold };
+async function mount(t, { hold = false, hookOnly = false, parent = false, analysisRoute = false, unread = false, themeName = 'light', tier = 'free',
+  pdfCanReadPriorMonth = false } = {}) {
+  const control = { owner: 'A', generation: 0, tier, focused: true, period: 'today', anchor: null, revision: 0, hold, pdfCanReadPriorMonth };
   const calls = [], listeners = new Set(), modules = new Map(), events = [], pdfSaves = [];
   const storage = new Map();
   const native = Object.fromEntries(['View', 'Text', 'ActivityIndicator', 'Pressable', 'ScrollView', 'StatusBar', 'Modal'].map(name => [name, name]));
@@ -147,8 +145,14 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
           const period = query.get('period');
           const anchor = query.get('anchor');
           const isPdf = query.get('include_records') === 'true';
-          const payload = isPdf && !control.omitPdfRecords ? monthReportPayload({ anchor, partial: !control.pdfCanReadPriorMonth }) :
+          const payload = isPdf && !control.omitPdfRecords ? monthReportPayload({
+            startDate: query.get('start_date'), endDate: query.get('end_date'), partial: !control.pdfCanReadPriorMonth,
+          }) :
             period === 'today' && anchor ? anchoredToday(anchor) : clone(fixtures[period]);
+          if (!isPdf && payload?.version === 'kokoro.weather.live.v1') {
+            payload.available_start_date = control.pdfCanReadPriorMonth ? '2026-10-01' : '2026-11-03';
+            payload.available_end_date = '2026-11-08';
+          }
           if (!isPdf && period === 'month' && anchor === '2026-10-01') {
             payload.start_date = '2026-10-01'; payload.end_date = '2026-10-31';
             payload.items = Array.from({ length: 31 }, (_, index) => ({ ...clone(fixtures.month.items[0]), date: `2026-10-${String(index + 1).padStart(2, '0')}` }));
@@ -195,6 +199,8 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
     async answer(index, data) { await Renderer.act(async () => { calls[index].resolve(clone(data)); await tick(); }); },
     async fail(index) { await Renderer.act(async () => { calls[index].reject(new Error('synthetic failure')); await tick(); }); },
     async press(label) { await Renderer.act(async () => { root.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === label).props.onPress(); await tick(); }); },
+    calendarDay(date) { return root.root.findAllByType('Pressable').find(node => node.props.testID === `kokoro-report-calendar-date-${date}`); },
+    async chooseDay(date) { await Renderer.act(async () => { this.calendarDay(date).props.onPress(); await tick(); }); },
     byId(suffix) { return root.root.findAllByProps({ testID: `${CHART_ID}-${suffix}` }).at(-1); },
     async pressId(suffix) { await this.press(this.byId(suffix).props.accessibilityLabel); },
     async background(state) { native.AppState.currentState = state; await Renderer.act(async () => { for (const listener of [...listeners]) listener(state); await tick(); }); },
@@ -221,24 +227,25 @@ test('today uses the same weighted donut and time-band records from the API', as
   assert.doesNotMatch(h.text(), /こころ温度|原因|性格|アドバイス/);
 });
 
-test('report confirms a calendar month before saving one PDF without private text', async t => {
+test('report confirms an exact range before saving one PDF without private text', async t => {
   const h = await mount(t);
   await h.press('こころグラフのレポート');
-  assert.match(h.text(), /2026年11月1日 - 2026年11月30日（日本時間）/);
+  assert.match(h.text(), /2026年11月3日 - 2026年11月8日（日本時間）/);
   assert.match(h.text(), /2026年11月3日 12:30 - 2026年11月8日 21:40/);
   assert.match(h.text(), /2日・3件の記録/);
   assert.deepEqual(h.calls.map(call => [...periodQuery(call).entries()]), [
-    [['period', 'today']], [['period', 'month'], ['anchor', '2026-11-01'], ['include_records', 'true']],
+    [['period', 'today']], [['period', 'month'], ['include_records', 'true'], ['start_date', '2026-11-03'], ['end_date', '2026-11-08']],
   ]);
+  assert.equal(h.calendarDay('2026-11-02').props.disabled, true);
+  assert.equal(h.calendarDay('2026-11-09').props.disabled, true);
   assert.equal(h.pdfSaves.length, 0);
   await h.press('この期間をPDFで保存');
   const [pdf] = h.pdfSaves;
   assert.equal(h.pdfSaves.length, 1);
-  assert.equal(pdf.fileName, 'kokoro-graph-2026-11');
-  assert.match(pdf.html, /月の全体像/);
-  assert.match(pdf.html, /閲覧範囲外/);
+  assert.equal(pdf.fileName, 'kokoro-graph-2026-11-03-to-2026-11-08');
+  assert.match(pdf.html, /期間の全体像/);
+  assert.match(pdf.html, /一部/);
   assert.match(pdf.html, /記録なし/);
-  assert.match(pdf.html, /これから/);
   assert.match(pdf.html, /<td>1 \/ 1 \/ 0 \/ 1<\/td>/);
   assert.match(pdf.html, /<time>15:01<\/time>.*<time>17:02<\/time>/s);
   assert.match(pdf.html, /喜び・強さ未記録/);
@@ -256,20 +263,41 @@ test('missing monthly detail prevents the PDF save instead of treating days as e
   assert.equal(h.pdfSaves.length, 0);
 });
 
-test('report month selection is independent of the graph and controls the saved date', async t => {
-  const h = await mount(t);
-  await h.update({ pdfCanReadPriorMonth: true });
+test('choosing days across two months fetches and saves exactly the range selected', async t => {
+  const h = await mount(t, { pdfCanReadPriorMonth: true });
   await h.press('こころグラフのレポート');
-  await h.press('レポートの前月');
-  assert.match(h.text(), /2026年10月1日 - 2026年10月31日（日本時間）/);
-  assert.match(h.text(), /0日・0件の記録/);
+  await h.press('カレンダーの前月');
+  await h.chooseDay('2026-10-29');
+  assert.equal(h.calls.filter(call => periodQuery(call).get('include_records') === 'true').length, 1);
+  assert.match(h.text(), /日付を選択/);
+  await h.press('カレンダーの翌月');
+  await h.chooseDay('2026-11-04');
+  assert.match(h.text(), /2026年10月29日 - 2026年11月4日（日本時間）/);
+  assert.match(h.text(), /1日・1件の記録/);
+  const rangeRequest = periodQuery(h.calls.at(-1));
+  assert.equal(rangeRequest.get('start_date'), '2026-10-29');
+  assert.equal(rangeRequest.get('end_date'), '2026-11-04');
+  assert.equal(rangeRequest.has('anchor'), false);
   await h.press('この期間をPDFで保存');
-  assert.equal(h.pdfSaves[0].fileName, 'kokoro-graph-2026-10');
-  assert.match(h.pdfSaves[0].html, /集計範囲内に感情の記録はありません/);
-  assert.doesNotMatch(h.pdfSaves[0].html, /これから<\/span>/);
+  assert.equal(h.pdfSaves[0].fileName, 'kokoro-graph-2026-10-29-to-2026-11-04');
+  assert.match(h.pdfSaves[0].html, /10\/29 - 11\/1/);
+  assert.doesNotMatch(h.pdfSaves[0].html, /<time>17:02<\/time>/);
   await h.press('閉じる');
   assert.match(h.text(), /今日の感情/);
   assert.equal(h.calls.filter(call => periodQuery(call).get('include_records') === 'true').length, 2);
+});
+
+test('calendar allows the inclusive 31st day and blocks an overlapping 32nd day', async t => {
+  const h = await mount(t, { pdfCanReadPriorMonth: true });
+  await h.press('こころグラフのレポート');
+  await h.press('カレンダーの前月');
+  await h.chooseDay('2026-10-06');
+  assert.equal(h.calendarDay('2026-10-05').props.disabled, true);
+  await h.press('カレンダーの翌月');
+  assert.equal(h.calendarDay('2026-11-05').props.disabled, false);
+  assert.equal(h.calendarDay('2026-11-06').props.disabled, true);
+  await h.chooseDay('2026-11-05');
+  assert.equal(periodQuery(h.calls.at(-1)).get('end_date'), '2026-11-05');
 });
 
 test('a record change or owner switch prevents an in-progress PDF from being saved', async t => {

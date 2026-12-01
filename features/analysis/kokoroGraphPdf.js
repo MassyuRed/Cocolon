@@ -9,7 +9,7 @@ const STRENGTHS = [
   { key: "strong", label: "強", weight: 3 },
   { key: "unset", label: "強さ未記録", weight: 2 },
 ];
-const STATUS_LABELS = { ok: "記録あり", no_observation: "記録なし", future: "これから", outside_history: "閲覧範囲外" };
+const STATUS_LABELS = { ok: "記録あり", no_observation: "記録なし", outside_history: "閲覧範囲外" };
 const WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日"];
 const asInstant = value => typeof value === "string" && /T.*(?:[+-]\d{2}:\d{2}|Z)$/.test(value)
   ? Date.parse(value) : NaN;
@@ -18,20 +18,44 @@ const dateUtc = date => Date.parse(`${date}T00:00:00Z`);
 const shortDate = date => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 const jstTime = instant => new Date(instant + JST_OFFSET).toISOString().slice(11, 16);
 const jstDate = instant => asDate(instant + JST_OFFSET);
-const displayDate = date => `${date.slice(0, 4)}年${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日`;
 const isDate = date => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
   Number.isFinite(dateUtc(date)) && asDate(dateUtc(date)) === date;
 
 export const kokoroReportMonth = date => isDate(date) ? `${date.slice(0, 7)}-01` : null;
+export const formatKokoroReportDate = date => isDate(date)
+  ? `${date.slice(0, 4)}年${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日` : "";
+export const lastKokoroReportDate = startDate => isDate(startDate) ? asDate(dateUtc(startDate) + 30 * DAY) : null;
+
+export function kokoroReportAvailability(data) {
+  const minDate = data?.available_start_date;
+  const maxDate = data?.available_end_date;
+  if (!isDate(maxDate) || (minDate !== null && (!isDate(minDate) || minDate > maxDate))) return null;
+  return { minDate, maxDate };
+}
+
+export function initialKokoroReportRange(date, { minDate, maxDate }) {
+  const month = kokoroReportMonth(date);
+  if (!month) return { startDate: null, endDate: null };
+  const following = new Date(dateUtc(month));
+  following.setUTCMonth(following.getUTCMonth() + 1);
+  const lastDay = asDate(following.getTime() - DAY);
+  return {
+    startDate: minDate && minDate > month ? minDate : month,
+    endDate: maxDate < lastDay ? maxDate : lastDay,
+  };
+}
+
+export function isKokoroReportRange({ startDate, endDate }, { minDate, maxDate }) {
+  return isDate(startDate) && isDate(endDate) && (!minDate || startDate >= minDate) &&
+    endDate >= startDate && endDate <= maxDate && endDate <= lastKokoroReportDate(startDate);
+}
 
 const emptyCounts = () => EMOTION_COLORS.map(() => [0, 0, 0, 0]);
 
-function buildDay(item, day, firstReadable, observedDate, readAt) {
+function buildDay(item, day, firstReadable, readAt) {
   const date = asDate(day);
-  const status = day > observedDate ? "future" : day + DAY <= firstReadable ? "outside_history" :
-    item?.input_count ? "ok" : "no_observation";
+  const status = day + DAY <= firstReadable ? "outside_history" : item?.input_count ? "ok" : "no_observation";
   const partial = day < firstReadable && firstReadable < day + DAY;
-  if (!item && status === "future") return { date, status, partial: false, records: [] };
   if (item?.status !== status || !!item.partial_history !== partial || !Array.isArray(item.records) ||
       item.records.length !== item.input_count || (status !== "ok" && item.records.length !== 0)) return null;
 
@@ -68,30 +92,28 @@ function countSelections(days) {
   return counts;
 }
 
-export function buildKokoroGraphReport(data, month) {
-  if (!month || data?.version !== "kokoro.weather.live.v1" || data.period !== "month" || month !== kokoroReportMonth(month) ||
-      data.start_date !== month || !isDate(data.end_date) || !Array.isArray(data.items) ||
+export function buildKokoroGraphReport(data, range) {
+  const availability = kokoroReportAvailability(data);
+  const { startDate, endDate } = range;
+  if (!availability || !isKokoroReportRange(range, availability) ||
+      data.version !== "kokoro.weather.live.v1" || data.period !== "month" ||
+      data.start_date !== startDate || data.end_date !== endDate || !Array.isArray(data.items) ||
       !data.items.every(item => isDate(item?.date))) return null;
-  const start = dateUtc(month);
-  const following = new Date(start);
-  following.setUTCMonth(following.getUTCMonth() + 1);
-  const end = following.getTime() - DAY;
+  const start = dateUtc(startDate);
+  const end = dateUtc(endDate);
   const readAt = asInstant(data.read_at);
   const historyStart = asInstant(data.history_start);
   if (!Number.isFinite(readAt) || !Number.isFinite(historyStart)) return null;
   const observedDate = dateUtc(jstDate(readAt));
   const firstReadable = historyStart + JST_OFFSET;
-  const readEnd = dateUtc(data.end_date);
-  if (observedDate < start || firstReadable < start || historyStart > readAt ||
-      readEnd > end || readEnd < Math.min(end, observedDate)) return null;
+  if (availability.maxDate !== asDate(observedDate) || end > observedDate ||
+      firstReadable < start || firstReadable >= end + DAY || historyStart > readAt) return null;
 
   const items = new Map(data.items.map(item => [item.date, item]));
-  if (items.size !== data.items.length || items.size !== (readEnd - start) / DAY + 1) return null;
+  if (items.size !== data.items.length || items.size !== (end - start) / DAY + 1) return null;
   const days = [];
   for (let day = start; day <= end; day += DAY) {
-    const item = items.get(asDate(day));
-    if (!item && day <= readEnd) return null;
-    const modeled = buildDay(item, day, firstReadable, observedDate, readAt);
+    const modeled = buildDay(items.get(asDate(day)), day, firstReadable, readAt);
     if (!modeled) return null;
     days.push(modeled);
   }
@@ -109,16 +131,12 @@ export function buildKokoroGraphReport(data, month) {
     weeks.push({ days: week, counts: countSelections(week) });
     index += week.length;
   }
-  const endDate = asDate(end);
-  const observedThrough = Math.min(end, observedDate);
-  const coverage = `${displayDate(jstDate(historyStart))}${firstReadable % DAY ? ` ${jstTime(historyStart)}` : ""} - ` +
-    `${displayDate(asDate(observedThrough))}${observedDate <= end ? ` ${jstTime(readAt)}` : ""}`;
+  const coverage = `${formatKokoroReportDate(jstDate(historyStart))}${firstReadable % DAY ? ` ${jstTime(historyStart)}` : ""} - ` +
+    `${formatKokoroReportDate(endDate)}${observedDate === end ? ` ${jstTime(readAt)}` : ""}`;
   return {
-    month, endDate, days, weeks, startWeekday, counts, inputCount, recordedDays, coverage,
-    range: `${displayDate(month)} - ${displayDate(endDate)}`,
+    startDate, endDate, days, weeks, startWeekday, counts, inputCount, recordedDays, coverage,
+    range: `${formatKokoroReportDate(startDate)} - ${formatKokoroReportDate(endDate)}`,
     partialHistory: firstReadable > start,
-    previousAnchor: data.previous_anchor,
-    nextAnchor: data.next_anchor,
   };
 }
 
@@ -136,14 +154,15 @@ const REPORT_STYLE = `
   .kokoro-report tr { break-inside: avoid; page-break-inside: avoid; }
   .kokoro-report th { background: #edf5f1; color: #174f42; text-align: left; }
   .kokoro-report td, .kokoro-report th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .kokoro-report .calendar td { height: 31px; }
-  .kokoro-report .outside_history, .kokoro-report .future { color: #53656a; background: #f4f6f6; }
+  .kokoro-report .calendar td { height: 26px; padding: 3px; line-height: 1.18; }
+  .kokoro-report .outside_history { color: #53656a; background: #f4f6f6; }
   .kokoro-report .calendar .ok { background: #e7f5ef; color: #173b33; }
   .kokoro-report .status, .kokoro-report .subtitle { color: #435a55; font-size: 10px; margin-bottom: 5px; }
   .kokoro-report .weekly td { text-align: right; font-variant-numeric: tabular-nums; }
   .kokoro-report .weekly th:first-child { width: 20%; }
   .kokoro-report .weekly th { padding: 4px; }
   .kokoro-report .chronology { margin-top: 14px; }
+  .kokoro-report .new-page { break-before: page; page-break-before: always; }
   .kokoro-report h2, .kokoro-report .day-header { break-after: avoid; page-break-after: avoid; }
   .kokoro-report .day-header { border-bottom: 1px solid #d7e2dd; margin: 12px 0 0; padding: 3px 0; font-size: 12px; }
   .kokoro-report table.day-entries { margin: 0 0 6px; }
@@ -158,13 +177,13 @@ const monthCells = days => days.map(day => {
   if (!day) return "<td></td>";
   const emotions = EMOTION_COLORS.filter((_emotion, index) => day.records.some(record => record.selections[index] !== null));
   const label = day.records.length ? `${day.records.length}件` : STATUS_LABELS[day.status];
-  return `<td class="${day.status}"><b>${Number(day.date.slice(8, 10))}</b><br><span class="status">${label}${day.partial ? "（一部）" : ""}</span>`
+  return `<td class="${day.status}"><b>${shortDate(day.date)}</b><br><span class="status">${label}${day.partial ? "（一部）" : ""}</span>`
     + (emotions.length ? `<div aria-label="${emotions.map(emotion => emotion.label).join("・")}">${emotions.map(emotionStyle).join("")}</div>` : "") + "</td>";
 }).join("");
 
 export function buildKokoroGraphReportHtml(report) {
-  const { month, range, coverage, weeks } = report;
-  const title = `こころグラフ ${month.slice(0, 4)}年${Number(month.slice(5, 7))}月`;
+  const { range, coverage, weeks } = report;
+  const title = "こころグラフのレポート";
   const names = EMOTION_COLORS.map(emotion => `<th scope="col">${emotionStyle(emotion)}${emotion.label}</th>`).join("");
   const calendar = weeks.map((week, index) => {
     const prefix = index === 0 ? Array(report.startWeekday).fill(null) : [];
@@ -172,7 +191,8 @@ export function buildKokoroGraphReportHtml(report) {
     return `<tr>${monthCells([...cells, ...Array(7 - cells.length).fill(null)])}</tr>`;
   }).join("");
   const weekly = weeks.map(week => {
-    const range = `${shortDate(week.days[0].date)} - ${shortDate(week.days[week.days.length - 1].date)}`;
+    const first = shortDate(week.days[0].date);
+    const range = week.days.length === 1 ? first : `${first} - ${shortDate(week.days[week.days.length - 1].date)}`;
     const available = week.days.some(day => day.status === "ok" || day.status === "no_observation");
     return `<tr><th scope="row">${range}</th>${week.counts.map(count => `<td>${available ? count.join(" / ") : "—"}</td>`).join("")}</tr>`;
   }).join("");
@@ -189,17 +209,17 @@ export function buildKokoroGraphReportHtml(report) {
   const totals = report.counts.map(count => `<td>${count.join(" / ")}</td>`).join("");
   return buildAnalysisPdfDocument({ title, subtitle: `${range}（日本時間）`, contentStyles: REPORT_STYLE, contentHtml: `
     <div class="kokoro-report">
-      <h2>月の全体像</h2>
+      <h2>期間の全体像</h2>
       <p class="totals">${report.recordedDays}日・${report.inputCount}件の記録</p>
       <p class="subtitle">集計対象 ${escapePdfText(coverage)}。日付は日本時間です。</p>
       <table class="calendar"><thead><tr>${WEEKDAYS.map(value => `<th scope="col">${value}</th>`).join("")}</tr></thead><tbody>${calendar}</tbody></table>
-      <table class="weekly"><thead><tr><th scope="col">月の合計</th>${names}</tr></thead><tbody><tr><th scope="row">感情を選んだ回数</th>${totals}</tr></tbody></table>
+      <table class="weekly"><thead><tr><th scope="col">期間の合計</th>${names}</tr></thead><tbody><tr><th scope="row">感情を選んだ回数</th>${totals}</tr></tbody></table>
       <section class="pdf-block">
         <h2>週ごとの感情と強さ</h2>
         <p class="subtitle">各欄の順番は「弱 / 中 / 強 / 強さ未記録」です。1件で複数選んだ感情は、それぞれ1回と数えています。</p>
         <table class="weekly"><thead><tr><th scope="col">期間（月曜始まり）</th>${names}</tr></thead><tbody>${weekly}</tbody></table>
         <p class="subtitle">記録なしは閲覧できる範囲で対象の記録がなかった日です。閲覧範囲外とこれからの日は集計していません。</p>
       </section>
-      <div class="chronology"><h2>日ごとの記録</h2>${chronology || "<p>集計範囲内に感情の記録はありません。</p>"}</div>
+      <div class="chronology${chronology && report.days.length > 21 ? " new-page" : ""}"><h2>日ごとの記録</h2>${chronology || "<p>集計範囲内に感情の記録はありません。</p>"}</div>
     </div>` });
 }

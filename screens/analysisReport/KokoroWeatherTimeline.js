@@ -4,7 +4,7 @@ import Svg, { Circle, G } from "react-native-svg";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import CocolonPressable from "../../components/CocolonPressable";
 import { ScreenUnreadBadge } from "../../components/UnreadBadge";
-import { kokoroReportMonth } from "../../features/analysis/kokoroGraphPdf";
+import { kokoroReportAvailability } from "../../features/analysis/kokoroGraphPdf";
 import { useKokoroWeather } from "../analysis/useKokoroWeather";
 import { applyTypographyTokens } from "../../ui/applyTypographyTokens";
 import { EMOTION_COLORS as WEATHER_EMOTIONS } from "../../ui/emotionColors";
@@ -68,8 +68,8 @@ export default function KokoroWeatherTimeline({
   const [localPeriod, setPeriod] = useState("today");
   const period = controlledPeriod || localPeriod;
   const [position, setPosition] = useState(null);
-  const [reportMonth, setReportMonth] = useState(null);
-  const closeReport = useCallback(() => setReportMonth(null), []);
+  const [reportSelection, setReportSelection] = useState(null);
+  const closeReport = useCallback(() => setReportSelection(null), []);
   const anchor = position?.revision === openRevision ? position.anchor : null;
   const localSelection = position?.revision === openRevision ? position.selection : null;
   const selection = period !== "today" && selectedDate !== undefined ? selectedDate : localSelection;
@@ -115,7 +115,8 @@ export default function KokoroWeatherTimeline({
     !selectedDateForRead ? selected?.records || [] : [];
   const periodTitle = period === "today" ? (anchor ? "この日の感情" : "今日の感情") : period === "week" ? "この週のこころグラフ" : "この月のこころグラフ";
   const range = data ? (period === "month" ? `${data.start_date.slice(0, 4)}年${Number(data.start_date.slice(5, 7))}月` : `${data.start_date.slice(0, 4)}年 ${shortDate(data.start_date)}${period === "week" ? `–${shortDate(data.end_date)}` : ""}`) : "";
-  const selectedMonth = data ? kokoroReportMonth(isDay ? data.start_date : selected?.date || data.start_date) : null;
+  const selectedReportDate = data ? isDay ? data.start_date : selected?.date || data.start_date : null;
+  const reportAvailability = kokoroReportAvailability(data);
   if (!active) return null;
   return <View style={styles.root}>
     <View style={styles.periodRow}>
@@ -184,15 +185,16 @@ export default function KokoroWeatherTimeline({
           </View>)}
         </View> : null}
         <Text style={styles.footer}>入力した感情の記録を表示しています。記録のない時間・日は補っていません。</Text>
-        {!isSample && selectedMonth ? (
+        {!isSample && selectedReportDate && reportAvailability ? (
           <CocolonPressable style={styles.reportButton} accessibilityRole="button" accessibilityLabel="こころグラフのレポート"
-            onPress={() => setReportMonth(selectedMonth)}>
+            onPress={() => setReportSelection({ date: selectedReportDate, availability: reportAvailability })}>
             <Ionicons name="document-text-outline" size={19} color={colors.TITLE_GOLD} />
             <Text style={styles.link}>こころグラフのレポート</Text>
           </CocolonPressable>
         ) : null}
       </> : null}
-    {!isSample && reportMonth ? <KokoroGraphReport initialMonth={reportMonth} onClose={closeReport}
+    {!isSample && reportSelection ? <KokoroGraphReport initialDate={reportSelection.date}
+      availability={reportAvailability ?? reportSelection.availability} onClose={closeReport}
       colors={colors} ui={ui} refreshRevision={refreshRevision} /> : null}
   </View>;
 }
