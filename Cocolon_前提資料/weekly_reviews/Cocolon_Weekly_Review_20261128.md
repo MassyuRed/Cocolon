@@ -1450,6 +1450,15 @@ Plusの参照範囲は3条件で採用基準を満たした。Freeの時点と�
 - **購読通知。** `42592e3` のAPI・ワーカーはそれぞれ10:05:20、10:05:08 JSTに稼働。Appleの通知・関連取引の署名とGoogle Pub/Subの署名・宛先・サービスアカウントを検証する。App Store Connectで本番・Sandbox通知先を既存Emlis APIに設定した。Google配信先の接続設定、両ストアの購入検証資格情報、購入・復元・更新・失効の実試験と通知の実受領は残る。 [API差分](https://github.com/MassyuRed/mashos-api/commit/42592e3176f983d3331253efc92aab16c71c5e62) · [API稼働](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc71q3k0916s73f6f6ag)
 - **固定Pieceと混在負荷。** CASE-093で本人の記述・段落・Unicodeがすべて保持される場合のみ、表示末尾の句点を省き、従来の6句点の上限に合わせる。CASE-093とCASE-095のFree・Plusで隔離プレビュー・非公開保存・再送・再読を確認した。購読とPieceの統合276件が通過。`a307a88` で合成モデルの混在試験を再実行し、2回の各4機能が通過。両OSの実機、実9Bの混在と長履歴、実費用、ストア画像と提出時の申告は継続する。
 
+<a id="first-release-readiness-web-and-isolated-20261201"></a>
+
+### 12/1 JST・退会の公開窓口、購入と共有の修正、提出前の検証
+
+- **公式Web。** `emlis-web` の `ee7b2af` で、アプリ外から退会を申請する既存サポート窓口と、各ストアでの定期購入の解約方法を公開した。日本語・英語で匿名HTTP 200、公式ホームからのリンクを確認した。`1e1bdf4` でパスワード再設定の自動起動に加え、同じクエリとフラグメントを保持してアプリを開くボタンを設けた。合成リンク4件とTypeScript検査が通過し、本番で再設定ページと配信されたボタンのコードを確認した。本番Supabaseの専用SMTPが有効で、登録確認・再設定のアプリ向けとWeb向けの4 URLを許可していることも確認した。実メールの受信・実機での起動、Webからの退会申請受領は未検証。 [退会案内](https://emlis.app/account-deletion) · [再設定の変更](https://github.com/MassyuRed/emlis-web/commit/1e1bdf4a579534c343eec2cd5d7ef809929aef50)
+- **購入通知と旧Pieceの公開境界。** API `1704824` が11:10:59 JSTに稼働した。Appleで請求対象の購読系列を照合し、Googleで返金通知を受けた場合にストアの最新状態を再取得する。旧Pieceの一覧と詳細は、読み込み中に共有を取り消された場合に、投稿本文と付随情報を見せない。合成ストア通知とPGliteを含む268件、購読SQLの独立検査が通過した。変更はAPIの受信・閲覧経路で、ワーカーは `42592e3` が稼働。Google通知の配信設定、両ストアの検証用資格情報、実際の購入・復元・返金通知は残る。 [API差分](https://github.com/MassyuRed/mashos-api/commit/17048240566f5b4bafb22bbe7ec908fb1f68385e) · [RenderのAPI配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc72omkipgvc73dbcf80)
+- **固定受入れと混在。** `2c975c4` と `42592e3` を使い、各プランで同じ架空本人の先行62件を時系列に積んだ。保存対象46組の再読、別人のPiece元記録の参照と変更前の版による処理の拒否、空入力2組の送信拒否を確認した。こころグラフは月境界を含む146回の同版再読。CASE-093と095の4組でAPIの保存結果からプレビュー・保存詳細・PNG用レイアウトの一致を確認した。関連API51件・JavaScript515件が通過した。合成モデルで4機能を重ね、保存応答の途絶と重複開始の計8経路が通過した。実9Bの待ち時間と原価、実機PNG、実通知を含む最終受入れは未検証。
+- **iOSのマニフェストとストア提出素材。** `c73252f` のアプリにメール、アカウントID、本人が入力する内容、アプリ操作、通知用の端末識別子、購読の購入履歴を記載した。Plistの構文とXcodeのリソース登録を確認した。日本語のストア説明、同じ架空本人での実機撮影順、申告と審査手順の確認表、Google Playのアイコンと特集画像を用意した。次の署名済み候補でSDKのプライバシーレポートを照合する。両OSの掲載用実画面、審査アカウント、申告の入力と確認、生成内容・投稿・投稿者の通報とブロックの実装と運営対応は残る。 [iOSの差分](https://github.com/MassyuRed/Cocolon/commit/c73252fc07cc964bd184ffad6eff921089b446d8) · [掲載文案](../store_release/emlis-ja-first-release-listing-draft.md) · [申告と操作の確認表](../store_release/emlis-ja-first-release-store-disclosure-review.md)
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
