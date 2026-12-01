@@ -2,15 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { buildSemanticMapLayout, isDirectionalChoiceRelation, readSemanticMapProjection } from './semanticMapContract';
+import { buildSemanticMapLayout, isDirectionalChoiceRelation, readSemanticMapProjection,
+  SEMANTIC_SCOPE_LABELS, semanticStructureFigureRefs } from './semanticMapContract';
 import { MODAL_ORIENTATIONS } from '../../ui/uiTokens';
 import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
-
-const scopeLabels = {
-  across_records: 'いくつかの場面に共通すること',
-  self_report: 'ご自身が気づいたこと',
-  in_this_record: 'この場面から見えること',
-};
 
 function isScopedDetailText(value, title) {
   const text = value?.trim();
@@ -135,12 +130,7 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
   }
   const diagramScope = `${projection.projection_of}:${mapSubscriptionTier ?? ''}`;
   const diagramOverrides = diagramDisclosure?.scope === diagramScope ? diagramDisclosure.overrides : null;
-  const figures = structures.map(({ node_refs }) => {
-    if (!mapSubscriptionTier) return node_refs;
-    const refs = new Set(projection.edges.filter(edge => node_refs.includes(edge.from_ref) && node_refs.includes(edge.to_ref))
-      .flatMap(edge => [edge.from_ref, edge.to_ref]));
-    return node_refs.filter(ref => refs.has(ref));
-  });
+  const figures = structures.map(({ node_refs }) => semanticStructureFigureRefs(projection, node_refs, mapSubscriptionTier));
   const listedNodeRefs = projection.accessibility_linear_order.filter(ref =>
     !figures.some(refs => refs.includes(ref)));
   const listedEdges = projection.edges.filter(edge => !figures.some(refs =>
@@ -204,7 +194,7 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
       return <View key={structure.title} style={[styles.structure, index > 0 && styles.structureDivider]}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>{structure.title}</Text>
         <Text style={styles.body}>{structure.description}</Text>
-        {!compact ? <Text style={styles.eyebrow}>{scopeLabels[structure.scope]}</Text> : null}
+        {!compact ? <Text style={styles.eyebrow}>{SEMANTIC_SCOPE_LABELS[structure.scope]}</Text> : null}
         {!inlineDiagrams && figure.length ? <TouchableOpacity testID={`semantic-structure-toggle-${index}`} accessibilityRole="button"
           accessibilityLabel={`${diagramAction}。${structure.title}`}
           accessibilityState={{ expanded }} style={styles.structureButton}

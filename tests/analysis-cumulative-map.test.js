@@ -42,14 +42,15 @@ function downgrade(p) {
 const requestedRenderer = opts => opts.headers?.['X-Watashi-Map-Renderer'];
 function deferred() { let resolve,reject; const promise=new Promise((r,j)=>{resolve=r;reject=j;}); return {promise,resolve,reject}; }
 function button(render,label) { return render.root.findAllByType('TouchableOpacity').find(n=>n.findAllByType('Text').some(t=>String(t.props.children).includes(label))); }
-function harness(get, premiumUiEnabled = true) {
+function harness(get, premiumUiEnabled = true, pdfBridge = null) {
   const auth={session:{user:{id:owner}}}, plan={tier:'plus',loading:false,ownerId:owner}, calls=[];
+  const alerts=[];
   const modules=new Map(), focus={value:true}, appListeners=new Set();
   const appState={currentState:'active',addEventListener:(event,listener)=>{appListeners.add(listener);return {remove:()=>appListeners.delete(listener)};}};
-  const native={AppState:appState,View:'View',Text:'Text',TextInput:'TextInput',ScrollView:'ScrollView',TouchableOpacity:'TouchableOpacity',ActivityIndicator:'ActivityIndicator',SafeAreaView:'SafeAreaView',
+  const native={AppState:appState,Platform:{OS:'ios'},View:'View',Text:'Text',TextInput:'TextInput',ScrollView:'ScrollView',TouchableOpacity:'TouchableOpacity',ActivityIndicator:'ActivityIndicator',SafeAreaView:'SafeAreaView',
     Modal: props=>props.visible ? React.createElement('ModalContent',props,props.children) : null,
     FlatList: props=>React.createElement('FlatList',props,props.data.map(item=>React.createElement(React.Fragment,{key:props.keyExtractor(item)},props.renderItem({item})))),
-    StyleSheet:{create:x=>x},Alert:{alert(){}},NativeModules:{},Linking:{},Share:{},RefreshControl:'RefreshControl'};
+    StyleSheet:{create:x=>x},Alert:{alert(...args){alerts.push(args);}},NativeModules:{},Linking:{},Share:{},RefreshControl:'RefreshControl'};
   const api={ apiGet:async(url,opts)=>{calls.push(['GET',url,opts]);return get(url,opts);},
     apiPost:async(url,body,opts)=>{calls.push(['POST',url,opts]);return {};}};
   function load(file) {
@@ -71,6 +72,7 @@ function harness(get, premiumUiEnabled = true) {
         if(target.endsWith('/lib/subscriptionUiAvailability.js'))return {PREMIUM_UI_ENABLED:premiumUiEnabled};
         if(target.endsWith('/theme/ThemeContext.js'))return {useTheme:()=>({colors:{},themeName:'light'})};
         if(target.endsWith('/lib/apiClient.js'))return api;
+        if(pdfBridge && target.endsWith('/features/analysis/shareAnalysisPdf.js'))return pdfBridge;
         if(target.endsWith('/lib/supabase.js')||target.endsWith('/lib/user.js'))return {};
         if(target.endsWith('/ui/applyTypographyTokens.js'))return {applyTypographyTokens:x=>x};
         if(target.endsWith('/screens/analysisReport/KokoroWeatherTimeline.js'))return ()=>null;
@@ -84,8 +86,53 @@ function harness(get, premiumUiEnabled = true) {
     };
     Function('require','module','exports',code)(req,m,m.exports);return m.exports;
   }
-  return {auth,plan,calls,load,focus,setAppState:next=>{appState.currentState=next;for(const listener of appListeners)listener(next);}};
+  return {auth,plan,calls,alerts,load,focus,setAppState:next=>{appState.currentState=next;for(const listener of appListeners)listener(next);}};
 }
+
+test('map comparison exports only the explicitly chosen saved version and stops on lost access', async () => {
+  const archived = planMap('plus');
+  const current = planMap('plus');
+  archived.overview.primary_structures[0].description = '月次の本文';
+  current.overview.primary_structures[0].description = '現在の本文';
+  current.projection_of = 'artifact:00000000000000000000000000000066@1';
+  const month = '2026-11-01';
+  const asked = [], shared = [], pending = deferred();
+  const h = harness(async url => url.includes('/reports/')
+    ? { item: row(month, archived), ...scopedPlan('plus') }
+    : { ...latest(current), ...scopedPlan('plus') }, false, {
+    saveAnalysisPdf: async options => { asked.push(['save', options.html]); return options.canShare(); },
+    shareAnalysisPdf: async options => {
+      asked.push(['share', options.html]);
+      await pending.promise;
+      if (options.canShare()) shared.push(options.html);
+      return !!shared.length;
+    },
+  });
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  const props = { reportId: id(archived), month };
+  const element = () => React.createElement(Screen, props);
+  let view;
+  await act(async () => { view = Renderer.create(element()); });
+  await act(async () => button(view, '現在のマップと見比べる').props.onPress());
+  await act(async () => button(view, '当時のマップのPDF').props.onPress());
+  assert.deepEqual(asked, []);
+  const buttons = () => h.alerts.at(-1)[2];
+  await act(async () => buttons().find(option => option.text === 'PDFを保存').onPress());
+  assert.equal(asked[0][0], 'save');
+  assert.match(asked[0][1], /月次の本文/);
+  assert.doesNotMatch(asked[0][1], /現在の本文/);
+  await act(async () => button(view, '現在のマップのPDF').props.onPress());
+  await act(async () => buttons().find(option => option.text === 'PDFで共有').onPress());
+  assert.equal(asked[1][0], 'share');
+  assert.match(asked[1][1], /現在の本文/);
+  assert.doesNotMatch(asked[1][1], /月次の本文/);
+  h.plan.tier = 'free';
+  await act(async () => view.update(element()));
+  await act(async () => pending.resolve());
+  assert.deepEqual(shared, []);
+  assert.equal(button(view, 'マップのPDF'), undefined);
+  await act(async () => view.unmount());
+});
 
 test('cumulative admission binds profile, counts, artifact id and projection',()=>{
   assert.equal(contract.checkedCurrentResult(latest()).id,id(projection));

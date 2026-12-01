@@ -1,0 +1,137 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const babel = require('@babel/core');
+const fixture = require('./fixtures/analysis-semantic-map-v3-synthetic.json');
+const root = path.resolve(__dirname, '..');
+
+function loadModule(file, mocks = {}) {
+  const filename = path.join(root, file);
+  const source = babel.transformSync(fs.readFileSync(filename, 'utf8'), {
+    filename, babelrc: false, configFile: false, plugins: [require.resolve('@babel/plugin-transform-modules-commonjs')],
+  }).code;
+  const module = { exports: {} };
+  const requireLocal = name => {
+    if (name in mocks) return mocks[name];
+    if (name.startsWith('.')) {
+      const resolved = path.resolve(path.dirname(filename), name + '.js');
+      return /\/(?:semanticMapContract|cumulativeMapContract|watashiMapV2Contract)$/.test(name)
+        ? require(resolved) : loadModule(path.relative(root, resolved), mocks);
+    }
+    return require(name);
+  };
+  Function('require', 'module', 'exports', source)(requireLocal, module, module.exports);
+  return module.exports;
+}
+
+function loadBridge({ os, version = 36, onOpen, onConvert, permission = 'granted' }) {
+  const calls = [];
+  const bridge = loadModule('features/analysis/shareAnalysisPdf.js', {
+    'react-native': {
+      Platform: { OS: os, Version: version },
+      PermissionsAndroid: {
+        PERMISSIONS: { WRITE_EXTERNAL_STORAGE: 'storage' }, RESULTS: { GRANTED: 'granted' },
+        request: async name => { calls.push(['permission', name]); return permission; },
+      },
+      NativeModules: {
+        RNHTMLtoPDF: {
+          convert: async options => {
+            calls.push(['convert', options]);
+            onConvert?.();
+            return { filePath: `/private/cache/${options.fileName}.pdf` };
+          },
+        },
+        RNShare: { open: async options => { calls.push(['open', options]); return onOpen?.() ?? { success: true }; } },
+      },
+    },
+    'react-native-file-access': {
+      FileSystem: {
+        stat: async () => ({ size: 128 }),
+        unlink: async uri => { calls.push(['unlink', uri]); },
+        cpExternal: async (...args) => { calls.push(['copy', ...args]); },
+      },
+    },
+  });
+  const input = { html: '<html>同じ版</html>', fileName: 'Emlis-map', canShare: () => true };
+  return { input, calls, ...bridge };
+}
+
+test('PDF saved to iOS Files is a copied PDF and cancelled picker does not report success', async () => {
+  for (const cancelled of [false, true]) {
+    const bridge = loadBridge({ os: 'ios', onOpen: () => {
+      if (cancelled) throw Object.assign(new Error('cancelled'), { code: 'CANCELLED' });
+      return { success: true };
+    } });
+    assert.equal(await bridge.saveAnalysisPdf(bridge.input), !cancelled);
+    const [[, convert], [, open], [, removed]] = bridge.calls;
+    assert.deepEqual(bridge.calls.map(([kind]) => kind), ['convert', 'open', 'unlink']);
+    assert.equal(open.saveToFiles, true);
+    assert.equal(open.type, 'application/pdf');
+    assert.equal(open.urls[0], 'file://' + removed);
+    assert.equal(convert.directory, undefined);
+  }
+});
+
+test('the legacy Watashi Map saved view exports its own visible summary without mixing a newer report', () => {
+  const { buildWatashiMapPdfDocument, hasWatashiMapPdfContent } = loadModule('components/selfStructure/watashiMapPdfDocument.js');
+  const legacy = require('./fixtures/analysis-watashi-map-v2-synthetic.json').cases.find(c => c.projection.edges.length).projection;
+  const row = { content_json: { watashiMap: legacy, map_context: { extra: '非表示の集計' } } };
+  assert.equal(hasWatashiMapPdfContent(row), true);
+  const html = buildWatashiMapPdfDocument(row, '2026年10月に保存したマップ');
+  assert(html.includes('記録から見えるわたし'));
+  assert(html.includes(legacy.nodes[0].visible_label));
+  assert(html.includes(legacy.period_label));
+  assert.doesNotMatch(html, /非表示の集計|artifact:|<svg/);
+});
+
+test('Android save writes a PDF into Downloads and share keeps the handed off cache file', async () => {
+  const saving = loadBridge({ os: 'android' });
+  assert.equal(await saving.saveAnalysisPdf(saving.input), true);
+  assert.deepEqual(saving.calls.map(([kind]) => kind), ['convert', 'copy', 'unlink']);
+  const [, cached, fileName, directory] = saving.calls[1];
+  assert.equal(directory, 'downloads');
+  assert.match(fileName, /^Emlis-map-\d+-\d+\.pdf$/);
+  assert.equal(cached, saving.calls[2][1]);
+
+  const sharing = loadBridge({ os: 'android' });
+  assert.equal(await sharing.shareAnalysisPdf(sharing.input), true);
+  assert.deepEqual(sharing.calls.map(([kind]) => kind), ['convert', 'open']);
+  assert.equal(sharing.calls[1][1].type, 'application/pdf');
+  assert.match(sharing.calls[1][1].url, /^file:\/\/\/private\/cache\/Emlis-map-/);
+
+  const denied = loadBridge({ os: 'android', version: 28, permission: 'denied' });
+  await assert.rejects(denied.saveAnalysisPdf(denied.input), /analysis_pdf_storage_permission/);
+  assert.deepEqual(denied.calls.map(([kind]) => kind), ['convert', 'permission', 'unlink']);
+});
+
+test('a stale map after PDF conversion is deleted without saving or opening a share sheet', async () => {
+  let current = true;
+  const bridge = loadBridge({ os: 'android', onConvert: () => { current = false; } });
+  assert.equal(await bridge.shareAnalysisPdf({ ...bridge.input, canShare: () => current }), false);
+  assert.deepEqual(bridge.calls.map(([kind]) => kind), ['convert', 'unlink']);
+});
+
+test('Watashi Map PDF uses the visible prose and direction, omitting details, evidence and references', () => {
+  const { buildWatashiMapPdfDocument } = loadModule('components/selfStructure/watashiMapPdfDocument.js');
+  const map = JSON.parse(JSON.stringify(fixture));
+  const condition = { ...map.nodes[0], title: '範囲を自分で決めてから返事をする',
+    explanation: '隠れた原文', perspective: 'SELF' };
+  const choice = { ...map.nodes[5], title: '初めの一面だけを引き受けた', perspective: 'SELF' };
+  const relation = { ...map.edges[1], from_ref: condition.node_ref, to_ref: choice.node_ref, label: '範囲を選べる',
+    relation_kind: 'CRITERION_EXPRESSION', explanation: '非表示の説明' };
+  map.nodes = [condition, choice];
+  map.edges = [relation];
+  map.accessibility_linear_order = map.nodes.map(node => node.node_ref);
+  map.overview.primary_structures = [{ title: '返事をする前に', description: '「外に公開 <script>」も本文です。\nもう一文。', scope: 'across_records',
+    node_refs: map.accessibility_linear_order }];
+  const row = { content_json: { watashiMap: map, map_context: { private: '個別の記録' } },
+    map_plan_scoped: true, map_subscription_tier: 'plus' };
+  const pdf = buildWatashiMapPdfDocument(row, '2026年11月に保存したマップ');
+  for (const text of ['返事をする前に', '範囲を自分で決めてから返事をする', '初めの一面だけを引き受けた',
+    '範囲を選べる', '2026年11月に保存したマップ', '&lt;script&gt;', 'もう一文。']) assert(pdf.includes(text));
+  assert.match(pdf, /<path d="M [^"]+ M [^"]+ L [^"]+ L [^"]+"/);
+  assert.doesNotMatch(pdf, /隠れた原文|非表示の説明|個別の記録|artifact:|<script>|evidence_badge/);
+  assert.equal(buildWatashiMapPdfDocument({ ...row, map_subscription_tier: 'free' }), null);
+  assert.equal(buildWatashiMapPdfDocument({ ...row, content_json: {} }), null);
+});

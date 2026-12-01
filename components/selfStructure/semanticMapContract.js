@@ -1,6 +1,11 @@
 const SCHEMA = 'cocolon.analysis.semantic_map.v1';
 const NODE_KINDS = ['SELF_POSITION', 'TARGET_MEANING', 'CHOICE_OUTPUT', 'STATE_CONTEXT'];
 const RELATION_KINDS = ['SELF_OUTSIDE_GAP', 'CRITERION_EXPRESSION', 'CONTEXT_CONTRAST', 'SHARED_MEANING'];
+const SEMANTIC_SCOPE_LABELS = {
+  across_records: 'いくつかの場面に共通すること',
+  self_report: 'ご自身が気づいたこと',
+  in_this_record: 'この場面から見えること',
+};
 const object = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const text = x => typeof x === 'string' && !!x.trim();
 const exact = (x, names) => object(x) && Object.keys(x).length === names.length
@@ -74,6 +79,13 @@ function isDirectionalChoiceRelation(edge, from, to) {
   return from?.perspective === 'SELF' && to?.perspective === 'SELF'
     && ['SELF_POSITION', 'STATE_CONTEXT'].includes(from.node_kind)
     && to.node_kind === 'CHOICE_OUTPUT';
+}
+
+function semanticStructureFigureRefs(projection, nodeRefs, planScoped) {
+  if (!planScoped) return nodeRefs;
+  const linked = new Set(projection.edges.filter(edge => nodeRefs.includes(edge.from_ref) && nodeRefs.includes(edge.to_ref))
+    .flatMap(edge => [edge.from_ref, edge.to_ref]));
+  return nodeRefs.filter(ref => linked.has(ref));
 }
 
 function arrowPath(points) {
@@ -183,5 +195,5 @@ function buildSemanticMapLayout(p, availableWidth = 340, textHeights = {}) {
   })), edges };
 }
 
-module.exports = { SCHEMA, NODE_KINDS, RELATION_KINDS, readSemanticMapProjection, buildSemanticMapLayout,
-  isDirectionalChoiceRelation };
+module.exports = { SCHEMA, NODE_KINDS, RELATION_KINDS, SEMANTIC_SCOPE_LABELS, readSemanticMapProjection,
+  buildSemanticMapLayout, isDirectionalChoiceRelation, semanticStructureFigureRefs };

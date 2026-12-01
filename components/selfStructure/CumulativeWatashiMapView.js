@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../AuthContext';
@@ -10,8 +10,9 @@ import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 import { apiGet, apiPost } from '../../lib/apiClient';
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from '../../lib/emotionRecordChanges';
 import { SELF_STRUCTURE_WIRE, buildSelfStructureReportDetailPath, withWatashiMapRetainedRead } from '../../lib/compat/legacyWireContracts';
-import { getWatashiMapHistoryRetentionLabel, isWatashiMapSubscriptionRequired,
+import { canExportWatashiMapPdf, getWatashiMapHistoryRetentionLabel, isWatashiMapSubscriptionRequired,
   WATASHI_MAP_PAID_PLAN_REQUIRED } from './watashiMapAccessPolicy';
+import { buildWatashiMapPdfDocument, hasWatashiMapPdfContent } from './watashiMapPdfDocument';
 import WatashiMapV2Renderer from './WatashiMapV2Renderer';
 import SemanticWatashiMap from './SemanticWatashiMap';
 import AnalysisIfRouteDialog from './AnalysisIfRouteDialog';
@@ -105,6 +106,9 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   const [ifDialog, setIfDialog] = useState(null);
   const [mapCorrection, setMapCorrection] = useState(null);
   const [correctionNotice, setCorrectionNotice] = useState(null);
+  const [exportingMap, setExportingMap] = useState(null);
+  const pdfScope = useRef(null);
+  const pdfRequest = useRef(null);
   const stateRef = useRef(state);
   stateRef.current = state;
   const displayedMapScope = mapScope(state.row);
@@ -113,6 +117,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   useEffect(() => () => {
     request.current += 1;
     mapLoad.current?.abort();
+    pdfRequest.current = null;
   }, []);
   const ink = colors?.TEXT_ON_LIGHT || '#17212b';
   const paper = colors?.BG_SILVER || '#fff';
@@ -467,6 +472,51 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   const refreshFailed = showCurrentStatus && state.refreshStatus === 'failed';
   const retryUpdate = !reportId && (refreshFailed || (noAnalysis && state.emptyReason === NO_ACCEPTED_STRUCTURE));
   const canRetry = retryUpdate || refreshFailed || state.refreshError || state.error || state.comparisonFailed;
+  const canExport = visible && focused && !state.loading && !state.semanticRestorePending
+    && !state.subscriptionRequired && canExportWatashiMapPdf(viewerTier);
+  pdfScope.current = canExport ? { key, compare, row: state.row, comparison: compare ? state.now : null } : null;
+  const exportPdf = async (initial, row, subtitle, save) => {
+    const pending = { row };
+    const canShare = () => {
+      const current = pdfScope.current;
+      return pdfRequest.current === pending && current?.key === initial?.key && current?.compare === initial?.compare
+        && (current?.row === row || current?.comparison === row) && AppState.currentState === 'active';
+    };
+    if (!initial || pdfRequest.current) return;
+    pdfRequest.current = pending;
+    if (!canShare()) { pdfRequest.current = null; return; }
+    setExportingMap(row);
+    try {
+      const html = buildWatashiMapPdfDocument(row, subtitle);
+      if (!html) throw new Error('analysis_pdf_content_unavailable');
+      const { saveAnalysisPdf, shareAnalysisPdf } = require('../../features/analysis/shareAnalysisPdf');
+      const exportFile = save ? saveAnalysisPdf : shareAnalysisPdf;
+      if (await exportFile({ html, fileName: 'Emlis-watashi-map', canShare }) && save && canShare()) {
+        Alert.alert('PDFを保存しました', Platform.OS === 'android' ? 'ダウンロードから開けます。' : undefined);
+      }
+    } catch (error) {
+      if (canShare()) Alert.alert(save ? 'PDFを保存できませんでした' : 'PDFを共有できませんでした',
+        error?.message === 'analysis_pdf_storage_permission' ? '端末のストレージへのアクセスを許可してください。' : 'もう一度お試しください。');
+    } finally {
+      if (pdfRequest.current === pending) {
+        pdfRequest.current = null;
+        setExportingMap(null);
+      }
+    }
+  };
+  const openPdfActions = (row, subtitle) => {
+    const initial = pdfScope.current;
+    if (!initial || pdfRequest.current || (initial.row !== row && initial.comparison !== row)) return;
+    Alert.alert('わたしマップのPDF', subtitle || undefined, [
+      { text: 'キャンセル', style: 'cancel' },
+      { text: 'PDFで共有', onPress: () => void exportPdf(initial, row, subtitle, false) },
+      { text: 'PDFを保存', onPress: () => void exportPdf(initial, row, subtitle, true) },
+    ]);
+  };
+  const renderPdfAction = (row, label, subtitle) => canExport && hasWatashiMapPdfContent(row)
+    ? <CocolonButton variant="secondary" title={label} loading={exportingMap === row}
+        disabled={!!exportingMap} onPress={() => openPdfActions(row, subtitle)} />
+    : null;
   const Container = embedded ? View : SafeAreaView;
   const Body = embedded ? View : ScrollView;
   if (state.key === key && state.subscriptionRequired) {
@@ -486,7 +536,14 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
       {visible && state.row ? <>
         {compare ? <Text style={[styles.sectionTitle, { color: ink }]} accessibilityRole="header">当時：{monthLabel(month)}</Text> : null}
         {renderMap(state.row)}
-        {compare && state.now ? <><Text style={[styles.sectionTitle, { color: ink }]} accessibilityRole="header">現在</Text>{renderMap(state.now)}</> : null}
+        {renderPdfAction(state.row, compare ? '当時のマップのPDF' : 'マップのPDF',
+          reportId ? `${monthLabel(month)}に保存したマップ` : state.row.retained_previous ? '前回保存したマップ' : '')}
+        {compare && state.now ? <>
+          <Text style={[styles.sectionTitle, { color: ink }]} accessibilityRole="header">現在</Text>
+          {renderMap(state.now)}
+          {renderPdfAction(state.now, '現在のマップのPDF',
+            state.now.retained_previous ? '前回保存したマップ' : '現在のマップ')}
+        </> : null}
         {reportId && !compare ? <Text style={[styles.meta, { color: ink }]}>{monthLabel(month)}に保存した当時のマップ</Text> : null}
         {reportId ? <CocolonButton variant="secondary" onPress={() => { setCompare(!compare); load(!compare); }}
           title={compare ? '当時のマップだけを見る' : '現在のマップと見比べる'} /> : null}
