@@ -16,7 +16,9 @@ function harness(getSession, options = {}) {
   const module = { exports: {} };
   const requireStub = name => {
     if (name === 'react-native') return { Platform: { OS: 'ios' } };
-    if (name === './supabase') return { supabase: { auth: { getSession } } };
+    if (name === './supabase') return {
+      supabase: { auth: { getSession } }, supabaseUrl: 'https://auth.invalid', supabaseAnonKey: 'test-anon-key',
+    };
     if (name === './compat/legacyWireContracts') return { readRuntimeApiBaseUrl: () => 'https://api.invalid' };
     if (name === './monitoring') return { captureApiError() {} };
     throw new Error(`Unexpected import: ${name}`);
@@ -86,6 +88,37 @@ test('active owner request preserves authorization, body and parsed response', a
   assert.equal(sent[0].url, 'https://api.invalid/account/profile');
   assert.equal(sent[0].options.headers.Authorization, 'Bearer synthetic-token-A');
   assert.equal(sent[0].options.body, '{"display_name":"A"}');
+});
+
+test('password-change transport keeps the fixed Auth routes, owner token and cancellation signal', async () => {
+  const controller = new AbortController();
+  const { api, sent } = harness(() => { throw new Error('already bound to the original session'); }, {
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({ id: 'owner-A' }) }),
+  });
+  const attributes = { password: 'test-new-password', current_password: 'test-old-password', nonce: 'test-code' };
+  const result = await api.requestOwnerPasswordChange('synthetic-original-token', controller.signal, attributes);
+  await api.requestOwnerPasswordChange('synthetic-original-token', controller.signal);
+
+  assert.equal(result.id, 'owner-A');
+  assert.deepEqual(sent.map(({ url, options }) => [url, options.method]), [
+    ['https://auth.invalid/auth/v1/user', 'PUT'], ['https://auth.invalid/auth/v1/reauthenticate', 'GET'],
+  ]);
+  assert.deepEqual(JSON.parse(sent[0].options.body), attributes);
+  assert.equal(sent[1].options.body, undefined);
+  for (const { options } of sent) {
+    assert.equal(options.headers.Authorization, 'Bearer synthetic-original-token');
+    assert.equal(options.headers.apikey, 'test-anon-key');
+    assert.equal(options.headers['X-Supabase-Api-Version'], '2024-01-01');
+    assert.equal(options.signal, controller.signal);
+  }
+});
+
+test('password-change transport preserves an Auth reauthentication error code', async () => {
+  const { api } = harness(sessionA, {
+    fetch: async () => ({ ok: false, status: 400, json: async () => ({ code: 'reauthentication_needed' }) }),
+  });
+  await assert.rejects(api.requestOwnerPasswordChange('synthetic-original-token', new AbortController().signal, {}),
+    error => error.code === 'reauthentication_needed');
 });
 
 

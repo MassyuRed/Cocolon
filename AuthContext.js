@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Platform } from "react-native";
-import { createPasswordVerificationClient, requestOwnerPasswordChange, supabase } from "./lib/supabase";
+import { createPasswordVerificationClient, supabase } from "./lib/supabase";
+import { requestOwnerPasswordChange } from "./lib/apiClient";
 import {
   clearAccountProfilePushToken,
   ensureAccountProfile,
