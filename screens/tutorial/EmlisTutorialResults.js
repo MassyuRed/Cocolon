@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import CocolonButton from "../../components/CocolonButton";
 import CocolonPressable from "../../components/CocolonPressable";
-import SemanticWatashiMap from "../../components/selfStructure/SemanticWatashiMap";
+import CocolonSwitch from "../../components/CocolonSwitch";
+import { formatKokoroReportDate, isKokoroReportRange } from "../../features/analysis/kokoroGraphPdf";
 import {
   PIECE_LEGACY_THEME_IDS,
   PIECE_THEME_COLORS,
@@ -13,15 +14,16 @@ import {
 import { useTheme } from "../../theme/ThemeContext";
 import { makeUiTokens } from "../../ui/uiTokens";
 import { EMOTION_COLORS as WEATHER_EMOTIONS } from "../../ui/emotionColors";
+import KokoroReportCalendar from "../analysisReport/KokoroReportCalendar";
 import KokoroWeatherTimeline from "../analysisReport/KokoroWeatherTimeline";
 import NexusEmotionLogSection from "../nexus/NexusEmotionLogSection";
 import NexusPieceCard from "../nexus/NexusPieceCard";
 
 const DEFAULT_PIECE_THEME = PIECE_LEGACY_THEME_IDS[0];
-const ANSWERED_PIECE_TEXT = "先の約束を守れる範囲で、同僚の資料の確認だけを引き受けました。手伝うこともできて、少しほっとしました。";
 const RECORD_PIECE_TEXT = "先に約束していた提出に間に合うよう、同僚の資料の確認だけ引き受けた。少しほっとした。";
 const FOLLOWED_POST_TEXT = "朝に窓を開けると、空気がひんやりしていました。少しだけ早く起きて、ゆっくりお茶を飲みました。";
 const FOLLOWED_PERSON = "かれん";
+const SAMPLE_FOLLOW_ID = "KAREN-SAMPLE";
 const PIECE_LABEL = "資料の確認だけを引き受けた日";
 const OWN_POST = {
   source_type: "piece_v2",
@@ -107,43 +109,98 @@ const SAMPLE_CHART = {
   month: sampleChartPeriod(1, 30),
 };
 
-const SAMPLE_MAP = {
-  schema_version: "cocolon.analysis.semantic_map.v1",
-  wire_kind: "watashi.map.v3",
-  projection_of: "artifact:00000000000000000000000000000000@1",
-  artifact_version: 1,
-  period_label: "練習用のわたしマップ",
-  overview: {
-    title: "練習用のわたしマップ",
-    summary: "先の約束を守れる範囲で手伝いを引き受けています。",
-    primary_structures: [{
-      title: "先の約束を守れる範囲",
-      description: "同僚を手伝うときは、先の約束を守れる範囲を選んでいます。先に引き受けた提出がある日も、別の日に締め切りが近かったときも、資料の確認だけを引き受けていました。",
-      scope: "across_records",
-      node_refs: ["n1", "n2"],
-    }],
-  },
-  nodes: [
-    {
-      node_ref: "n1", node_kind: "SELF_POSITION", title: "先の約束を守る",
-      summary: "先に約束した提出を優先しています。",
-      explanation: "資料の確認を頼まれたときも、先に約束していた提出に間に合うことを大切にしていました。",
-      perspective: "SELF", context: [], unknowns: [], evidence_badge_count: 2,
-    },
-    {
-      node_ref: "n2", node_kind: "CHOICE_OUTPUT", title: "手伝う範囲を選ぶ",
-      summary: "資料の確認だけを引き受けています。",
-      explanation: "締め切りが近いときは連絡を引き受けず、先の約束を守れる範囲で資料の確認だけを申し出ていました。",
-      perspective: "SELF", context: [], unknowns: [], evidence_badge_count: 2,
-    },
-  ],
-  edges: [{
-    edge_ref: "e1", from_ref: "n1", to_ref: "n2", relation_kind: "CRITERION_EXPRESSION",
-    label: "引き受ける範囲を決める基準",
-    explanation: "どちらの記録でも、先の約束を守れるかを基準にして、資料の確認だけを選んでいました。",
-  }],
-  accessibility_linear_order: ["n1", "n2"],
+const SAMPLE_REPORT_AVAILABILITY = {
+  minDate: SAMPLE_CHART.week.start_date,
+  maxDate: SAMPLE_CHART.week.end_date,
 };
+
+function reportEmotionLabel({ key, weight }) {
+  const emotion = WEATHER_EMOTIONS.find(item => item.key === key);
+  return `${emotion.label}・${["弱", "中", "強"][weight - 1]}`;
+}
+
+function ChartReportPractice({ colors, ui, styles, report, updateReport, onAdvance }) {
+  const { step, startDate, endDate, selecting } = report;
+  const canPreview = isKokoroReportRange(report, SAMPLE_REPORT_AVAILABILITY);
+  const chooseDate = (date) => {
+    if (selecting === "start") {
+      updateReport({ startDate: date, endDate: null, selecting: "end" });
+    } else if (isKokoroReportRange({ startDate, endDate: date }, SAMPLE_REPORT_AVAILABILITY)) {
+      updateReport({ endDate: date });
+    }
+  };
+  const showingPreview = step === "preview" && canPreview;
+  const reportDays = showingPreview
+    ? SAMPLE_CHART.week.items.filter(({ date, records }) => date >= startDate && date <= endDate && records.length > 0)
+    : [];
+  const records = reportDays.flatMap(day => day.records);
+  const emotionCounts = new Map();
+  for (const record of records) {
+    for (const emotion of record.emotions) {
+      const label = reportEmotionLabel(emotion);
+      emotionCounts.set(label, (emotionCounts.get(label) || 0) + 1);
+    }
+  }
+
+  return (
+    <View style={styles.stage}>
+      <Text accessibilityRole="header" style={styles.title}>こころグラフのレポート</Text>
+      {showingPreview ? (
+        <>
+          <View style={styles.card} testID="emlis-tutorial-report-sample">
+            <Text style={styles.heading}>PDFの見本</Text>
+            <Text style={styles.body}>{formatKokoroReportDate(startDate)}〜{formatKokoroReportDate(endDate)}</Text>
+            <Text style={styles.label}>期間の全体像</Text>
+            <Text style={styles.body}>{reportDays.length}日・{records.length}件の記録</Text>
+            {records.length > 0 && (
+              <>
+                <Text style={styles.label}>週ごとの感情と強さ</Text>
+                <Text style={styles.body}>{Array.from(emotionCounts, ([label, count]) => `${label} ${count}回`).join("、")}</Text>
+              </>
+            )}
+            <Text style={styles.label}>日ごとの記録</Text>
+            {records.map(record => (
+              <Text key={record.created_at} style={styles.body}>
+                {Number(record.created_at.slice(8, 10))}日 {record.created_at.slice(11, 16)}　{record.emotions.map(reportEmotionLabel).join("、")}
+              </Text>
+            ))}
+            {records.length === 0 && <Text style={styles.body}>この期間には記録がありません。</Text>}
+          </View>
+          <Text style={styles.caption}>保存したPDFはあとから見返したり、共有したりできます。練習では端末に保存されません。</Text>
+          <CocolonButton testID="emlis-tutorial-open-follow" onPress={onAdvance}>フォロー機能へ</CocolonButton>
+        </>
+      ) : (
+        <>
+          <Text style={styles.instruction}>カレンダーで開始日と終了日を選ぶと、その期間の記録をPDFで保存できます。</Text>
+          <View style={styles.card}>
+            <View style={styles.reportDateOptions}>
+              {[["start", "開始日", startDate], ["end", "終了日", endDate]].map(([field, label, date]) => (
+                <CocolonPressable key={field} containerStyle={styles.reportDateSlot}
+                  style={[styles.reportDateButton, selecting === field && styles.reportDateSelected]}
+                  accessibilityRole="button" accessibilityState={{ selected: selecting === field }}
+                  accessibilityLabel={`${label} ${formatKokoroReportDate(date) || "未選択"}`}
+                  disabled={field === "end" && !startDate} onPress={() => updateReport({ selecting: field })}>
+                  <Text style={styles.caption}>{label}</Text>
+                  <Text style={styles.label}>{formatKokoroReportDate(date) || "日付を選択"}</Text>
+                </CocolonPressable>
+              ))}
+            </View>
+            <KokoroReportCalendar month="2026-11-01" startDate={startDate} endDate={endDate}
+              minDate={selecting === "end" ? startDate : SAMPLE_REPORT_AVAILABILITY.minDate}
+              maxDate={SAMPLE_REPORT_AVAILABILITY.maxDate} selecting={selecting}
+              onDatePress={chooseDate} colors={colors} ui={ui} />
+            <Text style={styles.caption}>通常は、開始日と終了日を含めて31日間まで選べます。</Text>
+          </View>
+          <CocolonButton testID="emlis-tutorial-report-preview" disabled={!canPreview}
+            onPress={canPreview ? () => updateReport({ step: "preview" }) : undefined}>
+            この期間をPDFで保存
+          </CocolonButton>
+        </>
+      )}
+      <CocolonButton variant="secondary" testID="emlis-tutorial-close-report" onPress={() => updateReport({ step: null })}>グラフに戻る</CocolonButton>
+    </View>
+  );
+}
 
 function PieceImagePreview({ themeId, text, styles }) {
   const palette = PIECE_THEME_COLORS[themeId];
@@ -160,24 +217,29 @@ function PieceImagePreview({ themeId, text, styles }) {
   );
 }
 
-export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }) {
+export default function EmlisTutorialResults({ stage, onAdvance }) {
   const { colors, themeName } = useTheme();
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => makeStyles(colors, ui), [colors, ui]);
   const [pieceTheme, setPieceTheme] = useState(DEFAULT_PIECE_THEME);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [postedText, setPostedText] = useState(null);
-  const [historyScreen, setHistoryScreen] = useState("entry");
+  const [historyScreen, setHistoryScreen] = useState(null);
   const [imageStep, setImageStep] = useState(null);
   const [postConfirmationOpen, setPostConfirmationOpen] = useState(false);
   const [notificationPreview, setNotificationPreview] = useState("unopened");
   const [chartPeriod, setChartPeriod] = useState("today");
   const [selectedDay, setSelectedDay] = useState(null);
-  const pieceText = includeAnswer ? ANSWERED_PIECE_TEXT : RECORD_PIECE_TEXT;
+  const pieceText = RECORD_PIECE_TEXT;
   const differentTheme = pieceTheme !== DEFAULT_PIECE_THEME;
   const notificationsOpen = notificationPreview === "open";
   const weekOpen = chartPeriod === "week";
   const sampleDayOpened = selectedDay === SAMPLE_DATE;
+  const [report, setReport] = useState({ step: null, startDate: null, endDate: null, selecting: "start" });
+  const [followStep, setFollowStep] = useState("search");
+  const [recipientSettingOpen, setRecipientSettingOpen] = useState(false);
+  const [recipientAllowed, setRecipientAllowed] = useState(null);
+  const updateReport = changes => setReport(current => ({ ...current, ...changes }));
 
   if (stage === "piece" && imageStep) {
     const imageInstructions = {
@@ -247,6 +309,12 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
             </CocolonButton>
           </View>
         ) : null}
+        {imageStep === "complete" ? (
+          <CocolonButton testID="emlis-tutorial-finish-image" onPress={() => {
+            setImageStep(null);
+            onAdvance();
+          }}>こころグラフへ</CocolonButton>
+        ) : null}
         <CocolonButton variant="secondary" testID="emlis-tutorial-back-to-piece-text" onPress={() => setImageStep(null)}>
           ピースの本文に戻る
         </CocolonButton>
@@ -254,11 +322,11 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
     );
   }
 
-  if (stage === "piece") {
+  if (stage === "piece" && !historyScreen) {
     return (
       <View style={styles.stage}>
         <Text accessibilityRole="header" style={styles.title}>ピースの作成</Text>
-        <Text style={styles.instruction}>本文を確かめて、行き先を選びましょう。「画像化して共有する」で画像の共有を試せます。「Emlisに投稿」を練習すると、投稿履歴を開けます。</Text>
+        <Text style={styles.instruction}>記録がひとつのピースになりました。本文を読んで、投稿するか、画像にして残すかを選んでみましょう。</Text>
         <View style={styles.card} testID="emlis-tutorial-piece-body">
           <Text style={styles.body}>{pieceText}</Text>
         </View>
@@ -270,10 +338,6 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
               setPostedText(pieceText);
               setHistoryScreen("entry");
               setPostConfirmationOpen(false);
-              setNotificationPreview("unopened");
-              setChartPeriod("today");
-              setSelectedDay(null);
-              onAdvance();
             }}>
               投稿する
             </CocolonButton>
@@ -292,17 +356,22 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
             画像化して共有する
           </CocolonButton>
         ) : null}
+        {!postConfirmationOpen ? (
+          <CocolonButton variant="secondary" testID="emlis-tutorial-skip-piece-sharing" onPress={onAdvance}>
+            今はどちらもしない
+          </CocolonButton>
+        ) : null}
       </View>
     );
   }
 
-  if (stage === "postHistory") {
+  if (stage === "piece" && historyScreen) {
     return (
       <View style={styles.stage}>
         <Text accessibilityRole="header" style={styles.title}>投稿したピース</Text>
         {historyScreen === "entry" ? (
           <>
-            <Text style={styles.instruction}>ピース画面の「投稿履歴」で、現在投稿しているピースを見返せます。</Text>
+            <Text style={styles.instruction}>練習の投稿ができました。ピース画面の「投稿履歴」で、投稿したピースを読み返せます。</Text>
             <CocolonButton testID="emlis-tutorial-open-post-history" onPress={() => setHistoryScreen("list")}>
               投稿履歴
             </CocolonButton>
@@ -328,25 +397,81 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
               <Text style={styles.body}>{postedText}</Text>
             </View>
             <Text style={styles.instruction}>「投稿を取り下げる」で公開を取り消すと、投稿履歴からも外れます。</Text>
-            <CocolonButton testID="emlis-tutorial-open-post-feed" onPress={onAdvance}>
-              投稿を見る
-            </CocolonButton>
           </>
+        )}
+        <CocolonButton testID="emlis-tutorial-finish-post" onPress={() => {
+          setHistoryScreen(null);
+          onAdvance();
+        }}>こころグラフへ</CocolonButton>
+      </View>
+    );
+  }
+
+  if (stage === "follow" && followStep !== "feed") {
+    const isSearch = followStep === "search" || followStep === "result";
+    return (
+      <View style={styles.stage}>
+        <Text accessibilityRole="header" style={styles.title}>フォローする</Text>
+        {isSearch ? (
+          <>
+            <Text style={styles.instruction}>設定の「アカウント」にある「ID検索」で、相手から共有されたユーザーIDを検索します。練習では、かれんのIDが入っています。</Text>
+            <View style={styles.card}>
+              <Text style={styles.heading}>ID検索</Text>
+              <TextInput accessibilityLabel="検索するユーザーID" editable={false} style={styles.sampleIdField}
+                value={SAMPLE_FOLLOW_ID} />
+              <CocolonButton testID="emlis-tutorial-search-id" onPress={() => setFollowStep("result")}>検索</CocolonButton>
+              {followStep === "result" && (
+                <CocolonPressable style={styles.postHistoryRow} testID="emlis-tutorial-open-follow-profile"
+                  accessibilityLabel="かれんのアカウントを開く" onPress={() => setFollowStep("profile")}>
+                  <Text style={styles.label}>{FOLLOWED_PERSON}</Text>
+                  <Ionicons name="chevron-forward" size={20} color={colors.TITLE_GOLD} accessible={false} />
+                </CocolonPressable>
+              )}
+            </View>
+          </>
+        ) : (
+          <View style={styles.card}>
+            <Text style={styles.heading}>{FOLLOWED_PERSON}</Text>
+            {followStep === "profile" ? (
+              <>
+                <Text style={styles.body}>かれんは、フォローに承認が必要な練習用のアカウントです。</Text>
+                <CocolonButton testID="emlis-tutorial-request-follow" onPress={() => setFollowStep("requested")}>
+                  フォローする
+                </CocolonButton>
+              </>
+            ) : followStep === "requested" ? (
+              <>
+                <Text style={styles.label} accessibilityLiveRegion="polite">申請中</Text>
+                <Text style={styles.body}>相手が申請を承認すると「フォロー中」になります。</Text>
+                <CocolonButton testID="emlis-tutorial-preview-approval" onPress={() => setFollowStep("following")}>
+                  承認後を見る
+                </CocolonButton>
+              </>
+            ) : (
+              <>
+                <Text style={styles.label} accessibilityLiveRegion="polite">フォロー中</Text>
+                <Text style={styles.body}>かれんがあなたに公開している投稿や感情通知は、「ピース」で見られます。</Text>
+                <CocolonButton testID="emlis-tutorial-open-follow-feed" onPress={() => setFollowStep("feed")}>
+                  ピースを開く
+                </CocolonButton>
+              </>
+            )}
+          </View>
         )}
       </View>
     );
   }
 
-  if (stage === "post") {
+  if (stage === "follow") {
     return (
       <View style={styles.stage}>
         <Text accessibilityRole="header" style={styles.title}>ピース</Text>
         <Text accessibilityLiveRegion="polite" style={styles.instruction}>
           {notificationsOpen
-            ? "フォローリストの「フォロー中」で、相手の歯車から「感情通知を受け取る」をオンにすると、あなたに公開した感情通知が届きます。"
+            ? "フォローリストの「フォロー中」で、相手の歯車から「感情通知を受け取る」をオンにすると、相手があなたに公開した感情通知を受け取れます。"
             : notificationPreview === "unopened"
-              ? "練習の投稿が加わりました。次は「感情通知」を押してみましょう。"
-              : "投稿と感情通知を見られました。次は「分析」を開きましょう。"}
+              ? "「投稿」にかれんのピースが届きました。次は「感情通知」を開きましょう。"
+              : "「感情通知」では、相手から届いた通知を見返せます。"}
         </Text>
         <View style={styles.feedTabs}>
           {TUTORIAL_FEED_TABS.map(({ id, label }) => {
@@ -374,8 +499,32 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
             <View style={styles.card} testID="emlis-tutorial-notification-feed">
               <NexusEmotionLogSection emotionLogState={SAMPLE_EMOTION_LOG} styles={styles} colors={colors} ui={ui} />
             </View>
-            <Text style={styles.caption}>ホームの「今回だけ感情通知を送らない」で、その記録の通知を止められます。</Text>
-            <Text style={styles.instruction}>ここで、かれんが記録した感情・強さ・時刻を確認できます。「分析」を押して、自分の記録を振り返りましょう。</Text>
+            <Text style={styles.body}>届くのは感情・強さ・時刻です。メモ本文は本人の記録に残ります。</Text>
+            <View style={styles.card}>
+              <Text style={styles.heading}>自分の感情通知を届ける</Text>
+              <Text style={styles.body}>自分の通知を誰に公開するかは、フォローリストの「フォロワー」で相手ごとに選べます。練習では、かれんもあなたをフォローしています。</Text>
+              <CocolonPressable style={styles.postHistoryRow} testID="emlis-tutorial-open-recipient-setting"
+                accessibilityLabel="かれんのフォロー設定" accessibilityState={{ expanded: recipientSettingOpen }}
+                onPress={() => setRecipientSettingOpen(open => !open)}>
+                <Text style={[styles.label, styles.rowText]}>{FOLLOWED_PERSON}</Text>
+                <Ionicons name="settings-outline" size={20} color={colors.TITLE_GOLD} accessible={false} />
+              </CocolonPressable>
+              {recipientSettingOpen && (
+                <View style={styles.recipientSetting}>
+                  <View style={styles.rowText}>
+                    <Text style={styles.label}>感情通知</Text>
+                    <Text style={styles.caption}>{recipientAllowed ? "公開" : "非公開"}</Text>
+                  </View>
+                  <CocolonSwitch testID="emlis-tutorial-send-permission" value={recipientAllowed === true}
+                    accessibilityLabel="かれんへの感情通知の公開" onValueChange={setRecipientAllowed} />
+                </View>
+              )}
+              {recipientAllowed !== null && (
+                <Text style={styles.caption} accessibilityLiveRegion="polite">
+                  公開を許可し、受け取る設定もオンにしている相手に届きます。ホームの「今回だけ感情通知を送らない」で、その記録の通知を止められます。
+                </Text>
+              )}
+            </View>
           </>
         ) : (
           <View testID="emlis-tutorial-post-feed">
@@ -385,24 +534,28 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
           </View>
         )}
         <CocolonButton
-          testID="emlis-tutorial-open-chart"
-          disabled={notificationPreview === "unopened"}
-          onPress={onAdvance}
+          testID="emlis-tutorial-open-summary"
+          disabled={recipientAllowed === null}
+          onPress={recipientAllowed === null ? undefined : onAdvance}
         >
-          分析
+          まとめを見る
         </CocolonButton>
       </View>
     );
   }
 
   if (stage === "chart") {
+    if (report.step) {
+      return <ChartReportPractice colors={colors} ui={ui} styles={styles} report={report}
+        updateReport={updateReport} onAdvance={onAdvance} />;
+    }
     return (
       <View style={styles.stage}>
         <Text accessibilityRole="header" style={styles.title}>こころグラフ</Text>
         <Text accessibilityLiveRegion="polite" style={styles.instruction}>
           {weekOpen
             ? sampleDayOpened
-              ? "練習で選んだ「平穏・弱」が見つかりました。次は、Plusで見られる「わたしマップ」を開きましょう。"
+              ? "練習で選んだ「平穏・弱」が見つかりました。次は「こころグラフのレポート」で、振り返りたい期間を選びましょう。"
               : "「26」を押して、「平穏」の点がついた日の内訳を見てみましょう。"
             : "「週」を押すと、どの感情をどの日に記録したか、点で見られます。"}
         </Text>
@@ -420,23 +573,9 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
           sampleData={SAMPLE_CHART[chartPeriod]}
           testIDPrefix="emlis-tutorial-chart"
         />
-        <CocolonButton testID="emlis-tutorial-open-map" disabled={!weekOpen || !sampleDayOpened} onPress={onAdvance}>
-          わたしマップ
-        </CocolonButton>
-      </View>
-    );
-  }
-
-  if (stage === "map") {
-    return (
-      <View style={styles.stage}>
-        <Text accessibilityRole="header" style={styles.title}>わたしマップ</Text>
-        <Text style={styles.instruction}>
-          Plusのわたしマップでは、複数の記録から見えてきた選び方を振り返れます。関係する図は本文の下に表示されます。図の項目や線のラベルを押すと、詳しい説明が開きます。
-        </Text>
-        <SemanticWatashiMap contentJson={SAMPLE_MAP} mapSubscriptionTier="plus" colors={colors} isDark={themeName === "dark"} />
-        <CocolonButton testID="emlis-tutorial-open-summary" onPress={onAdvance}>
-          まとめを見る
+        <CocolonButton testID="emlis-tutorial-open-report" disabled={!weekOpen || !sampleDayOpened}
+          onPress={weekOpen && sampleDayOpened ? () => updateReport({ step: "range" }) : undefined}>
+          こころグラフのレポート
         </CocolonButton>
       </View>
     );
@@ -490,6 +629,18 @@ function makeStyles(colors, ui) {
     feedTabSelected: { backgroundColor: colors.GOLD_BUTTON },
     feedTabText: { textAlign: "center" },
     feedTabTextSelected: { color: colors.ACCENT_TEXT },
+    reportDateOptions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    reportDateSlot: { flexGrow: 1, flexBasis: 124, minWidth: 0 },
+    reportDateButton: {
+      gap: 4, minHeight: 48, padding: 8,
+      borderWidth: 1, borderColor: colors.CARD_BORDER, borderRadius: ui.radius.md,
+    },
+    reportDateSelected: { borderColor: colors.TITLE_GOLD, backgroundColor: colors.SURFACE_TONAL },
+    sampleIdField: {
+      ...ui.typography.input, color: colors.TEXT_ON_LIGHT, padding: 12,
+      borderWidth: 1, borderColor: colors.CARD_BORDER, borderRadius: ui.radius.md,
+    },
+    recipientSetting: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
     emotionLogRow: { gap: 10, paddingTop: 12, borderTopWidth: 1, borderColor: colors.CARD_BORDER },
     emotionLogHeaderRow: { gap: 4 },
     emotionLogName: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT },

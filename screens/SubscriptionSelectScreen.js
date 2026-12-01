@@ -57,6 +57,31 @@ const SUBSCRIPTION_NOTICE_LINES = Object.freeze([
   "解約後も、有効期間が終了するまでは対象プランの機能をご利用いただけます。",
 ]);
 
+const PLAN_DETAILS = [
+  {
+    title: "Emlisからの返事",
+    free: "Freeでは今回の記録をもとに返事が届きます。",
+    plus: "Plusでは関係する過去の記録も踏まえ、必要に応じて確認の問いが届きます。確認の問いは記録1件につき最大1問で、答えずに進むこともできます。",
+  },
+  {
+    title: "わたしを知る問い",
+    plus: "Plusでは、自分で選んだテーマから振り返りの問いを受け取り、回答をあとから見返せます。",
+  },
+  {
+    title: "わたしマップ",
+    plus: "Plusでは、複数の記録から自分の選び方を振り返り、現在のマップと保存済みの月次マップを全期間見比べられます。",
+  },
+  {
+    title: "ピース",
+    free: "ピースはEmlisに投稿したり、画像にして保存・共有したりできます。Freeの画像化の利用枠は日本時間の毎月1日に戻ります。",
+    plus: "Plusでは、配色・背景の柄・書体・文字の大きさや揃え方も選べます。",
+  },
+  {
+    title: "アプリのカラーテーマ",
+    plus: "Plusでは、標準の3種類に加え、アプリ全体に使える専用の5種類のカラーテーマを選べます。",
+  },
+];
+
 function normalizeSubscriptionTier(raw) {
   const t = String(raw || "").trim().toLowerCase();
   if (t === "plus" || t === "premium" || t === "free") return t;
@@ -245,8 +270,8 @@ function canShowPlanText(value) {
 function PlanCard({
   title,
   price,
+  heading,
   subtitle,
-  subtitleHighlighted = false,
   features,
   noteLines = [],
   isCurrent,
@@ -272,16 +297,8 @@ function PlanCard({
           </View>
 
           {price ? <Text style={styles.planPrice}>{price}</Text> : null}
-          {subtitle ? (
-            <Text
-              style={[
-                styles.planSubtitle,
-                subtitleHighlighted && styles.planSubtitleHighlighted,
-              ]}
-            >
-              {subtitle}
-            </Text>
-          ) : null}
+          {heading ? <Text accessibilityRole="header" style={styles.planHeading}>{heading}</Text> : null}
+          {subtitle ? <Text style={styles.planSubtitle}>{subtitle}</Text> : null}
         </View>
 
         {isCurrent ? (
@@ -355,6 +372,34 @@ function PlanCard({
           </TouchableOpacity>
         );
       })()}
+    </View>
+  );
+}
+
+function PlanDetails({ showPlus, styles, colors }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View style={styles.planCard}>
+      <TouchableOpacity
+        style={[styles.linkButton, styles.linkButtonFirst]}
+        accessibilityRole="button"
+        accessibilityLabel={expanded ? "プランの詳しい説明を閉じる" : "プランの詳しい説明を開く"}
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded((current) => !current)}
+      >
+        <Text style={styles.linkButtonText}>{expanded ? "詳細を閉じる" : "詳しく見る"}</Text>
+        <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={colors.TEXT_SUBTLE} />
+      </TouchableOpacity>
+      {expanded ? (
+        <View style={styles.planDetailsBody}>
+          {PLAN_DETAILS.filter(({ free }) => free || showPlus).map(({ title, free, plus }) => (
+            <View key={title}>
+              <Text accessibilityRole="header" style={styles.planDetailTitle}>{title}</Text>
+              <Text style={styles.planSubtitle}>{free}{showPlus ? plus : null}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -860,9 +905,6 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
     tier,
   ]);
 
-  const plusSubtitle = asStringOrNull(plusPlan?.subtitle);
-
-  const plusFeatures = asStringArray(plusPlan?.features, []).filter(canShowPlanText);
   const premiumFeatures = asStringArray(premiumPlan?.features, []);
 
   if (typeof renderSettings === "function") {
@@ -937,7 +979,9 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
             <PlanCard
               title="Freeプラン"
               price="無料"
-              features={["感情入力とEmlisからの応答", "こころグラフ", "ピースの作成・保存"]}
+              heading="日々の気持ちを、残して振り返る。"
+              subtitle="気持ちを記録すると、Emlisから返事が届きます。こころグラフで振り返ったり、残したい言葉をピースにしたりできます。"
+              features={["ピースの画像化は月5件まで"]}
               isCurrent={!loading && tier === "free"}
               onPress={onSelectFree}
               ctaDisabled={loading || restoreLoading || (purchaseBusyPlan !== "" && purchaseBusyPlan !== "free")}
@@ -951,8 +995,9 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
               <PlanCard
                 title={asStringOrNull(plusPlan?.title) || "Plusプラン"}
                 price={plusPriceLabel}
-                subtitle={plusSubtitle}
-                features={plusFeatures}
+                heading="重ねた記録から、自分の選び方を知る。"
+                subtitle="関係する過去の記録も踏まえたEmlisの返事が届きます。わたしを知る問いやわたしマップで振り返り、ピースは書体や背景の柄まで選べます。"
+                features={["ピースの画像化は無制限"]}
                 noteLines={resolvedPlusNoteLines}
                 isCurrent={tier === "plus"}
                 recommended={plusPlan?.recommended !== false && tier !== "premium"}
@@ -993,6 +1038,8 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
                 colors={colors}
               />
             ) : null}
+
+            <PlanDetails showPlus={plusPlan?.visible !== false} styles={styles} colors={colors} />
 
             <View style={styles.noticeBox}>
               <Text style={styles.noticeTitle}>注意事項</Text>
@@ -1185,12 +1232,22 @@ function createStyles(COLORS, ui) {
       marginTop: 8,
       color: text.primary ?? COLORS.TEXT_ON_LIGHT,
     },
+    planHeading: {
+      marginTop: 10,
+      color: text.primary ?? COLORS.TEXT_ON_LIGHT,
+    },
     planSubtitle: {
       marginTop: 6,
       color: text.description ?? COLORS.TEXT_SUBTLE,
     },
-    planSubtitleHighlighted: {
-      color: COLORS.TITLE_GOLD,
+    planDetailsBody: {
+      paddingTop: 12,
+      gap: 14,
+      borderTopWidth: 1,
+      borderTopColor: COLORS.CARD_BORDER,
+    },
+    planDetailTitle: {
+      color: text.primary ?? COLORS.TEXT_ON_LIGHT,
     },
     recommendBadge: {
       paddingHorizontal: 10,
@@ -1318,6 +1375,6 @@ function createStyles(COLORS, ui) {
       minWidth: 0,
       flexShrink: 1,
     },
-  }, ui, {"headerTitle":"screenTitle","sectionLabel":"sectionTitle","currentPlan":"sectionTitle","currentPlanSub":"description","currentPlanMeta":"description","planTitle":"sectionTitle","planPrice":"body","planSubtitle":"description","planSubtitleHighlighted":"description","recommendBadgeText":"meta","currentBadgeText":"meta","planFeature":"body","planNote":"description","planNoteError":"description","planCtaText":"button","noticeTitle":"sectionTitle","noticeItem":"body","noticeFootnote":"description","noteTitle":"sectionTitle","linkButtonText":"button"}));
+  }, ui, {"headerTitle":"screenTitle","sectionLabel":"sectionTitle","currentPlan":"sectionTitle","currentPlanSub":"description","currentPlanMeta":"description","planTitle":"sectionTitle","planPrice":"body","planHeading":"button","planSubtitle":"description","planDetailTitle":"button","recommendBadgeText":"meta","currentBadgeText":"meta","planFeature":"body","planNote":"description","planNoteError":"description","planCtaText":"button","noticeTitle":"sectionTitle","noticeItem":"body","noticeFootnote":"description","noteTitle":"sectionTitle","linkButtonText":"button"}));
 }
 

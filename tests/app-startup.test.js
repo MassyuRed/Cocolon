@@ -122,6 +122,8 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
       useWindowDimensions: () => dimensions,
       ScrollView,
       TextInput: 'TextInput',
+      Switch: 'TutorialSwitch',
+      Platform: { OS: 'ios' },
       Modal: ({ visible, children }) => visible ? React.createElement('Modal', null, children) : null,
       StyleSheet: { create: (styles) => styles, hairlineWidth: 1, flatten: (style) => (
         Array.isArray(style) ? Object.assign({}, ...style.filter(Boolean)) : style
@@ -165,15 +167,12 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
     isFocused: () => true,
     goBack: () => calls.push('back'),
     popToTop: () => calls.push('home'),
-    getParent: () => ({ navigate: (destination) => calls.push(destination) }),
+    getParent: () => ({ navigate: (destination, params) => calls.push(params ? [destination, params] : destination) }),
   };
   return Renderer.create(React.createElement(Screen, { navigation, route: { params: { entry } } }));
 }
 
-test('Emlis tutorial branches from the sample Piece text to image sharing and posting before showing the same post in history', async () => {
-  const calls = [];
-  let view;
-  await act(async () => { view = renderTutorial('first', calls); });
+function tutorialControls(view) {
   const includesText = (value) => view.root.findAllByType('Text').some(({ props }) => (
     React.Children.toArray(props.children).join('').includes(value)
   ));
@@ -189,21 +188,38 @@ test('Emlis tutorial branches from the sample Piece text to image sharing and po
     assert.ok(!element.props.disabled);
     await act(async () => { await element.props.onPress(); });
   };
+  return { includesText, button, byId, choice, press };
+}
+
+async function enterSampleRecord({ button, byId, choice, press }) {
+  await press(button('はじめる'));
+  await press(byId('emlis-tutorial-record-action'));
+  await press(choice('平穏'));
+  await press(choice('平穏の強さ：弱'));
+  await press(choice('仕事カテゴリを選択する'));
+  await press(button('この内容でOK'));
+}
+
+test('Emlis tutorial uses one local record through a reply, optional post history, a graph and PDF, and the follow practice', async t => {
+  const calls = [];
+  let view;
+  await act(async () => { view = renderTutorial('first', calls); });
+  t.after(async () => { await act(async () => view.unmount()); });
+  const { includesText, button, byId, choice, press } = tutorialControls(view);
 
   assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'はじめに');
-  for (const phrase of ['Emlis（エムリス）', '気持ちや考えたこと', '記録に書いた文章は自分だけ',
-    '画像で共有したり', '自分の選び方を振り返れます', '感情通知を誰に届けるか', 'フォローした相手',
-    '練習用の記録', '練習はこの画面内で完結し', 'FreeとPlusのどちらでも',
-    'Plusで使える問いへの回答とわたしマップ', '画像化の利用件数にも含まれません']) {
-    assert.ok(includesText(phrase), `introduction includes ${phrase}`);
+  for (const phrase of ['Emlis（エムリス）', '日々の気持ちを残し', '人とつながったり', '相手に通知が届いたり']) {
+    assert.ok(includesText(phrase), phrase);
   }
+  assert.ok(!includesText('Free'));
+  assert.ok(!includesText('Plus'));
   await press(button('はじめる'));
   assert.ok(!includesText('Emlis（エムリス）'));
+  assert.ok(includesText('自分だけが読み返せます'));
   assert.ok(button('この内容でOK').props.disabled);
   assert.ok(!includesText('資料の確認だけ引き受けた。'));
   await press(byId('emlis-tutorial-record-action'));
   assert.ok(includesText('資料の確認だけ引き受けた。'));
-  assert.ok(includesText('「今の気持ち」で「平穏」'));
   await press(choice('喜び'));
   assert.ok(choice('喜び').props.accessibilityState.selected);
   assert.ok(button('この内容でOK').props.disabled);
@@ -212,48 +228,16 @@ test('Emlis tutorial branches from the sample Piece text to image sharing and po
   assert.ok(choice('平穏の強さ：中').props.accessibilityState.selected);
   assert.ok(!choice('仕事カテゴリを選択する'));
   await press(choice('平穏の強さ：弱'));
-  assert.ok(choice('平穏の強さ：弱').props.accessibilityState.selected);
   assert.ok(button('この内容でOK').props.disabled);
   await press(choice('仕事カテゴリを選択する'));
-  assert.ok(choice('仕事カテゴリを選択する').props.accessibilityState.selected);
   await press(button('この内容でOK'));
-  assert.ok(includesText('Freeでは記録への応答を読めます。Plusでは'));
-  assert.ok(includesText('1件の記録につき最大1問'));
-  assert.ok(includesText('どんなところに、いちばんほっとしましたか？'));
-  assert.equal(byId('emlis-tutorial-answer-field').props.value, '');
-  assert.ok(button('回答を送る').props.disabled);
-  await press(button('回答例を入力'));
-  assert.equal(byId('emlis-tutorial-answer-field').props.value, '先の約束を守りながら、同僚の手伝いもできたことです。');
-  assert.ok(!includesText('回答後の応答'));
-  await press(button('回答を送る'));
-  assert.ok(includesText('先の約束も、同僚を手伝いたい気持ちも、どちらも大切にできたんですね。'));
-  await press(button('この回答を含めてピースを作成'));
+  assert.ok(includesText('Emlisからの返事'));
+  assert.ok(includesText('資料の確認だけ引き受けた'));
+  assert.ok(!includesText('Plus'));
+  assert.ok(!byId('emlis-tutorial-answer-field'));
+  await press(button('ピースを作る'));
 
   const textBody = byId('emlis-tutorial-piece-body').findByType('Text').props.children;
-  assert.ok(byId('emlis-tutorial-open-post'));
-  assert.ok(button('画像化して共有する'));
-  assert.ok(!button('保存'));
-  assert.ok(!byId('emlis-tutorial-piece-preview'));
-  await press(byId('emlis-tutorial-open-image'));
-  const color = () => byId('emlis-tutorial-piece-preview').props.style[1].backgroundColor;
-  const startingColor = color();
-  assert.ok(!byId('emlis-tutorial-piece-theme-quiet_night'));
-  await press(byId('emlis-tutorial-open-palette'));
-  await press(byId('emlis-tutorial-piece-theme-quiet_night'));
-  const selectedColor = color();
-  assert.notEqual(startingColor, selectedColor);
-  await press(byId('emlis-tutorial-image-destination'));
-  assert.equal(color(), selectedColor);
-  assert.ok(!byId('emlis-tutorial-save-image'));
-  await press(byId('emlis-tutorial-open-image-share'));
-  assert.ok(byId('emlis-tutorial-image-share-options'));
-  assert.ok(button('共有メニューを開く'));
-  assert.ok(button('写真に保存'));
-  await press(byId('emlis-tutorial-save-image'));
-  assert.ok(includesText('画像化から行き先を選ぶまでの練習ができました。'));
-  assert.ok(!byId('emlis-tutorial-open-post-history'));
-  await press(byId('emlis-tutorial-back-to-piece-text'));
-  assert.equal(byId('emlis-tutorial-piece-body').findByType('Text').props.children, textBody);
   await press(byId('emlis-tutorial-open-post'));
   assert.ok(byId('emlis-tutorial-post-confirmation'));
   assert.ok(!byId('emlis-tutorial-post-feed'));
@@ -265,37 +249,12 @@ test('Emlis tutorial branches from the sample Piece text to image sharing and po
   await press(byId('emlis-tutorial-open-posted-piece'));
   assert.equal(byId('emlis-tutorial-posted-piece').findByType('Text').props.children, textBody);
   assert.ok(includesText('投稿履歴からも外れます。'));
-  await press(byId('emlis-tutorial-open-post-feed'));
-  assert.equal(byId('emlis-tutorial-tab-posts').props.accessibilityState.selected, true);
-  assert.ok(!byId('emlis-tutorial-notification-feed'));
-  assert.ok(includesText('かれん'));
-  assert.ok(includesText('少しだけ早く起きて'));
-  assert.ok(includesText('自分が投稿したピースと、フォロー中の人があなたに公開したピース'));
-  assert.ok(includesText('自分'));
-  assert.ok(includesText('かれん'));
-  assert.equal(view.root.findAllByType('Text').filter((node) => node.props.testID === 'nexus-piece-resonance-count').length, 2);
-  assert.ok(byId('emlis-tutorial-open-chart').props.disabled);
-  await press(byId('emlis-tutorial-tab-notifications'));
-  assert.equal(byId('emlis-tutorial-tab-notifications').props.accessibilityState.selected, true);
-  assert.ok(byId('emlis-tutorial-notification-feed'));
-  assert.ok(includesText('あなたに公開した感情通知が届きます'));
-  assert.ok(includesText('かれん'));
-  assert.ok(includesText('11/26 08:10'));
-  assert.ok(includesText('平穏（中）'));
-  assert.ok(!includesText('少しだけ早く起きて'));
-  assert.deepEqual(calls, []);
-  await press(byId('emlis-tutorial-tab-posts'));
-  assert.ok(includesText('自分'));
-  assert.ok(includesText('かれん'));
-  await press(byId('emlis-tutorial-tab-notifications'));
-  await press(byId('emlis-tutorial-open-chart'));
+  await press(byId('emlis-tutorial-finish-post'));
 
-  assert.ok(byId('emlis-tutorial-open-map').props.disabled);
   assert.ok(!byId('emlis-tutorial-chart-day-26'));
-  assert.ok(includesText('どの感情をどの日に記録したか、点で見られます'));
+  assert.ok(!byId('emlis-tutorial-open-report') || byId('emlis-tutorial-open-report').props.disabled);
   await press(byId('emlis-tutorial-chart-period-week'));
-  const week = byId('emlis-tutorial-chart-week-grid');
-  const markers = week.findAllByType('View')
+  const markers = byId('emlis-tutorial-chart-week-grid').findAllByType('View')
     .map(({ props }) => props.testID)
     .filter((id) => id?.startsWith('emlis-tutorial-chart-emotion-'));
   assert.deepEqual(markers, [
@@ -304,33 +263,91 @@ test('Emlis tutorial branches from the sample Piece text to image sharing and po
     'emlis-tutorial-chart-emotion-calm-25',
     'emlis-tutorial-chart-emotion-calm-26',
   ]);
-  assert.ok(includesText('「26」を押して、「平穏」の点がついた日の内訳'));
   assert.ok(!byId('emlis-tutorial-chart-detail'));
   await press(byId('emlis-tutorial-chart-day-25'));
   assert.ok(includesText('不安・中'));
-  assert.ok(byId('emlis-tutorial-open-map').props.disabled);
   await press(byId('emlis-tutorial-chart-day-26'));
   assert.ok(includesText('平穏・弱'));
-  await press(byId('emlis-tutorial-open-map'));
+  await press(byId('emlis-tutorial-open-report'));
+  await press(byId('kokoro-report-calendar-date-2026-11-23'));
+  await press(byId('kokoro-report-calendar-date-2026-11-26'));
+  await press(byId('emlis-tutorial-report-preview'));
+  assert.ok(includesText('PDF'));
+  assert.ok(!includesText('Free'));
+  await press(byId('emlis-tutorial-open-follow'));
+
   await press(view.root.findByType('TutorialBack'));
-  assert.ok(byId('emlis-tutorial-chart-detail'));
   assert.ok(includesText('平穏・弱'));
-  await press(byId('emlis-tutorial-open-map'));
-  assert.ok(includesText('Plusのわたしマップ'));
-  assert.ok(byId('semantic-map-graph'));
-  assert.ok(!byId('semantic-structure-toggle-0'));
-  await press(byId('semantic-edge-e1'));
-  assert.ok(includesText('先の約束を守れるかを基準にして'));
-  await press(view.root.findByProps({ accessibilityLabel: '詳しい説明を閉じる' }));
-  assert.ok(byId('semantic-map-graph'));
+  await press(byId('emlis-tutorial-open-follow'));
+  await press(byId('emlis-tutorial-search-id'));
+  await press(byId('emlis-tutorial-open-follow-profile'));
+  await press(byId('emlis-tutorial-request-follow'));
+  assert.ok(includesText('申請中'));
+  await press(byId('emlis-tutorial-preview-approval'));
+  assert.ok(includesText('フォロー中'));
+  await press(byId('emlis-tutorial-open-follow-feed'));
+  assert.equal(byId('emlis-tutorial-tab-posts').props.accessibilityState.selected, true);
+  assert.ok(includesText('かれん'));
+  assert.ok(includesText('少しだけ早く起きて'));
+  assert.ok(includesText('自分'));
+  assert.ok(includesText(textBody));
+  await press(byId('emlis-tutorial-tab-notifications'));
+  assert.equal(byId('emlis-tutorial-tab-notifications').props.accessibilityState.selected, true);
+  assert.ok(byId('emlis-tutorial-notification-feed'));
+  assert.ok(includesText('11/26 08:10'));
+  assert.ok(includesText('平穏（中）'));
+  assert.ok(!includesText('少しだけ早く起きて'));
+  await press(byId('emlis-tutorial-open-recipient-setting'));
+  const sendPermission = byId('emlis-tutorial-send-permission');
+  assert.ok(sendPermission);
+  await act(async () => sendPermission.props.onValueChange(true));
+  assert.ok(includesText('今回だけ感情通知を送らない'));
+  assert.deepEqual(calls, []);
   await press(byId('emlis-tutorial-open-summary'));
   assert.ok(includesText('Emlisの使い方'));
-  assert.ok(includesText('「ピース」→「投稿」「感情通知」'));
-  assert.deepEqual(calls, []);
-  await press(button('自分の記録をはじめる'));
-  assert.deepEqual(calls, ['complete', 'home']);
-  await act(async () => view.unmount());
+  assert.ok(includesText('わたしマップ'));
+  assert.ok(includesText('サブスク会員限定'));
+  assert.ok(includesText('詳しい内容は「アプリの使い方」をご覧ください。'));
+  await press(button('アプリの使い方'));
+  assert.deepEqual(calls, ['complete', 'home', ['Settings', { screen: 'CocolonGuide', initial: false }]]);
 });
+
+for (const action of ['image', 'skip']) {
+  test(`Emlis tutorial can continue from Piece by choosing ${action} without posting`, async t => {
+    const calls = [];
+    let view;
+    await act(async () => { view = renderTutorial('first', calls); });
+    t.after(async () => { await act(async () => view.unmount()); });
+    const controls = tutorialControls(view);
+    const { includesText, button, byId, press } = controls;
+    await enterSampleRecord(controls);
+    await press(button('ピースを作る'));
+    assert.ok(!byId('emlis-tutorial-piece-preview'));
+    if (action === 'image') {
+      await press(byId('emlis-tutorial-open-image'));
+      const color = () => byId('emlis-tutorial-piece-preview').props.style[1].backgroundColor;
+      const startingColor = color();
+      await press(byId('emlis-tutorial-open-palette'));
+      await press(byId('emlis-tutorial-piece-theme-quiet_night'));
+      const selectedColor = color();
+      assert.notEqual(startingColor, selectedColor);
+      await press(byId('emlis-tutorial-image-destination'));
+      assert.equal(color(), selectedColor);
+      await press(byId('emlis-tutorial-open-image-share'));
+      assert.ok(button('共有メニューを開く'));
+      await press(byId('emlis-tutorial-save-image'));
+      await press(byId('emlis-tutorial-finish-image'));
+    } else {
+      await press(byId('emlis-tutorial-skip-piece-sharing'));
+    }
+    assert.ok(includesText('こころグラフ'));
+    assert.ok(!byId('emlis-tutorial-open-post-history'));
+    await press(view.root.findByType('TutorialBack'));
+    assert.ok(byId('emlis-tutorial-piece-body'));
+    assert.ok(!byId('emlis-tutorial-posted-piece'));
+    assert.deepEqual(calls, []);
+  });
+}
 
 test('signup opens the existing legal documents without submitting or clearing the form', async () => {
   const configuredPrivacy = 'https://example.com/privacy';
@@ -544,7 +561,7 @@ test('dismissing the first Emlis tutorial records a skip and closing replay retu
   }
 });
 
-test('replaying Emlis can backtrack at large text, skip the sample answer and open a record-only Piece', async () => {
+test('replaying Emlis can backtrack at large text and start a Piece from the original record', async () => {
   const calls = [];
   const input = {};
   let view;
@@ -564,9 +581,8 @@ test('replaying Emlis can backtrack at large text, skip the sample answer and op
   await act(async () => { assert.equal(input.back(), true); });
   assert.ok(control('仕事カテゴリを選択する').props.accessibilityState.selected);
   await press(button('この内容でOK'));
-  await press(button('今回はスキップ'));
-  assert.ok(!button('この回答を含めてピースを作成'));
-  await press(button('ピースの作成'));
+  assert.ok(!button('回答を送る'));
+  await press(button('ピースを作る'));
   assert.ok(view.root.findAllByType('Text').some(({ props }) => (
     typeof props.children === 'string' && props.children.includes('先に約束していた提出に間に合うよう')
   )));

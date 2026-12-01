@@ -43,7 +43,10 @@ function assertIntroText(root, expected) {
 
 test('Plus purchase waits for a current sales decision while restore stays available', async t => {
   const open = { sales_enabled: true, client_sales_enabled: true,
-    plans: { plus: { visible: true, purchasable: true, cta_label: 'Plusを申し込む' } } };
+    plans: {
+      plus: { visible: true, purchasable: true, cta_label: 'Plusを申し込む', features: ['旧機能説明'] },
+      premium: { visible: true, purchasable: true, title: 'Premiumプラン' },
+    } };
   const closed = { ...open, client_sales_enabled: false };
   const actions = [];
   let result = open;
@@ -95,6 +98,43 @@ test('Plus purchase waits for a current sales decision while restore stays avail
   await Renderer.act(async () => { root = Renderer.create(render()); });
   const buttonByText = title => root.root.findAllByType('TouchableOpacity').find(button =>
     button.findAllByType('Text').some(label => label.props.children === title));
+
+  await t.test('short plan cards show prices and image limits, with expandable details', async () => {
+    const visibleText = () => JSON.stringify(root.toJSON());
+    const initialText = visibleText();
+    for (const label of [
+      '日々の気持ちを、残して振り返る。',
+      '気持ちを記録すると、Emlisから返事が届きます。こころグラフで振り返ったり、残したい言葉をピースにしたりできます。',
+      '重ねた記録から、自分の選び方を知る。',
+      '関係する過去の記録も踏まえたEmlisの返事が届きます。わたしを知る問いやわたしマップで振り返り、ピースは書体や背景の柄まで選べます。',
+      '無料', '月額680円', 'ピースの画像化は月5件まで', 'ピースの画像化は無制限',
+    ]) assert.ok(initialText.includes(label), label);
+    assert.doesNotMatch(initialText, /確認の問いは記録1件につき最大1問|Premiumプラン|旧機能説明/);
+
+    const expand = buttonByText('詳しく見る');
+    assert.equal(expand.props.accessibilityRole, 'button');
+    assert.deepEqual(expand.props.accessibilityState, { expanded: false });
+    await Renderer.act(async () => expand.props.onPress());
+    assert.deepEqual(buttonByText('詳細を閉じる').props.accessibilityState, { expanded: true });
+    const detailedText = visibleText();
+    assert.match(detailedText, /確認の問いは記録1件につき最大1問で、答えずに進むこともできます/);
+    assert.match(detailedText, /自分で選んだテーマから振り返りの問いを受け取り/);
+    assert.match(detailedText, /保存済みの月次マップを全期間/);
+    assert.match(detailedText, /日本時間の毎月1日/);
+    assert.match(detailedText, /専用の5種類のカラーテーマ/);
+
+    subscription.subscriptionBootstrap = { ...open, plans: { ...open.plans, plus: { visible: false } } };
+    Renderer.act(() => root.update(render()));
+    const freeOnly = visibleText();
+    assert.match(freeOnly, /日本時間の毎月1日/);
+    assert.doesNotMatch(freeOnly, /重ねた記録から|確認の問い|専用の5種類|Premiumプラン/);
+
+    subscription.subscriptionBootstrap = open;
+    Renderer.act(() => root.update(render()));
+    await Renderer.act(async () => buttonByText('詳細を閉じる').props.onPress());
+    assert.doesNotMatch(visibleText(), /日本時間の毎月1日/);
+  });
+
   const restoreButton = root.root.findByProps({ accessibilityLabel: '購入内容を復元' });
   const loadingPurchase = buttonByText('販売設定を確認中');
   assert.equal(loadingPurchase.props.disabled, true);

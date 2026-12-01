@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, BackHandler, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { AccessibilityInfo, Animated, BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
@@ -15,19 +15,20 @@ import { SELF_INSIGHT } from "./input/inputOptions";
 import EmlisTutorialResults from "./tutorial/EmlisTutorialResults";
 
 const STAGES = [
-  "welcome", "record", "question", "reply", "piece", "postHistory", "post", "chart", "map", "summary",
+  "welcome", "record", "reply", "piece", "chart", "follow", "summary",
 ];
-const QUESTION = "どんなところに、いちばんほっとしましたか？";
-const ANSWER = "先の約束を守りながら、同僚の手伝いもできたことです。";
 const RECORD_FIELDS = [
   { id: "thought", label: "考えたこと・感じたこと", value: "少しほっとした。" },
   { id: "action", label: "出来事・行動", value: "先に約束していた提出に間に合うよう、同僚の資料の確認だけ引き受けた。" },
 ];
 const SUMMARY = [
-  ["感情入力", "「ホーム」で記録を保存。「入力履歴」から記録とEmlisの応答を見返す。Plusでは必要に応じて問いが1件届きます。"],
-  ["ピース", "Emlisの応答からピースを作り、「Emlisに投稿」か「画像化して共有する」を選ぶ。「投稿履歴」で今の投稿を見返す。画像化はFreeで月5件、Plusで無制限です。"],
-  ["フォロー機能", "「ピース」→「投稿」「感情通知」で、相手が公開した内容を見る。"],
-  ["分析", "「分析」→「こころグラフ」で気持ちの変化を振り返る。Plusでは「わたしマップ」で選び方も振り返れます。"],
+  ["感情入力とEmlisの返事", "ホームで気持ちを残すと、Emlisから返事が届きます。記録と返事は「入力履歴」で読み返せます。", "Free・Plus"],
+  ["ピース", "記録から作ったピースをEmlisに投稿したり、画像にして手元に残したりできます。", "Free・Plus"],
+  ["こころグラフ", "分析で気持ちを振り返り、選んだ期間をPDFにまとめられます。", "Free・Plus"],
+  ["フォローと感情通知", "フォローした人の投稿や感情通知を見たり、自分の気持ちを選んだ相手に届けたりできます。", "Free・Plus"],
+  ["Emlisからの確認の問い", "Emlisが記録について尋ねることがあります。答えるか、そのまま進むかを選べます。", "サブスク会員限定"],
+  ["わたしを知る問い", "気になるテーマを選び、自分の言葉で考えを深められます。", "サブスク会員限定"],
+  ["わたしマップ", "複数の記録から、自分が何を大切にして選んでいるかを振り返れます。", "サブスク会員限定"],
 ];
 
 function TutorialRecord({ visible, onSave, colors, styles }) {
@@ -58,7 +59,7 @@ function TutorialRecord({ visible, onSave, colors, styles }) {
     <>
       <Text accessibilityRole="header" style={styles.title}>ホームで記録する</Text>
       {!opened && (
-        <Text style={styles.instruction}>「考えたこと・感じたこと」か「出来事・行動」をタップすると、文章を書く欄が開きます。どちらかを開いてみましょう。</Text>
+        <Text style={styles.instruction}>「考えたこと・感じたこと」か「出来事・行動」を開いて、どんなことを残せるか見てみましょう。ここに書いた文章は、自分だけが読み返せます。</Text>
       )}
       <View style={styles.card}>
         <Text style={styles.label}>言葉にしてみる</Text>
@@ -102,7 +103,7 @@ function TutorialRecord({ visible, onSave, colors, styles }) {
       {opened && calmWeak && (
         <>
           <Text accessibilityLiveRegion="polite" style={styles.instruction}>
-            {ready ? "「この内容でOK」を押して、練習用のEmlisの応答を開きましょう。" : "「どんな場面？」で「仕事」だけを選びましょう。普段は近い場面を複数選べます。"}
+            {ready ? "「この内容でOK」を押して、Emlisからの返事を読みましょう。" : "「どんな場面？」で「仕事」だけを選びましょう。普段は近い場面を複数選べます。"}
           </Text>
           <InputCategorySection
             hasMemoInput
@@ -127,8 +128,6 @@ export default function EmlisTutorialScreen({ navigation, route }) {
   );
   const firstVisit = route.params?.entry === "first";
   const [stageIndex, setStageIndex] = useState(0);
-  const [answer, setAnswer] = useState("");
-  const [answered, setAnswered] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(true);
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
@@ -177,7 +176,7 @@ export default function EmlisTutorialScreen({ navigation, route }) {
     setStageIndex((current) => current === stageIndex ? current - 1 : current);
   }, [stageIndex]);
 
-  const exit = useCallback(async (completed) => {
+  const exit = useCallback(async (completed, openGuide = false) => {
     if (closingRef.current) return;
     closingRef.current = true;
     setClosing(true);
@@ -191,7 +190,9 @@ export default function EmlisTutorialScreen({ navigation, route }) {
         navigation.goBack();
         navigation.getParent()?.navigate("Settings");
       } else {
+        const tabs = navigation.getParent();
         navigation.popToTop();
+        if (openGuide) tabs?.navigate("Settings", { screen: "CocolonGuide", initial: false });
       }
     } finally {
       closingRef.current = false;
@@ -211,12 +212,6 @@ export default function EmlisTutorialScreen({ navigation, route }) {
   }, [back, exit, navigation, stageIndex]);
 
   const showProgress = stage !== "welcome";
-  const replyVisible = stage === "reply";
-  const answerReady = answer.trim() === ANSWER;
-  const finishQuestion = (sent) => {
-    setAnswered(sent);
-    advance();
-  };
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom", "left", "right"]}>
@@ -265,11 +260,8 @@ export default function EmlisTutorialScreen({ navigation, route }) {
           {stage === "welcome" && (
             <>
               <Text accessibilityRole="header" style={styles.title}>はじめに</Text>
-              <Text style={styles.body}>Emlis（エムリス）は、日々の気持ちや考えたことを、自分のために残せるアプリです。記録に書いた文章は自分だけが見られます。</Text>
-              <Text style={styles.body}>記録をもとに「ピース」を作って投稿したり、画像で共有したりできます。「分析」では気持ちの変化や自分の選び方を振り返れます。</Text>
-              <Text style={styles.body}>FreeとPlusのどちらでも、記録、Emlisの応答、ピース、こころグラフを使えます。Plusで使える問いへの回答とわたしマップも、この練習で体験できます。</Text>
-              <Text style={styles.body}>ピースを投稿するか、感情通知を誰に届けるかは自分で選べます。フォローした相手が公開したピースや感情通知も見られます。</Text>
-              <Text style={styles.body}>練習用の記録で使い方を順に試しましょう。練習はこの画面内で完結し、画像化の利用件数にも含まれません。</Text>
+              <Text style={styles.body}>Emlis（エムリス）では、日々の気持ちを残し、あとから振り返れます。残した言葉をピースにしたり、気持ちを通じて人とつながったりすることもできます。</Text>
+              <Text style={styles.body}>ひとつの記録から、使い方を試してみましょう。練習で記録や投稿が保存されたり、相手に通知が届いたりすることはありません。</Text>
               <CocolonButton title="はじめる" onPress={advance} disabled={closing} />
               <CocolonButton
                 title={firstVisit ? "あとで" : "閉じる"}
@@ -282,65 +274,35 @@ export default function EmlisTutorialScreen({ navigation, route }) {
 
           <TutorialRecord visible={stage === "record"} onSave={advance} colors={colors} styles={styles} />
 
-          {(stage === "question" || replyVisible) && (
+          {stage === "reply" && (
             <>
-              <Text accessibilityRole="header" style={styles.title}>Emlisからの応答</Text>
-              {!replyVisible && <Text style={styles.instruction}>Freeでは記録への応答を読めます。Plusでは、Emlisが確認したいことがあるとき、1件の記録につき最大1問が届きます。練習では、問いが届いた場合を試します。</Text>}
+              <Text accessibilityRole="header" style={styles.title}>Emlisからの返事</Text>
               <View style={styles.card}>
-                <Text style={styles.body}>資料の確認だけを引き受けて、少しほっとしたんですね。</Text>
-                <Text style={styles.label}>Emlisからの質問</Text>
-                <Text style={styles.body}>{QUESTION}</Text>
+                <Text style={styles.body}>先に約束していた提出も、同僚の手伝いも大事にして、資料の確認だけ引き受けたんですね。少しほっとしたその気持ちも、今日の記録に残りました。</Text>
               </View>
-              {replyVisible ? (
-                <>
-                  {answered && (
-                    <>
-                      <View style={[styles.card, styles.answer]}>
-                        <Text style={styles.label}>あなたの回答</Text>
-                        <Text style={styles.body}>{ANSWER}</Text>
-                      </View>
-                      <View style={styles.card}>
-                        <Text style={styles.label}>回答後の応答</Text>
-                        <Text accessibilityLiveRegion="polite" style={styles.body}>
-                          先の約束も、同僚を手伝いたい気持ちも、どちらも大切にできたんですね。できる範囲で力になれたこと、Emlisも嬉しいです。
-                        </Text>
-                      </View>
-                    </>
-                  )}
-                  <Text style={styles.instruction}>
-                    {answered ? "「この回答を含めてピースを作成」をタップすると、記録と回答を使って一枚にまとめられます。" : "問いをスキップしても記録は残ります。「ピースの作成」をタップして、記録を画像にしてみましょう。"}
-                  </Text>
-                  <CocolonButton title={answered ? "この回答を含めてピースを作成" : "ピースの作成"} onPress={advance} />
-                </>
-              ) : (
-                <>
-                  <Text accessibilityLiveRegion="polite" style={styles.instruction}>
-                    {answerReady ? "「回答を送る」を押して、応答がどう変わるか見てみましょう。" : "普段は「この質問への回答」に自分の言葉を書きます。練習では「回答例を入力」を押しましょう。"}
-                  </Text>
-                  <TextInput testID="emlis-tutorial-answer-field" style={styles.answerField} value={answer} editable={false}
-                    multiline placeholder="この質問への回答" placeholderTextColor={colors.TEXT_SUBTLE} accessibilityLabel="この質問への回答" />
-                  {!answerReady && <CocolonButton title="回答例を入力" variant="secondary" onPress={() => setAnswer(ANSWER)} />}
-                  <CocolonButton title="回答を送る" disabled={!answerReady} onPress={answerReady ? () => finishQuestion(true) : undefined} />
-                  <CocolonButton title="今回はスキップ" variant="secondary" onPress={() => finishQuestion(false)} />
-                </>
-              )}
+              <Text style={styles.instruction}>残しておきたい記録は、ピースにできます。いまの記録から作ってみましょう。</Text>
+              <CocolonButton title="ピースを作る" onPress={advance} />
             </>
           )}
 
-          <EmlisTutorialResults stage={stage} onAdvance={advance} includeAnswer={answered} />
+          <EmlisTutorialResults stage={stage} onAdvance={advance} />
 
           {stage === "summary" && (
             <>
               <Text accessibilityRole="header" style={styles.title}>Emlisの使い方</Text>
-              <Text style={styles.body}>次に使うときは、この入口から開けます。</Text>
               <View style={styles.table}>
-                {SUMMARY.map(([label, description], index) => (
+                {SUMMARY.map(([label, description, plan], index) => (
                   <View key={label} style={[styles.row, index > 0 && styles.rowDivider]}>
-                    <Text style={styles.rowLabel}>{label}</Text>
+                    <View style={styles.rowName}>
+                      <Text style={styles.rowLabel}>{label}</Text>
+                      <Text style={styles.rowPlan}>{plan}</Text>
+                    </View>
                     <Text style={styles.rowDescription}>{description}</Text>
                   </View>
                 ))}
               </View>
+              <Text style={styles.body}>詳しい内容は「アプリの使い方」をご覧ください。</Text>
+              <CocolonButton title="アプリの使い方" variant="secondary" onPress={() => exit(true, true)} disabled={closing} />
               <CocolonButton title="自分の記録をはじめる" onPress={() => exit(true)} disabled={closing} />
             </>
           )}
@@ -415,18 +377,15 @@ function createStyles(colors, ui) {
     categoryChipText: { ...ui.typography.button, color: ui.text.primary },
     categoryChipTextOn: { color: colors.ACCENT_TEXT },
     categoryRequiredText: { ...ui.typography.description, color: colors.TEXT_SUBTLE },
-    answerField: {
-      ...ui.typography.body, color: ui.text.primary, backgroundColor: colors.FIELD_BG,
-      borderRadius: ui.radius.lg, borderWidth: 1, borderColor: colors.CARD_BORDER, minHeight: 80, padding: 12, textAlignVertical: "top",
-    },
-    answer: { backgroundColor: colors.SURFACE_TONAL },
     table: {
       borderRadius: ui.radius.lg, borderWidth: 1, borderColor: colors.CARD_BORDER,
       backgroundColor: colors.PANEL_BG,
     },
     row: { flexDirection: "row", gap: 12, padding: 12 },
     rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.CARD_BORDER },
-    rowLabel: { flex: 2, ...ui.typography.button, color: colors.TITLE_GOLD },
+    rowName: { flex: 2, gap: 4 },
+    rowLabel: { ...ui.typography.button, color: colors.TITLE_GOLD },
+    rowPlan: { ...ui.typography.meta, color: colors.TEXT_SUBTLE },
     rowDescription: { flex: 3, ...ui.typography.description, color: ui.text.primary },
   });
 }
