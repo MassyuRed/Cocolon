@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { VALID_STRENGTHS } from "./inputOptions";
+import { SELF_INSIGHT, VALID_STRENGTHS } from "./inputOptions";
 
 export const INPUT_DRAFT_TTL_HOURS = 48;
 export const INPUT_DRAFT_TTL_MS = INPUT_DRAFT_TTL_HOURS * 60 * 60 * 1000;
@@ -19,10 +19,11 @@ export function buildInputDraftStorageKey(userId) {
 
 export function normalizeDraftEmotionEntry(entry) {
   const type = String(entry?.type || "").trim();
+  if (!type) return null;
+  if (type === SELF_INSIGHT) return { type, strength: "medium" };
   const strength = VALID_STRENGTHS.has(entry?.strength)
     ? entry.strength
     : "medium";
-  if (!type) return null;
   return { type, strength };
 }
 
@@ -43,11 +44,18 @@ export function normalizeDraftStringArray(values) {
 }
 
 export function normalizeInputDraftData(data = {}) {
-  const selectedEmotions = Array.isArray(data?.selectedEmotions)
+  let selectedEmotions = Array.isArray(data?.selectedEmotions)
     ? data.selectedEmotions
         .map((entry) => normalizeDraftEmotionEntry(entry))
         .filter(Boolean)
     : [];
+  const selfInsight = selectedEmotions.find((entry) => entry.type === SELF_INSIGHT);
+  // When an old draft mixes the two kinds, keep the writing and let the user choose again.
+  if (selfInsight) {
+    selectedEmotions = selectedEmotions.every((entry) => entry.type === SELF_INSIGHT)
+      ? [selfInsight]
+      : [];
+  }
 
   return {
     selectedEmotions,

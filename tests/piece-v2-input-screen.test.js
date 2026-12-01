@@ -304,6 +304,20 @@ test('owner-scoped draft save and reload retain both fields, all scene selection
   }
   const legacy = model.normalizeInputDraftData({ memo: '旧入力', memoAction: '旧行動', isSecret: true });
   assert.equal(legacy.isSecret, false);
+
+  const legacyKey = model.buildInputDraftStorageKey(OWNER);
+  const draftText = { memo: '当時の気づき。\n今は別の見方もあります。', memoAction: '翌日に相談しました。',
+    selectedCategories: ['価値観'], isSecret: false, sendEmotionNotification: false };
+  const legacySelf = { type: inputOptions.SELF_INSIGHT, strength: 'strong' };
+  const legacyWire = selectedEmotions => JSON.stringify({ version: 1, userId: OWNER,
+    savedAt: new Date().toISOString(), data: { ...draftText, selectedEmotions } });
+  storage.set(legacyKey, legacyWire([legacySelf, legacySelf]));
+  assert.deepEqual(clone((await model.loadInputDraft(OWNER)).data), {
+    ...draftText, selectedEmotions: [{ type: inputOptions.SELF_INSIGHT, strength: 'medium' }],
+  });
+  storage.set(legacyKey, legacyWire([legacySelf, { type: '平穏', strength: 'strong' }]));
+  assert.deepEqual(clone((await model.loadInputDraft(OWNER)).data), { ...draftText, selectedEmotions: [] });
+
   await model.clearInputDraft(OWNER);
   assert.equal(await model.loadInputDraft(OWNER), null);
 });
