@@ -43,7 +43,7 @@ function monthReportPayload({ startDate = '2026-11-03', endDate = '2026-11-08', 
   data.available_end_date = '2026-11-08';
   const emotions = [
     [{ key: 'joy', weight: 1, strength: 'weak' }, { key: 'anxiety', weight: 3, strength: 'strong' }],
-    [{ key: 'joy', weight: 2, strength: null }],
+    [{ key: 'joy', weight: 3, strength: 'strong' }],
     [{ key: 'joy', weight: 2, strength: 'medium' }],
   ];
   const rows = {
@@ -246,10 +246,11 @@ test('report confirms an exact range before saving one PDF without private text'
   assert.match(pdf.html, /期間の全体像/);
   assert.match(pdf.html, /一部/);
   assert.match(pdf.html, /記録なし/);
-  assert.match(pdf.html, /<td>1 \/ 1 \/ 0 \/ 1<\/td>/);
+  assert.match(pdf.html, /<td>1 \/ 1 \/ 1<\/td>/);
   assert.match(pdf.html, /<time>15:01<\/time>.*<time>17:02<\/time>/s);
-  assert.match(pdf.html, /喜び・強さ未記録/);
-  assert.doesNotMatch(pdf.html, /試験メモ|試験説明|<script>/);
+  assert.match(pdf.html, /「弱 \/ 中 \/ 強」/);
+  assert.match(pdf.html, /喜び・弱.*喜び・中.*喜び・強/s);
+  assert.doesNotMatch(pdf.html, /強さ未記録|自己理解|試験メモ|試験説明|<script>/);
   assert.match(h.text(), /PDFを保存しました/);
 });
 
@@ -258,6 +259,20 @@ test('missing monthly detail prevents the PDF save instead of treating days as e
   await h.update({ omitPdfRecords: true });
   await h.press('こころグラフのレポート');
   assert.match(h.text(), /レポートの記録を読み込めませんでした/);
+  const save = h.root.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === 'この期間をPDFで保存');
+  assert.equal(save.props.disabled, true);
+  assert.equal(h.pdfSaves.length, 0);
+});
+
+test('an older export without a stored strength cannot generate a misleading PDF', async t => {
+  const h = await mount(t);
+  await h.update({ hold: true });
+  await h.press('こころグラフのレポート');
+  const previousPayload = monthReportPayload();
+  previousPayload.items.at(-1).records[1].emotions[0].strength = null;
+  await h.answer(1, previousPayload);
+  assert.match(h.text(), /レポートの記録を読み込めませんでした/);
+  assert.match(h.text(), /もう一度読み込む/);
   const save = h.root.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === 'この期間をPDFで保存');
   assert.equal(save.props.disabled, true);
   assert.equal(h.pdfSaves.length, 0);

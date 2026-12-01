@@ -7,7 +7,6 @@ const STRENGTHS = [
   { key: "weak", label: "弱", weight: 1 },
   { key: "medium", label: "中", weight: 2 },
   { key: "strong", label: "強", weight: 3 },
-  { key: "unset", label: "強さ未記録", weight: 2 },
 ];
 const STATUS_LABELS = { ok: "記録あり", no_observation: "記録なし", outside_history: "閲覧範囲外" };
 const WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日"];
@@ -50,7 +49,7 @@ export function isKokoroReportRange({ startDate, endDate }, { minDate, maxDate }
     endDate >= startDate && endDate <= maxDate && endDate <= lastKokoroReportDate(startDate);
 }
 
-const emptyCounts = () => EMOTION_COLORS.map(() => [0, 0, 0, 0]);
+const emptyCounts = () => EMOTION_COLORS.map(() => STRENGTHS.map(() => 0));
 
 function buildDay(item, day, firstReadable, readAt) {
   const date = asDate(day);
@@ -68,7 +67,7 @@ function buildDay(item, day, firstReadable, readAt) {
     const selections = EMOTION_COLORS.map(() => null);
     for (const selection of record.emotions) {
       const emotion = EMOTION_COLORS.findIndex(item => item.key === selection?.key);
-      const strength = STRENGTHS.findIndex(item => item.key === (selection?.strength === null ? "unset" : selection?.strength));
+      const strength = STRENGTHS.findIndex(item => item.key === selection?.strength);
       if (emotion < 0 || strength < 0 || selections[emotion] !== null || selection.weight !== STRENGTHS[strength].weight) return null;
       selections[emotion] = strength;
       weights[emotion] += selection.weight;
@@ -216,7 +215,7 @@ export function buildKokoroGraphReportHtml(report) {
       <table class="weekly"><thead><tr><th scope="col">期間の合計</th>${names}</tr></thead><tbody><tr><th scope="row">感情を選んだ回数</th>${totals}</tr></tbody></table>
       <section class="pdf-block">
         <h2>週ごとの感情と強さ</h2>
-        <p class="subtitle">各欄の順番は「弱 / 中 / 強 / 強さ未記録」です。1件で複数選んだ感情は、それぞれ1回と数えています。</p>
+        <p class="subtitle">各欄の順番は「弱 / 中 / 強」です。1件で複数選んだ感情は、それぞれ1回と数えています。</p>
         <table class="weekly"><thead><tr><th scope="col">期間（月曜始まり）</th>${names}</tr></thead><tbody>${weekly}</tbody></table>
         <p class="subtitle">記録なしは閲覧できる範囲で対象の記録がなかった日です。閲覧範囲外とこれからの日は集計していません。</p>
       </section>
