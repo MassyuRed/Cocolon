@@ -35,7 +35,7 @@ const textSwatches = { '#111827': '墨色', '#FFFFFF': '白', '#334155': 'スレ
 const backgroundSwatches = { '#FFFFFF': '白', '#FAF1DF': 'アイボリー', '#F8E4E8': 'ローズ',
   '#EFE6FF': 'ラベンダー', '#E3F0FA': 'ミストブルー', '#E6F1E2': 'セージ', '#182745': 'ネイビー', '#102821': '深緑' };
 
-export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onSaveFitChange }) {
+export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onSaveFitChange }) {
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
   const window = useWindowDimensions();
@@ -51,14 +51,15 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   }
   const received = display.phase === 'received' && display.hashVerified === true && display.preview;
   const baseDisplay = received ? display : display.visualEdit?.base;
-  const preview = baseDisplay?.preview;
+  const preview = baseDisplay?.preview ?? (savedAppearance?.capabilities ? savedAppearance.draft ?? savedAppearance.record : null);
+  const previewId = preview?.preview_id ?? preview?.piece_id;
   const picture = display.visualEdit?.draftDisplay ?? baseDisplay;
-  const recipe = picture?.preview?.visual_recipe;
-  const caps = preview?.plan_capabilities;
-  const activePicker = pickerState?.previewId === preview?.preview_id ? pickerState?.key : null;
+  const recipe = picture?.preview?.visual_recipe ?? preview?.visual_recipe;
+  const caps = savedAppearance?.capabilities ?? preview?.plan_capabilities;
+  const activePicker = pickerState?.previewId === previewId ? pickerState?.key : null;
   const openPicker = key => {
     setHexDraft('');
-    setPickerState({ previewId: preview.preview_id, key });
+    setPickerState({ previewId, key });
   };
   const sideBySide = window.width >= 540 && window.width > window.height;
   const textScale = Math.max(1, window.fontScale || 1);
@@ -88,13 +89,13 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     preview_id: preview.preview_id, preview_revision: preview.preview_revision,
     visual_recipe_hash: preview.visual_recipe_hash,
   } : null;
-  const freePlan = preview?.quota.subscription_tier === 'free';
+  const freePlan = savedAppearance ? caps?.format_selection === 'fixed' : preview?.quota.subscription_tier === 'free';
   const showLockedSetting = () => Alert.alert(freePlan ? 'サブスク加入者限定です' : '画像設定を選択できません',
     freePlan ? 'サブスクに加入すると、すべてのカラー・画像の比率・Emlisロゴの有無を選べます。'
       : '現在、この画像設定は利用できません。時間をおいて、もう一度お試しください。');
   const changeVisual = (field, value) => {
     if (typeof onVisualChange === 'function') {
-      onVisualChange({ ...selection, [field]: value }, candidateIdentity, baseDisplay.visualToken, { field, value });
+      onVisualChange({ ...selection, [field]: value }, candidateIdentity, baseDisplay?.visualToken, { field, value });
       setHexDraft('');
     }
   };
@@ -102,7 +103,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     borderRadius: 18, borderWidth: 1, borderColor: selected ? colors.ON_SURFACE_TONAL : colors.CARD_BORDER,
     backgroundColor: selected ? colors.SURFACE_TONAL : colors.FIELD_BG,
     justifyContent: 'center' });
-  const formatPicker = PREMIUM_UI_ENABLED && preview?.plan_capabilities.format_selection === 'eligible_choice' &&
+  const formatPicker = PREMIUM_UI_ENABLED && !savedAppearance && caps?.format_selection === 'eligible_choice' &&
     preview.eligible_formats.length > 1 && typeof onFormatChange === 'function'
     ? element(ScrollView, { testID: 'piece-format-options', horizontal: true, style: { flex: 1 }, contentContainerStyle: { gap: 6, alignItems: 'center' } },
       ...preview.eligible_formats.map(format => {
@@ -165,10 +166,10 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
                 paddingHorizontal: 3, borderRadius: 10, backgroundColor: colors.FIELD_BG } }, '🔒') : null);
         })) : null;
   const aspectPicker = preview ? choices('画像の比率', 'aspect_ratio', ['4:5', '9:16'],
-    preview.plan_capabilities.aspect_ratios) : null;
+    caps.aspect_ratios) : null;
   const brandingPicker = preview ? choices('Emlisロゴ', 'branding_mode',
     [selection.branding_mode === 'required_small' ? 'required_small' : 'required_subtle', 'off'],
-    preview.plan_capabilities.branding_modes, branding) : null;
+    caps.branding_modes, branding) : null;
   const fontPicker = caps?.font_style_ids?.length ? choices('書体', 'font_style_id',
     caps.font_style_ids, caps.font_style_ids, fontStyles) : null;
   const legacyTextColorPicker = caps?.text_color_ids?.length && caps.custom_colors !== true ? choices('文字色', 'text_color_id',
@@ -239,7 +240,8 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     { title: '画像を保存', label: '画像保存', press: onSaveImage },
   ].filter(action => typeof action.press === 'function') : [];
   const saveToken = display.visualToken;
-  const loading = display.loadingKind === 'save' ? 'Pieceを保存しています。' : display.loadingKind === 'cancel' ? '候補を取り消しています。' :
+  const loading = savedAppearance ? '画像設定を確認しています。' :
+    display.loadingKind === 'save' ? 'Pieceを保存しています。' : display.loadingKind === 'cancel' ? '候補を取り消しています。' :
     display.loadingKind === 'visual' ? '画像設定を更新しています。' :
     display.loadingKind === 'format' ? '選んだ形式でPieceを作成しています。' :
     display.loadingKind === 'recover' ? '最新のプレビューを取得しています。' : 'ピースの文章を準備しています。';
@@ -294,7 +296,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     { style: { ...ui.typography.meta, color: colors.TEXT_SUBTLE } },
     nextActions.length > 0 ? '投稿や画像保存を選ぶと、このピースを自分用に保存してから、選んだ操作に進みます。'
       : '画像の書き出し・共有は、保存したPieceの詳細画面から行えます。') : null;
-  const details = preview ? element(ScrollView, { testID: 'piece-plan-details', style: { flex: 1, alignSelf: 'stretch' },
+  const details = preview && !savedAppearance ? element(ScrollView, { testID: 'piece-plan-details', style: { flex: 1, alignSelf: 'stretch' },
     contentContainerStyle: { gap: 8, paddingBottom: 8 } },
     status,
     element(Text, { style: { ...ui.typography.description, color: colors.TEXT_SUBTLE } },
@@ -379,18 +381,34 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
             color: selected ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT } }, label));
       }))) : null;
   const actionSize = { minHeight: controlHeight, paddingHorizontal: 12, paddingVertical: 6, shadowOpacity: 0, elevation: 0 };
+  if (textFirst) {
+    return element(Modal, { supportedOrientations: MODAL_ORIENTATIONS,
+      visible: true, animationType: 'slide', presentationStyle: 'fullScreen', onRequestClose: onClose, onDismiss },
+    element(SafeAreaProvider, { style: { flex: 1, backgroundColor: colors.BG_SILVER } },
+      element(SafeAreaView, { edges: ['top', 'right', 'bottom', 'left'], style: { flex: 1 } },
+        element(View, { style: { flex: 1, padding: 20, width: '100%', maxWidth: 680, alignSelf: 'center', gap: 16 } },
+          element(Text, { accessibilityRole: 'header', style: { ...ui.typography.sectionTitle, color: colors.TITLE_GOLD } }, 'ピースの文章'),
+          element(ScrollView, { style: { flex: 1 }, contentContainerStyle: { gap: 16, paddingBottom: 16 } },
+            status,
+            received ? element(Text, { testID: 'piece-canonical-text', selectable: true,
+              style: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT } }, preview.piece_text) : null,
+            recovery),
+          canSave ? element(Button, { variant: 'primary', title: '自分のピースに保存',
+            testID: 'piece-initial-save', onPress: () => onSave(saveIdentity, saveToken) }) : null,
+          element(Button, { variant: 'secondary', title: '閉じる', onPress: onClose })))));
+  }
   // Each CocolonButton press target fills its parent. Bound its item in the
   // horizontal row so the close button and all save actions stay reachable.
   const actionItem = (label, child, width = Math.ceil(30 + Array.from(label).length * ui.typography.button.fontSize * textScale)) =>
     element(View, { key: label, style: { width: Math.max(44, width) } }, child);
   const close = element(Button, { variant: 'secondary', style: { ...actionSize, borderWidth: 0, backgroundColor: colors.BG_SILVER },
-    title: '閉じる', onPress: onClose, accessibilityLabel: 'Pieceの画面を閉じる' },
+    title: '閉じる', onPress: onClose, disabled: savedAppearance?.busy === true, accessibilityLabel: 'Pieceの画面を閉じる' },
     element(Text, { allowFontScaling: false, accessible: false,
       style: { fontSize: 26, lineHeight: 26, color: colors.TEXT_ON_LIGHT } }, '×'));
   const save = canSave ? element(Button, { variant: 'primary', style: actionSize,
     testID: 'piece-initial-save', title: 'Pieceを保存', accessibilityLabel: 'このPieceを自分用に保存',
     onPress: () => onSave(saveIdentity, saveToken), children: '保存' }) : null;
-  const headerTitle = saving ? 'Pieceの保存' : display.visualEdit || display.loadingKind === 'visual'
+  const headerTitle = savedAppearance ? '画像の見た目' : saving ? 'Pieceの保存' : display.visualEdit || display.loadingKind === 'visual'
     ? '画像設定を反映中' : 'Pieceのプレビュー';
   return element(Modal, {
     supportedOrientations: MODAL_ORIENTATIONS,
@@ -407,8 +425,11 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         element(View, { testID: 'piece-artwork-viewport', onLayout: updateStageBounds,
           style: { flex: 1, minHeight: 0, minWidth: 0, justifyContent: 'center', alignItems: 'center' } },
           previewWidth !== null ? element(View, { testID: 'piece-artwork-stage', style: { width: previewWidth } },
-            element(PieceVisualCard, { display: picture, onSaveFitChange: picture === baseDisplay ? onSaveFitChange : null,
-              colors, ui, showInspectionLabels: false })) : null),
+            savedAppearance ? element(PieceVisualCard, { savedRecord: preview, imageFitPreview: true,
+              onCaptureTargetChange: savedAppearance.onFit, onCaptureUnavailable: savedAppearance.onUnfitted,
+              colors, ui, showInspectionLabels: false }) :
+              element(PieceVisualCard, { display: picture, onSaveFitChange: picture === baseDisplay ? onSaveFitChange : null,
+                colors, ui, showInspectionLabels: false })) : null),
         element(View, { testID: 'piece-editor-panel-slot',
           style: { minWidth: 0, minHeight: 0, maxHeight: '100%', gap: 6,
             ...(sideBySide ? { flex: 1, paddingLeft: 10 } : { height: optionHeight }) } },
@@ -419,10 +440,15 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         ),
       ) : element(ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 24, gap: 8 } },
         status, saveHint, recovery),
+      savedAppearance?.message && preview ? element(Text, { accessibilityLiveRegion: 'polite',
+        style: { ...ui.typography.meta, color: colors.TEXT_SUBTLE } }, savedAppearance.message) : null,
       element(View, { style: { paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.CARD_BORDER,
         flexDirection: 'row', alignItems: 'center', gap: 6, height: controlHeight + 8 } },
         actionItem('閉じる', close, 50),
-        preview ? element(ScrollView, { horizontal: true, style: { flex: 1 },
+        savedAppearance ? element(Button, { variant: 'primary', style: actionSize, title: '端末保存へ',
+          disabled: savedAppearance.busy || !!savedAppearance.draft && savedAppearance.fit?.isCurrent() !== true,
+          onPress: onSaveImage }) :
+          preview ? element(ScrollView, { horizontal: true, style: { flex: 1 },
           contentContainerStyle: { gap: 8, alignItems: 'center' } },
           save ? actionItem('保存', save) : null,
           ...nextActions.map(({ title, label, press }) => actionItem(label, element(Button, { variant: 'secondary', style: actionSize,

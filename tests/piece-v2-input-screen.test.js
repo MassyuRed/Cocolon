@@ -474,21 +474,19 @@ for (const sample of completeSamples.cases) test(`replacement sample ${sample.ca
   h.dispose();
 });
 
-test('InputScreen supplies the explicit renderer predicate to the existing saved-input host without issuing IO', async () => {
-  const admission = () => false;
-  const h = await saved({ rendererAdmission: admission });
-  assert.equal(h.slot().props.isSaveAdmitted, admission);
-  assert.equal(h.u.calls.length, 0); const writes = h.writes();
-  assert.equal(h.slot().props.isSaveAdmitted({}, Object.freeze({})), false);
-  assert.equal(h.writes(), writes); assert.equal(h.u.calls.length, 0); h.dispose();
+test('InputScreen opens its text-first Piece host independently of native image fit', async () => {
+  const h = await saved();
+  assert.equal(h.slot().props.textFirst, true);
+  assert.equal(h.slot().props.isSaveAdmitted, undefined);
+  assert.equal(h.u.calls.length, 0); h.dispose();
 });
 
-test('unsupported renderer leaves input saving intact and creates neither a Piece ticket nor an Emlis launcher', async () => {
+test('unsupported image renderer leaves the saved text Piece entry and Emlis launcher available', async () => {
   const h = await saved({ rendererSupported: false });
   assert.equal(h.submits.length, 1);
-  assert.equal(h.slot(), undefined);
-  assert.equal(h.find('EmlisThreadModal').props.pieceEnabled, false);
-  assert.equal(h.entropyCalls(), 0);
+  assert.equal(h.slot().props.textFirst, true);
+  assert.equal(h.find('EmlisThreadModal').props.pieceEnabled, true);
+  assert.equal(h.entropyCalls(), 1);
   assert.equal(h.u.calls.length, 0);
   h.dispose();
 });

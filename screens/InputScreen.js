@@ -66,7 +66,6 @@ import { useInputFeedbackModal } from "./input/useInputFeedbackModal";
 import { useInputKeyboardAwareMemo } from "./input/useInputKeyboardAwareMemo";
 import InputActionArea from "./input/InputActionArea";
 import InputPieceActionArea from "./input/InputPieceActionArea";
-import { isPieceBitmapSaveAdmitted, supportsPieceBitmapCreation } from "../features/piece/pieceRenderer";
 import InputCategorySection from "./input/InputCategorySection";
 import InputEmotionSection from "./input/InputEmotionSection";
 import InputFeedbackReplyModal from "./input/InputFeedbackReplyModal";
@@ -569,11 +568,10 @@ const safeInsets = useSafeAreaInsets();
   // The old preview is a local tutorial demonstration only. Real Piece uses
   // the confirmed saved-input host; disabling V2 never restores legacy HTTP.
   const canPreviewPiece = isTutorialMode && canSubmit;
-  const pieceCreationSupported = supportsPieceBitmapCreation();
-  const piecePreviewEnabled = pieceCreationSupported && !isTutorialMode &&
+  const piecePreviewEnabled = !isTutorialMode &&
     isFeatureEnabled("piece_v2_preview_enabled", false) === true;
   const mountSavedPieceInput =
-    pieceCreationSupported && savedPieceInput?.lifetime === pieceInputLifetime.current &&
+    savedPieceInput?.lifetime === pieceInputLifetime.current &&
     !isTutorialMode && !submitting && !emlisThread.visible && !emlisThread.busy &&
     !inputFeedbackModalVisible && !startupModalVisible &&
     !draftRestoreModalVisible && !hasMemoInput && selectedEmotions.length === 0 &&
@@ -941,7 +939,6 @@ const safeInsets = useSafeAreaInsets();
     const rememberSavedPieceInput = (savedInputId) => {
       if (!pieceInputMounted.current || !ownsResponse() || isTutorialMode ||
           pieceInputLifetime.current !== pieceLifetime || pieceLifetime.ticket !== pieceTicket ||
-          !supportsPieceBitmapCreation() ||
           isFeatureEnabled("piece_v2_preview_enabled", false) !== true) return;
       const savedInput = buildSavedPieceInput(savedInputId, requestOwner.id);
       if (savedInput) setSavedPieceInput({ lifetime: pieceLifetime, savedInput });
@@ -1277,7 +1274,7 @@ ${String(error?.message || error)}`
                 <View testID="piece-saved-input-entry" style={showSavedPieceInput ? styles.section : undefined}>
                   {showSavedPieceInput ? <Text style={styles.sectionLabel}>直前に保存した入力</Text> : null}
                   <InputPieceActionArea colors={colors} ui={ui} savedInput={savedPieceInput.savedInput} navigation={navigation}
-                    saveRecovery={saveRecovery} isSaveAdmitted={isPieceBitmapSaveAdmitted} />
+                    saveRecovery={saveRecovery} textFirst />
                 </View>
               ) : null}
 

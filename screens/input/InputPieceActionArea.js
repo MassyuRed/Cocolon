@@ -3,11 +3,9 @@
  * retained. `savedInput` mode explicitly reads the saved ID, then waits for a
  * separate preview action; it requires the existing live runtime predicate.
  * The host only reads body-free request/session identity. No raw input/Emlis
- * body, runtime flag activation, quota default or export. Initial save delegates
- * to the existing controller only with a separately supplied, synchronous,
- * side-effect-free `isSaveAdmitted(preview, displayToken)` predicate. The current
- * InputScreen supplies the explicit iOS renderer predicate; native_checked
- * alone is not admission and the live mounted fit remains independently checked.
+ * body, runtime flag activation, quota default or export. Text-first save
+ * binds the server-reviewed preview, and the image preview keeps its separate
+ * renderer admission and live fit checks.
  * A fresh opaque save key is created only on the explicit initial-save press;
  * retries remain owned by the controller's immutable request/key.
  */
@@ -132,6 +130,7 @@ export default class InputPieceActionArea extends React.Component {
     this.clearSource();
     this.controller = createPieceCreateController({
       isSaveAdmitted: (preview, token) => this.isSaveAdmitted(preview, token),
+      isTextSaveAdmitted: (preview, token) => this.isTextSaveAdmitted(preview, token),
       scheduleVisualEdit: callback => {
         const timer = setTimeout(callback, 750);
         return () => clearTimeout(timer);
@@ -490,7 +489,8 @@ export default class InputPieceActionArea extends React.Component {
     if (!this.state.open && !['cancel', 'save'].includes(display.retryKind)) return;
     if (display.canRetry) {
       this.openPreview();
-      void this.controller.retry();
+      const pending = this.controller.retry();
+      if (this.props.textFirst && display.retryKind === 'save') this.openAfterTextSave(pending);
     }
   }
 
@@ -573,15 +573,38 @@ export default class InputPieceActionArea extends React.Component {
     } catch { return false; }
   }
 
+  isTextSaveAdmitted(preview, displayToken) {
+    if (this.props.textFirst !== true || !this.isCurrent() || !this.state.open ||
+        !this.saveEnabled() || this.savedMode && this.sourcePhase !== 'ready' ||
+        this.controller.getVisualEdit?.()) return false;
+    const display = readPiecePreviewDisplay(this.controller.getView());
+    return display.phase === 'received' && display.hashVerified === true &&
+      display.visualToken === displayToken && !!preview && !!display.preview &&
+      ['preview_id', 'preview_revision', 'piece_text_hash', 'content_payload_hash',
+        'visual_recipe_hash', 'renderer_version', 'expires_at'].every(key => display.preview[key] === preview[key]);
+  }
+
+  openAfterTextSave(pending) {
+    const controller = this.controller, syncToken = this.contextSyncToken;
+    const navigation = this.props.navigation, modalEpoch = this.state.modalEpoch;
+    void pending.then(() => {
+      if (!this.isCurrent() || this.controller !== controller || this.contextSyncToken !== syncToken ||
+          !this.state.open || this.state.modalEpoch !== modalEpoch || this.props.navigation !== navigation) return;
+      this.openSavedPiece(controller.getView().savedReceipt);
+    });
+  }
+
   savePreview(identity, displayToken, provider, handle, initialAction) {
-    if (this.saveDispatching || !this.isCurrent() || !this.state.open ||
-        provider !== this.props.isSaveAdmitted || handle !== this.saveFitHandle) return;
+    const textFirst = this.props.textFirst === true;
+    const admitted = (preview, token) => textFirst ? this.isTextSaveAdmitted(preview, token) :
+      provider === this.props.isSaveAdmitted && handle === this.saveFitHandle && this.isSaveAdmitted(preview, token);
+    if (this.saveDispatching || !this.isCurrent() || !this.state.open) return;
     this.saveDispatching = true;
     try {
       const display = readPiecePreviewDisplay(this.controller.getView()), preview = display.preview;
       if (!identity || !preview || display.visualToken !== displayToken ||
           identity.preview_id !== preview.preview_id || identity.preview_revision !== preview.preview_revision ||
-          identity.visual_recipe_hash !== preview.visual_recipe_hash || !this.isSaveAdmitted(preview, displayToken)) return;
+          identity.visual_recipe_hash !== preview.visual_recipe_hash || !admitted(preview, displayToken)) return;
       let key;
       try { key = pieceActionKey('piece-save-'); }
       catch {
@@ -593,10 +616,14 @@ export default class InputPieceActionArea extends React.Component {
       // Entropy/admission implementations must not move this press onto a new
       // selection. The controller independently rechecks admission immediately
       // before retaining the body-free request and issuing the private save.
-      if (provider !== this.props.isSaveAdmitted || handle !== this.saveFitHandle || !this.isSaveAdmitted(preview, displayToken)) return;
+      if (!admitted(preview, displayToken)) return;
       const rendererVersion = preview.renderer_version, navigation = this.props.navigation;
       if (initialAction && !this.canOpenSavedAction(initialAction, rendererVersion)) return;
       const controller = this.controller;
+      if (textFirst) {
+        this.openAfterTextSave(controller.saveTextPreview(identity, displayToken, key));
+        return;
+      }
       const syncToken = this.contextSyncToken, modalEpoch = this.state.modalEpoch;
       const pending = controller.savePreview(identity, displayToken, key);
       if (!initialAction) return;
@@ -704,7 +731,9 @@ export default class InputPieceActionArea extends React.Component {
     const view = this.controller.getView();
     const checked = readPiecePreviewDisplay(view);
     const provider = this.props.isSaveAdmitted, handle = this.saveFitHandle;
-    const canSave = this.isSaveAdmitted(checked.preview, checked.visualToken);
+    const textFirst = this.props.textFirst === true;
+    const canSave = textFirst ? this.isTextSaveAdmitted(checked.preview, checked.visualToken) :
+      this.isSaveAdmitted(checked.preview, checked.visualToken);
     // Only this host projection can expose initial-save controls. The shared
     // display reader and native card retain their independent canSave:false.
     const visualEdit = this.controller.getVisualEdit?.();
@@ -712,9 +741,9 @@ export default class InputPieceActionArea extends React.Component {
       canSave ? Object.freeze({ ...checked, canSave: true }) : checked;
     if (!this.isCurrent() || view.visualToken !== this.controller.getView().visualToken) return null;
     const onSave = canSave ? (identity, token) => this.savePreview(identity, token, provider, handle) : null;
-    const onPost = canSave && this.canOpenSavedAction('post', display.preview.renderer_version)
+    const onPost = !textFirst && canSave && this.canOpenSavedAction('post', display.preview.renderer_version)
       ? (identity, token) => this.savePreview(identity, token, provider, handle, 'post') : null;
-    const onSaveImage = canSave && this.canOpenSavedAction('image', display.preview.renderer_version)
+    const onSaveImage = !textFirst && canSave && this.canOpenSavedAction('image', display.preview.renderer_version)
       ? (identity, token) => this.savePreview(identity, token, provider, handle, 'image') : null;
     const onOpenSaved = display.phase === 'saved' && this.canOpenSavedPiece()
       ? () => this.openSavedPiece(view.savedReceipt) : null;
@@ -761,7 +790,7 @@ export default class InputPieceActionArea extends React.Component {
         accessibilityLabel: '保存したPieceを確認', onPress: onOpenSaved }) : null,
       element(PiecePreviewModal, { key: this.state.modalEpoch, visible: this.state.open,
         retainDismiss: this.state.modalRetained, onDismiss: () => this.previewDismissed(modalEpoch),
-        display, onClose: this.close, onOpenSaved, onPost, onSaveImage,
+        display, textFirst, onClose: this.close, onOpenSaved, onPost, onSaveImage,
         onRetry: this.retry, onRefreshSource: this.savedMode ? this.refreshSavedInput : null,
         onRestartExpired: this.restartExpired, onVisualChange: this.changeVisual, onFormatChange: this.changeFormat, onReturnToFormat: this.returnToFormat, onCancel: this.cancelPreview, onSave,
         onSaveFitChange: this.receiveSaveFit }),

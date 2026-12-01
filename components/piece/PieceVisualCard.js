@@ -590,7 +590,8 @@ export default class PieceVisualCard extends React.Component {
   };
 
   // A local capture target, not renderer admission or permission to export.
-  // Only the dedicated saved-record canvas exposes it, after its final render.
+  // The saved-record export canvas and the image editor expose fit after their
+  // final native render. The editor uses the target to check fit before saving.
   getCaptureTarget = () => this.captureTarget(false);
   getAndroidRasterTarget = () => this.captureTarget(true);
 
@@ -599,7 +600,8 @@ export default class PieceVisualCard extends React.Component {
     const node = this.canvasNode, binding = this.state.binding;
     const allowed = () => androidPrototype
       ? this.props.androidRasterPrototype === true && input?.candidateProfile === PIECE_ANDROID_BITMAP_PREVIEW_VERSION
-      : this.props.exportCanvas === true && !!this.props.savedRecord && this.props.androidRasterPrototype !== true;
+      : (this.props.exportCanvas === true || this.props.imageFitPreview === true) &&
+        !!this.props.savedRecord && this.props.androidRasterPrototype !== true;
     if (!this.bindingCurrent(binding) || !allowed() ||
         !input || input.key !== snapshot.key || snapshot.phase !== 'native_checked' || !node) return null;
     const bitmap = fixedRaster(input.candidateProfile);

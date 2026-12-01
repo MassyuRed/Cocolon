@@ -162,6 +162,25 @@ export function pieceLayoutEditSelection(fontStyle, capabilities) {
     .map(([key, fallback]) => [key, fontStyle[key] ?? fallback]));
 }
 
+export function pieceRecipeWithSelection(old, selection) {
+  const recipe = { ...old, aspect_ratio: selection.aspect_ratio,
+    theme: { ...old.theme, theme_id: selection.theme_id }, font_style: { ...old.font_style },
+    branding: { ...old.branding, branding_mode: selection.branding_mode } };
+  for (const [field, fallback] of Object.entries({ ...PIECE_THEME_APPEARANCE_DEFAULTS, background_color: null })) {
+    if (selection[field] === undefined) continue;
+    delete recipe.theme[field];
+    if (selection[field] != null && selection[field] !== fallback) recipe.theme[field] = selection[field];
+  }
+  if (selection.font_style_id !== undefined) recipe.font_style.font_style_id = selection.font_style_id ?? 'system_readable';
+  for (const [field, fallback] of Object.entries({ text_color_id: null, text_color: null,
+    text_alignment: pieceDefaultTextAlignment(old.format_type), text_size: 'standard', ...PIECE_LAYOUT_EDIT_DEFAULTS })) {
+    if (selection[field] === undefined) continue;
+    delete recipe.font_style[field];
+    if (selection[field] != null && selection[field] !== fallback) recipe.font_style[field] = selection[field];
+  }
+  return recipe;
+}
+
 const multicolor = {
   color_bands: { light: ['#F8E7DB', '#E6F1EC', '#EEE8F7'], dark: ['#242A39', '#253836', '#35273E'] },
   color_wash: { light: ['#FFECE1', '#F1F3DB', '#DFF1F7'], dark: ['#34263E', '#1F3745', '#253B31'] },

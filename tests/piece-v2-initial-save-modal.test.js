@@ -142,6 +142,20 @@ test('every visible state uses its own modal safe area for both the header and f
   }
 });
 
+test('text preview shows the authored paragraphs and a private save without an image or a publish option', async () => {
+  const display = fixture(), saves = [];
+  const tree = await render(display, { textFirst: true,
+    onSave: (...args) => saves.push(args), onPost: () => assert.fail(), onSaveImage: () => assert.fail() });
+  assert.match(text(tree), /テスト用の本文です。\n順番を変えずに保持します。/);
+  assert.ok(!nodes(tree).some(node => node.type?.component === 'PieceVisualCard'));
+  assert.ok(!button(tree, 'アプリ内に投稿する'));
+  assert.ok(!button(tree, '画像を保存'));
+  button(tree, '自分のピースに保存').props.onPress();
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0][0].preview_id, display.preview.preview_id);
+  assert.equal(saves[0][1], display.visualToken);
+});
+
 test('a rejected creation explains the current input without claiming saving/export are globally disabled', async () => {
   const message = 'この入力からは現在Pieceを作成できません。';
   const tree = await render(fixture({ phase: 'unavailable', message, preview: null }));

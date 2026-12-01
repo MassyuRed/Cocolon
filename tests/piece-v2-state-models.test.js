@@ -306,6 +306,19 @@ test('save binds the displayed identity and explicit key; sends no body/recipe/a
   u.controller.close(); await u.controller.start(); assert.equal(u.calls.length, 2);
 });
 
+test('text save needs its own admission and commits the same private hash without bitmap admission', async () => {
+  const u = await saveHarness({ configuration: { isTextSaveAdmitted: () => true,
+    isSaveAdmitted: () => { assert.fail('the text path has no image admission'); } } });
+  await u.controller.saveTextPreview({ ...u.identity, preview_revision: 2 }, u.token, 'stale');
+  assert.equal(u.calls.length, 1);
+  await u.controller.saveTextPreview(u.identity, u.token, 'explicit-text-save');
+  assert.equal(u.calls.length, 2);
+  assert.equal(u.calls[1][0], '/emotion/piece/save');
+  assert.equal(JSON.parse(u.calls[1][1].body).visibility_scope, 'private');
+  assert.equal(JSON.parse(u.calls[1][1].body).piece_text_hash, response().piece_text_hash);
+  assert.equal(u.controller.getView().phase, 'saved');
+});
+
 test('paid Piece visual change binds the saved hash and retains placement and size in save recovery', async () => {
   const before = response();
   before.renderer_version = 'piece.rn_bitmap_renderer.ios.v2';

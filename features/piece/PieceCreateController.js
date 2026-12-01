@@ -34,7 +34,7 @@
  * The display reader and native renderer own their separate checks.
  */
 import { PieceApiError, preparePiecePreviewRequest, preparePieceVisualChange, requestPiecePreview, requestPiecePreviewVisualChange, requestPiecePreviewCancellation, requestPieceSave } from './pieceApi';
-import { PIECE_CUSTOM_COLOR_FIELDS, PIECE_LAYOUT_EDIT_DEFAULTS, PIECE_THEME_APPEARANCE_DEFAULTS, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceLayoutEditSelection, pieceThemeVisualSelection } from './piecePalette';
+import { PIECE_CUSTOM_COLOR_FIELDS, PIECE_LAYOUT_EDIT_DEFAULTS, PIECE_THEME_APPEARANCE_DEFAULTS, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceLayoutEditSelection, pieceRecipeWithSelection, pieceThemeVisualSelection } from './piecePalette';
 import { createPiecePreviewState, closePiecePreview, beginPiecePreview, completePiecePreview, failPiecePreview, retryPiecePreview, readPiecePreviewView, readPiecePreviewDisplay, verifyPieceArtifactHashes, expirePiecePreview, pieceVisualRecipeHash } from './piecePreviewModel';
 
 export function createPieceCreateController(configuration = {}) {
@@ -355,25 +355,7 @@ export function createPieceCreateController(configuration = {}) {
     const base = visualEditBase();
     if (!base.preview || !base.hashVerified) return null;
     if (!visualDraft) return { base, draftDisplay: null };
-    const old = base.preview.visual_recipe, selection = visualDraft.selection;
-    const recipe = { ...old, aspect_ratio: selection.aspect_ratio,
-      theme: { ...old.theme, theme_id: selection.theme_id },
-      font_style: { ...old.font_style },
-      branding: { ...old.branding, branding_mode: selection.branding_mode } };
-    for (const [field, fallback] of Object.entries({ ...PIECE_THEME_APPEARANCE_DEFAULTS, background_color: null })) {
-      if (selection[field] === undefined) continue;
-      delete recipe.theme[field];
-      if (selection[field] != null && selection[field] !== fallback) recipe.theme[field] = selection[field];
-    }
-    if (selection.font_style_id !== undefined) {
-      recipe.font_style.font_style_id = selection.font_style_id ?? 'system_readable';
-    }
-    for (const [field, fallback] of Object.entries({ text_color_id: null, text_color: null,
-      text_alignment: pieceDefaultTextAlignment(old.format_type), text_size: 'standard', ...PIECE_LAYOUT_EDIT_DEFAULTS })) {
-      if (selection[field] === undefined) continue;
-      delete recipe.font_style[field];
-      if (selection[field] != null && selection[field] !== fallback) recipe.font_style[field] = selection[field];
-    }
+    const recipe = pieceRecipeWithSelection(base.preview.visual_recipe, visualDraft.selection);
     // This is a separate local drawing input, never a server receipt. Only
     // getView() returns a persistable candidate; native fit for this draw is
     // never delivered to the save host.
@@ -762,10 +744,7 @@ export function createPieceCreateController(configuration = {}) {
     await runCancellation();
   }
 
-  // The existing iOS host binds actual renderer admission and mounted fit to
-  // this exact preview/token. Quota, native_checked and version strings alone
-  // are not admission. This controller does not promote canSave/canExport.
-  async function savePreview(identity, displayToken, idempotencyKey) {
+  async function commitPreview(identity, displayToken, idempotencyKey, isAdmitted) {
     if (disposed || !enabled || !saveEnabled || !operation || boundaryCode || active ||
         visualRecovery || visualDraft || cancelIntent || saveIntent || !displayToken || displayToken !== state.ticket ||
         typeof idempotencyKey !== 'string' || !/^[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?$/.test(idempotencyKey)) return;
@@ -776,8 +755,7 @@ export function createPieceCreateController(configuration = {}) {
         identity.preview_revision !== preview.preview_revision ||
         identity.visual_recipe_hash !== preview.visual_recipe_hash) return;
     try {
-      if (typeof configuration.isSaveAdmitted !== 'function' ||
-          configuration.isSaveAdmitted(preview, displayToken) !== true) return;
+      if (typeof isAdmitted !== 'function' || isAdmitted(preview, displayToken) !== true) return;
     } catch { return; }
     // Admission code can synchronously close, revoke, or change the context.
     if (disposed || !enabled || !saveEnabled || operation !== captured || boundaryCode || active ||
@@ -812,6 +790,14 @@ export function createPieceCreateController(configuration = {}) {
     }
     saveIntent = intent;
     await runSave();
+  }
+
+  function savePreview(identity, displayToken, idempotencyKey) {
+    return commitPreview(identity, displayToken, idempotencyKey, configuration.isSaveAdmitted);
+  }
+
+  function saveTextPreview(identity, displayToken, idempotencyKey) {
+    return commitPreview(identity, displayToken, idempotencyKey, configuration.isTextSaveAdmitted);
   }
 
   function restoreSaveRecovery({ savedInputId, expectedUserId, idempotencyKey, saveEnabled: allowSave,
@@ -1057,6 +1043,6 @@ export function createPieceCreateController(configuration = {}) {
     clearAttempt();
   }
 
-  return Object.freeze({ setContext, getView, getVisualEdit, start, retry, restartExpired, changeVisual, stageVisual, changeFormat, returnToFormat, cancelPreview, savePreview, restoreSaveRecovery, setCancellationEnabled, setSaveAvailability, close, subscribe, refresh, dispose });
+  return Object.freeze({ setContext, getView, getVisualEdit, start, retry, restartExpired, changeVisual, stageVisual, changeFormat, returnToFormat, cancelPreview, savePreview, saveTextPreview, restoreSaveRecovery, setCancellationEnabled, setSaveAvailability, close, subscribe, refresh, dispose });
 }
 

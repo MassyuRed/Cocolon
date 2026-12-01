@@ -191,18 +191,7 @@ function freeze(value) {
   return value;
 }
 
-function validatePreviewPlan(value) {
-  const quota = value.quota, caps = value.plan_capabilities, recipe = value.visual_recipe;
-  if (!exact(quota, ['contract_version', 'subscription_tier', 'month_key',
-    'save_limit', 'saved_count', 'remaining_count', 'can_save']) ||
-      quota.contract_version !== 'piece.quota_consumption.v1' ||
-      !['free', 'plus', 'premium'].includes(quota.subscription_tier) ||
-      typeof quota.month_key !== 'string' || !/^[0-9]{4}-(?:0[1-9]|1[0-2])$/.test(quota.month_key) ||
-      !Number.isSafeInteger(quota.saved_count) || quota.saved_count < 0) {
-    reject('PIECE_TEMPORARILY_UNAVAILABLE');
-  }
-  const tier = quota.subscription_tier;
-  const limit = { free: 5, plus: 30, premium: null }[tier];
+function allowedPlanCapabilities(tier, caps, format) {
   // Keep complete legacy snapshots readable during a staged API/app rollout.
   // The new policy is accepted only as its exact tier-specific combination;
   // a larger palette alone never grants ratio or logo selection.
@@ -236,14 +225,29 @@ function validatePreviewPlan(value) {
     policies.push(decoration, colors);
     if (supportsPieceLayoutEdit()) {
       policies.push({ ...colors, ...Object.fromEntries(Object.entries(PIECE_LAYOUT_EDIT_IDS).map(([field, ids]) => [
-        `${field}_ids`, tier === 'premium' && (field !== 'paragraph_spacing' || value.format_type === 'short_essay') ? ids : [],
+        `${field}_ids`, tier === 'premium' && (field !== 'paragraph_spacing' || format === 'short_essay') ? ids : [],
       ])) });
     }
   }
-  const allowed = policies.find(policy => exact(caps, Object.keys(policy)) &&
+  return policies.find(policy => exact(caps, Object.keys(policy)) &&
     Object.entries(policy).every(([key, expected]) => Array.isArray(expected)
       ? Array.isArray(caps[key]) && caps[key].length === expected.length && caps[key].every((item, i) => item === expected[i])
       : caps[key] === expected));
+}
+
+function validatePreviewPlan(value) {
+  const quota = value.quota, caps = value.plan_capabilities, recipe = value.visual_recipe;
+  if (!exact(quota, ['contract_version', 'subscription_tier', 'month_key',
+    'save_limit', 'saved_count', 'remaining_count', 'can_save']) ||
+      quota.contract_version !== 'piece.quota_consumption.v1' ||
+      !['free', 'plus', 'premium'].includes(quota.subscription_tier) ||
+      typeof quota.month_key !== 'string' || !/^[0-9]{4}-(?:0[1-9]|1[0-2])$/.test(quota.month_key) ||
+      !Number.isSafeInteger(quota.saved_count) || quota.saved_count < 0) {
+    reject('PIECE_TEMPORARILY_UNAVAILABLE');
+  }
+  const tier = quota.subscription_tier;
+  const limit = { free: 5, plus: 30, premium: null }[tier];
+  const allowed = allowedPlanCapabilities(tier, caps, value.format_type);
   if (quota.save_limit !== limit ||
       quota.remaining_count !== (limit === null ? null : Math.max(0, limit - quota.saved_count)) ||
       quota.can_save !== (limit === null || quota.saved_count < limit) ||
@@ -502,8 +506,8 @@ export async function requestPiecePreviewVisualChange(value, options = {}) {
   return requestPieceData(value, options, null, true);
 }
 
-/** Explicit save transport for an already reviewed/fitted candidate. The host
- * owns effective flags, native admission, current display and the retry key.
+/** Explicit save transport for a reviewed candidate. The host owns the
+ * current display, the applicable save admission and the retry key.
  * No body, replacement recipe, local fit assertion or entitlement is sent.
  * An unknown outcome never starts another request or invents another key.
  */
@@ -726,6 +730,18 @@ export async function requestPieceOwner(action, value = {}, options = {}) {
           endpoint += '/export';
           if (typeof options.onExportReceiptSupport === 'function') headers[receiptHeader] = '1';
         }
+      } else if (action === 'appearance' || action === 'changeAppearance') {
+        endpoint += '/appearance';
+        Object.assign(headers, rendererHeaders());
+        if (action === 'appearance') {
+          if (!exact(input, ['piece_id'])) reject('PIECE_REQUEST_INVALID');
+        } else {
+          if (!exact(input, ['piece_id', 'expected_row_version', 'visual_selection'])) reject('PIECE_REQUEST_INVALID');
+          const checked = preparePieceVisualChange({ preview_id: input.piece_id,
+            expected_preview_revision: input.expected_row_version, visual_selection: input.visual_selection });
+          method = 'PATCH';
+          body = JSON.stringify({ expected_row_version: input.expected_row_version, visual_selection: checked.visual_selection });
+        }
       } else if (action === 'exportReceipt') {
         if (!exact(input, ['piece_id', 'receipt']) || !validExportReceiptInput(input.receipt, input.piece_id) ||
             typeof idempotencyKey !== 'string' || !/^[0-9a-f]{32}$/.test(idempotencyKey)) reject('PIECE_REQUEST_INVALID');
@@ -783,6 +799,7 @@ export async function requestPieceOwner(action, value = {}, options = {}) {
       const codes = ['PIECE_REQUEST_INVALID', 'PIECE_AUTH_REQUIRED', 'PIECE_NOT_FOUND',
         'PIECE_TEMPORARILY_UNAVAILABLE', 'PIECE_FEATURE_DISABLED', ...(method === 'GET' ? [] : ['PIECE_CONFLICT'])];
       if (action === 'visibility' && input.visibility_scope === 'public') codes.push('PIECE_PUBLICATION_NOT_ALLOWED');
+      if (action === 'changeAppearance') codes.push('PIECE_VISUAL_SELECTION_NOT_ALLOWED');
       reject(exact(result, ['code']) && codes.includes(result.code) && STATUS[result.code] === response.status
         ? result.code : 'PIECE_TEMPORARILY_UNAVAILABLE');
     }
@@ -805,6 +822,22 @@ export async function requestPieceOwner(action, value = {}, options = {}) {
         options.onExportReceiptSupport(response.headers?.get?.(receiptHeader) === '1');
       }
       return record;
+    }
+    if (action === 'appearance') {
+      const caps = result?.plan_capabilities;
+      const tier = new Map([['fixed', 'free'], ['automatic', 'plus'], ['eligible_choice', 'premium']]).get(caps?.format_selection);
+      if (!exact(result, ['piece_id', 'row_version', 'plan_capabilities']) || result.piece_id !== input.piece_id ||
+          !positive(result.row_version) || !tier || !FORMATS.some(format => allowedPlanCapabilities(tier, caps, format))) {
+        reject('PIECE_TEMPORARILY_UNAVAILABLE');
+      }
+      return freeze(JSON.parse(JSON.stringify(result)));
+    }
+    if (action === 'changeAppearance') {
+      if (!exact(result, ['piece_id', 'row_version', 'visual_recipe_hash']) || result.piece_id !== input.piece_id ||
+          !positive(result.row_version) || result.row_version < input.expected_row_version || !hash(result.visual_recipe_hash)) {
+        reject('PIECE_TEMPORARILY_UNAVAILABLE');
+      }
+      return freeze(JSON.parse(JSON.stringify(result)));
     }
     if (action === 'exportReceipt') {
       const { expected_row_version, ...expected } = input.receipt;

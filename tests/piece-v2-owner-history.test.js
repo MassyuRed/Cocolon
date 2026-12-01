@@ -42,16 +42,17 @@ function harness({ send, session, random, exportPrepare, os = 'ios', pieceTextMe
     Alert: { alert: (...args) => alerts.push(args) },
     AppState: { currentState: 'active', addEventListener: (event, fn) => { appListeners.add(fn); return { remove: () => appListeners.delete(fn) }; } },
     require: name => {assert.equal(name,'../features/piece/pieceExport');return {preparePieceExportPrototype:exportPrepare || (async()=>{throw Error('disabled');})};},
-    PieceExportCanvas: 'PieceExportCanvas', PieceVisualCard: 'PieceVisualCard', View: 'View', Text: 'Text', ScrollView: 'ScrollView', Button: 'Button', SafeAreaView: 'SafeAreaView', ActivityIndicator: 'ActivityIndicator',
+    PieceExportCanvas: 'PieceExportCanvas', PieceVisualCard: 'PieceVisualCard', PiecePreviewModal: 'PiecePreviewModal',
+    View: 'View', Text: 'Text', ScrollView: 'ScrollView', Button: 'Button', SafeAreaView: 'SafeAreaView', ActivityIndicator: 'ActivityIndicator',
   });
   // Each ESM module retains a distinct scope, as in the application bundle.
   const exports = [
     ['lib/nexusFeedChanges.js', ['subscribeNexusFeedChanges', 'notifyNexusFeedChange']],
-    ['features/piece/piecePalette.js', ['PIECE_THEME_COLORS', 'PIECE_THEME_LABELS', 'PIECE_LEGACY_THEME_IDS', 'PIECE_THEME_IDS', 'PIECE_STYLE_THEME_IDS', 'PIECE_BACKGROUND_STYLES', 'PIECE_APPEARANCE_BACKGROUND_STYLES', 'PIECE_THEME_APPEARANCE_DEFAULTS', 'PIECE_FRAME_STYLES', 'PIECE_ACCENT_STYLES', 'isPieceExpandedAppearance', 'pieceAppearanceBackdrop', 'PIECE_FONT_STYLE_IDS', 'PIECE_TEXT_ALIGNMENTS', 'PIECE_TEXT_COLOR_IDS', 'PIECE_TEXT_SIZES', 'PIECE_LAYOUT_EDIT_IDS', 'PIECE_LAYOUT_EDIT_DEFAULTS', 'PIECE_SERIF_FONT', 'pieceBackgroundGradient', 'pieceDefaultTextAlignment', 'pieceNeutralInk', 'PIECE_VISUAL_CATALOG_V1']],
-    ['features/piece/pieceApi.js', ['PieceApiError', 'readPiecePreviewSnapshot', 'preparePiecePreviewRequest', 'requestPieceOwner', 'readPieceOwnerSnapshot', 'isPieceHistoryRecordOlder']],
-    ['features/piece/piecePreviewModel.js', ['verifyPieceArtifactHashes']],
+    ['features/piece/piecePalette.js', ['PIECE_THEME_COLORS', 'PIECE_THEME_LABELS', 'PIECE_LEGACY_THEME_IDS', 'PIECE_THEME_IDS', 'PIECE_STYLE_THEME_IDS', 'PIECE_BACKGROUND_STYLES', 'PIECE_APPEARANCE_BACKGROUND_STYLES', 'PIECE_THEME_APPEARANCE_DEFAULTS', 'PIECE_FRAME_STYLES', 'PIECE_ACCENT_STYLES', 'isPieceExpandedAppearance', 'pieceAppearanceBackdrop', 'PIECE_FONT_STYLE_IDS', 'PIECE_TEXT_ALIGNMENTS', 'PIECE_TEXT_COLOR_IDS', 'PIECE_TEXT_SIZES', 'PIECE_LAYOUT_EDIT_IDS', 'PIECE_LAYOUT_EDIT_DEFAULTS', 'PIECE_SERIF_FONT', 'pieceBackgroundGradient', 'pieceDefaultTextAlignment', 'pieceNeutralInk', 'PIECE_VISUAL_CATALOG_V1', 'pieceRecipeWithSelection', 'resolvePieceThemeColors', 'PIECE_CUSTOM_COLOR_FIELDS', 'normalizePieceHexColor']],
+    ['features/piece/pieceApi.js', ['PieceApiError', 'readPiecePreviewSnapshot', 'preparePiecePreviewRequest', 'requestPieceOwner', 'readPieceOwnerSnapshot', 'isPieceHistoryRecordOlder', 'supportsPieceVisualStyle', 'supportsPieceGradientBackdrop', 'supportsPieceAppearanceBackdrop']],
+    ['features/piece/piecePreviewModel.js', ['verifyPieceArtifactHashes', 'pieceVisualRecipeHash']],
     ['features/piece/pieceOwnerModel.js', ['readPieceOwnerDisplay', 'pieceOwnerPermissions']],
-    ['features/piece/pieceLayout.js', ['supportsPieceSavedImage']],
+    ['features/piece/pieceLayout.js', ['supportsPieceSavedImage', 'preparePieceNativeSavedDisplay']],
     ['features/piece/PieceOwnerHistoryController.js', ['createPieceOwnerHistoryController']],
     ['components/piece/PieceOwnerCard.js', ['PieceOwnerCard']],
     ['screens/PieceOwnerHistoryScreen.js', ['PieceOwnerHistoryHost']],
@@ -520,7 +521,8 @@ test('native host renders complete canonical text, privacy, confirmation and no 
   const h = harness({ send: ownerSend }); const host = new h.PieceOwnerHistoryHost({ owner: OWNER, flags, enabled: true });
   host.componentDidMount(); await host.act('loadHistory'); await host.act('openDetail', PID);
   const view = host.render(); const content = texts(view).join('\n');
-  assert.ok(content.includes(record().piece_text)); assert.match(content, /非公開（自分のみ）/); assert.match(content, /まだ利用できません/);
+  assert.ok(content.includes(record().piece_text)); assert.match(content, /非公開（自分のみ）/);
+  assert.equal(button(host, '画像化して端末保存'), undefined);
   nodes(view).find(n => n.props.title === 'このPieceを削除').props.onPress();
   assert.equal(h.calls.length, 2); assert.match(h.alerts[0][1], /回収できません/); assert.equal(h.alerts[0][2][0].style, 'cancel');
   h.background('background'); h.alerts[0][2][1].onPress(); await tick();
@@ -701,22 +703,20 @@ test('disabled delete cannot write, and key generation failure does not report d
 });
 
 
-test('only fresh owner detail mounts the shared saved canvas while keeping the complete accessible text', async () => {
+test('owner detail stays text-first until an image action is chosen', async () => {
   const h = harness({ send: ownerSend });
   const host = new h.PieceOwnerHistoryHost({ owner: OWNER, flags, enabled: true });
   host.componentDidMount(); await host.act('loadHistory');
   const images = () => nodes(host.render()).filter(n => n.type === 'PieceVisualCard');
   assert.equal(images().length, 0);
   await host.act('openDetail', PID);
-  assert.equal(images().length, 1);
-  assert.equal(images()[0].props.savedRecord, host.controller.getView().record);
-  assert.equal(images()[0].props.display, undefined);
+  assert.equal(images().length, 0);
   const body = nodes(host.render()).find(n => n.props.testID === 'piece-owner-text');
   assert.equal(body.props.selectable, true); assert.ok(body.children.includes(record().piece_text));
   await host.act('loadHistory'); assert.equal(images().length, 0);
   host.componentWillUnmount();
 });
-test('owner identity, background, disabled reader, close and leaving the screen remove the saved canvas immediately', async () => {
+test('owner identity, background, disabled reader, close and leaving remove the saved text immediately', async () => {
   for (const change of [host => { host.props = { ...host.props, owner: RID }; },
     (host, h) => h.background('background'),
     host => { host.props = { ...host.props, flags: {} }; },
@@ -725,7 +725,7 @@ test('owner identity, background, disabled reader, close and leaving the screen 
     const h = harness({ send: ownerSend });
     const host = new h.PieceOwnerHistoryHost({ owner: OWNER, flags, enabled: true });
     host.componentDidMount(); await host.act('loadHistory'); await host.act('openDetail', PID);
-    assert.equal(nodes(host.render()).filter(n => n.type === 'PieceVisualCard').length, 1);
+    assert.ok(texts(host.render()).includes(record().piece_text));
     change(host, h);
     assert.equal(nodes(host.render()).filter(n => n.type === 'PieceVisualCard').length, 0);
     assert.ok(!texts(host.render()).includes(record().piece_text));
@@ -756,6 +756,12 @@ const ownerHost = (h, savedPiece = savedEntry(), extra = {}) => new h.PieceOwner
   owner: OWNER, enabled: true, flags: { piece_v2_owner_read_enabled: true }, savedPiece, ...extra,
 });
 const button = (host, title) => nodes(host.render()).find(n => n.type === 'Button' && n.props.title === title);
+const imageEditorModal = host => nodes(host.render()).find(n => n.type === 'PiecePreviewModal');
+async function prepareImageFromEditor(host) {
+  await button(host, '画像化して端末保存').props.onPress();
+  await imageEditorModal(host).props.onSaveImage();
+  await tick();
+}
 
 test('post confirmation explains followers and keeps the same saved image available after posting and withdrawal', async () => {
   let saved = record(), pendingDetail;
@@ -771,21 +777,83 @@ test('post confirmation explains followers and keeps the same saved image availa
   const host = ownerHost(h, { ...savedEntry(), initialAction: 'post' }, { flags: { ...flags, piece_v2_export_enabled: true } });
   host.componentDidMount(); await tick();
   assert.equal(h.calls.length, 1, 'opening a preview action cannot publish');
-  assert.equal(h.alerts[0][0], 'アプリ内に投稿しますか？');
+  assert.equal(h.alerts[0][0], 'Emlisに投稿しますか？');
   assert.match(h.alerts[0][1], /ピース投稿の公開を許可しているフォロワー/);
-  assert.ok(button(host, 'アプリ内に投稿する')); assert.ok(button(host, '画像を保存'));
+  assert.ok(button(host, 'Emlisに投稿')); assert.ok(button(host, '画像化して端末保存'));
   h.alerts[0][2][1].onPress(); await tick();
   assert.ok(pendingDetail);
   assert.equal(h.alerts.filter(([title]) => title === '投稿完了').length, 0);
   pendingDetail(packet(saved)); await tick();
-  assert.deepEqual(h.alerts.map(([title]) => title), ['アプリ内に投稿しますか？', '投稿完了']);
+  assert.deepEqual(h.alerts.map(([title]) => title), ['Emlisに投稿しますか？', '投稿完了']);
   assert.equal(host.controller.getView().record.piece_id, PID);
-  assert.ok(button(host, '画像を保存'));
+  assert.ok(button(host, '画像化して端末保存'));
   button(host, '投稿を取り下げる').props.onPress();
   h.alerts[2][2][1].onPress(); await tick();
   assert.equal(h.alerts.filter(([title]) => title === '投稿完了').length, 1);
   assert.equal(host.controller.getView().record.visibility_scope, 'private');
   assert.equal(host.controller.getView().record.piece_id, PID);
+  host.componentWillUnmount();
+});
+
+for (const postFirst of [true, false]) test(`one saved Piece keeps both destinations when ${postFirst ? 'posting' : 'image export'} is first`, async () => {
+  const events = [];
+  let saved = record();
+  const caps = { format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
+    aspect_ratios: ['4:5'], branding_modes: ['required_subtle'] };
+  const h = harness({ send: (url, init) => {
+    if (url.endsWith('/visibility')) {
+      assert.equal(JSON.parse(init.body).expected_row_version, saved.row_version);
+      saved = { ...saved, visibility_scope: 'public', row_version: saved.row_version + 1 };
+      return packet({ piece_id: PID, row_version: saved.row_version, visibility_scope: 'public' });
+    }
+    if (url.endsWith('/appearance') && init.method === 'GET')
+      return packet({ piece_id: PID, row_version: saved.row_version, plan_capabilities: caps });
+    if (url.endsWith('/appearance')) {
+      const request = JSON.parse(init.body);
+      assert.equal(request.expected_row_version, postFirst ? 3 : 2);
+      const recipe = h.pieceRecipeWithSelection(saved.visual_recipe, request.visual_selection);
+      saved = { ...saved, visual_recipe: recipe, visual_recipe_hash: h.pieceVisualRecipeHash(recipe),
+        row_version: saved.row_version + 1 };
+      return packet({ piece_id: PID, row_version: saved.row_version, visual_recipe_hash: saved.visual_recipe_hash });
+    }
+    return packet(saved);
+  }, exportPrepare: async () => {
+    events.push('prepare');
+    return { record: saved, capture: async () => ({ dispose: async () => {}, saveToPhotos: async () => {
+      events.push('photo'); return { outcome: 'saved_to_photos' };
+    } }) };
+  } });
+  const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
+  host.componentDidMount(); await tick();
+  async function post() {
+    const before = h.calls.length;
+    button(host, 'Emlisに投稿').props.onPress();
+    assert.equal(h.calls.length, before);
+    h.alerts[0][2][1].onPress(); await tick();
+    assert.equal(saved.visibility_scope, 'public');
+  }
+  if (postFirst) await post();
+  await button(host, '画像化して端末保存').props.onPress();
+  const modal = imageEditorModal(host);
+  modal.props.onVisualChange({ theme_id: 'quiet_night', aspect_ratio: '4:5', branding_mode: 'required_subtle' });
+  const editor = modal.props.savedAppearance;
+  assert.equal(editor.draft.visual_recipe.theme.theme_id, 'quiet_night');
+  await modal.props.onSaveImage();
+  assert.equal(h.calls.some(([url, request]) => url.endsWith('/appearance') && request.method === 'PATCH'), false);
+  editor.onFit({ key: h.preparePieceNativeSavedDisplay(editor.draft).key, isCurrent: () => true }, null);
+  await imageEditorModal(host).props.onSaveImage(); await tick();
+  assert.equal(host.controller.getView().record.piece_id, PID);
+  assert.equal(host.controller.getView().record.piece_text, record().piece_text);
+  assert.equal(host.controller.getView().record.visibility_scope, postFirst ? 'public' : 'private');
+  assert.equal(host.controller.getView().record.visual_recipe.theme.theme_id, 'quiet_night');
+  assert.deepEqual(events, ['prepare']);
+  host.exportAttempt.onTarget({ isCurrent: () => true }, null);
+  await button(host, '写真に保存').props.onPress();
+  assert.deepEqual(events, ['prepare', 'photo']);
+  if (!postFirst) await post();
+  assert.ok(button(host, '投稿を取り下げる'));
+  assert.ok(button(host, '画像化して端末保存'));
+  assert.equal(h.calls.some(([url]) => url.endsWith('/save')), false);
   host.componentWillUnmount();
 });
 
@@ -796,11 +864,11 @@ test('a private reread or a definitive publication refusal cannot show 投稿完
       : packet({ piece_id: PID, visibility_scope: 'public', row_version: 3 }) });
     const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
     host.componentDidMount(); await tick();
-    button(host, 'アプリ内に投稿する').props.onPress();
+    button(host, 'Emlisに投稿').props.onPress();
     h.alerts[0][2][1].onPress(); await tick();
     assert.equal(h.alerts.length, 1);
     assert.equal(host.controller.getView().record.visibility_scope, 'private');
-    assert.ok(button(host, '画像を保存'));
+    assert.ok(button(host, '画像化して端末保存'));
     assert.match(host.controller.getView().message, refused ? /このピースは投稿できません/ : /最新のPieceを取得/);
     host.componentWillUnmount();
   }
@@ -814,7 +882,7 @@ test('saved entry directly fetches the exact owner detail without source, quota 
   assert.equal(h.calls[0][1].expectedUserId, OWNER); assert.equal(h.sessions.length, 2);
   assert.equal(host.controller.getView().phase, 'detail');
   assert.ok(texts(host.render()).includes(record().piece_text));
-  assert.ok(nodes(host.render()).some(n => n.type === 'PieceVisualCard' && n.props.savedRecord.piece_id === PID));
+  assert.equal(nodes(host.render()).some(n => n.type === 'PieceVisualCard'), false);
   assert.equal(button(host, '保存したPieceを読み込む'), undefined);
   host.componentDidUpdate(); await tick(); assert.equal(h.calls.length, 1);
   host.componentWillUnmount();
@@ -1368,9 +1436,9 @@ function exportHost({prepareWait, fresh, captureWait, send=ownerSend, result={ou
 }
 test('normal detail export is explicit, defaults OFF, fetches a fresh record and waits for current canvas',async()=>{
   const h=harness(),host=ownerHost(h);host.componentDidMount();await tick();
-  assert.equal(button(host,'画像を保存'),undefined);host.componentWillUnmount();
+  assert.equal(button(host,'画像化して端末保存'),undefined);host.componentWillUnmount();
   const u=exportHost();u.host.componentDidMount();await tick();assert.equal(u.events.length,0);
-  const displayed=u.host.controller.getView().record;await button(u.host,'画像を保存').props.onPress();
+  const displayed=u.host.controller.getView().record;await prepareImageFromEditor(u.host);
   assert.equal(u.events.length,1);assert.equal(u.events[0][1].pieceId,PID);assert.equal(u.events[0][1].expectedUserId,OWNER);
   assert.equal(button(u.host,'写真に保存').props.disabled,true);
   await button(u.host,'写真に保存').props.onPress();assert.equal(u.events.length,1);
@@ -1394,14 +1462,14 @@ test('a tall patterned Piece mounts one capture canvas at a time and keeps its s
     gradientBackdropVersion: 'piece.gradient_backdrop.v1', appearanceBackdropVersion: 'piece.appearance_backdrop.v1' } });
   const canvases = () => nodes(u.host.render()).filter(n => ['PieceVisualCard', 'PieceExportCanvas'].includes(n.type)).map(n => n.type);
   u.host.componentDidMount(); await tick();
-  assert.deepEqual(canvases(), ['PieceVisualCard']);
-  await button(u.host, '画像を保存').props.onPress();
+  assert.deepEqual(canvases(), []);
+  await prepareImageFromEditor(u.host);
   assert.deepEqual(canvases(), ['PieceExportCanvas']);
   assert.ok(texts(u.host.render()).includes(saved.piece_text));
   const attempt = u.host.exportAttempt;
   button(u.host, '画像の準備をやめる').props.onPress();
   assert.equal(attempt.abort.signal.aborted, true);
-  assert.deepEqual(canvases(), ['PieceVisualCard']);
+  assert.deepEqual(canvases(), []);
   u.host.componentWillUnmount();
 });
 test('saved detail only offers image preparation on devices that support the saved renderer', async () => {
@@ -1424,8 +1492,8 @@ test('saved detail only offers image preparation on devices that support the sav
     const tree = host.render();
     assert.ok(texts(tree).includes(saved.piece_text));
     assert.ok(button(host, 'このPieceを削除'));
-    assert.equal(nodes(tree).some(n => n.type === 'PieceVisualCard'), supported);
-    assert.equal(!!button(host, '画像を保存'), supported);
+    assert.equal(nodes(tree).some(n => n.type === 'PieceVisualCard'), false);
+    assert.equal(!!button(host, '画像化して端末保存'), supported);
     assert.equal(texts(tree).includes('この端末では、このPieceの画像を表示・保存・共有できません。'), !supported);
     await host.prepareExport(host.controller.getView().record);
     assert.equal(preparations, supported ? 1 : 0);
@@ -1462,7 +1530,7 @@ for (const ordinary of [false, true]) {
   test('changed export record waits for explicit fresh detail from ' + (ordinary ? 'history' : 'saved entry'), async () => {
     const u = await changedExportRecordHost(ordinary);
     assert.equal(u.host.controller.getView().record, u.displayed);
-    assert.equal(button(u.host, '画像を保存').props.disabled, true);
+    assert.equal(button(u.host, '画像化して端末保存').props.disabled, true);
     await u.host.prepareExport(u.displayed);
     assert.equal(u.events.filter(event => Array.isArray(event) && event[0] === 'prepare').length, 1);
     const reread = button(u.host, '同じPieceを読み込み直す');
@@ -1473,7 +1541,7 @@ for (const ordinary of [false, true]) {
     reread.props.onPress(); await tick();
     assert.equal(u.h.calls.length, count, 'the old record cannot issue another detail read');
     assert.equal(button(u.host, '同じPieceを読み込み直す'), undefined);
-    assert.equal(button(u.host, '画像を保存').props.disabled, false);
+    assert.equal(button(u.host, '画像化して端末保存').props.disabled, false);
     await u.host.prepareExport(u.host.controller.getView().record);
     u.host.exportAttempt.onTarget(u.target, null);
     await u.host.exportImage(u.host.exportAttempt, 'saveToPhotos');
@@ -1486,7 +1554,7 @@ for (const ordinary of [false, true]) {
     await button(u.host, '同じPieceを読み込み直す').props.onPress();
     assert.equal(u.host.controller.getView().record, null);
     assert.equal(u.host.exportAttempt, null);
-    assert.equal(button(u.host, '画像を保存'), undefined);
+    assert.equal(button(u.host, '画像化して端末保存'), undefined);
     const retry = button(u.host, ordinary ? '同じPieceを読み込み直す' : '保存したPieceを読み込む');
     await retry.props.onPress();
     assert.equal(u.host.controller.getView().record.row_version, 3);
@@ -1530,7 +1598,7 @@ for (const [code, status] of [['PIECE_NOT_FOUND', 404], ['PIECE_AUTH_REQUIRED', 
     await button(u.host, '同じPieceを読み込み直す').props.onPress();
     assert.equal(u.host.controller.getView().record, null);
     assert.equal(u.host.exportAttempt, null);
-    assert.equal(button(u.host, '画像を保存'), undefined);
+    assert.equal(button(u.host, '画像化して端末保存'), undefined);
     assert.ok(!texts(u.host.render()).includes(record().piece_text));
     assert.equal(u.h.calls.length, 2);
     u.host.componentWillUnmount();
@@ -1562,7 +1630,7 @@ test('share cancellation is shown as cancellation, and failed canvas offers expl
   const u=exportHost({result:{outcome:'cancelled'}}),attempt=await u.ready();await u.host.exportImage(attempt,'openShare');
   assert.ok(texts(u.host.render()).includes('共有をキャンセルしました。'));
   await u.host.prepareExport(u.host.controller.getView().record);const next=u.host.exportAttempt;next.onUnavailable();
-  assert.equal(u.host.exportAttempt,null);assert.ok(button(u.host,'画像を保存'));u.host.componentWillUnmount();
+  assert.equal(u.host.exportAttempt,null);assert.ok(button(u.host,'画像化して端末保存'));u.host.componentWillUnmount();
 });
 
 for(const boundary of ['history','owner','target','flag'])test(`terminal export result stays bound to its record across ${boundary}`,async()=>{
@@ -1669,7 +1737,7 @@ for (const ordinary of [false, true]) {
     restoreRuntime();
     await rereadOperatedPiece(u, ordinary);
     const count = u.events.filter(event => Array.isArray(event) && event[0] === 'prepare').length;
-    assert.equal(button(u.host, '画像を保存').props.disabled, true);
+    assert.equal(button(u.host, '画像化して端末保存').props.disabled, true);
     await u.host.prepareExport(u.host.controller.getView().record);
     assert.equal(u.events.filter(event => Array.isArray(event) && event[0] === 'prepare').length, count);
     assert.ok(texts(u.host.render()).includes('写真への保存結果を待っています。'));
@@ -2003,6 +2071,6 @@ test('late known export stop during suspension clears a pre-OS operation without
   assert.equal(refreshes, 0);
   restore(); await rereadOperatedPiece(u, false);
   assert.ok(!texts(u.host.render()).some(value => /写真への保存結果|写真に保存しました/.test(value)));
-  assert.equal(button(u.host, '画像を保存').props.disabled, false);
+  assert.equal(button(u.host, '画像化して端末保存').props.disabled, false);
   u.host.componentWillUnmount();
 });
