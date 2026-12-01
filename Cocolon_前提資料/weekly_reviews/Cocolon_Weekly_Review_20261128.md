@@ -1534,6 +1534,17 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 - **わたしマップ。** 根拠が同じ保存済みマップを再利用する場合は、根拠本文をAPIへ全件取り直す処理と新しいマップの保存を省く。毎月1日の履歴用の参照と、返却前の根拠・閲覧権限の確認は維持した。新しい根拠が追加された場合の差分更新は別途残る。月初境界・権限変更・根拠変更・完了通知を対象にした検査8件が通過した。拡張検査の20件は変更前にも同じ箇所で失敗していた。
 - **反映先と確認範囲。** サーバーの修正は同じコミット `4148486` を指定した。AI応答の確認には架空入力と試験応答を使用した。修正後の実9B・実機は未確認で、iOS・Androidのビルドは実施していない。 [GitHubの差分](https://github.com/MassyuRed/mashos-api/compare/25521e8b10a29a90371dacdf17020cc3d99ef57b...4148486bbf3b532e5c0a641de46c5ab4a941904f) · [APIの配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc76jk40916s73eod34g) · [ワーカーの配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc76jrrrjlhs73920b10)
 
+
+<a id="cmee-self-map-piece-more-20261201"></a>
+
+### 12/1 JST・自己理解の入力復帰、Plusの過去記録、Pieceとわたしマップ
+
+- **自己理解の入力。** 古い下書きに通常の感情と自己理解が混在すると、本文を復帰できても送信で拒否された。二欄とカテゴリを保ち、入力の種類だけを選び直す。自己理解だけの重複は1件にまとめ、互換用の値に戻す。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/1cb1e5afb815b721f9f568db982eb027e154d328)
+- **EmlisAI。** Plusの自己理解で、同じ語尾だけが一致する別の出来事を生成材料から外した。関連する本人の体験と、今回の問いへの本人回答を使える。Freeは当回だけを参照する。通常のPlus応答では、前の記録に書かれた気持ちを引用する場合に「昨日」「一昨日」と日本時間の記録日を照合する。旧版の受領済み本文は保存再開から同じ内容を読み戻せる。
+- **Piece。** 画像設定を読んだときに別端末などで作品が更新されていたら、「詳細を読み直す」を表示する。最新版の同じ作品から続け、更新を検知した時点で旧版の画像化や回数消費に進まない。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/ba7f3787e605b6ad81858ee1b455cc5de36b06f9)
+- **わたしマップ。** 一回の長履歴更新の中で、内容と応答が同じ分割の検証済み結果を再利用した。架空12件の試験では、分割の検証と統合のローカルCPU時間の中央値が0.947秒から0.503秒になった。表示用の本文・図と内部根拠は同じだった。入力が増えた際に前回の更新の成果を再利用する処理は別途残る。月次版の閲覧はPlus以上で版数を制限しないことを本番SQLと隔離試験で確認し、理論本文の古い12件制限を更新した。 [理論本文§3.1](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#watashi-map-plan-depth-20261125)
+- **検証と反映。** APIの応答・問い・グラフ・月次履歴の関連検査1,037件、分割と統合87件、アプリ607件およびGitHub Actionsの契約検査が通過。追加の分析検査では旧月次SQLの試験1件が変更前と同じ箇所で失敗した。応答は架空入力と試験応答で確認した。修正後の実9Bと両OSの実機は未確認。iOS・Androidのビルドは実施していない。 [サーバーソース](https://github.com/MassyuRed/mashos-api/commit/e4a60d632f2d1b08d34153dd27a9883783e7d1f8) · [本番API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc76pqe8bjmc73f8qao0) · [ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc76q9dg1s2s73amh8ng) · [Actions](https://github.com/MassyuRed/Cocolon/actions/runs/46592404337)
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
