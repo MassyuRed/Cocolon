@@ -338,9 +338,20 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     if (!request || !isCurrent(request) || request.view?.accessDenied || request.answers.has(question.id)) return;
     request.answers.add(question.id);
     try {
-      const result = await saveDeepInsightAnswer(question.id, text, request.options);
-      if (!isCurrent(request)) return;
-      const saved = result.question;
+      const saved = await saveDeepInsightAnswer(question.id, text, request.options).then(
+        (result) => result.question,
+        async (error) => {
+          if (!saveMayHaveCompleted(error) || !isCurrent(request) || request.view?.accessDenied) throw error;
+          // A lost response can follow a committed answer. Read only this question while the form is waiting.
+          const confirmed = await getDeepInsightQuestion(question.id, request.options).catch((readError) => {
+            throw paidPlanRequired(readError) ? readError : error;
+          });
+          if (confirmed?.id !== question.id || confirmed.lane !== question.lane
+            || !confirmed.answered_at || confirmed.answer_text !== text) throw error;
+          return confirmed;
+        },
+      );
+      if (!isCurrent(request) || request.view?.accessDenied) return;
       changeData(request, (previous) => ({
         ...previous,
         notifiedQuestion: previous.notifiedQuestion?.id === saved.id ? saved : previous.notifiedQuestion,
@@ -356,8 +367,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         denyAccess(request);
         return;
       }
-      // A lost reply can leave a saved answer on the server. The next focus
-      // reads it again without submitting the draft a second time.
+      // If confirmation could not finish, preserve the draft and recheck on the next focus.
       if (saveMayHaveCompleted(error)) changeData(request, invalidateRead);
       throw error;
     } finally {

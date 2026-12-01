@@ -2318,7 +2318,7 @@ test('a lost theme issue response is recovered when DeepInsight reopens', async 
   assert.equal(h.calls.length, 3);
 });
 
-test('a lost theme answer response is recovered without posting the answer again', async t => {
+test('DeepInsight immediately confirms a theme answer after losing the response without posting again', async t => {
   const returnCache = { snapshot: null, foregroundRevision: 0 };
   const question = { id: 'pending-theme', lane: 'theme', theme: '日々の過ごし方',
     question_text: 'いつ落ち着けますか？', answered_at: null };
@@ -2331,25 +2331,28 @@ test('a lost theme answer response is recovered without posting the answer again
   const draftKey = `cocolon.deepInsightDraft.v1:A:${question.id}`;
   assert.equal(h.control.storage[draftKey], saved.answer_text);
   h.control.failWrite = true;
-  const save = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '回答を保存する');
-  await act(async () => { await save.props.onPress(); });
-  assert.equal(h.root.root.findByType('TextInput').props.value, saved.answer_text);
+  h.control.holdRead = call => call.path.endsWith('/pending-theme');
   h.control.deepInsightState = { ...starting, theme: saved, history: [saved, ...starting.history] };
-  await h.navigationEvent('blur');
-  await h.navigationEvent('focus');
+  const save = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '回答を保存する');
+  await act(async () => { void save.props.onPress(); });
+  assert.equal(h.root.root.findByType('TextInput').props.editable, false);
+  await h.resolve(h.calls.at(-1), saved);
   assert.match(JSON.stringify(h.root.toJSON()), /窓を開けたあとが落ち着きます/);
   assert.equal(h.root.root.findAllByType('TextInput').length, 0);
   assert.equal(h.control.storage[draftKey], undefined);
   assert.deepEqual(h.calls.map(call => [call.options.method, call.path]), [
-    ['GET', '/deep-insight'], ['POST', '/deep-insight/answers'], ['GET', '/deep-insight'],
+    ['GET', '/deep-insight'], ['POST', '/deep-insight/answers'], ['GET', '/deep-insight/questions/pending-theme'],
   ]);
+  assert(h.calls.every(call => call.owner === 'A'));
 });
 
 test('an unsaved DeepInsight answer reopens only for its owner and original question', async t => {
   const question = { id: 'pending-theme', lane: 'theme', theme: '日々の過ごし方',
     question_text: 'どんなときに落ち着けますか？', answered_at: null };
   const starting = { ...deepInsightReturnData('以前の回答'), theme: question, theme_available_today: false };
-  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', { deepInsightState: starting });
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    deepInsightState: starting, notifiedQuestion: question,
+  });
   const input = () => h.root.root.findByType('TextInput');
   const text = '  窓を開けたあと。\n\n静かなときです。  ';
   await act(async () => {
@@ -2359,6 +2362,7 @@ test('an unsaved DeepInsight answer reopens only for its owner and original ques
   h.control.failWrite = true;
   const save = () => h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '回答を保存する');
   await act(async () => { await save().props.onPress(); });
+  assert.match(JSON.stringify(h.root.toJSON()), /回答を保存できませんでした/);
   assert.equal(h.mutations().filter(call => call.path === '/deep-insight/answers').length, 1);
 
   const reopened = await harness(t, 'screens/DeepInsightScreen.js', 'following', {

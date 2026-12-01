@@ -128,12 +128,21 @@ function buildSemanticMapLayout(p, availableWidth = 340, textHeights = {}) {
   let height = (layers.length - 1) * rowPitch + nodeHeight + 48;
   const edges = p.edges.map(edge => {
     const from = positions.get(edge.from_ref), to = positions.get(edge.to_ref);
-    const labelWidth = Math.min(136, width - 32);
     const candidates = [];
     const minRow = Math.min(from.row, to.row), maxRow = Math.max(from.row, to.row);
     const lower = to.row >= from.row ? to : from;
     const upper = to.row >= from.row ? from : to;
     const targetCenter = lower.x + lower.width / 2;
+    const centered = upper.x + upper.width / 2 === width / 2;
+    const leftTarget = targetCenter < width / 2;
+    const upperRef = upper === from ? edge.from_ref : edge.to_ref;
+    // When the centered item connects to both sides of the same row, each
+    // branch needs room for its own label and a path around its neighbor's.
+    const split = centered && adjacency.get(upperRef).some(ref => {
+      const neighbor = positions.get(ref);
+      return neighbor.row === lower.row && (neighbor.x + neighbor.width / 2 < width / 2) !== leftTarget;
+    });
+    const labelWidth = Math.min(136, split ? (width - 32) / 2 : width - 32);
     for (let row = minRow; row < Math.max(minRow + 1, maxRow); row += 1) {
       [10, labelHeight + 18].forEach(offset => [targetCenter, width / 2, width * 0.25, width * 0.75].forEach(center => {
         candidates.push({ x: Math.max(8, Math.min(width - labelWidth - 8, center - labelWidth / 2)),
@@ -157,11 +166,11 @@ function buildSemanticMapLayout(p, availableWidth = 340, textHeights = {}) {
       const sx = from.x + from.width / 2, tx2 = to.x + to.width / 2;
       points = [[sx, from.y + from.height], [sx, my], [mx, my], [tx2, my], [tx2, to.y + to.height]];
     } else {
-      const centered = Math.abs(upper.x + upper.width / 2 - width / 2) < 2;
-      const left = upper.x < width / 2;
-      const track = centered ? width / 2 : left ? 6 : width - 6;
-      const sx = centered ? width / 2 : left ? upper.x : upper.x + upper.width;
-      const sy = centered ? upper.y + upper.height : upper.y + upper.height / 2;
+      const useCenter = centered && !split;
+      const left = split ? leftTarget : upper.x < width / 2;
+      const track = useCenter ? width / 2 : left ? 6 : width - 6;
+      const sx = useCenter ? width / 2 : left ? upper.x : upper.x + upper.width;
+      const sy = useCenter ? upper.y + upper.height : upper.y + upper.height / 2;
       points = [[sx, sy], [track, sy], [track, my], [mx, my], [tx, my], [tx, lower.y]];
       if (to === upper) points.reverse();
     }

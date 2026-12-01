@@ -81,6 +81,28 @@ test('narrow graph keeps distinct node and relationship targets inside the canva
   }
 });
 
+test('the two branches in the saved garden map avoid each other’s labels', () => {
+  const garden = require('../Cocolon_前提資料/observation_learning/trials/2026-11-01-analysis-model-fields/semantic_map_budget512-H04_garden.projection.json');
+  assert(readSemanticMapProjection(garden));
+  const crossesLabel = (start, end, box) => {
+    const [x, y] = start, [nextX, nextY] = end;
+    if (x === nextX) return x > box.x && x < box.x + box.width
+      && Math.max(y, nextY) > box.y && Math.min(y, nextY) < box.y + box.height;
+    return y > box.y && y < box.y + box.height
+      && Math.max(x, nextX) > box.x && Math.min(x, nextX) < box.x + box.width;
+  };
+  for (const width of [136, 240, 280, 320, 440]) for (const textHeights of [{}, { n1: 144, e1: 84, e2: 100 }]) {
+    const layout = buildSemanticMapLayout(garden, width, textHeights);
+    for (const edge of layout.edges) {
+      const other = layout.edges.find(candidate => candidate !== edge);
+      const points = edge.path.match(/-?[\d.]+ -?[\d.]+/g).map(point => point.split(' ').map(Number));
+      assert(!points.slice(1).some((point, index) => crossesLabel(points[index], point, other.labelBox)),
+        `${edge.edge_ref} crosses ${other.edge_ref} at width ${width}`);
+      assert.equal(edge.arrowPath, '');
+    }
+  }
+});
+
 test('an arrow ends at the recorded choice only for a qualifying criterion relation', () => {
   const projected = copy(fixture);
   const criterion = { ...projected.nodes[0], title: '先に参加できる範囲を確かめる' };
