@@ -30,7 +30,8 @@ function isWeather(data, period) {
         Array.isArray(record.emotions) && record.emotions.every(emotion => EMOTIONS.includes(emotion.key) && isCount(emotion.weight) && emotion.weight > 0)));
 }
 
-export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = true, active = true, expectedRevision = null) {
+export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = true, active = true, expectedRevision = null,
+  { includeRecords = false } = {}) {
   const { user, authOwnerGeneration } = useAuth();
   const { scope, isCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
   const { tier, planCode, entitlementStatus, expiresAt } = useSubscription();
@@ -41,8 +42,8 @@ export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = 
   const recordsRevision = useSyncExternalStore(subscribeEmotionRecordChanges, () => getEmotionRecordRevision(scope.owner));
   const [day, setDay] = useState(() => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
   const reads = useMemo(() => new Map(), [scope, tier, planCode, entitlementStatus, expiresAt, day, recordsRevision, refreshRevision]);
-  const read = useMemo(() => ({ period, anchor, key: `${period}:${anchor ?? ""}` }),
-    [reads, period, anchor, attempt, enabled, expectedRevision]);
+  const read = useMemo(() => ({ period, anchor, includeRecords, key: `${period}:${anchor ?? ""}:${includeRecords}` }),
+    [reads, period, anchor, attempt, enabled, expectedRevision, includeRecords]);
   const current = enabled && isCurrent(scope);
   const visible = current && active && focused;
   const saved = current ? reads.get(read.key) : null;
@@ -66,7 +67,8 @@ export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = 
     (async () => {
       try {
         const query = `?period=${encodeURIComponent(read.period)}${read.anchor ? `&anchor=${encodeURIComponent(read.anchor)}` : ""}`;
-        const data = await apiGet(`${ANALYSIS_WIRE.routes.kokoroWeather}${query}`, scope.options);
+        const recordQuery = read.includeRecords ? "&include_records=true" : "";
+        const data = await apiGet(`${ANALYSIS_WIRE.routes.kokoroWeather}${query}${recordQuery}`, scope.options);
         if (!fresh()) return;
         if (!isWeather(data, read.period)) {
           throw new Error("Invalid weather response");

@@ -1,0 +1,205 @@
+import { EMOTION_COLORS } from "../../ui/emotionColors";
+import { buildAnalysisPdfDocument, escapePdfText } from "./analysisPdfDocument";
+
+const DAY = 86400000;
+const JST_OFFSET = 9 * 3600000;
+const STRENGTHS = [
+  { key: "weak", label: "弱", weight: 1 },
+  { key: "medium", label: "中", weight: 2 },
+  { key: "strong", label: "強", weight: 3 },
+  { key: "unset", label: "強さ未記録", weight: 2 },
+];
+const STATUS_LABELS = { ok: "記録あり", no_observation: "記録なし", future: "これから", outside_history: "閲覧範囲外" };
+const WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日"];
+const asInstant = value => typeof value === "string" && /T.*(?:[+-]\d{2}:\d{2}|Z)$/.test(value)
+  ? Date.parse(value) : NaN;
+const asDate = instant => new Date(instant).toISOString().slice(0, 10);
+const dateUtc = date => Date.parse(`${date}T00:00:00Z`);
+const shortDate = date => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+const jstTime = instant => new Date(instant + JST_OFFSET).toISOString().slice(11, 16);
+const jstDate = instant => asDate(instant + JST_OFFSET);
+const displayDate = date => `${date.slice(0, 4)}年${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日`;
+const isDate = date => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+  Number.isFinite(dateUtc(date)) && asDate(dateUtc(date)) === date;
+
+export const kokoroReportMonth = date => isDate(date) ? `${date.slice(0, 7)}-01` : null;
+
+const emptyCounts = () => EMOTION_COLORS.map(() => [0, 0, 0, 0]);
+
+function buildDay(item, day, firstReadable, observedDate, readAt) {
+  const date = asDate(day);
+  const status = day > observedDate ? "future" : day + DAY <= firstReadable ? "outside_history" :
+    item?.input_count ? "ok" : "no_observation";
+  const partial = day < firstReadable && firstReadable < day + DAY;
+  if (!item && status === "future") return { date, status, partial: false, records: [] };
+  if (item?.status !== status || !!item.partial_history !== partial || !Array.isArray(item.records) ||
+      item.records.length !== item.input_count || (status !== "ok" && item.records.length !== 0)) return null;
+
+  const records = [];
+  const weights = EMOTION_COLORS.map(() => 0);
+  for (const record of item.records) {
+    const instant = asInstant(record?.created_at);
+    if (!Number.isFinite(instant) || instant > readAt || jstDate(instant) !== date ||
+        instant + JST_OFFSET < firstReadable || !Array.isArray(record.emotions) || !record.emotions.length) return null;
+    const selections = EMOTION_COLORS.map(() => null);
+    for (const selection of record.emotions) {
+      const emotion = EMOTION_COLORS.findIndex(item => item.key === selection?.key);
+      const strength = STRENGTHS.findIndex(item => item.key === (selection?.strength === null ? "unset" : selection?.strength));
+      if (emotion < 0 || strength < 0 || selections[emotion] !== null || selection.weight !== STRENGTHS[strength].weight) return null;
+      selections[emotion] = strength;
+      weights[emotion] += selection.weight;
+    }
+    records.push({ instant, selections });
+  }
+  if (EMOTION_COLORS.some(({ key }, index) => item.emotion_weights?.[key] !== weights[index])) return null;
+  records.sort((a, b) => a.instant - b.instant);
+  return { date, status, partial, records };
+}
+
+function countSelections(days) {
+  const counts = emptyCounts();
+  for (const day of days) {
+    for (const record of day.records) {
+      record.selections.forEach((strength, emotion) => {
+        if (strength !== null) counts[emotion][strength] += 1;
+      });
+    }
+  }
+  return counts;
+}
+
+export function buildKokoroGraphReport(data, month) {
+  if (!month || data?.version !== "kokoro.weather.live.v1" || data.period !== "month" || month !== kokoroReportMonth(month) ||
+      data.start_date !== month || !isDate(data.end_date) || !Array.isArray(data.items) ||
+      !data.items.every(item => isDate(item?.date))) return null;
+  const start = dateUtc(month);
+  const following = new Date(start);
+  following.setUTCMonth(following.getUTCMonth() + 1);
+  const end = following.getTime() - DAY;
+  const readAt = asInstant(data.read_at);
+  const historyStart = asInstant(data.history_start);
+  if (!Number.isFinite(readAt) || !Number.isFinite(historyStart)) return null;
+  const observedDate = dateUtc(jstDate(readAt));
+  const firstReadable = historyStart + JST_OFFSET;
+  const readEnd = dateUtc(data.end_date);
+  if (observedDate < start || firstReadable < start || historyStart > readAt ||
+      readEnd > end || readEnd < Math.min(end, observedDate)) return null;
+
+  const items = new Map(data.items.map(item => [item.date, item]));
+  if (items.size !== data.items.length || items.size !== (readEnd - start) / DAY + 1) return null;
+  const days = [];
+  for (let day = start; day <= end; day += DAY) {
+    const item = items.get(asDate(day));
+    if (!item && day <= readEnd) return null;
+    const modeled = buildDay(item, day, firstReadable, observedDate, readAt);
+    if (!modeled) return null;
+    days.push(modeled);
+  }
+  const inputCount = days.reduce((total, day) => total + day.records.length, 0);
+  const recordedDays = days.filter(day => day.status === "ok").length;
+  const counts = countSelections(days);
+  if (data.summary?.input_count !== inputCount || data.summary?.recorded_days !== recordedDays ||
+      EMOTION_COLORS.some(({ key }, index) => data.summary.emotion_weights?.[key] !==
+        counts[index].reduce((total, count, strength) => total + count * STRENGTHS[strength].weight, 0))) return null;
+
+  const startWeekday = (new Date(start).getUTCDay() + 6) % 7;
+  const weeks = [];
+  for (let index = 0; index < days.length;) {
+    const week = days.slice(index, index + (index === 0 ? 7 - startWeekday : 7));
+    weeks.push({ days: week, counts: countSelections(week) });
+    index += week.length;
+  }
+  const endDate = asDate(end);
+  const observedThrough = Math.min(end, observedDate);
+  const coverage = `${displayDate(jstDate(historyStart))}${firstReadable % DAY ? ` ${jstTime(historyStart)}` : ""} - ` +
+    `${displayDate(asDate(observedThrough))}${observedDate <= end ? ` ${jstTime(readAt)}` : ""}`;
+  return {
+    month, endDate, days, weeks, startWeekday, counts, inputCount, recordedDays, coverage,
+    range: `${displayDate(month)} - ${displayDate(endDate)}`,
+    partialHistory: firstReadable > start,
+    previousAnchor: data.previous_anchor,
+    nextAnchor: data.next_anchor,
+  };
+}
+
+const REPORT_STYLE = `
+  @page { margin: 11mm 13mm; }
+  body { padding: 0; font-size: 12px; line-height: 1.45; }
+  .pdf-header { padding-bottom: 9px; margin-bottom: 12px; }
+  .pdf-brand { font-size: 12px; }
+  h1 { font-size: 25px; }
+  .pdf-subtitle { font-size: 12px; }
+  .kokoro-report h2 { font-size: 17px; margin-bottom: 6px; }
+  .kokoro-report .totals { color: #173b33; font-weight: bold; margin: 0 0 9px; }
+  .kokoro-report table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 11px; table-layout: fixed; }
+  .kokoro-report th, .kokoro-report td { border: 1px solid #d7e2dd; padding: 4px; vertical-align: top; }
+  .kokoro-report tr { break-inside: avoid; page-break-inside: avoid; }
+  .kokoro-report th { background: #edf5f1; color: #174f42; text-align: left; }
+  .kokoro-report td, .kokoro-report th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .kokoro-report .calendar td { height: 31px; }
+  .kokoro-report .outside_history, .kokoro-report .future { color: #53656a; background: #f4f6f6; }
+  .kokoro-report .calendar .ok { background: #e7f5ef; color: #173b33; }
+  .kokoro-report .status, .kokoro-report .subtitle { color: #435a55; font-size: 10px; margin-bottom: 5px; }
+  .kokoro-report .weekly td { text-align: right; font-variant-numeric: tabular-nums; }
+  .kokoro-report .weekly th:first-child { width: 20%; }
+  .kokoro-report .weekly th { padding: 4px; }
+  .kokoro-report .chronology { margin-top: 14px; }
+  .kokoro-report h2, .kokoro-report .day-header { break-after: avoid; page-break-after: avoid; }
+  .kokoro-report .day-header { border-bottom: 1px solid #d7e2dd; margin: 12px 0 0; padding: 3px 0; font-size: 12px; }
+  .kokoro-report table.day-entries { margin: 0 0 6px; }
+  .kokoro-report .day-entries td { border: 0; border-bottom: 1px solid #edf1ef; padding: 4px 0; }
+  .kokoro-report .day-entries td:first-child { width: 50px; font-weight: bold; }
+  .kokoro-report .choice { white-space: nowrap; padding-right: 10px; font-size: 11px; }
+  .kokoro-report .dot { padding-right: 3px; font-size: 8px; }
+`;
+
+const emotionStyle = ({ color }) => `<span class="dot" style="color:${color}" aria-hidden="true">●</span>`;
+const monthCells = days => days.map(day => {
+  if (!day) return "<td></td>";
+  const emotions = EMOTION_COLORS.filter((_emotion, index) => day.records.some(record => record.selections[index] !== null));
+  const label = day.records.length ? `${day.records.length}件` : STATUS_LABELS[day.status];
+  return `<td class="${day.status}"><b>${Number(day.date.slice(8, 10))}</b><br><span class="status">${label}${day.partial ? "（一部）" : ""}</span>`
+    + (emotions.length ? `<div aria-label="${emotions.map(emotion => emotion.label).join("・")}">${emotions.map(emotionStyle).join("")}</div>` : "") + "</td>";
+}).join("");
+
+export function buildKokoroGraphReportHtml(report) {
+  const { month, range, coverage, weeks } = report;
+  const title = `こころグラフ ${month.slice(0, 4)}年${Number(month.slice(5, 7))}月`;
+  const names = EMOTION_COLORS.map(emotion => `<th scope="col">${emotionStyle(emotion)}${emotion.label}</th>`).join("");
+  const calendar = weeks.map((week, index) => {
+    const prefix = index === 0 ? Array(report.startWeekday).fill(null) : [];
+    const cells = [...prefix, ...week.days];
+    return `<tr>${monthCells([...cells, ...Array(7 - cells.length).fill(null)])}</tr>`;
+  }).join("");
+  const weekly = weeks.map(week => {
+    const range = `${shortDate(week.days[0].date)} - ${shortDate(week.days[week.days.length - 1].date)}`;
+    const available = week.days.some(day => day.status === "ok" || day.status === "no_observation");
+    return `<tr><th scope="row">${range}</th>${week.counts.map(count => `<td>${available ? count.join(" / ") : "—"}</td>`).join("")}</tr>`;
+  }).join("");
+  const chronology = report.days.filter(day => day.records.length).map(day => {
+    const events = day.records.map(record => {
+      const selections = EMOTION_COLORS.map((emotion, index) => {
+        const value = record.selections[index];
+        return value === null ? "" : `<span class="choice">${emotionStyle(emotion)}${emotion.label}・${STRENGTHS[value].label}</span>`;
+      }).join("");
+      return `<tr><td><time>${jstTime(record.instant)}</time></td><td>${selections}</td></tr>`;
+    }).join("");
+    return `<h3 class="day-header">${shortDate(day.date)} · ${day.records.length}件${day.partial ? "（閲覧範囲内）" : ""}</h3><table class="day-entries"><tbody>${events}</tbody></table>`;
+  }).join("");
+  const totals = report.counts.map(count => `<td>${count.join(" / ")}</td>`).join("");
+  return buildAnalysisPdfDocument({ title, subtitle: `${range}（日本時間）`, contentStyles: REPORT_STYLE, contentHtml: `
+    <div class="kokoro-report">
+      <h2>月の全体像</h2>
+      <p class="totals">${report.recordedDays}日・${report.inputCount}件の記録</p>
+      <p class="subtitle">集計対象 ${escapePdfText(coverage)}。日付は日本時間です。</p>
+      <table class="calendar"><thead><tr>${WEEKDAYS.map(value => `<th scope="col">${value}</th>`).join("")}</tr></thead><tbody>${calendar}</tbody></table>
+      <table class="weekly"><thead><tr><th scope="col">月の合計</th>${names}</tr></thead><tbody><tr><th scope="row">感情を選んだ回数</th>${totals}</tr></tbody></table>
+      <section class="pdf-block">
+        <h2>週ごとの感情と強さ</h2>
+        <p class="subtitle">各欄の順番は「弱 / 中 / 強 / 強さ未記録」です。1件で複数選んだ感情は、それぞれ1回と数えています。</p>
+        <table class="weekly"><thead><tr><th scope="col">期間（月曜始まり）</th>${names}</tr></thead><tbody>${weekly}</tbody></table>
+        <p class="subtitle">記録なしは閲覧できる範囲で対象の記録がなかった日です。閲覧範囲外とこれからの日は集計していません。</p>
+      </section>
+      <div class="chronology"><h2>日ごとの記録</h2>${chronology || "<p>集計範囲内に感情の記録はありません。</p>"}</div>
+    </div>` });
+}

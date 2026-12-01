@@ -1,13 +1,15 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import CocolonPressable from "../../components/CocolonPressable";
 import { ScreenUnreadBadge } from "../../components/UnreadBadge";
+import { kokoroReportMonth } from "../../features/analysis/kokoroGraphPdf";
 import { useKokoroWeather } from "../analysis/useKokoroWeather";
 import { applyTypographyTokens } from "../../ui/applyTypographyTokens";
 import { EMOTION_COLORS as WEATHER_EMOTIONS } from "../../ui/emotionColors";
 import KokoroWeatherPeriodChart from "./KokoroWeatherPeriodChart";
+import KokoroGraphReport from "./KokoroGraphReport";
 
 const PERIODS = [{ key: "today", label: "今日" }, { key: "week", label: "週" }, { key: "month", label: "月" }];
 const shortDate = value => `${Number(value?.slice(5, 7))}/${Number(value?.slice(8, 10))}`;
@@ -66,6 +68,8 @@ export default function KokoroWeatherTimeline({
   const [localPeriod, setPeriod] = useState("today");
   const period = controlledPeriod || localPeriod;
   const [position, setPosition] = useState(null);
+  const [reportMonth, setReportMonth] = useState(null);
+  const closeReport = useCallback(() => setReportMonth(null), []);
   const anchor = position?.revision === openRevision ? position.anchor : null;
   const localSelection = position?.revision === openRevision ? position.selection : null;
   const selection = period !== "today" && selectedDate !== undefined ? selectedDate : localSelection;
@@ -75,6 +79,9 @@ export default function KokoroWeatherTimeline({
   const observedRevision = showsCurrentRange ? currentRevision : null;
   const live = useKokoroWeather(period, anchor, refreshRevision, !isSample, active, observedRevision);
   const { data, loading, error, retry } = isSample ? { data: sampleData } : live;
+  useEffect(() => {
+    if (!active || isSample) closeReport();
+  }, [active, isSample, closeReport]);
   useEffect(() => {
     if (active && !isSample && showsCurrentRange && data?.revision) onPeriodSeen?.(period, data);
   }, [active, isSample, showsCurrentRange, data, onPeriodSeen, period]);
@@ -108,6 +115,7 @@ export default function KokoroWeatherTimeline({
     !selectedDateForRead ? selected?.records || [] : [];
   const periodTitle = period === "today" ? (anchor ? "この日の感情" : "今日の感情") : period === "week" ? "この週のこころグラフ" : "この月のこころグラフ";
   const range = data ? (period === "month" ? `${data.start_date.slice(0, 4)}年${Number(data.start_date.slice(5, 7))}月` : `${data.start_date.slice(0, 4)}年 ${shortDate(data.start_date)}${period === "week" ? `–${shortDate(data.end_date)}` : ""}`) : "";
+  const selectedMonth = data ? kokoroReportMonth(isDay ? data.start_date : selected?.date || data.start_date) : null;
   if (!active) return null;
   return <View style={styles.root}>
     <View style={styles.periodRow}>
@@ -176,7 +184,16 @@ export default function KokoroWeatherTimeline({
           </View>)}
         </View> : null}
         <Text style={styles.footer}>入力した感情の記録を表示しています。記録のない時間・日は補っていません。</Text>
+        {!isSample && selectedMonth ? (
+          <CocolonPressable style={styles.reportButton} accessibilityRole="button" accessibilityLabel="こころグラフのレポート"
+            onPress={() => setReportMonth(selectedMonth)}>
+            <Ionicons name="document-text-outline" size={19} color={colors.TITLE_GOLD} />
+            <Text style={styles.link}>こころグラフのレポート</Text>
+          </CocolonPressable>
+        ) : null}
       </> : null}
+    {!isSample && reportMonth ? <KokoroGraphReport initialMonth={reportMonth} onClose={closeReport}
+      colors={colors} ui={ui} refreshRevision={refreshRevision} /> : null}
   </View>;
 }
 
@@ -211,5 +228,7 @@ function createStyles(colors, ui) {
     bandMeta: { color: colors.TEXT_SUBTLE, fontSize: 10, marginTop: 8, textAlign: "center" },
     record: { borderTopWidth: 1, borderColor: colors.CARD_BORDER, paddingTop: 10, marginTop: 10, gap: 5 },
     footer: { color: colors.TEXT_SUBTLE, marginHorizontal: 6 }, retry: { minHeight: 44, justifyContent: "center", marginTop: 10 }, link: { color: colors.TITLE_GOLD },
+    reportButton: { minHeight: 44, marginTop: 12, paddingHorizontal: 14, borderRadius: 18,
+      backgroundColor: colors.FIELD_BG, flexDirection: "row", alignItems: "center", gap: 7, ...frame },
   }, ui, { tabText: "button", title: "sectionTitle", body: "description", meta: "meta", note: "description", percent: "meta", section: "sectionTitle", bandTitle: "meta", footer: "meta", link: "button" }));
 }

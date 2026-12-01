@@ -142,6 +142,7 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
     '../../components/CocolonPressable': (props) => React.createElement('TutorialPressable', props),
     '../theme/ThemeContext': { useTheme: () => theme },
     '../../theme/ThemeContext': { useTheme: () => theme },
+    './KokoroGraphReport': () => { throw new Error('tutorial cannot access a private graph report'); },
     '../analysis/useKokoroWeather': { useKokoroWeather: (_period, _anchor, _revision, enabled) => {
       assert.equal(enabled, false, 'tutorial passes sample data and cannot request real emotion records');
       return {};

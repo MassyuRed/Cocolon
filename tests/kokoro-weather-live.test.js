@@ -29,11 +29,61 @@ function anchoredToday(date) {
   return data;
 }
 
+const EMOTION_KEYS = ['joy', 'sadness', 'anger', 'anxiety', 'calm'];
+function monthReportPayload({ anchor = '2026-11-01', partial = true } = {}) {
+  const data = clone(fixtures.month);
+  data.history_start = partial ? '2026-11-03T12:30:00+09:00' : '2026-11-01T00:00:00+09:00';
+  data.partial_history = partial;
+  data.previous_anchor = partial ? null : '2026-10-01';
+  const emotions = [
+    [{ key: 'joy', weight: 1, strength: 'weak' }, { key: 'anxiety', weight: 3, strength: 'strong' }],
+    [{ key: 'joy', weight: 2, strength: null }],
+    [{ key: 'joy', weight: 2, strength: 'medium' }],
+  ];
+  const rows = {
+    '2026-11-03': [{ created_at: '2026-11-03T14:15:00+09:00', emotions: emotions[0], memo: '本人だけの試験メモ <script>' }],
+    '2026-11-08': [
+      { created_at: '2026-11-08T08:02:00Z', emotions: emotions[1] },
+      { created_at: '2026-11-08T06:01:00Z', emotions: emotions[2] },
+    ],
+  };
+  const aggregate = records => {
+    const weights = Object.fromEntries(EMOTION_KEYS.map(key => [key, 0]));
+    for (const record of records) for (const { key, weight } of record.emotions) weights[key] += weight;
+    const sum = Object.values(weights).reduce((total, count) => total + count, 0);
+    const share = Object.fromEntries(EMOTION_KEYS.map(key => [key, sum ? Math.floor(100 * weights[key] / sum) : 0]));
+    if (sum) share.joy += 100 - Object.values(share).reduce((total, count) => total + count, 0);
+    return { input_count: records.length, emotion_weights: weights, emotion_share_pct: share, description: 'PDFに含めない試験説明' };
+  };
+  if (anchor === '2026-10-01') {
+    data.start_date = anchor;
+    data.end_date = '2026-10-31';
+    data.history_start = '2026-10-01T00:00:00+09:00';
+    data.partial_history = false;
+    data.previous_anchor = null;
+    data.next_anchor = '2026-11-01';
+    data.items = Array.from({ length: 31 }, (_, index) => ({
+      ...aggregate([]), date: `2026-10-${String(index + 1).padStart(2, '0')}`,
+      status: 'no_observation', records: [], partial_history: false,
+    }));
+    data.summary = { ...aggregate([]), status: 'no_observation', recorded_days: 0 };
+    return data;
+  }
+  data.items = data.items.map(({ date }) => {
+    const records = rows[date] ?? [];
+    return { date, records, ...aggregate(records),
+      status: partial && date < '2026-11-03' ? 'outside_history' : records.length ? 'ok' : 'no_observation',
+      partial_history: partial && date === '2026-11-03' };
+  });
+  data.summary = { ...aggregate(Object.values(rows).flat()), status: 'ok', recorded_days: 2 };
+  return data;
+}
+
 async function mount(t, { hold = false, hookOnly = false, parent = false, analysisRoute = false, unread = false, themeName = 'light', tier = 'free' } = {}) {
   const control = { owner: 'A', generation: 0, tier, focused: true, period: 'today', anchor: null, revision: 0, hold };
-  const calls = [], listeners = new Set(), modules = new Map(), events = [];
+  const calls = [], listeners = new Set(), modules = new Map(), events = [], pdfSaves = [];
   const storage = new Map();
-  const native = Object.fromEntries(['View', 'Text', 'ActivityIndicator', 'Pressable', 'ScrollView', 'StatusBar'].map(name => [name, name]));
+  const native = Object.fromEntries(['View', 'Text', 'ActivityIndicator', 'Pressable', 'ScrollView', 'StatusBar', 'Modal'].map(name => [name, name]));
   const noop = async () => {};
   native.useWindowDimensions = () => ({ width: 390, height: 844, fontScale: 1 });
   const flatten = value => Array.isArray(value) ? Object.assign({}, ...value.map(flatten)) : value || {};
@@ -84,6 +134,10 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
       if (target === 'screens/AnalysisMenuCommon.js') return { AnalysisMenuScroll: 'Scroll', useAnalysisMenuStyles: () => ({ colors, ui, themeName }) };
       if (['screens/AnalysisReportViewerScreen.js', 'screens/SelfStructureReportGenerateScreen.js', 'components/selfStructure/WatashiMapRenderer.js'].includes(target)) return { __esModule: true, default: 'SavedViewer' };
       if (target === 'screens/analysisReport/kokoroWeatherFormatters.js') return { isKokoroWeatherReportRecord: () => false };
+      if (target === 'features/analysis/shareAnalysisPdf.js') return { saveAnalysisPdf: options => {
+        pdfSaves.push(options);
+        return control.holdSave ? new Promise(resolve => { options.resolve = resolve; }) : Promise.resolve(options.canShare());
+      } };
       if (target === 'lib/apiClient.js') return { apiGet: (url, options) => {
         let resolve, reject;
         const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
@@ -92,8 +146,10 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
           const query = periodQuery(call);
           const period = query.get('period');
           const anchor = query.get('anchor');
-          const payload = period === 'today' && anchor ? anchoredToday(anchor) : clone(fixtures[period]);
-          if (period === 'month' && anchor === '2026-10-01') {
+          const isPdf = query.get('include_records') === 'true';
+          const payload = isPdf && !control.omitPdfRecords ? monthReportPayload({ anchor, partial: !control.pdfCanReadPriorMonth }) :
+            period === 'today' && anchor ? anchoredToday(anchor) : clone(fixtures[period]);
+          if (!isPdf && period === 'month' && anchor === '2026-10-01') {
             payload.start_date = '2026-10-01'; payload.end_date = '2026-10-31';
             payload.items = Array.from({ length: 31 }, (_, index) => ({ ...clone(fixtures.month.items[0]), date: `2026-10-${String(index + 1).padStart(2, '0')}` }));
             payload.summary = { ...clone(fixtures.month.items[0]), recorded_days: 0 };
@@ -134,7 +190,7 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
   let root;
   await Renderer.act(async () => { root = Renderer.create(element()); await tick(); });
   t.after(async () => { await Renderer.act(async () => root.unmount()); });
-  const h = { root, calls, control, events, colors, flatten, load, storage, get output() { return output; },
+  const h = { root, calls, control, events, colors, flatten, load, storage, pdfSaves, get output() { return output; },
     async update(values) { Object.assign(control, values); await Renderer.act(async () => { root.update(element()); await tick(); }); },
     async answer(index, data) { await Renderer.act(async () => { calls[index].resolve(clone(data)); await tick(); }); },
     async fail(index) { await Renderer.act(async () => { calls[index].reject(new Error('synthetic failure')); await tick(); }); },
@@ -163,6 +219,74 @@ test('today uses the same weighted donut and time-band records from the API', as
   assert.match(h.text(), /喜び・中　不安・弱/);
   assert.equal(h.calls.length, 1);
   assert.doesNotMatch(h.text(), /こころ温度|原因|性格|アドバイス/);
+});
+
+test('report confirms a calendar month before saving one PDF without private text', async t => {
+  const h = await mount(t);
+  await h.press('こころグラフのレポート');
+  assert.match(h.text(), /2026年11月1日 - 2026年11月30日（日本時間）/);
+  assert.match(h.text(), /2026年11月3日 12:30 - 2026年11月8日 21:40/);
+  assert.match(h.text(), /2日・3件の記録/);
+  assert.deepEqual(h.calls.map(call => [...periodQuery(call).entries()]), [
+    [['period', 'today']], [['period', 'month'], ['anchor', '2026-11-01'], ['include_records', 'true']],
+  ]);
+  assert.equal(h.pdfSaves.length, 0);
+  await h.press('この期間をPDFで保存');
+  const [pdf] = h.pdfSaves;
+  assert.equal(h.pdfSaves.length, 1);
+  assert.equal(pdf.fileName, 'kokoro-graph-2026-11');
+  assert.match(pdf.html, /月の全体像/);
+  assert.match(pdf.html, /閲覧範囲外/);
+  assert.match(pdf.html, /記録なし/);
+  assert.match(pdf.html, /これから/);
+  assert.match(pdf.html, /<td>1 \/ 1 \/ 0 \/ 1<\/td>/);
+  assert.match(pdf.html, /<time>15:01<\/time>.*<time>17:02<\/time>/s);
+  assert.match(pdf.html, /喜び・強さ未記録/);
+  assert.doesNotMatch(pdf.html, /試験メモ|試験説明|<script>/);
+  assert.match(h.text(), /PDFを保存しました/);
+});
+
+test('missing monthly detail prevents the PDF save instead of treating days as empty', async t => {
+  const h = await mount(t);
+  await h.update({ omitPdfRecords: true });
+  await h.press('こころグラフのレポート');
+  assert.match(h.text(), /レポートの記録を読み込めませんでした/);
+  const save = h.root.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === 'この期間をPDFで保存');
+  assert.equal(save.props.disabled, true);
+  assert.equal(h.pdfSaves.length, 0);
+});
+
+test('report month selection is independent of the graph and controls the saved date', async t => {
+  const h = await mount(t);
+  await h.update({ pdfCanReadPriorMonth: true });
+  await h.press('こころグラフのレポート');
+  await h.press('レポートの前月');
+  assert.match(h.text(), /2026年10月1日 - 2026年10月31日（日本時間）/);
+  assert.match(h.text(), /0日・0件の記録/);
+  await h.press('この期間をPDFで保存');
+  assert.equal(h.pdfSaves[0].fileName, 'kokoro-graph-2026-10');
+  assert.match(h.pdfSaves[0].html, /集計範囲内に感情の記録はありません/);
+  assert.doesNotMatch(h.pdfSaves[0].html, /これから<\/span>/);
+  await h.press('閉じる');
+  assert.match(h.text(), /今日の感情/);
+  assert.equal(h.calls.filter(call => periodQuery(call).get('include_records') === 'true').length, 2);
+});
+
+test('a record change or owner switch prevents an in-progress PDF from being saved', async t => {
+  const h = await mount(t);
+  await h.update({ holdSave: true });
+  await h.press('こころグラフのレポート');
+  await h.press('この期間をPDFで保存');
+  assert.equal(h.pdfSaves[0].canShare(), true);
+  await h.recordsChanged('A');
+  assert.equal(h.pdfSaves[0].canShare(), false);
+  await Renderer.act(async () => h.pdfSaves[0].resolve(false));
+  await h.press('この期間をPDFで保存');
+  assert.equal(h.pdfSaves[1].canShare(), true);
+  await h.update({ owner: 'B', generation: 1 });
+  assert.equal(h.pdfSaves[1].canShare(), false);
+  assert.doesNotMatch(h.text(), /この期間をPDFで保存/);
+  await Renderer.act(async () => h.pdfSaves[1].resolve(false));
 });
 
 test('background Analysis finds unread graph and paid maps; only a displayed graph revision clears its period', async t => {
