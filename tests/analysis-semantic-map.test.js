@@ -81,6 +81,68 @@ test('narrow graph keeps distinct node and relationship targets inside the canva
   }
 });
 
+test('an arrow ends at the recorded choice only for a qualifying criterion relation', () => {
+  const projected = copy(fixture);
+  const criterion = { ...projected.nodes[0], title: '先に参加できる範囲を確かめる' };
+  const choice = { ...projected.nodes[5], title: '最初の一面だけ見直すと引き受けた' };
+  const edge = { ...projected.edges[1], from_ref: criterion.node_ref, to_ref: choice.node_ref };
+  projected.nodes = [criterion, choice];
+  for (const order of [[criterion.node_ref, choice.node_ref], [choice.node_ref, criterion.node_ref]]) {
+    projected.accessibility_linear_order = order;
+    projected.edges = [edge];
+    const layout = buildSemanticMapLayout(projected, 240);
+    const { x, y, width, height } = layout.nodes.find(node => node.node_ref === choice.node_ref).box;
+    const tip = `${x + width / 2} ${order[0] === choice.node_ref ? y + height : y}`;
+    assert(layout.edges[0].path.endsWith(` L ${tip}`));
+    assert(layout.edges[0].arrowPath.includes(` L ${tip} L `));
+  }
+  for (const relation_kind of ['CONTEXT_CONTRAST', 'SHARED_MEANING', 'SELF_OUTSIDE_GAP']) {
+    projected.edges = [{ ...edge, relation_kind }];
+    assert.equal(buildSemanticMapLayout(projected, 240).edges[0].arrowPath, '');
+  }
+  projected.edges = [{ ...edge, from_ref: choice.node_ref, to_ref: criterion.node_ref }];
+  assert.equal(buildSemanticMapLayout(projected, 240).edges[0].arrowPath, '');
+  projected.edges = [edge];
+  projected.nodes[1] = { ...choice, perspective: 'OBSERVED_INTERACTION' };
+  assert.equal(buildSemanticMapLayout(projected, 240).edges[0].arrowPath, '');
+});
+
+test('Plus map grows around long labels and reads the same relationship in its detail', async () => {
+  const Map = loadRenderer();
+  const map = copy(fixture);
+  const criterion = map.nodes[0];
+  criterion.title = '先に参加できる範囲を確かめていないときは、引き受けたと伝えない';
+  const choice = map.nodes[5];
+  const edge = { ...map.edges[1], from_ref: criterion.node_ref, to_ref: choice.node_ref,
+    label: 'できる範囲を先に確かめたことで、すべてを引き受けずに一部を選んだ' };
+  map.overview.primary_structures = [{ title: '参加の範囲', description: edge.explanation,
+    scope: 'across_records', node_refs: [criterion.node_ref, choice.node_ref] }];
+  map.edges = [edge];
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Map, { contentJson: map, mapSubscriptionTier: 'plus' })); });
+  await act(async () => view.root.findByProps({ testID: 'semantic-map-graph' }).props.onLayout({
+    nativeEvent: { layout: { width: 240 } },
+  }));
+  const source = () => view.root.findByProps({ testID: `semantic-node-${criterion.node_ref}` });
+  const relation = () => view.root.findByProps({ testID: `semantic-edge-${edge.edge_ref}` });
+  const text = ref => ref.findAllByType('Text')[0];
+  assert.equal(text(source()).props.children, criterion.title);
+  assert.equal(text(source()).props.numberOfLines, undefined);
+  assert.equal(text(relation()).props.children, edge.label);
+  assert.equal(text(relation()).props.numberOfLines, undefined);
+  const endpoints = `${criterion.title}から${choice.title}へのつながり`;
+  assert(relation().props.accessibilityLabel.startsWith(endpoints));
+  await act(async () => {
+    source().findByType('View').props.onLayout({ nativeEvent: { layout: { height: 144 } } });
+    text(relation()).props.onLayout({ nativeEvent: { layout: { height: 92 } } });
+  });
+  assert(source().props.style[1].height >= 144);
+  assert(relation().props.style[1].height >= 92);
+  await act(async () => relation().props.onPress());
+  assert(view.root.findByType('ModalContent').findAllByType('Text').some(node => node.props.children === endpoints));
+  await act(async () => view.unmount());
+});
+
 test('a semantic map without structures opens with an overview and lists explanations without source links', async () => {
   const Map = loadRenderer();
   let view;

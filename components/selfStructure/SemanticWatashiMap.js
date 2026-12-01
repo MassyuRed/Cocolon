@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { buildSemanticMapLayout, readSemanticMapProjection } from './semanticMapContract';
+import { buildSemanticMapLayout, isDirectionalChoiceRelation, readSemanticMapProjection } from './semanticMapContract';
 import { MODAL_ORIENTATIONS } from '../../ui/uiTokens';
 import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 
@@ -20,6 +20,13 @@ function isScopedDetailText(value, title) {
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   return (lines.length === 1 || !lines.includes(title?.trim()))
     && lines.every(line => !datedRecord.test(line) && !recordField.test(line) && !/^[-*•・]\s/.test(line));
+}
+
+function relationEndpoints(edge, nodes, separator) {
+  const from = nodes.find(node => node.node_ref === edge.from_ref);
+  const to = nodes.find(node => node.node_ref === edge.to_ref);
+  if (isDirectionalChoiceRelation(edge, from, to)) return `${from.title}から${to.title}へのつながり`;
+  return `${from.title}${separator}${to.title}`;
 }
 
 function StructureRelations({ structures, relations, styles }) {
@@ -49,12 +56,18 @@ function StructureRelations({ structures, relations, styles }) {
 
 function SemanticMapDiagram({ projection, nodeRefs, colors, styles, choose, compact = false }) {
   const [width, setWidth] = useState(340);
+  const [textHeights, setTextHeights] = useState({});
   const layout = useMemo(() => buildSemanticMapLayout({
     nodes: projection.nodes.filter(node => nodeRefs.includes(node.node_ref)),
     edges: projection.edges.filter(edge => nodeRefs.includes(edge.from_ref) && nodeRefs.includes(edge.to_ref)),
     accessibility_linear_order: projection.accessibility_linear_order.filter(ref => nodeRefs.includes(ref)),
-  }, width), [projection, nodeRefs, width]);
-  const nodeName = ref => projection.nodes.find(node => node.node_ref === ref)?.title || '';
+  }, width, textHeights), [projection, nodeRefs, width, textHeights]);
+  const measureText = (ref, event) => {
+    const height = Math.ceil(event.nativeEvent.layout.height);
+    if (Number.isFinite(height) && height > 0) {
+      setTextHeights(previous => previous[ref] === height ? previous : { ...previous, [ref]: height });
+    }
+  };
   const accent = colors?.TITLE_GOLD || '#800020';
   const Target = choose ? TouchableOpacity : View;
   const targetProps = (kind, ref, label) => choose
@@ -63,8 +76,8 @@ function SemanticMapDiagram({ projection, nodeRefs, colors, styles, choose, comp
   const canvas = <View style={{ width: layout.width, height: layout.height }}>
         <Svg width="100%" height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`}
           style={StyleSheet.absoluteFill} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {layout.edges.map(edge => <Path key={edge.edge_ref} d={edge.path} fill="none"
-            stroke={accent} strokeWidth={1.7} opacity={0.5}
+          {layout.edges.map(edge => <Path key={edge.edge_ref} d={edge.arrowPath ? `${edge.path} ${edge.arrowPath}` : edge.path} fill="none"
+            stroke={accent} strokeWidth={1.7} opacity={edge.arrowPath ? 0.9 : 0.5}
             strokeDasharray={edge.relation_kind === 'SELF_OUTSIDE_GAP' || edge.relation_kind === 'CONTEXT_CONTRAST' ? '5 5' : undefined} />)}
         </Svg>
         {layout.nodes.map(node => <Target key={node.node_ref} testID={`semantic-node-${node.node_ref}`}
@@ -72,14 +85,16 @@ function SemanticMapDiagram({ projection, nodeRefs, colors, styles, choose, comp
             : `${node.title}。詳しい説明を開く`)} style={[styles.node, {
             left: node.box.x, top: node.box.y, width: node.box.width, height: node.box.height },
             node.perspective === 'OBSERVED_INTERACTION' ? styles.outsideNode : null]}>
-          <Text style={styles.nodeTitle} numberOfLines={3} maxFontSizeMultiplier={1.2}>{node.title}</Text>
-          {!compact ? <Text style={styles.openHint} maxFontSizeMultiplier={1.2}>詳しく見る</Text> : null}
+          <View style={styles.nodeCopy} onLayout={event => measureText(node.node_ref, event)}>
+            <Text style={styles.nodeTitle}>{node.title}</Text>
+            {!compact ? <Text style={styles.openHint}>詳しく見る</Text> : null}
+          </View>
         </Target>)}
         {layout.edges.map(edge => <Target key={edge.edge_ref} testID={`semantic-edge-${edge.edge_ref}`}
-          {...targetProps('edge', edge.edge_ref, `${nodeName(edge.from_ref)}と${nodeName(edge.to_ref)}：${edge.label}${compact
+          {...targetProps('edge', edge.edge_ref, `${relationEndpoints(edge, projection.nodes, 'と')}：${edge.label}${compact
             ? (choose ? '。読み取りを訂正する' : '') : '。関係の説明を開く'}`)} style={[styles.relation, {
             left: edge.labelBox.x, top: edge.labelBox.y, width: edge.labelBox.width, height: edge.labelBox.height }]}>
-          <Text style={styles.relationText} numberOfLines={2} maxFontSizeMultiplier={1.2}>{edge.label}</Text>
+          <Text style={styles.relationText} onLayout={event => measureText(edge.edge_ref, event)}>{edge.label}</Text>
         </Target>)}
       </View>;
   return <View testID="semantic-map-graph" style={styles.canvasShell} onLayout={event => {
@@ -196,7 +211,7 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
           onPress={() => toggleStructure(structure.title, expanded)}>
           <Text style={styles.actionLabel}>{diagramAction}</Text>
         </TouchableOpacity> : null}
-        {(inlineDiagrams || expanded) && figure.length ? <SemanticMapDiagram projection={projection} nodeRefs={figure}
+        {(inlineDiagrams || expanded) && figure.length ? <SemanticMapDiagram key={projection.projection_of} projection={projection} nodeRefs={figure}
           styles={styles} colors={colors} compact={compact}
           choose={compact ? onCorrectMap : (kind, ref) => choose(kind, ref, structure.title)} /> : null}
       </View>;
@@ -232,7 +247,7 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
       {listedEdges.map(edge => <TouchableOpacity key={edge.edge_ref} testID={`semantic-edge-${edge.edge_ref}`} accessibilityRole="button"
         style={styles.linearItem} onPress={() => choose('edge', edge.edge_ref)}>
         <Text style={styles.sectionTitle}>{edge.label}</Text>
-        <Text style={styles.body}>{nodeName(edge.from_ref)} ／ {nodeName(edge.to_ref)}</Text>
+        <Text style={styles.body}>{relationEndpoints(edge, projection.nodes, ' ／ ')}</Text>
       </TouchableOpacity>)}
     </View> : null}
     <Modal visible={!!chosen} transparent animationType="fade" onRequestClose={dismissDetail} onDismiss={detailDismissed}
@@ -245,7 +260,7 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
               onPress={dismissDetail} style={styles.close}><Text style={styles.closeText}>閉じる</Text></TouchableOpacity>
           </View>
           <ScrollView key={`${projection.projection_of}:${selection?.kind}:${selection?.ref}`} contentContainerStyle={styles.detailBody}>
-            {selection?.kind === 'edge' && chosen ? <Text style={styles.context}>{nodeName(chosen.from_ref)} ／ {nodeName(chosen.to_ref)}</Text> : null}
+            {selection?.kind === 'edge' && chosen ? <Text style={styles.context}>{relationEndpoints(chosen, projection.nodes, ' ／ ')}</Text> : null}
             {detailSummary ? <Text style={styles.summary}>{detailSummary}</Text> : null}
             <Text style={styles.body}>{detail}</Text>
             {selection?.kind === 'overview' && !hasStructures ? <View style={styles.relatedNodes}>
@@ -289,12 +304,13 @@ function makeStyles(colors, dark, sectionFrame) {
     canvasShell: { width: '100%', maxWidth: 440, alignSelf: 'center',
       backgroundColor: tonal, borderRadius: 28, overflow: 'hidden' },
     node: { position: 'absolute', borderWidth: 1.5, borderColor: accent, borderRadius: 20,
-      backgroundColor: paper, paddingHorizontal: 12, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', gap: 3 },
+      backgroundColor: paper, paddingHorizontal: 12, paddingVertical: 10, justifyContent: 'center' },
+    nodeCopy: { gap: 3 },
     outsideNode: { borderStyle: 'dashed' },
     nodeTitle: { color: ink, fontSize: 14, lineHeight: 19, fontWeight: '600', textAlign: 'center' },
-    openHint: { color: muted, fontSize: 10, lineHeight: 14 },
+    openHint: { color: muted, fontSize: 10, lineHeight: 14, textAlign: 'center' },
     relation: { position: 'absolute', minHeight: 44, borderWidth: 1, borderColor: border,
-      borderRadius: 18, backgroundColor: paper, paddingHorizontal: 9, alignItems: 'center', justifyContent: 'center' },
+      borderRadius: 18, backgroundColor: paper, paddingHorizontal: 9, paddingVertical: 4, justifyContent: 'center' },
     relationText: { color: accent, fontSize: 12, lineHeight: 17, textAlign: 'center', fontWeight: '600' },
     secondaryAction: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 4 },
     actionLabel: { color: accent, fontSize: 14, lineHeight: 23, fontWeight: '600' },

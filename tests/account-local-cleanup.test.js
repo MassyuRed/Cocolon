@@ -29,13 +29,18 @@ test('deleted account cleanup removes its old question preference without affect
     async multiRemove(keys) { for (const k of keys) values.delete(k); },
   };
   const storageMock = { __esModule: true, default: storage };
+  const deepInsightDrafts = load('lib/deepInsightDraftStorage.js', {
+    '@react-native-async-storage/async-storage': storageMock,
+  });
   const cleanup = load('lib/accountLocalCleanup.js', {
     '@react-native-async-storage/async-storage': storageMock,
+    './deepInsightDraftStorage': deepInsightDrafts,
     './inputDraftStorage': { clearInputDraft: async owner => calls.push(['draft', owner]) },
   });
   for (const owner of ['A', 'B']) {
     values.set(`${cleanup.RESONANCE_HISTORY_SEEN_KEY}:${owner}`, 'synthetic-cursor');
     values.set(`${cleanup.ANALYSIS_KOKORO_SEEN_REVISIONS_KEY}:${owner}:week`, 'synthetic-graph');
+    values.set(`cocolon.deepInsightDraft.v1:${owner}:theme-question`, 'synthetic-answer');
   }
   await cleanup.clearDeletedAccountLocalState('A');
   assert.equal(values.has(key('A')), false);
@@ -44,6 +49,8 @@ test('deleted account cleanup removes its old question preference without affect
     assert.equal(values.has(`${key}:A${suffix}`), false);
     assert.equal(values.has(`${key}:B${suffix}`), true);
   }
+  assert.equal(values.has('cocolon.deepInsightDraft.v1:A:theme-question'), false);
+  assert.equal(values.get('cocolon.deepInsightDraft.v1:B:theme-question'), 'synthetic-answer');
   assert.deepEqual(calls.filter(c => c[1] === key('A')), [['remove', key('A')]]);
 });
 
@@ -54,10 +61,32 @@ test('local cleanup failures do not block completed account deletion', async () 
       removeItem: async () => { throw Error('storage failure'); },
       getAllKeys: async () => { throw Error('storage failure'); },
     } },
+    './deepInsightDraftStorage': { clearDeepInsightDrafts: async () => { throw Error('storage failure'); } },
     './inputDraftStorage': { clearInputDraft: async owner => { clearedOwner = owner; throw Error('storage failure'); } },
   });
   await cleanup.clearDeletedAccountLocalState(' A ');
   assert.equal(clearedOwner, 'A');
   clearedOwner = null; await cleanup.clearDeletedAccountLocalState('');
   assert.equal(clearedOwner, null);
+});
+
+test('DeepInsight account cleanup waits for an in-progress draft write before removing it', async () => {
+  const values = new Map();
+  let writing, allowWrite;
+  const writeStarted = new Promise(resolve => { writing = resolve; });
+  const release = new Promise(resolve => { allowWrite = resolve; });
+  const storageMock = { __esModule: true, default: {
+    async setItem(key, value) { writing(); await release; values.set(key, value); },
+    async getAllKeys() { return [...values.keys()]; },
+    async multiRemove(keys) { for (const key of keys) values.delete(key); },
+  } };
+  const drafts = load('lib/deepInsightDraftStorage.js', {
+    '@react-native-async-storage/async-storage': storageMock,
+  });
+  const write = drafts.saveDeepInsightDraft('A', 'theme-question', 'synthetic-answer');
+  await writeStarted;
+  const deletion = drafts.clearDeepInsightDrafts('A');
+  allowWrite();
+  await Promise.all([write, deletion]);
+  assert.equal(values.size, 0);
 });

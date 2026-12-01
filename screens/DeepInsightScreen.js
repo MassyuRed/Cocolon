@@ -21,6 +21,7 @@ import CocolonPressable from "../components/CocolonPressable";
 import CocolonSwitch from "../components/CocolonSwitch";
 import useDeepInsight, { isUnanswered } from "../features/home/useDeepInsight";
 import { canOpenDeepInsight, getDeepInsightTier } from "../features/home/deepInsightAccess";
+import { loadDeepInsightDrafts, saveDeepInsightDraft } from "../lib/deepInsightDraftStorage";
 import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
 import { useTheme } from "../theme/ThemeContext";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
@@ -131,14 +132,52 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
 
   const updateDraft = (id, fields) => setDrafts((prev) => ({ ...prev, [id]: { ...prev[id], ...fields } }));
 
+  useEffect(() => {
+    let cancelled = false;
+    loadDeepInsightDrafts(ownerId).then((stored) => {
+      if (cancelled || !stored) return;
+      setDrafts((previous) => {
+        const restored = { ...previous };
+        for (const [id, text] of Object.entries(stored)) {
+          if (restored[id]?.text === undefined) restored[id] = { ...restored[id], text };
+        }
+        return restored;
+      });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [ownerId]);
+
+  useEffect(() => {
+    if (!data) return;
+    const saved = [data.theme, data.records, notifiedQuestion, ...(data.history || [])];
+    const completed = new Set(saved.filter((item) => item?.answered_at && drafts[item.id]?.text)
+      .map((item) => item.id));
+    if (!completed.size) return;
+    for (const id of completed) void saveDeepInsightDraft(ownerId, id, "").catch(() => {});
+    setDrafts((previous) => {
+      const next = { ...previous };
+      for (const id of completed) delete next[id];
+      return next;
+    });
+  }, [data, drafts, notifiedQuestion, ownerId]);
+
+  const editDraft = (id, text) => {
+    if (!mounted.current || inFlightAnswers.current.has(id)) return;
+    updateDraft(id, { text });
+    void saveDeepInsightDraft(ownerId, id, text).catch(() => {});
+  };
+
   const saveAnswer = async (question) => {
     const id = question.id;
     const text = drafts[id]?.text?.trim();
-    if (!text || inFlightAnswers.current.has(id)) return;
+    if (!mounted.current || !text || inFlightAnswers.current.has(id)) return;
     inFlightAnswers.current.add(id);
     updateDraft(id, { saving: true, error: false });
     try {
-      if (await answer(question, text)) updateDraft(id, { text: "" });
+      if (await answer(question, text)) {
+        void saveDeepInsightDraft(ownerId, id, "").catch(() => {});
+        updateDraft(id, { text: "" });
+      }
     } catch (error) {
       if (error?.name !== "AbortError" && error?.name !== "AccountChangedError") updateDraft(id, { error: true });
     } finally {
@@ -149,7 +188,7 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
 
   const renderAnswer = (question, showTheme = true) => (
     <AnswerForm key={question.id} question={question} draft={drafts[question.id]} styles={styles} colors={colors}
-      showTheme={showTheme} onChangeText={(text) => updateDraft(question.id, { text })} onSave={() => saveAnswer(question)} />
+      showTheme={showTheme} onChangeText={(text) => editDraft(question.id, text)} onSave={() => saveAnswer(question)} />
   );
 
   const openPiece = ({ id, piece_source_input_id: inputId }) => {

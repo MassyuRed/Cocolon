@@ -68,14 +68,36 @@ function intersects(a, b, margin = 6) {
     && a.y < b.y + b.height + margin && a.y + a.height + margin > b.y;
 }
 
+function isDirectionalChoiceRelation(edge, from, to) {
+  if (edge.relation_kind !== 'CRITERION_EXPRESSION') return false;
+  // Older maps also use this kind for observations about the basis of a judgment.
+  return from?.perspective === 'SELF' && to?.perspective === 'SELF'
+    && ['SELF_POSITION', 'STATE_CONTEXT'].includes(from.node_kind)
+    && to.node_kind === 'CHOICE_OUTPUT';
+}
+
+function arrowPath(points) {
+  const [tipX, tipY] = points[points.length - 1];
+  for (let i = points.length - 2; i >= 0; i -= 1) {
+    const [x, y] = points[i];
+    const dx = Math.sign(tipX - x), dy = Math.sign(tipY - y);
+    if (!dx && !dy) continue;
+    const length = Math.min(8, Math.abs(tipX - x) + Math.abs(tipY - y));
+    const baseX = tipX - dx * length, baseY = tipY - dy * length;
+    return `M ${baseX + dy * 5} ${baseY - dx * 5} L ${tipX} ${tipY} L ${baseX - dy * 5} ${baseY + dx * 5}`;
+  }
+  return '';
+}
+
 // A static layout keeps the same relationships in the same place after a tap.
-// Links are deliberately undirected: a model reading is not a causal arrow.
-function buildSemanticMapLayout(p, availableWidth = 340) {
+function buildSemanticMapLayout(p, availableWidth = 340, textHeights = {}) {
   // Keep both node touch targets at least 44 points wide when placed side by side.
   const width = Math.max(136, Math.floor(availableWidth));
   const nodeWidth = Math.min(166, (width - 48) / 2);
-  const nodeHeight = 112;
-  const rowPitch = 216;
+  const nodeHeight = Math.max(112, ...p.nodes.map(node => (textHeights[node.node_ref] || 0) + 26));
+  const labelHeight = Math.max(44, ...p.edges.map(edge => (textHeights[edge.edge_ref] || 0) + 10));
+  const rowPitch = nodeHeight + 2 * labelHeight + 28;
+  const nodesByRef = new Map(p.nodes.map(node => [node.node_ref, node]));
   const adjacency = new Map(p.nodes.map(n => [n.node_ref, []]));
   p.edges.forEach(e => { adjacency.get(e.from_ref).push(e.to_ref); adjacency.get(e.to_ref).push(e.from_ref); });
   const seen = new Set();
@@ -113,39 +135,44 @@ function buildSemanticMapLayout(p, availableWidth = 340) {
     const upper = to.row >= from.row ? from : to;
     const targetCenter = lower.x + lower.width / 2;
     for (let row = minRow; row < Math.max(minRow + 1, maxRow); row += 1) {
-      [28, 78].forEach(offset => [targetCenter, width / 2, width * 0.25, width * 0.75].forEach(center => {
+      [10, labelHeight + 18].forEach(offset => [targetCenter, width / 2, width * 0.25, width * 0.75].forEach(center => {
         candidates.push({ x: Math.max(8, Math.min(width - labelWidth - 8, center - labelWidth / 2)),
-          y: 16 + row * rowPitch + nodeHeight + offset - 22, width: labelWidth, height: 44 });
+          y: 16 + row * rowPitch + nodeHeight + offset, width: labelWidth, height: labelHeight });
       }));
     }
-    const middle = maxRow === minRow ? from.y + nodeHeight + 52 : lower.y - 52;
-    candidates.sort((a, b) => Math.abs(a.y + 22 - middle) - Math.abs(b.y + 22 - middle));
+    const halfGap = (rowPitch - nodeHeight) / 2;
+    const middle = maxRow === minRow ? from.y + nodeHeight + halfGap : lower.y - halfGap;
+    candidates.sort((a, b) => Math.abs(a.y + labelHeight / 2 - middle) - Math.abs(b.y + labelHeight / 2 - middle));
     let label = candidates.find(c => !boxes.some(b => intersects(c, b)) && !labels.some(b => intersects(c, b)));
     if (!label) {
-      label = { x: (width - labelWidth) / 2, y: height, width: labelWidth, height: 44 };
-      height += 64;
+      label = { x: (width - labelWidth) / 2, y: height, width: labelWidth, height: labelHeight };
+      height += labelHeight + 20;
     }
     labels.push(label);
     height = Math.max(height, label.y + label.height + 16);
     const mx = label.x + label.width / 2, my = label.y + label.height / 2;
     const tx = lower.x + lower.width / 2;
-    let path;
+    let points;
     if (minRow === maxRow) {
       const sx = from.x + from.width / 2, tx2 = to.x + to.width / 2;
-      path = `M ${sx} ${from.y + from.height} L ${sx} ${my} L ${mx} ${my} L ${tx2} ${my} L ${tx2} ${to.y + to.height}`;
+      points = [[sx, from.y + from.height], [sx, my], [mx, my], [tx2, my], [tx2, to.y + to.height]];
     } else {
       const centered = Math.abs(upper.x + upper.width / 2 - width / 2) < 2;
       const left = upper.x < width / 2;
       const track = centered ? width / 2 : left ? 6 : width - 6;
       const sx = centered ? width / 2 : left ? upper.x : upper.x + upper.width;
       const sy = centered ? upper.y + upper.height : upper.y + upper.height / 2;
-      path = `M ${sx} ${sy} L ${track} ${sy} L ${track} ${my} L ${mx} ${my} L ${tx} ${my} L ${tx} ${lower.y}`;
+      points = [[sx, sy], [track, sy], [track, my], [mx, my], [tx, my], [tx, lower.y]];
+      if (to === upper) points.reverse();
     }
-    return { ...edge, labelBox: label, path };
+    const path = `M ${points.map(point => point.join(' ')).join(' L ')}`;
+    const directional = isDirectionalChoiceRelation(edge, nodesByRef.get(edge.from_ref), nodesByRef.get(edge.to_ref));
+    return { ...edge, labelBox: label, path, arrowPath: directional ? arrowPath(points) : '' };
   });
   return { width, height, nodes: p.accessibility_linear_order.map(ref => ({
     ...p.nodes.find(n => n.node_ref === ref), box: positions.get(ref),
   })), edges };
 }
 
-module.exports = { SCHEMA, NODE_KINDS, RELATION_KINDS, readSemanticMapProjection, buildSemanticMapLayout };
+module.exports = { SCHEMA, NODE_KINDS, RELATION_KINDS, readSemanticMapProjection, buildSemanticMapLayout,
+  isDirectionalChoiceRelation };
