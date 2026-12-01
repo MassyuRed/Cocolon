@@ -312,10 +312,10 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         caps.format_selection === 'automatic' || !PREMIUM_UI_ENABLED ? '形式：入力に合う形式を自動選択' :
           `選択できる形式：${preview.eligible_formats.map(format => formats[format]).join(' / ')}`),
     element(Text, { testID: 'piece-save-quota', style: { ...ui.typography.description, color: colors.TEXT_ON_LIGHT } },
-      `${preview.quota.month_key}（日本時間）の保存枠：${preview.quota.remaining_count === null
+      `${preview.quota.month_key}（日本時間）の画像化：${preview.quota.remaining_count === null
         ? '回数制限なし' : `残り${preview.quota.remaining_count}回 / ${preview.quota.save_limit}回`}`),
     element(Text, { style: { ...ui.typography.meta, color: colors.TEXT_SUBTLE } },
-      '取得時点の情報です。保存時に残り回数を確認します。'),
+      '取得時点の情報です。画像の書き出し時に残り回数を確認します。'),
     saveHint, recovery,
     element(Text, { style: { ...ui.typography.description, color: colors.TEXT_SUBTLE } }, '本文（全文）'),
     element(Text, { testID: 'piece-canonical-text', selectable: true,

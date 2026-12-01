@@ -89,7 +89,7 @@ const MESSAGES = Object.freeze({
   PIECE_PREVIEW_EXPIRED: 'プレビューの有効期限が切れています。',
   PIECE_CONFLICT: '入力またはプレビューの状態が変わっています。',
   PIECE_HASH_MISMATCH: 'プレビューの内容を確認できませんでした。',
-  PIECE_QUOTA_EXHAUSTED: '今月のピースの画像化回数が上限に達しました。',
+  PIECE_QUOTA_EXHAUSTED: '今月のピースの画像化回数が上限に達しました。日本時間の毎月1日に5件へ戻ります。',
   PIECE_SOURCE_NOT_ELIGIBLE: 'この入力からは現在Pieceを作成できません。',
   PIECE_PUBLICATION_NOT_ALLOWED: 'このピースはEmlisに投稿できません。',
   PIECE_FORMAT_NOT_ELIGIBLE: 'この形式は現在選択できません。',
@@ -246,9 +246,12 @@ function validatePreviewPlan(value) {
     reject('PIECE_TEMPORARILY_UNAVAILABLE');
   }
   const tier = quota.subscription_tier;
-  const limit = { free: 5, plus: 30, premium: null }[tier];
+  const limit = quota.save_limit;
+  // A server from before quota negotiation can still report a finite Plus
+  // limit. Keep reading that snapshot during rollout; enforcement is server-side.
+  const supportedLimit = tier === 'free' ? limit === 5 : limit === null || tier === 'plus' && limit === 30;
   const allowed = allowedPlanCapabilities(tier, caps, value.format_type);
-  if (quota.save_limit !== limit ||
+  if (!supportedLimit ||
       quota.remaining_count !== (limit === null ? null : Math.max(0, limit - quota.saved_count)) ||
       quota.can_save !== (limit === null || quota.saved_count < limit) ||
       !allowed ||
@@ -443,7 +446,8 @@ async function requestPieceData(value, options = {}, savedInputId = null, visual
       mutation ? `${PATH}/${mutation.preview_id}` : PATH;
     const response = await apiFetch(endpoint, {
       method: sourceRead ? 'GET' : mutation ? 'PATCH' : 'POST', auth: true, expectedUserId,
-      headers: { ...rendererHeaders(), ...(sourceRead || mutation ? { 'Cache-Control': 'no-store' } : { 'Idempotency-Key': idempotencyKey }) },
+      headers: { ...rendererHeaders(), ...(!sourceRead ? { 'X-Piece-Image-Quota': '1' } : {}),
+        ...(sourceRead || mutation ? { 'Cache-Control': 'no-store' } : { 'Idempotency-Key': idempotencyKey }) },
       body, signal,
       // Shared 4B may wait for the existing GPU lock before generating. Only
       // first/replayed POST uses this deadline; ordinary reads/PATCH keep the

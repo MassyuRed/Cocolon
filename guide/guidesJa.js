@@ -3,6 +3,8 @@ import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
 import { WATASHI_MAP_PAID_NOTICE } from "../components/selfStructure/watashiMapAccessPolicy";
 import { CATEGORY_OPTIONS } from "../screens/input/inputOptions";
 
+const paidPlans = PREMIUM_UI_ENABLED ? "Plus・Premium" : "Plus";
+
 export function normalizeGuideScreenId(raw) {
   const source = String(raw || "").trim();
   if (!source) return "unknown";
@@ -50,7 +52,7 @@ export const guidesJa = Object.freeze({
         items: [
           "ホームの [[term:emotion_input|感情入力]] では、「考えたこと・感じたこと」に自分の思いや受け取り方を、「出来事・行動」に起きたことや自分がしたことを書きます。本文はどちらか一方だけでも保存できます。",
           "喜び・悲しみ・怒り・不安・平穏から当てはまる感情を複数選べます。それぞれの強さは弱・中・強から選びます。自分についての気づきを残すときは [[term:self_insight_mode|自己理解]] を単独で選べます。",
-          `[[term:content_category|内容カテゴリ]] は${CATEGORY_OPTIONS.join("・")}から1つ以上選びます。「この内容でOK」で保存し、「入力履歴」から見返せます。`,
+          `[[term:content_category|内容カテゴリ]] は${CATEGORY_OPTIONS.join("・")}から1つ以上選びます。「この内容でOK」で保存します。「入力履歴」では、保存した記録を全期間見返せます。`,
         ],
       },
       {
@@ -78,7 +80,7 @@ export const guidesJa = Object.freeze({
       },
       {
         type: "p",
-        text: "[[term:emotion_analysis|こころグラフ]] は「今日・週・月」で切り替えます。「今日の感情」で当日の内訳、週の点で感情を記録した日、月のカレンダーで感情の並びを見られます。日付をタップすると、記録した時刻と感情の強さが分かります。日・週・月のグラフは全プランで見られます。",
+        text: "[[term:emotion_analysis|こころグラフ]] は「今日・週・月」で切り替えます。「今日の感情」で当日の内訳、週の点で感情を記録した日、月のカレンダーで感情の並びを見られます。日付をタップすると、記録した時刻と感情の強さが分かります。全プランで記録の全期間を見返せます。",
       },
       {
         type: "h2",
@@ -86,7 +88,7 @@ export const guidesJa = Object.freeze({
       },
       {
         type: "p",
-        text: `${PREMIUM_UI_ENABLED ? "有料プラン" : "Plus"}の [[term:self_analysis|わたしマップ]] では、自分が何を大切にして場面ごとにどう選んできたかを、記録をもとに振り返れます。関連する図があるときは、本文の下に表示されます。図の項目や関係を押すと、詳しい説明が開きます。Plusでは、保存された直近12回分の月次マップを見返せます。`,
+        text: `${PREMIUM_UI_ENABLED ? "有料プラン" : "Plus"}の [[term:self_analysis|わたしマップ]] では、自分が何を大切にして場面ごとにどう選んできたかを、記録をもとに振り返れます。関連する図があるときは、本文の下に表示されます。図の項目や関係を押すと、詳しい説明が開きます。保存されたすべての月次マップを見返せます。`,
       },
       {
         type: "note",
@@ -139,7 +141,7 @@ export const guidesJa = Object.freeze({
       },
       {
         type: "note",
-        text: "月に画像化できるピースは、Freeで5件、Plusで30件です。",
+        text: `Freeでは画像化が月5件までで、毎月1日（日本時間）に利用件数がリセットされます。${paidPlans}では画像化の件数は無制限です。`,
       },
     ],
   },

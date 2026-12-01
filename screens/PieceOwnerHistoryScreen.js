@@ -6,7 +6,7 @@ import { useAuth } from '../AuthContext';
 import { useAppRuntime } from '../AppRuntimeContext';
 import { useTutorial } from '../TutorialContext';
 import { createPieceOwnerHistoryController } from '../features/piece/PieceOwnerHistoryController';
-import { requestPieceOwner } from '../features/piece/pieceApi';
+import { PieceApiError, requestPieceOwner } from '../features/piece/pieceApi';
 import { consumePiecePublication, piecePublicationAudience, readPieceOwnerDisplay } from '../features/piece/pieceOwnerModel';
 import { preparePieceNativeSavedDisplay, supportsPieceSavedImage } from '../features/piece/pieceLayout';
 import { isPieceExpandedAppearance, PIECE_LAYOUT_EDIT_DEFAULTS, PIECE_THEME_APPEARANCE_DEFAULTS, pieceRecipeWithSelection } from '../features/piece/piecePalette';
@@ -444,7 +444,7 @@ export class PieceOwnerHistoryHost extends React.Component {
           this.cancelExport();
           this.exportMessage = { text: needsReread
             ? 'ピースが更新されています。詳細を読み直してから画像を準備してください。'
-            : '今月のピースの画像化回数が上限に達しました。',
+            : new PieceApiError('PIECE_QUOTA_EXHAUSTED').message,
           displayed: attempt.displayed, stamp: attempt.stamp, needsReread };
           this.setState(s => ({ revision: s.revision + 1 }));
           return;

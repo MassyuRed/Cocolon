@@ -372,7 +372,7 @@ for (const tier of ['free', 'plus', 'premium']) {
   test(`preview shows ${tier} capability and quota with only entitled visual choices, no save/export`, async () => {
     const raw = response(tier === 'premium' ? 'quote' : 'short_essay');
     if (tier === 'plus') {
-      raw.quota = { ...raw.quota, subscription_tier: 'plus', save_limit: 30, remaining_count: 28 };
+      raw.quota = { ...raw.quota, subscription_tier: 'plus', saved_count: 32, save_limit: null, remaining_count: null };
       raw.plan_capabilities = { format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
         aspect_ratios: ['4:5'], branding_modes: ['required_subtle'] };
       raw.visual_recipe.branding.branding_mode = 'required_subtle';
@@ -383,8 +383,8 @@ for (const tier of ['free', 'plus', 'premium']) {
     u.mount(); u.host.start(); await pieceTick();
     let nodes = u.openPicker('details');
     const labels = nodes.filter(n => n.type === 'Text').map(n => n.children.join('')).join('\n');
-    assert.match(labels, /2026-10（日本時間）の保存枠/);
-    assert.ok(labels.includes({ free: '残り0回 / 5回', plus: '残り28回 / 30回', premium: '回数制限なし' }[tier]));
+    assert.match(labels, /2026-10（日本時間）の画像化/);
+    assert.ok(labels.includes(tier === 'free' ? '残り0回 / 5回' : '回数制限なし'));
     assert.ok(labels.includes({ free: '形式：エッセイ（固定）', plus: '形式：入力に合う形式を自動選択', premium: '選択できる形式：引用' }[tier]));
     nodes = u.openPicker('theme_id');
     assert.ok(nodes.some(n => n.type === 'Text' && n.children.join('').includes('静かな夜')), 'paid choices remain visible when locked');

@@ -325,7 +325,7 @@ test('text save needs its own admission and commits the same private hash withou
 test('paid Piece visual change binds the saved hash and retains placement and size in save recovery', async () => {
   const before = response();
   before.renderer_version = 'piece.rn_bitmap_renderer.ios.v2';
-  Object.assign(before.quota, { subscription_tier: 'plus', save_limit: 30, remaining_count: 28 });
+  Object.assign(before.quota, { subscription_tier: 'plus', save_limit: null, remaining_count: null });
   before.plan_capabilities = { format_selection: 'automatic',
     theme_ids: ['soft_paper', 'quiet_night', 'rose_paper', 'rose_berry', 'sand_umber', 'sand_olive',
       'mist_slate', 'mist_teal', 'lavender_ink', 'lavender_plum', 'forest_mint', 'ocean_ice', 'sage_paper', 'peach_paper', 'slate_paper'],

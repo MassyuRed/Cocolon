@@ -95,6 +95,10 @@ test('subscription catalog waits for server sales status and keeps restoration a
     assert.equal(unavailable.client_sales_enabled, false);
     assert.ok(unavailable.client_sales_disabled_reason);
     assert.equal(unavailable.plans.plus.visible, true);
+    const plusFeatures = unavailable.plans.plus.features.join(' ');
+    assert.match(plusFeatures, /月次マップを全期間/);
+    assert.match(plusFeatures, /画像化できる件数が無制限/);
+    assert.doesNotMatch(plusFeatures, /履歴：表示期間|12回|30件|1年分/);
     assert.equal(unavailable.plans.plus.purchasable, false);
     assert.equal(unavailable.plans.premium.visible, false);
     assert.equal(unavailable.plans.premium.purchasable, false);
