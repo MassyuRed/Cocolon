@@ -8,7 +8,9 @@
 
 **11/30 JST・初版の公開範囲と利用経路。** 本番API `3cfbf95` とSupabase移行 `20261130091457` で、記録本文・プロフィール・旧MyModelの直接アクセスを制限した。ログイン済み本人の保存・履歴と、共有IDでの公開情報・感情通知は現行APIが扱う。Plusは月額680円の案内を表示し、購入検証の設定を読み込めないOSでは購入受付を閉じる。現時点では両OSで受付停止。ガイド、チュートリアル、登録前の規約・プライバシーポリシー、再設定のキャンセルはアプリソース `e7380f0` に反映し、端末への配布は次のビルドから。 [初版指摘への修正と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-pro-review-remediation-20261130) · [初版指摘の継続修正](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-pro-review-cmee-followup-20261130) · [時点、履歴、問いと退会の復帰](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-pro-review-time-history-recovery-20261130)
 
-**12/1 JST・通常配備。** APIとワーカーは `a307a88`。本人が書いた作品用のラベルに含まれる異体字や結合文字を元の表記のまま扱う。CASE-095のFree・Plusで非公開保存と同じ版の再読を確認した。6文上限に達するCASE-093、実機PNG、実9Bでの受入れは継続する。 [今回の修正とテスト](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-test-build-account-share-20261201)
+**12/1 JST・認証画面と初版の通常配備。** アプリ `2c975c4` でログイン・アカウント作成を別画面へ作り直し、登録時の初期パスワード、確認メール、再設定を案内する。設定の「その他」に「パスワード変更」を追加し、現在のパスワードと必要時の確認コードを使う。APIとワーカーは `42592e3`。購読通知を署名検証してから処理し、CASE-093のPieceは元の内容を保って6文上限に収める。 [今回の変更と端末・ストア検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-auth-rebuild-20261201)
+
+**12/1 JST・前回の通常配備。** APIとワーカーは `a307a88`。本人が書いた作品用のラベルに含まれる異体字や結合文字を元の表記のまま扱う。CASE-095のFree・Plusで非公開保存と同じ版の再読を確認した。6文上限に達するCASE-093、実機PNG、実9Bでの受入れは継続する。 [今回の修正とテスト](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-test-build-account-share-20261201)
 
 **12/1 JST・前回の通常配備。** APIとワーカーは `c70169c`。PlusのEmlisAIでは、複数の感情を選んだとき、当回と同じ日の共通する感情を比較に残し、前日と当回に共通する別の感情も時点を分けて伝える。アプリソース `d934f11` ではアカウント画面右上のプロフィールURL共有を削除し、購入開始直前にPlusの受付状態を再確認する。 [今回の修正とテスト提出](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-test-build-account-share-20261201)
 

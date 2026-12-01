@@ -1440,6 +1440,15 @@ Plusの参照範囲は3条件で採用基準を満たした。Freeの時点と�
 - **混在と復旧。** `c70169c` でFree・Plusを使い、EmlisAI・Piece・わたしマップ・DeepInsightを1枠の合成モデル窓口に重ねる隔離試験を2回実行し、8経路が通過した。EmlisAIとDeepInsightは保存応答を失っても同じ結果を再読し、Pieceは再送後も保存枠1回、マップはワーカー交代後に保存段階から再開して1件を保存した。追加の復旧・並行回帰44件が通過。全経過は2.850秒と3.955秒。既存のA5000を公称0.27ドル/時で30日連続稼働する計算ではGPU194.40ドル、Render2台とSupabaseの公称基本費を含め269.40ドルとなる。長履歴を含む実9Bの混在待ち時間と実請求、680円で継続できる原価は未確定。 [同時利用の計画](Cocolon_Weekly_Review_20261121.md#cmee-mixed-user-load-release-20261124) · [Runpod公称価格](https://www.runpod.io/pricing)
 - **ストア提出素材。** 日本語のストア説明文と画面の撮影順を用意した。両OSの掲載用実画面、ストアのデータ開示・審査アカウント、アプリ外の削除案内の本番反映は未完了。生成本文の通報、およびフォロワーに共有したPiece・投稿者の通報、ブロック、運営対応の導線について、現行コードで実装を確認できないため初版公開前の確認事項に追加した。 [Appleの審査ガイドライン](https://developer.apple.com/app-store/review/guidelines/#user-generated-content) · [Google Playの生成AIポリシー](https://support.google.com/googleplay/android-developer/answer/13985936?hl=en) · [Google PlayのUGCポリシー](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en)
 
+<a id="first-release-auth-rebuild-20261201"></a>
+
+### 12/1 JST・ログインとアカウント作成の刷新、購読通知と固定Pieceの修正
+
+- **ログイン・アカウント作成。** `2c975c4` では用途ごとの画面を設け、アカウント作成時に本人が初期パスワードを入力し、メール認証後にそのパスワードでログインする。入力文字・背景・カーソル・選択色を指定し、Androidの文字拡大で入力欄が固定高さにならないよう改めた。ログインから再設定リンクを送信し、メールのリンクを照合中は通常画面への遷移を待つ。無効・期限切れの場合は新しいリンクを案内する。関連JavaScript 114件が通過。両OSの配布済み候補は旧認証画面のため、今回のソースで端末表示は未確認。 [アプリ差分](https://github.com/MassyuRed/Cocolon/commit/2c975c465089fd25e5c2629103bd261a9cdfd744)
+- **設定のパスワード変更。** 現在のパスワードを独立したSupabaseセッションで確認し、開始時点の本人のセッションでパスワードを変更する。別本人への切り替えや画面離脱から古い処理を引き継がない。認証側が確認コードを要求する場合に、コードの送信と入力に進める。登録確認と再設定の日本語HTMLをGitHubに保管した。再設定メールと再設定画面の双方に、復旧後は「設定」→「その他」→「パスワード変更」から選び直せると記載した。メール本文の本番反映はSupabaseへのGitHub再認可待ち。
+- **購読通知。** `42592e3` のAPI・ワーカーはそれぞれ10:05:20、10:05:08 JSTに稼働。Appleの通知・関連取引の署名とGoogle Pub/Subの署名・宛先・サービスアカウントを検証する。App Store Connectで本番・Sandbox通知先を既存Emlis APIに設定した。Google配信先の接続設定、両ストアの購入検証資格情報、購入・復元・更新・失効の実試験と通知の実受領は残る。 [API差分](https://github.com/MassyuRed/mashos-api/commit/42592e3176f983d3331253efc92aab16c71c5e62) · [API稼働](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc71q3k0916s73f6f6ag)
+- **固定Pieceと混在負荷。** CASE-093で本人の記述・段落・Unicodeがすべて保持される場合のみ、表示末尾の句点を省き、従来の6句点の上限に合わせる。CASE-093とCASE-095のFree・Plusで隔離プレビュー・非公開保存・再送・再読を確認した。購読とPieceの統合276件が通過。`a307a88` で合成モデルの混在試験を再実行し、2回の各4機能が通過。両OSの実機、実9Bの混在と長履歴、実費用、ストア画像と提出時の申告は継続する。
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
