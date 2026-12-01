@@ -16,6 +16,7 @@ import { hasPiecePlusEditorOptions } from '../../features/piece/pieceApi';
 import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, normalizePieceHexColor, pieceAppearanceBackdrop, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceLayoutEditSelection, pieceThemeVisualSelection, resolvePieceThemeColors } from '../../features/piece/piecePalette';
 
 const element = React.createElement;
+const ARTWORK_SURROUND_COLOR = '#E8E8E8';
 const formats = { short_essay: 'エッセイ', quote: '引用', declaration: '宣言' };
 const plans = { free: 'Free', plus: 'Plus', premium: 'Premium' };
 const branding = { required_small: 'あり', required_subtle: 'あり', off: 'なし' };
@@ -438,7 +439,8 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         headerTitle),
       preview ? element(View, { style: { flex: 1, minHeight: 0, flexDirection: sideBySide ? 'row' : 'column' } },
         element(View, { testID: 'piece-artwork-viewport', onLayout: updateStageBounds,
-          style: { flex: 1, minHeight: 0, minWidth: 0, justifyContent: 'center', alignItems: 'center' } },
+          style: { flex: 1, minHeight: 0, minWidth: 0, justifyContent: 'center', alignItems: 'center',
+            backgroundColor: ARTWORK_SURROUND_COLOR } },
           previewWidth !== null ? element(View, { testID: 'piece-artwork-stage', style: { width: previewWidth } },
             savedAppearance ? element(PieceVisualCard, { savedRecord: preview, imageFitPreview: true,
               onCaptureTargetChange: savedAppearance.onFit, onCaptureUnavailable: savedAppearance.onUnfitted,

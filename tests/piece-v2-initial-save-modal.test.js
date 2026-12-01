@@ -37,7 +37,6 @@ const renderPromise = Promise.resolve((() => {
   const context = vm.createContext({
     Alert: { alert: (...args) => alerts.push(args) },
     Platform: { OS: 'ios' },
-    useTheme: () => ({ colors: { BG_SILVER: '#F7F1F8', TEXT_ON_LIGHT: '#312436', TEXT_SUBTLE: '#6B5D6E' } }),
     React: { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) },
     ...Object.fromEntries(['KeyboardAvoidingView', 'Modal', 'View', 'Text', 'TextInput', 'ScrollView', 'Button', 'Pressable', 'ActivityIndicator',
       'SafeAreaProvider', 'SafeAreaView', 'PieceVisualCard'].map(name => [name, marker(name)])),
@@ -83,11 +82,12 @@ function button(tree, title) { return nodes(tree).find(node => node.type?.compon
 async function editor(display, props = {}, viewport = { width: 366, height: 420 }, window = { width: 390, height: 844, fontScale: 1 }) {
   const context = await renderPromise;
   const states = [];
-  const { premiumUiEnabled = true, ...screenProps } = props;
+  const { premiumUiEnabled = true, appBackground = '#F7F1F8', ...screenProps } = props;
   const componentProps = { visible: true, display, onSave() {}, ...screenProps };
   function draw() {
     let index = 0;
     context.PREMIUM_UI_ENABLED = premiumUiEnabled;
+    context.useTheme = () => ({ colors: { BG_SILVER: appBackground, TEXT_ON_LIGHT: '#312436', TEXT_SUBTLE: '#6B5D6E' } });
     context.useWindowDimensions = () => window;
     context.React.useState = initial => {
       const slot = index++;
@@ -545,6 +545,27 @@ test('visible color choices and persistent tabs keep the artwork and fit input s
   assert.equal(artwork(backToColors).props.style.width, canvasWidth);
   assert.equal(edits.length, 1);
   assert.deepEqual(edits[0].slice(2, 3), [display.visualToken]);
+});
+
+test('new and saved image editors use the same neutral surround across app themes', async () => {
+  const display = fixture();
+  const record = { ...display.preview, preview_id: undefined, piece_id: display.preview.preview_id };
+  const savedAppearance = { record, capabilities: display.preview.plan_capabilities };
+  for (const appBackground of ['#182237', '#FAEFF3']) {
+    const draft = await editor(display, { appBackground });
+    const saved = await editor({ phase: 'received' }, { appBackground, savedAppearance });
+    for (const [surface, sourceProp, artworkSource] of [
+      [draft, 'display', display],
+      [saved, 'savedRecord', record],
+    ]) {
+      const tree = surface.draw();
+      const viewport = nodes(tree).find(node => node.props.testID === 'piece-artwork-viewport');
+      const artwork = nodes(viewport).find(node => node.type?.component === 'PieceVisualCard');
+      assert.equal(tree.children[0].props.style.backgroundColor, appBackground);
+      assert.equal(viewport.props.style.backgroundColor, '#E8E8E8');
+      assert.equal(artwork.props[sourceProp], artworkSource);
+    }
+  }
 });
 
 test('the small editor fits tall artwork and a new preview starts on the color palette', async () => {
