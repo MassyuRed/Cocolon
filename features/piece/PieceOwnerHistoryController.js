@@ -92,7 +92,7 @@ export function createPieceOwnerHistoryController(configuration = {}) {
     if (!current(ticket)) return;
     try {
       const result = await requestPieceOwner(action, value, { expectedUserId: context.expectedUserId,
-        idempotencyKey: key, signal: abort.signal });
+        idempotencyKey: key, signal: abort.signal, postedOnly: action === 'history' && configuration.postedOnly === true });
       if (!current(ticket)) return;
       if (action === 'history') {
         const incoming = result.items.map(readPieceOwnerDisplay);

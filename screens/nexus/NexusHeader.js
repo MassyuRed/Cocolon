@@ -19,9 +19,9 @@ export default function NexusHeader({
         <CocolonPressable
           style={styles.ownerHistoryButton}
           onPress={handleOpenOwnerHistory}
-          accessibilityLabel="自分のピースを開く"
+          accessibilityLabel="投稿履歴"
         >
-          <Text style={styles.ownerHistoryButtonText}>自分のピースを開く</Text>
+          <Text style={styles.ownerHistoryButtonText}>投稿履歴</Text>
         </CocolonPressable>
       ) : null}
     </View>

@@ -232,7 +232,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   // canSave is a host projection, not a conclusion from quota/hash/native
   // inspection. The controller must recheck current admission at the click.
   const canSave = !!received && !display.visualEdit && !saving && display.canSave === true &&
-    !!display.visualToken && typeof onSave === 'function';
+    !!display.visualToken && (textFirst || typeof onSave === 'function');
   const saveIdentity = canSave ? Object.freeze({ preview_id: preview.preview_id,
     preview_revision: preview.preview_revision, visual_recipe_hash: preview.visual_recipe_hash }) : null;
   const nextActions = canSave ? [
@@ -241,17 +241,19 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   ].filter(action => typeof action.press === 'function') : [];
   const saveToken = display.visualToken;
   const loading = savedAppearance ? '画像設定を確認しています。' :
-    display.loadingKind === 'save' ? 'Pieceを保存しています。' : display.loadingKind === 'cancel' ? '候補を取り消しています。' :
+    display.loadingKind === 'save' ? textFirst ? 'ピースを準備しています。' : 'Pieceを保存しています。' :
+    display.loadingKind === 'cancel' ? '候補を取り消しています。' :
     display.loadingKind === 'visual' ? '画像設定を更新しています。' :
     display.loadingKind === 'format' ? '選んだ形式でPieceを作成しています。' :
     display.loadingKind === 'recover' ? '最新のプレビューを取得しています。' : 'ピースの文章を準備しています。';
   const retryLabel = display.retryKind === 'save'
-    ? display.saveQuotaRejected === true ? '保存枠を確認して再試行' : '同じ保存要求で結果を確認'
+    ? textFirst ? '操作の結果を確認' : display.saveQuotaRejected === true ? '保存枠を確認して再試行' : '同じ保存要求で結果を確認'
     : display.retryKind === 'cancel' ? '同じ候補の取消を再試行' :
     display.retryKind === 'recover' ? '最新のプレビューを取得' : '同じ要求で再試行';
+  const openPieceLabel = textFirst ? 'ピースの文章を開く' : '保存したPieceを確認';
   const recoveryActions = [
     display.phase === 'saved' && typeof onOpenSaved === 'function' ? element(Button, { variant: 'secondary', style: { marginTop: 8, minHeight: 44, paddingVertical: 10 },
-      title: '保存したPieceを確認', accessibilityLabel: '保存したPieceを確認', onPress: onOpenSaved }) : null,
+      title: openPieceLabel, accessibilityLabel: openPieceLabel, onPress: onOpenSaved }) : null,
     display.canRetry === true ? element(Button, { variant: 'secondary', style: { marginTop: 8, minHeight: 44, paddingVertical: 10 },
       title: retryLabel, onPress: onRetry, accessibilityLabel: retryLabel }) : null,
     display.sourceRefreshToken && typeof onRefreshSource === 'function' ? element(Button, { variant: 'secondary', style: { marginTop: 8, minHeight: 44, paddingVertical: 10 },
@@ -283,7 +285,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         style: { ...ui.typography.description, color: colors.ON_SURFACE_TONAL } }, '画像設定を更新しました。') : null,
       display.formatNotice ? element(Text, { accessibilityLiveRegion: 'polite',
         style: { ...ui.typography.description, color: colors.ON_SURFACE_TONAL } }, display.formatNotice) : null,
-      display.phase === 'saved' ? element(Text, { accessibilityLiveRegion: 'polite',
+      display.phase === 'saved' && !textFirst ? element(Text, { accessibilityLiveRegion: 'polite',
         style: { ...ui.typography.sectionTitle, color: colors.ON_SURFACE_TONAL } }, 'Pieceを保存しました。') : null,
       ['unavailable', 'cancelled'].includes(display.phase) ? element(Text, { accessibilityRole: 'alert',
         style: { ...ui.typography.body, color: colors.ON_SURFACE_TONAL } }, display.message) : null,
@@ -393,8 +395,11 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
             received ? element(Text, { testID: 'piece-canonical-text', selectable: true,
               style: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT } }, preview.piece_text) : null,
             recovery),
-          canSave ? element(Button, { variant: 'primary', title: '自分のピースに保存',
-            testID: 'piece-initial-save', onPress: () => onSave(saveIdentity, saveToken) }) : null,
+          received ? element(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } },
+            ...[['Emlisに投稿', 'piece-post', onPost], ['画像化して端末保存', 'piece-save-image', onSaveImage]].map(([title, testID, press]) =>
+              element(View, { key: testID, style: { flexGrow: 1, flexBasis: 130 } },
+                element(Button, { variant: 'secondary', title, accessibilityLabel: title, testID, disabled: !canSave || typeof press !== 'function',
+                  onPress: canSave && typeof press === 'function' ? () => press(saveIdentity, saveToken) : undefined })))) : null,
           element(Button, { variant: 'secondary', title: '閉じる', onPress: onClose })))));
   }
   // Each CocolonButton press target fills its parent. Bound its item in the

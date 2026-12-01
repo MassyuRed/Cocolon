@@ -15,7 +15,7 @@ import { SELF_INSIGHT } from "./input/inputOptions";
 import EmlisTutorialResults from "./tutorial/EmlisTutorialResults";
 
 const STAGES = [
-  "welcome", "record", "question", "reply", "piece", "library", "post", "chart", "map", "summary",
+  "welcome", "record", "question", "reply", "piece", "postHistory", "post", "chart", "map", "summary",
 ];
 const QUESTION = "どんなところに、いちばんほっとしましたか？";
 const ANSWER = "先の約束を守りながら、同僚の手伝いもできたことです。";
@@ -25,7 +25,7 @@ const RECORD_FIELDS = [
 ];
 const SUMMARY = [
   ["感情入力", "「ホーム」で記録を保存。「入力履歴」から記録とEmlisの応答を見返す。Plusでは必要に応じて問いが1件届きます。"],
-  ["ピース", "Emlisの応答からピースを作る。「ピース」→「自分のピースを開く」で編集後の画像を確認。"],
+  ["ピース", "Emlisの応答からピースを作り、投稿か端末への画像保存を選ぶ。「投稿履歴」で今の投稿を見返す。"],
   ["フォロー機能", "「ピース」→「投稿」「感情通知」で、相手が公開した内容を見る。"],
   ["分析", "「分析」→「こころグラフ」で気持ちの変化を振り返る。Plusでは「わたしマップ」で選び方も振り返れます。"],
 ];
@@ -266,10 +266,10 @@ export default function EmlisTutorialScreen({ navigation, route }) {
             <>
               <Text accessibilityRole="header" style={styles.title}>はじめに</Text>
               <Text style={styles.body}>Emlis（エムリス）は、日々の気持ちや考えたことを、自分のために残せるアプリです。記録に書いた文章は自分だけが見られます。</Text>
-              <Text style={styles.body}>記録をもとに「ピース」という一枚の画像を作ったり、「分析」で気持ちの変化や自分の選び方を振り返ったりできます。</Text>
+              <Text style={styles.body}>記録をもとに「ピース」を作って投稿したり、画像で残したりできます。「分析」では気持ちの変化や自分の選び方を振り返れます。</Text>
               <Text style={styles.body}>FreeとPlusのどちらでも、記録、Emlisの応答、ピース、こころグラフを使えます。Plusで使える問いへの回答とわたしマップも、この練習で体験できます。</Text>
               <Text style={styles.body}>ピースを投稿するか、感情通知を誰に届けるかは自分で選べます。フォローした相手が公開したピースや感情通知も見られます。</Text>
-              <Text style={styles.body}>練習用の記録で使い方を順に試しましょう。練習した内容は自分の記録に残りません。ピースの保存数に含まれず、投稿や通知も送られません。</Text>
+              <Text style={styles.body}>練習用の記録で使い方を順に試しましょう。練習はこの画面内で完結し、画像化の利用件数にも含まれません。</Text>
               <CocolonButton title="はじめる" onPress={advance} disabled={closing} />
               <CocolonButton
                 title={firstVisit ? "あとで" : "閉じる"}

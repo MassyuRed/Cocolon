@@ -166,9 +166,9 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
   const styles = useMemo(() => makeStyles(colors, ui), [colors, ui]);
   const [pieceTheme, setPieceTheme] = useState(DEFAULT_PIECE_THEME);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [savedPiece, setSavedPiece] = useState(null);
-  const [libraryScreen, setLibraryScreen] = useState("entry");
-  const [imagePreviewed, setImagePreviewed] = useState(false);
+  const [postedText, setPostedText] = useState(null);
+  const [historyScreen, setHistoryScreen] = useState("entry");
+  const [imageStep, setImageStep] = useState(null);
   const [postConfirmationOpen, setPostConfirmationOpen] = useState(false);
   const [notificationPreview, setNotificationPreview] = useState("unopened");
   const [chartPeriod, setChartPeriod] = useState("today");
@@ -179,26 +179,29 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
   const weekOpen = chartPeriod === "week";
   const sampleDayOpened = selectedDay === SAMPLE_DATE;
 
-  if (stage === "piece") {
+  if (stage === "piece" && imageStep) {
+    const imageInstructions = {
+      edit: differentTheme
+        ? `「${PIECE_THEME_LABELS[pieceTheme]}」に変わりました。「端末保存へ」から進みましょう。`
+        : "「配色」で、画像の見た目を変えられます。",
+      destination: "「写真に保存」を選ぶと、プレビューの画像が端末の写真に残ります。",
+      saved: "練習用の画像を確かめました。実際の利用では写真に画像が残ります。",
+    };
     return (
       <View style={styles.stage}>
-        <Text accessibilityRole="header" style={styles.title}>ピースの作成</Text>
-        <Text accessibilityLiveRegion="polite" style={styles.instruction}>
-          {differentTheme
-            ? `「${PIECE_THEME_LABELS[pieceTheme]}」に変わりました。「保存」を押すと、自分のピースに残せます。`
-            : paletteOpen
-              ? "別の配色を選んで、プレビューの変化を見てみましょう。"
-              : "「配色」を押して、記録を残す一枚の見た目を変えてみましょう。"}
-        </Text>
-        <CocolonButton
-          variant="secondary"
-          onPress={() => setPaletteOpen(!paletteOpen)}
-          accessibilityState={{ expanded: paletteOpen }}
-          testID="emlis-tutorial-open-palette"
-        >
-          配色
-        </CocolonButton>
-        {paletteOpen ? (
+        <Text accessibilityRole="header" style={styles.title}>画像化して端末保存</Text>
+        <Text accessibilityLiveRegion="polite" style={styles.instruction}>{imageInstructions[imageStep]}</Text>
+        {imageStep === "edit" ? (
+          <CocolonButton
+            variant="secondary"
+            onPress={() => setPaletteOpen(!paletteOpen)}
+            accessibilityState={{ expanded: paletteOpen }}
+            testID="emlis-tutorial-open-palette"
+          >
+            配色
+          </CocolonButton>
+        ) : null}
+        {imageStep === "edit" && paletteOpen ? (
           <View style={styles.swatchRow}>
             {PIECE_LEGACY_THEME_IDS.map((themeId) => {
               const selected = pieceTheme === themeId;
@@ -224,80 +227,99 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
           </View>
         ) : null}
         <PieceImagePreview themeId={pieceTheme} text={pieceText} styles={styles} />
-        <CocolonButton testID="emlis-tutorial-save-piece" disabled={!differentTheme} onPress={() => {
-          setSavedPiece({ themeId: pieceTheme, text: pieceText });
-          setLibraryScreen("entry");
-          setImagePreviewed(false);
-          setPostConfirmationOpen(false);
-          setNotificationPreview("unopened");
-          setChartPeriod("today");
-          setSelectedDay(null);
-          onAdvance();
-        }}>
-          保存
+        {imageStep === "edit" ? (
+          <CocolonButton testID="emlis-tutorial-image-destination" onPress={() => setImageStep("destination")}>
+            端末保存へ
+          </CocolonButton>
+        ) : imageStep === "destination" ? (
+          <CocolonButton testID="emlis-tutorial-save-image" onPress={() => setImageStep("saved")}>
+            写真に保存
+          </CocolonButton>
+        ) : null}
+        <CocolonButton variant="secondary" testID="emlis-tutorial-back-to-piece-text" onPress={() => setImageStep(null)}>
+          ピースの本文に戻る
         </CocolonButton>
       </View>
     );
   }
 
-  if (stage === "library") {
+  if (stage === "piece") {
     return (
       <View style={styles.stage}>
-        <Text accessibilityRole="header" style={styles.title}>保存したピース</Text>
-        {libraryScreen === "entry" ? (
+        <Text accessibilityRole="header" style={styles.title}>ピースの作成</Text>
+        <Text style={styles.instruction}>本文を確かめて、行き先を選びましょう。「画像化して端末保存」で画像を試せます。「Emlisに投稿」を練習すると、投稿履歴を開けます。</Text>
+        <View style={styles.card} testID="emlis-tutorial-piece-body">
+          <Text style={styles.body}>{pieceText}</Text>
+        </View>
+        {postConfirmationOpen ? (
+          <View style={styles.card} testID="emlis-tutorial-post-confirmation">
+            <Text accessibilityRole="header" style={styles.heading}>Emlisに投稿しますか？</Text>
+            <Text style={styles.body}>実際に公開すると、自分と、ピースの公開を許可したフォロワーが見られます。</Text>
+            <CocolonButton testID="emlis-tutorial-practice-post" onPress={() => {
+              setPostedText(pieceText);
+              setHistoryScreen("entry");
+              setPostConfirmationOpen(false);
+              setNotificationPreview("unopened");
+              setChartPeriod("today");
+              setSelectedDay(null);
+              onAdvance();
+            }}>
+              投稿する
+            </CocolonButton>
+            <CocolonButton variant="secondary" onPress={() => setPostConfirmationOpen(false)}>キャンセル</CocolonButton>
+          </View>
+        ) : (
+          <CocolonButton testID="emlis-tutorial-open-post" onPress={() => setPostConfirmationOpen(true)}>
+            Emlisに投稿
+          </CocolonButton>
+        )}
+        {!postConfirmationOpen ? (
+          <CocolonButton variant="secondary" testID="emlis-tutorial-open-image" onPress={() => {
+            setPaletteOpen(false);
+            setImageStep("edit");
+          }}>
+            画像化して端末保存
+          </CocolonButton>
+        ) : null}
+      </View>
+    );
+  }
+
+  if (stage === "postHistory") {
+    return (
+      <View style={styles.stage}>
+        <Text accessibilityRole="header" style={styles.title}>投稿したピース</Text>
+        {historyScreen === "entry" ? (
           <>
-            <Text style={styles.instruction}>保存できました。「ピース」→「自分のピースを開く」で見返せます。</Text>
-            <CocolonButton testID="emlis-tutorial-open-library" onPress={() => setLibraryScreen("list")}>
-              自分のピースを開く
+            <Text style={styles.instruction}>ピース画面の「投稿履歴」で、現在投稿しているピースを見返せます。</Text>
+            <CocolonButton testID="emlis-tutorial-open-post-history" onPress={() => setHistoryScreen("list")}>
+              投稿履歴
             </CocolonButton>
           </>
-        ) : libraryScreen === "list" ? (
+        ) : historyScreen === "list" ? (
           <>
-            <Text style={styles.instruction}>いま保存したピースを押して開きましょう。</Text>
+            <Text style={styles.instruction}>いま投稿したピースを開きましょう。</Text>
             <CocolonPressable
-              style={styles.savedRow}
-              onPress={() => setLibraryScreen("detail")}
-              testID="emlis-tutorial-open-library-piece"
+              style={styles.postHistoryRow}
+              onPress={() => setHistoryScreen("detail")}
+              testID="emlis-tutorial-open-posted-piece"
             >
-              <Ionicons name="image-outline" size={24} color={colors.TITLE_GOLD} accessible={false} />
+              <Ionicons name="document-text-outline" size={24} color={colors.TITLE_GOLD} accessible={false} />
               <View style={styles.rowText}>
                 <Text style={styles.heading}>{PIECE_LABEL}</Text>
-                <Text style={styles.caption}>非公開</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.TITLE_GOLD} accessible={false} />
             </CocolonPressable>
           </>
         ) : (
           <>
-            <Text style={styles.instruction}>対応端末では「画像を保存」で写真に残せます。Emlisで分け合うときは「アプリ内に投稿する」を押します。</Text>
-            <PieceImagePreview themeId={savedPiece.themeId} text={savedPiece.text} styles={styles} />
-            <CocolonButton
-              variant="secondary"
-              testID="emlis-tutorial-image-preview"
-              onPress={() => setImagePreviewed(true)}
-            >
-              画像を保存
+            <View style={styles.card} testID="emlis-tutorial-posted-piece">
+              <Text style={styles.body}>{postedText}</Text>
+            </View>
+            <Text style={styles.instruction}>「投稿を取り下げる」で公開を取り消すと、投稿履歴からも外れます。</Text>
+            <CocolonButton testID="emlis-tutorial-open-post-feed" onPress={onAdvance}>
+              投稿を見る
             </CocolonButton>
-            {imagePreviewed ? (
-              <Text accessibilityLiveRegion="polite" style={styles.caption}>練習では写真に保存されません。</Text>
-            ) : null}
-            {postConfirmationOpen ? (
-              <View style={styles.card} testID="emlis-tutorial-post-confirmation">
-                <Text accessibilityRole="header" style={styles.heading}>アプリ内に投稿しますか？</Text>
-                <Text style={styles.body}>実際の投稿は、ピースの公開を許可したフォロワーが見られます。</Text>
-                <CocolonButton testID="emlis-tutorial-practice-post" onPress={() => {
-                  setPostConfirmationOpen(false);
-                  onAdvance();
-                }}>
-                  投稿する
-                </CocolonButton>
-                <CocolonButton variant="secondary" onPress={() => setPostConfirmationOpen(false)}>キャンセル</CocolonButton>
-              </View>
-            ) : (
-              <CocolonButton testID="emlis-tutorial-open-post" onPress={() => setPostConfirmationOpen(true)}>
-                アプリ内に投稿する
-              </CocolonButton>
-            )}
           </>
         )}
       </View>
@@ -347,7 +369,7 @@ export default function EmlisTutorialResults({ stage, onAdvance, includeAnswer }
         ) : (
           <View testID="emlis-tutorial-post-feed">
             <Text style={[styles.caption, styles.feedExplanation]}>自分が投稿したピースと、フォロー中の人があなたに公開したピースを読めます。</Text>
-            {savedPiece ? <NexusPieceCard item={{ ...OWN_POST, body: savedPiece.text }} /> : null}
+            {postedText ? <NexusPieceCard item={{ ...OWN_POST, body: postedText }} /> : null}
             <NexusPieceCard item={FOLLOWED_POST} />
           </View>
         )}
@@ -442,7 +464,7 @@ function makeStyles(colors, ui) {
     selectedSwatch: { borderColor: colors.TITLE_GOLD, backgroundColor: colors.SURFACE_TONAL },
     swatchDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1 },
     rowText: { flex: 1 },
-    savedRow: {
+    postHistoryRow: {
       flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, padding: 14,
       borderWidth: 1, borderColor: colors.CARD_BORDER, borderRadius: ui.radius.lg,
       backgroundColor: colors.FIELD_BG,

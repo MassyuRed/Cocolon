@@ -89,9 +89,9 @@ const MESSAGES = Object.freeze({
   PIECE_PREVIEW_EXPIRED: 'プレビューの有効期限が切れています。',
   PIECE_CONFLICT: '入力またはプレビューの状態が変わっています。',
   PIECE_HASH_MISMATCH: 'プレビューの内容を確認できませんでした。',
-  PIECE_QUOTA_EXHAUSTED: '今月のPiece保存回数の上限に達しています。',
+  PIECE_QUOTA_EXHAUSTED: '今月のピースの利用枠を使い切りました。',
   PIECE_SOURCE_NOT_ELIGIBLE: 'この入力からは現在Pieceを作成できません。',
-  PIECE_PUBLICATION_NOT_ALLOWED: 'このピースは投稿できません。自分のピースには保存されています。',
+  PIECE_PUBLICATION_NOT_ALLOWED: 'このピースはEmlisに投稿できません。',
   PIECE_FORMAT_NOT_ELIGIBLE: 'この形式は現在選択できません。',
   PIECE_VISUAL_SELECTION_NOT_ALLOWED: 'この画像設定は現在選択できません。',
   PIECE_SAFETY_UNAVAILABLE: '伝えたい内容を保ったPieceを作成できませんでした。',
@@ -720,7 +720,8 @@ export async function requestPieceOwner(action, value = {}, options = {}) {
     if (action === 'history') {
       if (!exact(input, ['cursor']) || !(input.cursor === null ||
           typeof input.cursor === 'string' && /^[A-Za-z0-9_-]{1,512}$/.test(input.cursor))) reject('PIECE_REQUEST_INVALID');
-      endpoint = '/emotion/piece/history?limit=20' + (input.cursor === null ? '' : '&cursor=' + encodeURIComponent(input.cursor));
+      endpoint = '/emotion/piece/history?limit=20' + (options.postedOnly === true ? '&posted_only=1' : '') +
+        (input.cursor === null ? '' : '&cursor=' + encodeURIComponent(input.cursor));
     } else {
       if (!pieceUuid(input.piece_id)) reject('PIECE_REQUEST_INVALID');
       endpoint = '/emotion/piece/' + input.piece_id;
@@ -810,6 +811,7 @@ export async function requestPieceOwner(action, value = {}, options = {}) {
           result.next_cursor !== null && (result.items.length !== 20 || result.next_cursor === input.cursor)) reject('PIECE_TEMPORARILY_UNAVAILABLE');
       const items = result.items.map(readPieceOwnerSnapshot);
       if (new Set(items.map(item => item.piece_id)).size !== items.length ||
+          options.postedOnly === true && items.some(item => item.visibility_scope !== 'public') ||
           items.some((item, index) => index > 0 && !isPieceHistoryRecordOlder(item, items[index - 1]))) {
         reject('PIECE_TEMPORARILY_UNAVAILABLE');
       }

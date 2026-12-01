@@ -181,7 +181,7 @@ test('the Piece heading comes before the owner history without header shortcuts'
   t.after(() => Renderer.act(() => root.unmount()));
   assertIntroText(root, ['ひとりひとりの記録から', 'ことばを、分け合う。', '言葉や気持ちにふれて、共鳴を届ける。']);
   const buttons = root.root.findAllByType('Pressable');
-  assert.deepEqual(buttons.map(button => button.props.accessibilityLabel), ['自分のピースを開く']);
+  assert.deepEqual(buttons.map(button => button.props.accessibilityLabel), ['投稿履歴']);
   assert.equal(root.toJSON().children[0].children[1].children[0], 'ことばを、分け合う。');
   buttons[0].props.onPress();
   assert.deepEqual(actions, ['history']);
@@ -361,7 +361,8 @@ test('the release manual switches between all four chapters and resets the chapt
   for (const [label, excerpts] of [
     ['感情入力', ['Emlisからの応答と問い', '1件の記録につき最大1問', '今回はスキップ']],
     ['分析', ['今日・週・月', 'わたしマップ', '本文の下に表示', '保存された直近12回分']],
-    ['ピース', ['画像を編集する', 'Freeでは「ソフトペーパー」「静かな夜」の2色', 'Plusプランでは、選べる配色が増え', '月に保存できるピースは、Freeで5件、Plusで30件']],
+    ['ピース', ['ピースを作って行き先を選ぶ', 'Emlisに投稿', '画像化して端末保存', '投稿履歴', '現在投稿しているピース',
+      'Freeでは「ソフトペーパー」「静かな夜」の2色', 'Plusプランでは、選べる配色が増え', '月に画像化できるピースは、Freeで5件、Plusで30件']],
     ['フォロー機能', ['ID検索', 'フォローする', '申請必要', '相手の歯車', '感情通知を受け取る', '自分が投稿したピースと、フォロー中の人があなたに公開したピース', '感情・強さ・時刻']],
   ]) {
     const previousBody = h.root.root.findByType('ScrollView');

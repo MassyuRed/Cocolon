@@ -64,11 +64,11 @@ export default function PieceHistoryMenuScreen({ navigation }) {
         accessibilityLabel="共鳴履歴を開く"
       />
       {canReadOwnPieces ? <View style={{ marginTop: 12 }}><PieceMediumCard
-        title="自分のPiece"
-        description="保存したPieceの本文と公開範囲を確認します"
+        title="投稿履歴"
+        description="投稿中のピースを確認します"
         onPress={() => navigation?.navigate?.("PieceOwnerHistory", { savedPiece: null })}
         chevron="forward"
-        accessibilityLabel="自分のピースを開く"
+        accessibilityLabel="投稿履歴"
       /></View> : null}
     </PieceMenuScroll>
   );

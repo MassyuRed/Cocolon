@@ -163,7 +163,7 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
   return Renderer.create(React.createElement(Screen, { navigation, route: { params: { entry } } }));
 }
 
-test('Emlis tutorial carries a sample reply, saved image, practice post and emotion notification through the analysis', async () => {
+test('Emlis tutorial branches from the sample Piece text to image export and posting before showing the same post in history', async () => {
   const calls = [];
   let view;
   await act(async () => { view = renderTutorial('first', calls); });
@@ -185,9 +185,9 @@ test('Emlis tutorial carries a sample reply, saved image, practice post and emot
 
   assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'はじめに');
   for (const phrase of ['Emlis（エムリス）', '気持ちや考えたこと', '記録に書いた文章は自分だけ',
-    '一枚の画像', '自分の選び方を振り返ったり', '感情通知を誰に届けるか', 'フォローした相手',
-    '練習用の記録', '練習した内容は自分の記録に残りません', 'FreeとPlusのどちらでも',
-    'Plusで使える問いへの回答とわたしマップ', 'ピースの保存数に含まれず、投稿や通知も送られません']) {
+    '画像で残したり', '自分の選び方を振り返れます', '感情通知を誰に届けるか', 'フォローした相手',
+    '練習用の記録', '練習はこの画面内で完結し', 'FreeとPlusのどちらでも',
+    'Plusで使える問いへの回答とわたしマップ', '画像化の利用件数にも含まれません']) {
     assert.ok(includesText(phrase), `introduction includes ${phrase}`);
   }
   await press(button('はじめる'));
@@ -222,20 +222,26 @@ test('Emlis tutorial carries a sample reply, saved image, practice post and emot
   assert.ok(includesText('先の約束も、同僚を手伝いたい気持ちも、どちらも大切にできたんですね。'));
   await press(button('この回答を含めてピースを作成'));
 
+  const textBody = byId('emlis-tutorial-piece-body').findByType('Text').props.children;
+  assert.ok(byId('emlis-tutorial-open-post'));
+  assert.ok(byId('emlis-tutorial-open-image'));
+  assert.ok(!button('保存'));
+  assert.ok(!byId('emlis-tutorial-piece-preview'));
+  await press(byId('emlis-tutorial-open-image'));
   const color = () => byId('emlis-tutorial-piece-preview').props.style[1].backgroundColor;
   const startingColor = color();
-  assert.ok(byId('emlis-tutorial-save-piece').props.disabled);
   assert.ok(!byId('emlis-tutorial-piece-theme-quiet_night'));
   await press(byId('emlis-tutorial-open-palette'));
   await press(byId('emlis-tutorial-piece-theme-quiet_night'));
   const selectedColor = color();
   assert.notEqual(startingColor, selectedColor);
-  await press(byId('emlis-tutorial-save-piece'));
-  await press(byId('emlis-tutorial-open-library'));
-  await press(byId('emlis-tutorial-open-library-piece'));
+  await press(byId('emlis-tutorial-image-destination'));
   assert.equal(color(), selectedColor);
-  await press(byId('emlis-tutorial-image-preview'));
-  assert.ok(includesText('練習では写真に保存されません。'));
+  await press(byId('emlis-tutorial-save-image'));
+  assert.ok(includesText('練習用の画像を確かめました。'));
+  assert.ok(!byId('emlis-tutorial-open-post-history'));
+  await press(byId('emlis-tutorial-back-to-piece-text'));
+  assert.equal(byId('emlis-tutorial-piece-body').findByType('Text').props.children, textBody);
   await press(byId('emlis-tutorial-open-post'));
   assert.ok(byId('emlis-tutorial-post-confirmation'));
   assert.ok(!byId('emlis-tutorial-post-feed'));
@@ -243,6 +249,11 @@ test('Emlis tutorial carries a sample reply, saved image, practice post and emot
   assert.ok(!byId('emlis-tutorial-post-confirmation'));
   await press(byId('emlis-tutorial-open-post'));
   await press(byId('emlis-tutorial-practice-post'));
+  await press(byId('emlis-tutorial-open-post-history'));
+  await press(byId('emlis-tutorial-open-posted-piece'));
+  assert.equal(byId('emlis-tutorial-posted-piece').findByType('Text').props.children, textBody);
+  assert.ok(includesText('投稿履歴からも外れます。'));
+  await press(byId('emlis-tutorial-open-post-feed'));
   assert.equal(byId('emlis-tutorial-tab-posts').props.accessibilityState.selected, true);
   assert.ok(!byId('emlis-tutorial-notification-feed'));
   assert.ok(includesText('かれん'));

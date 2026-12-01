@@ -142,18 +142,24 @@ test('every visible state uses its own modal safe area for both the header and f
   }
 });
 
-test('text preview shows the authored paragraphs and a private save without an image or a publish option', async () => {
-  const display = fixture(), saves = [];
+test('text preview shows the authored paragraphs and two equally presented destinations without an image or a save step', async () => {
+  const display = fixture(), actions = [];
   const tree = await render(display, { textFirst: true,
-    onSave: (...args) => saves.push(args), onPost: () => assert.fail(), onSaveImage: () => assert.fail() });
+    onSave: () => assert.fail(), onPost: (...args) => actions.push(['post', ...args]),
+    onSaveImage: (...args) => actions.push(['image', ...args]) });
   assert.match(text(tree), /テスト用の本文です。\n順番を変えずに保持します。/);
   assert.ok(!nodes(tree).some(node => node.type?.component === 'PieceVisualCard'));
   assert.ok(!button(tree, 'アプリ内に投稿する'));
   assert.ok(!button(tree, '画像を保存'));
-  button(tree, '自分のピースに保存').props.onPress();
-  assert.equal(saves.length, 1);
-  assert.equal(saves[0][0].preview_id, display.preview.preview_id);
-  assert.equal(saves[0][1], display.visualToken);
+  assert.ok(!button(tree, '自分のピースに保存'));
+  assert.equal(initial(tree).length, 0);
+  for (const title of ['Emlisに投稿', '画像化して端末保存']) {
+    const item = button(tree, title);
+    assert.equal(item.props.variant, 'secondary');
+    item.props.onPress();
+  }
+  assert.deepEqual(actions.map(([action]) => action), ['post', 'image']);
+  assert.ok(actions.every(([, identity, token]) => identity.preview_id === display.preview.preview_id && token === display.visualToken));
 });
 
 test('a rejected creation explains the current input without claiming saving/export are globally disabled', async () => {

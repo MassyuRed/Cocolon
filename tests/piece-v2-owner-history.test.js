@@ -51,7 +51,8 @@ function harness({ send, session, random, exportPrepare, os = 'ios', pieceTextMe
     ['features/piece/piecePalette.js', ['PIECE_THEME_COLORS', 'PIECE_THEME_LABELS', 'PIECE_LEGACY_THEME_IDS', 'PIECE_THEME_IDS', 'PIECE_STYLE_THEME_IDS', 'PIECE_BACKGROUND_STYLES', 'PIECE_APPEARANCE_BACKGROUND_STYLES', 'PIECE_THEME_APPEARANCE_DEFAULTS', 'PIECE_FRAME_STYLES', 'PIECE_ACCENT_STYLES', 'isPieceExpandedAppearance', 'pieceAppearanceBackdrop', 'PIECE_FONT_STYLE_IDS', 'PIECE_TEXT_ALIGNMENTS', 'PIECE_TEXT_COLOR_IDS', 'PIECE_TEXT_SIZES', 'PIECE_LAYOUT_EDIT_IDS', 'PIECE_LAYOUT_EDIT_DEFAULTS', 'PIECE_SERIF_FONT', 'pieceBackgroundGradient', 'pieceDefaultTextAlignment', 'pieceNeutralInk', 'PIECE_VISUAL_CATALOG_V1', 'pieceRecipeWithSelection', 'resolvePieceThemeColors', 'PIECE_CUSTOM_COLOR_FIELDS', 'normalizePieceHexColor']],
     ['features/piece/pieceApi.js', ['PieceApiError', 'readPiecePreviewSnapshot', 'preparePiecePreviewRequest', 'requestPieceOwner', 'readPieceOwnerSnapshot', 'isPieceHistoryRecordOlder', 'supportsPieceVisualStyle', 'supportsPieceGradientBackdrop', 'supportsPieceAppearanceBackdrop']],
     ['features/piece/piecePreviewModel.js', ['verifyPieceArtifactHashes', 'pieceVisualRecipeHash']],
-    ['features/piece/pieceOwnerModel.js', ['readPieceOwnerDisplay', 'pieceOwnerPermissions']],
+    ['features/piece/pieceOwnerModel.js', ['readPieceOwnerDisplay', 'pieceOwnerPermissions',
+      'piecePublicationAudience', 'rememberPiecePublication', 'consumePiecePublication']],
     ['features/piece/pieceLayout.js', ['supportsPieceSavedImage', 'preparePieceNativeSavedDisplay']],
     ['features/piece/PieceOwnerHistoryController.js', ['createPieceOwnerHistoryController']],
     ['components/piece/PieceOwnerCard.js', ['PieceOwnerCard']],
@@ -757,6 +758,27 @@ const ownerHost = (h, savedPiece = savedEntry(), extra = {}) => new h.PieceOwner
 });
 const button = (host, title) => nodes(host.render()).find(n => n.type === 'Button' && n.props.title === title);
 const imageEditorModal = host => nodes(host.render()).find(n => n.type === 'PiecePreviewModal');
+
+test('publication approval only works once for the authenticated saved body', async () => {
+  let saved = record({ visibility_scope: 'private' });
+  const h = harness({ send: (_url, init) => {
+    if (init.method !== 'PATCH') return packet(saved);
+    saved = { ...saved, visibility_scope: 'public', row_version: saved.row_version + 1 };
+    return packet({ piece_id: PID, visibility_scope: 'public', row_version: saved.row_version });
+  } });
+  const token = 'piece-publication-' + 'a'.repeat(32);
+  const approved = { owner: OWNER, pieceId: PID, token, textHash: saved.piece_text_hash, contentHash: saved.content_payload_hash };
+  h.rememberPiecePublication({ ...approved, textHash: 'b'.repeat(64) });
+  assert.equal(h.consumePiecePublication(token, OWNER, saved), false);
+  assert.equal(h.consumePiecePublication(token, OWNER, saved), false);
+  h.rememberPiecePublication(approved);
+  const host = ownerHost(h, { ...savedEntry(), initialAction: 'post', publicationToken: token }, { postedOnly: true, flags });
+  host.componentDidMount(); await tick();
+  assert.equal(h.calls.filter(([, init]) => init.method === 'PATCH').length, 1);
+  assert.deepEqual(h.alerts.map(([title]) => title), ['投稿完了']);
+  assert.equal(h.consumePiecePublication(token, OWNER, saved), false);
+  host.componentWillUnmount();
+});
 async function prepareImageFromEditor(host) {
   await button(host, '画像化して端末保存').props.onPress();
   await imageEditorModal(host).props.onSaveImage();
@@ -869,7 +891,7 @@ test('a private reread or a definitive publication refusal cannot show 投稿完
     assert.equal(h.alerts.length, 1);
     assert.equal(host.controller.getView().record.visibility_scope, 'private');
     assert.ok(button(host, '画像化して端末保存'));
-    assert.match(host.controller.getView().message, refused ? /このピースは投稿できません/ : /最新のPieceを取得/);
+    assert.match(host.controller.getView().message, refused ? /このピースはEmlisに投稿できません/ : /最新のPieceを取得/);
     host.componentWillUnmount();
   }
 });
@@ -974,7 +996,7 @@ test('confirmed direct-entry delete leaves history available and never offers to
   h.background('background'); h.background('active'); await tick();
   assert.equal(h.calls.length, 3);
   assert.equal(button(host, '保存したPieceを読み込む'), undefined);
-  await button(host, '保存済みPieceを読み込む').props.onPress();
+  await button(host, '投稿履歴を読み込む').props.onPress();
   assert.ok(h.calls[3][0].includes('/history?'));
   host.componentWillUnmount();
 });
@@ -989,7 +1011,7 @@ test('returning to the same saved entry can confirm a delete that committed befo
   } });
   const host = ownerHost(h, savedEntry(), { flags });
   host.componentDidMount(); await tick();
-  const staleHistory = button(host, '履歴に戻る');
+  const staleHistory = button(host, '投稿履歴を開く');
   button(host, 'このPieceを削除').props.onPress();
   const first = h.alerts[0][2][1].onPress(); await tick();
   assert.equal(deletes, 1);
@@ -1184,7 +1206,7 @@ test('ordinary history clears the saved-entry target and returning clears its na
   host.componentDidMount(); await tick();
   host.props = { ...host.props, savedPiece: null }; host.componentDidUpdate(); await tick();
   assert.equal(h.calls.length, 1); assert.equal(host.controller.getView().record, null);
-  await button(host, '保存済みPieceを読み込む').props.onPress();
+  await button(host, '投稿履歴を読み込む').props.onPress();
   assert.equal(h.calls.length, 2); assert.ok(h.calls[1][0].includes('/history?'));
   button(host, '戻る').props.onPress(); assert.deepEqual(copy(params), [{ savedPiece: null }]);
   assert.equal(backs.length, 1); host.componentWillUnmount();
@@ -1320,7 +1342,7 @@ function nexusEntryHarness(options = {}) {
   return { control, routes, legacyCalls, render, find, colors,
     styles: () => find(Header).props.styles,
     header: () => Header(find(Header).props),
-    entry: () => nodes(Header(find(Header).props)).find(n => n.props.accessibilityLabel === '自分のピースを開く'),
+    entry: () => nodes(Header(find(Header).props)).find(n => n.props.accessibilityLabel === '投稿履歴'),
     tabBar: () => TabBar(find(TabBar).props),
     tab: value => { find(TabBar).props.setActiveTab(value); render(); },
     dispose: () => { for (const hook of hooks) hook?.cleanup?.(); },
@@ -1374,21 +1396,47 @@ test('Piece displays only the three available tabs in one equally spaced row', (
   n.dispose();
 });
 
-test('ordinary Piece header opens owner history and its existing dedicated read without a saved target', async () => {
+test('ordinary Piece header opens the current published history with its dedicated read', async () => {
   const n = nexusEntryHarness();
   const entry = n.entry();
-  assert.ok(entry); assert.ok(texts({ children: [entry] }).includes('自分のピースを開く'));
+  assert.ok(entry); assert.ok(texts({ children: [entry] }).includes('投稿履歴'));
   assert.equal(entry.props.style.backgroundColor, n.colors.GOLD_BUTTON);
   assert.equal(nodes(entry).find(node => node.type === 'Text').props.style.color, n.colors.ACCENT_TEXT);
   n.entry().props.onPress();
   assert.deepEqual(n.routes, [['PieceOwnerHistory', { savedPiece: null }]]);
-  const h = harness({ send: ownerSend }), host = ownerHost(h, n.routes[0][1].savedPiece);
-  host.componentDidMount(); await tick(); assert.equal(h.calls.length, 0);
-  await button(host, '保存済みPieceを読み込む').props.onPress();
-  assert.equal(h.calls.length, 1); assert.equal(h.calls[0][0], '/emotion/piece/history?limit=20');
+  const h = harness({ send: () => packet(page([record({ visibility_scope: 'public' })])) });
+  const host = ownerHost(h, n.routes[0][1].savedPiece, { postedOnly: true });
+  host.componentDidMount(); await tick();
+  assert.equal(h.calls.length, 1); assert.equal(h.calls[0][0], '/emotion/piece/history?limit=20&posted_only=1');
   assert.equal(h.calls[0][1].expectedUserId, OWNER);
   assert.equal(host.controller.getView().items.length, 1);
   host.componentWillUnmount(); n.dispose();
+});
+
+test('posted history rejects a private row and withdrawal refreshes the same filtered history', async () => {
+  let saved = record({ visibility_scope: 'public' });
+  const h = harness({ send: (url, init) => {
+    if (url.includes('/history')) return packet(page(saved.visibility_scope === 'public' ? [saved] : []));
+    if (init.method === 'PATCH') {
+      saved = { ...saved, visibility_scope: 'private', row_version: saved.row_version + 1 };
+      return packet({ piece_id: saved.piece_id, visibility_scope: saved.visibility_scope, row_version: saved.row_version });
+    }
+    return packet(saved);
+  } });
+  const host = ownerHost(h, null, { postedOnly: true, flags });
+  host.componentDidMount(); await tick();
+  await host.act('openDetail', PID);
+  button(host, '投稿を取り下げる').props.onPress();
+  assert.match(h.alerts[0][1], /投稿履歴/);
+  await h.alerts[0][2][1].onPress(); await tick();
+  assert.equal(h.calls.at(-1)[0], '/emotion/piece/history?limit=20&posted_only=1');
+  assert.equal(host.controller.getView().phase, 'history');
+  assert.equal(host.controller.getView().items.length, 0);
+  assert.ok(!texts(host.render()).includes(saved.piece_text));
+  host.componentWillUnmount();
+  const invalid = harness({ send: () => packet(page([record({ visibility_scope: 'private' })])) });
+  await assert.rejects(invalid.requestPieceOwner('history', { cursor: null }, { ...options, postedOnly: true }),
+    err('PIECE_TEMPORARILY_UNAVAILABLE'));
 });
 for (const unavailable of [{ enabled: false }, { enabled: 'true' }, { enabled: undefined },
   { owner: null }, { initializing: true }, { tutorial: true }]) {

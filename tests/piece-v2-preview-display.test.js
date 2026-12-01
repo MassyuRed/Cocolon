@@ -68,7 +68,7 @@ const modalPath = path.join(__dirname, '../components/piece/PiecePreviewModal.js
 const hostPath = path.join(__dirname, '../screens/input/InputPieceActionArea.js');
 function previewUiHarness({ send, currentState = 'active', admitSave = false, platform = 'ios', pieceTextMetrics } = {}) {
   let now = NOW, serial = 0, keySerial = 0, modalKey, hookIndex, modalState = [];
-  const calls = [], timers = new Map(), appListeners = new Set();
+  const calls = [], alerts = [], timers = new Map(), appListeners = new Set();
   const React = {
     Component: class {
       constructor(props) { this.props = props; this.state = {}; this.updateCount = 0; }
@@ -96,7 +96,7 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
     return { remove: () => appListeners.delete(listener) };
   } };
   const context = vm.createContext({ React, AppState, AbortController, AppRuntimeContext: {}, PREMIUM_UI_ENABLED: true,
-    Alert: { alert() {} },
+    Alert: { alert: (...args) => alerts.push(args) },
     useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1 }),
     useTheme: () => ({ colors: { BG_SILVER: '#F7F1F8', TEXT_ON_LIGHT: '#312436', TEXT_SUBTLE: '#6B5D6E' } }),
     Date: class extends Date { static now() { return now; } },
@@ -110,7 +110,7 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
     getAccessToken: async () => 'synthetic-ui-session',
   });
   if (!context.crypto) context.crypto = { getRandomValues: bytes => bytes.fill(++keySerial) };
-  const pure = ['piecePalette.js', 'pieceApi.js', 'piecePreviewModel.js', 'PieceCreateController.js', 'pieceLayout.js', 'pieceRenderer.js'].map(file =>
+  const pure = ['piecePalette.js', 'pieceApi.js', 'piecePreviewModel.js', 'pieceOwnerModel.js', 'PieceCreateController.js', 'pieceLayout.js', 'pieceRenderer.js'].map(file =>
     fs.readFileSync(path.join(__dirname, '../features/piece', file), 'utf8')
       .replace(/^import .*;$/gm, '').replace(/^export /gm, '')).join('\n');
   const uiTokens = fs.readFileSync(path.join(__dirname, '../ui/uiTokens.js'), 'utf8').replace(/^export /gm, '');
@@ -160,7 +160,7 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
     all.find(node => node.props.testID === `piece-editor-tab-${key}`)?.props.onPress();
     return nodes(tree());
   }
-  return { host, calls, timers, appListeners, read: context.displayReader, digest: context.digestUnderTest,
+  return { host, calls, alerts, timers, appListeners, read: context.displayReader, digest: context.digestUnderTest,
     mount: () => host.componentDidMount(), tree, nodes, openPicker,
     background: state => { AppState.currentState = state; [...appListeners].forEach(fn => fn(state)); },
     settleVisual: async () => {
@@ -1181,6 +1181,44 @@ for (const [title, initialAction] of [['アプリ内に投稿する', 'post'], [
       savedPiece: { pieceId: response().preview_id, expectedUserId: OWNER, initialAction },
     }, initial: false }]]);
     assert.equal(u.host.controller.getView().phase, 'saved');
+    u.host.componentWillUnmount();
+  });
+}
+for (const initialAction of ['post', 'image']) {
+  test(`text-first ${initialAction} selects the same saved ID, with publication cancellation before save`, async () => {
+    const navigations = [], source = request().source_ref;
+    const candidate = { ...response(), renderer_version: 'piece.rn_bitmap_renderer.ios.v2' };
+    let saveRequests = 0;
+    const u = previewUiHarness({ send: async (url, init) => {
+      if (!url.endsWith('/save')) return pieceHttp(init.method === 'GET' ? source : candidate);
+      if (++saveRequests === 1) throw Error('lost ACK');
+      return pieceHttp(uiSaveReceipt({ idempotency_replayed: true }));
+    } });
+    u.host.props = { textFirst: true, savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
+      idempotencyKey: 'saved-preview-action-key' }, navigation: { getParent: () => ({ navigate: (...args) => navigations.push(args) }) } };
+    u.host.context = { runtime: {}, isFeatureEnabled: name => ['piece_v2_preview_enabled', 'piece_v2_save_enabled',
+      'piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled', 'piece_v2_public_write_enabled',
+      'piece_v2_export_enabled'].includes(name) };
+    u.mount(); await u.host.resolveSavedInput(); u.host.start(); await pieceTick();
+    assert.equal(uiButton(u, '自分のピースに保存'), undefined);
+    const press = uiButton(u, initialAction === 'post' ? 'Emlisに投稿' : '画像化して端末保存').props.onPress;
+    press();
+    if (initialAction === 'post') {
+      assert.match(u.alerts[0][1], /フォロワー/);
+      u.alerts[0][2][0].onPress(); await pieceTick(); assert.equal(saveRequests, 0);
+      press(); u.alerts[1][2][1].onPress();
+    }
+    await pieceTick(); assert.equal(saveRequests, 1);
+    uiButton(u, '操作の結果を確認').props.onPress(); await pieceTick();
+    assert.equal(saveRequests, 2);
+    assert.equal(u.calls[2][1].headers['Idempotency-Key'], u.calls[3][1].headers['Idempotency-Key']);
+    assert.equal(JSON.parse(u.calls[3][1].body).visibility_scope, 'private');
+    dismissPiecePreview(u);
+    const handoff = navigations[0][1].params.savedPiece;
+    assert.equal(handoff.pieceId, candidate.preview_id);
+    assert.equal(handoff.initialAction, initialAction);
+    if (initialAction === 'post') assert.match(handoff.publicationToken, /^piece-publication-[0-9a-f]{32}$/);
+    else assert.equal(handoff.publicationToken, undefined);
     u.host.componentWillUnmount();
   });
 }
