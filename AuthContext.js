@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Platform } from "react-native";
-import { supabase } from "./lib/supabase"; // ← 既存のクライアントを使う
+import { createPasswordVerificationClient, requestOwnerPasswordChange, supabase } from "./lib/supabase";
 import {
   clearAccountProfilePushToken,
   ensureAccountProfile,
@@ -12,6 +12,7 @@ const DISPLAY_NAME_MAX_LENGTH = 15;
 const NATIVE_SIGNUP_REDIRECT = "cocolon://auth-callback";
 const NATIVE_PASSWORD_RESET_REDIRECT = "cocolon://reset-password";
 const WEB_PASSWORD_RESET_REDIRECT = "https://emlis.app/auth/reset";
+const EXPIRED_RECOVERY_LINK = "再設定リンクを確認できませんでした。ログイン画面から新しいリンクを発行してください。";
 
 function signupRedirectUrl() {
   return process.env.EXPO_PUBLIC_SIGNUP_REDIRECT_URL ||
@@ -70,6 +71,7 @@ export function AuthProvider({ children, initialSceneURL }) {
 
   // パスワード再設定リンクから起動したとき、ログイン済みでも Auth 画面に留めるためのフラグ
   const [recoveryMode, setRecoveryMode] = useState(false);
+  const [checkingRecoveryLink, setCheckingRecoveryLink] = useState(false);
   const recoveryCancellationInFlight = useRef(false);
 
   // profiles の ensure（メール確認フローでも必ず1行作る）
@@ -188,12 +190,15 @@ export function AuthProvider({ children, initialSceneURL }) {
   // Deep Link（Auth callback: signup / magiclink / recovery）を拾う
   useEffect(() => {
     let mounted = true;
+    let checkingReset = false;
 
     const handleUrl = async (url) => {
+      let isPasswordReset = false;
+      let ownsResetCheck = false;
       try {
         const destination = authLinkDestination(url);
         if (!destination) return;
-        const isPasswordReset = [NATIVE_PASSWORD_RESET_REDIRECT, WEB_PASSWORD_RESET_REDIRECT, passwordResetRedirectUrl()]
+        isPasswordReset = [NATIVE_PASSWORD_RESET_REDIRECT, WEB_PASSWORD_RESET_REDIRECT, passwordResetRedirectUrl()]
           .some(redirect => authLinkDestination(redirect) === destination);
         const isSignup = destination === NATIVE_SIGNUP_REDIRECT || destination === authLinkDestination(signupRedirectUrl());
         if (!isPasswordReset && !isSignup) return;
@@ -209,7 +214,17 @@ export function AuthProvider({ children, initialSceneURL }) {
           !!p.token_hash ||
           !!p.token;
 
-        if (!hasAnyToken) return;
+        if (!hasAnyToken) {
+          if (isPasswordReset && (p.error || p.error_code || p.error_description) && mounted) setAuthError(EXPIRED_RECOVERY_LINK);
+          return;
+        }
+
+        if (isPasswordReset || type === "recovery") {
+          if (checkingReset) return;
+          ownsResetCheck = true;
+          checkingReset = true;
+          setCheckingRecoveryLink(true);
+        }
 
         // Supabase のフローに合わせて、code / access_token / token_hash のどれでも対応
         if (p.code) {
@@ -234,9 +249,14 @@ export function AuthProvider({ children, initialSceneURL }) {
         if (!mounted) return;
         setRecoveryMode(isPasswordReset || type === "recovery");
       } catch (e) {
-        console.warn("handle auth link error:", e);
         if (!mounted) return;
-        setAuthError(e?.message ?? String(e));
+        setAuthError(isPasswordReset || ownsResetCheck ? EXPIRED_RECOVERY_LINK
+          : "認証リンクを確認できませんでした。メールを確認して、もう一度お試しください。");
+      } finally {
+        if (ownsResetCheck) {
+          checkingReset = false;
+          if (mounted) setCheckingRecoveryLink(false);
+        }
       }
     };
 
@@ -475,6 +495,49 @@ export function AuthProvider({ children, initialSceneURL }) {
     }
   };
 
+  const changePassword = async ({ currentPassword, newPassword, nonce, requestCode, expectedUserId, signal }) => {
+    const ownerIsCurrent = () => !signal.aborted && !recoveryMode
+      && !!expectedUserId && authOwnerUserIdRef.current === expectedUserId
+      && authOwnerGenerationRef.current === authOwnerGeneration;
+    const requireCurrentOwner = () => {
+      if (!ownerIsCurrent()) throw Object.assign(new Error("Account changed"), { code: "account_changed" });
+    };
+    requireCurrentOwner();
+    const { data, error } = await supabase.auth.getSession();
+    requireCurrentOwner();
+    const current = data?.session;
+    if (error || !current?.access_token || current.user?.id !== expectedUserId) {
+      throw Object.assign(new Error("Session unavailable"), { code: "account_changed" });
+    }
+    if (requestCode) {
+      await requestOwnerPasswordChange(current.access_token, signal);
+      requireCurrentOwner();
+      return;
+    }
+    if (!current.user.email) throw Object.assign(new Error("Email unavailable"), { code: "email_unavailable" });
+
+    // Use an isolated verification session. A wrong password or an owner switch
+    // cannot replace the session in the rest of the app.
+    const verification = createPasswordVerificationClient();
+    const verified = await verification.auth.signInWithPassword({ email: current.user.email, password: currentPassword });
+    try {
+      if (verified.error) throw verified.error;
+      if (verified.data?.user?.id !== expectedUserId) {
+        throw Object.assign(new Error("Account changed"), { code: "account_changed" });
+      }
+      requireCurrentOwner();
+      const updated = await requestOwnerPasswordChange(current.access_token, signal, {
+        password: newPassword,
+        current_password: currentPassword,
+        ...(nonce ? { nonce } : {}),
+      });
+      requireCurrentOwner();
+      if (updated?.id !== expectedUserId) throw new Error("Password change result unavailable");
+    } finally {
+      if (verified.data?.session) verification.auth.signOut({ scope: "local" }).catch(() => {});
+    }
+  };
+
   const cancelRecoveryMode = async () => {
     if (!recoveryMode || authLoading || recoveryCancellationInFlight.current) return false;
     const recoveryOwner = session?.user?.id || null;
@@ -519,6 +582,7 @@ export function AuthProvider({ children, initialSceneURL }) {
       authLoading,
       authError,
       recoveryMode,
+      checkingRecoveryLink,
 
       clearAuthError,
 
@@ -530,6 +594,7 @@ export function AuthProvider({ children, initialSceneURL }) {
       sendPasswordResetEmail,
       completePasswordRecovery,
       cancelRecoveryMode,
+      changePassword,
     }),
     [
       session,
@@ -541,6 +606,7 @@ export function AuthProvider({ children, initialSceneURL }) {
       authLoading,
       authError,
       recoveryMode,
+      checkingRecoveryLink,
     ]
   );
 

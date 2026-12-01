@@ -26,6 +26,41 @@ const createSupabase = (): SupabaseClient =>
     },
   });
 
+export function createPasswordVerificationClient(): SupabaseClient {
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+      storageKey: 'emlis-password-verification',
+    },
+  });
+}
+
+export async function requestOwnerPasswordChange(
+  accessToken: string,
+  signal: AbortSignal,
+  attributes?: { password: string; current_password: string; nonce?: string },
+) {
+  const response = await fetch(`${supabaseUrl}/auth/v1/${attributes ? 'user' : 'reauthenticate'}`, {
+    method: attributes ? 'PUT' : 'GET',
+    headers: {
+      apikey: supabaseAnonKey,
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      'X-Supabase-Api-Version': '2024-01-01',
+    },
+    ...(attributes ? { body: JSON.stringify(attributes) } : {}),
+    signal,
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const code = typeof data?.code === 'string' ? data.code : `http_${response.status}`;
+    throw Object.assign(new Error('Password change request failed'), { code });
+  }
+  return data;
+}
+
 export const supabase: SupabaseClient =
   globalThis.__SUPABASE__ ?? createSupabase();
 

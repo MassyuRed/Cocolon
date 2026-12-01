@@ -332,7 +332,7 @@ test('signup opens the existing legal documents without submitting or clearing t
   const links = () => view.root.findAllByType('TouchableOpacity').filter(({ props }) => props.accessibilityRole === 'link');
   assert.equal(links().length, 0);
   const openSignup = view.root.findAllByType('TouchableOpacity').find(button => (
-    button.findByType('Text').props.children === 'アカウントを持っていない場合はこちら'
+    button.findByType('Text').props.children === 'アカウントを作成する'
   ));
   await act(async () => openSignup.props.onPress());
   const email = view.root.findByProps({ accessibilityLabel: 'メールアドレス' });
@@ -348,6 +348,159 @@ test('signup opens the existing legal documents without submitting or clearing t
   assert.equal(email.props.value, 'reader@example.com');
   assert.deepEqual(signupCalls, []);
   await act(async () => view.unmount());
+});
+
+async function renderAuthEntry(t, platform, palette, auth = {}) {
+  const Screen = load('AuthScreen.js', {
+    'react-native': {
+      ...native, Platform: { OS: platform }, KeyboardAvoidingView: 'KeyboardAvoidingView',
+      ScrollView: 'ScrollView', TextInput: 'TextInput', StyleSheet: { create: styles => styles },
+    },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+    './components/CocolonButton': props => React.createElement('AuthButton', props),
+    './AuthContext': { useAuth: () => auth },
+    './theme/ThemeContext': { useTheme: () => palette },
+    './SubscriptionContext': { useSubscription: () => ({}) },
+    './iapConfig': { getPlanSku: () => null, getPlanBasePlanId: () => null, getAllSkus: () => [] },
+  }).default;
+  const focused = [];
+  let view;
+  await act(async () => {
+    view = Renderer.create(React.createElement(Screen), {
+      createNodeMock: element => ({ focus: () => focused.push(element.props.accessibilityLabel) }),
+    });
+  });
+  t.after(() => act(async () => view.unmount()));
+  const fields = () => view.root.findAllByType('TextInput');
+  const input = label => fields().find(node => node.props.accessibilityLabel === label);
+  const link = label => view.root.findAllByType('TouchableOpacity').find(node => node.props.accessibilityLabel === label);
+  const title = () => view.root.findByProps({ accessibilityRole: 'header' }).props.children;
+  const button = () => view.root.findByType('AuthButton');
+  const text = phrase => view.root.findAllByType('Text').some(node => typeof node.props.children === 'string' && node.props.children.includes(phrase));
+  return { view, focused, fields, input, link, title, button, text,
+    change: (label, value) => act(async () => input(label).props.onChangeText(value)),
+    press: label => act(async () => link(label).props.onPress()),
+  };
+}
+
+test('Android auth entry fields stay readable and offer the correct autofill types in every app theme', async t => {
+  const { THEME_PALETTES } = load('theme/ThemeContext.js', { '@react-native-async-storage/async-storage': {} });
+  for (const [themeName, colors] of Object.entries(THEME_PALETTES)) {
+    const h = await renderAuthEntry(t, 'android', { themeName, colors });
+    const labels = () => h.fields().map(node => node.props.accessibilityLabel);
+    const assertVisible = () => {
+      for (const { props } of h.fields()) {
+        assert.equal(props.style.color, colors.TEXT_ON_LIGHT);
+        assert.equal(props.style.backgroundColor, colors.FIELD_BG);
+        assert.equal(props.style.borderColor, colors.SECTION_BORDER);
+        assert.equal(props.placeholderTextColor, colors.TEXT_SUBTLE);
+        assert.equal(props.selectionColor, colors.SURFACE_HIGHLIGHT);
+        assert.equal(props.cursorColor, colors.TITLE_GOLD);
+        assert.equal(props.selectionHandleColor, colors.TITLE_GOLD);
+        assert.equal(props.underlineColorAndroid, 'transparent');
+        assert.equal(props.allowFontScaling, true);
+        assert.equal(props.style.height, undefined);
+        assert.equal(props.style.lineHeight, undefined);
+        assert.equal(props.style.includeFontPadding, true);
+      }
+      assert(h.view.root.findAllByType('Text').every(node => node.props.numberOfLines === undefined));
+    };
+
+    assert.equal(h.title(), 'ログイン');
+    assert.deepEqual(labels(), ['メールアドレス', 'パスワード']);
+    assert.equal(h.input('パスワード').props.autoComplete, 'current-password');
+    assert.equal(h.input('パスワード').props.secureTextEntry, true);
+    assertVisible();
+    await act(async () => h.input('メールアドレス').props.onSubmitEditing());
+    assert.deepEqual(h.focused, ['パスワード']);
+    await h.press('アカウントを作成する');
+    assert.equal(h.title(), 'アカウント作成');
+    assert.deepEqual(labels(), ['ユーザー名', 'メールアドレス', 'パスワード', 'パスワード（確認）']);
+    assert.equal(h.input('パスワード').props.autoComplete, 'new-password');
+    assert.equal(h.input('パスワード（確認）').props.importantForAutofill, 'no');
+    assertVisible();
+    await h.press('ログインに戻る');
+    await h.press('パスワードを忘れた方はこちら');
+    assert.equal(h.title(), 'パスワード再設定');
+    assert.deepEqual(labels(), ['メールアドレス']);
+    assert.equal(h.input('メールアドレス').props.autoComplete, 'email');
+    assertVisible();
+  }
+});
+
+test('registration sends the chosen initial password once, then the user can log in with it', async t => {
+  const register = deferred();
+  const calls = [];
+  const h = await renderAuthEntry(t, 'ios', theme, {
+    signUp: data => { calls.push(['signup', data]); return register.promise; },
+    signIn: async data => calls.push(['signin', data]),
+    resendSignupConfirmationEmail: async data => calls.push(['resend', data]),
+  });
+  await h.press('アカウントを作成する');
+  await h.change('ユーザー名', '  かれん  ');
+  await h.change('メールアドレス', '  reader@example.com  ');
+  await h.change('パスワード', 'short');
+  await h.change('パスワード（確認）', 'short');
+  assert.equal(h.button().props.disabled, true);
+  await h.change('パスワード', ' chosen password ');
+  assert.equal(h.button().props.disabled, true);
+  assert.equal(h.text('パスワードが一致しません'), true);
+  await h.change('パスワード（確認）', ' chosen password ');
+  assert.equal(h.button().props.disabled, false);
+  let submission;
+  await act(async () => {
+    const submit = h.button().props.onPress;
+    submission = submit();
+    submit();
+  });
+  assert.equal(h.button().props.loading, true);
+  assert.equal(h.link('ログインに戻る').props.disabled, true);
+  assert.equal(h.input('パスワード').props.editable, false);
+  assert.deepEqual(calls, [['signup', { displayName: 'かれん', email: 'reader@example.com', password: ' chosen password ' }]]);
+  await act(async () => { register.resolve({ needsConfirmation: true }); await submission; });
+  assert.equal(h.title(), 'ログイン');
+  assert.equal(h.input('パスワード').props.value, '');
+  assert.equal(h.text('登録時のパスワードでログインできます'), true);
+  await h.press('確認メールを再送する');
+  await h.change('パスワード', ' chosen password ');
+  await act(async () => h.button().props.onPress());
+  assert.deepEqual(calls.slice(1), [
+    ['resend', { email: 'reader@example.com' }], ['signin', { email: 'reader@example.com', password: ' chosen password ' }],
+  ]);
+});
+
+test('forgot password sends only the address and recovery uses a distinct secure form', async t => {
+  let recoveryMode = false;
+  const calls = [];
+  const auth = {
+    get recoveryMode() { return recoveryMode; },
+    sendPasswordResetEmail: async data => calls.push(['reset email', data]),
+    completePasswordRecovery: async data => calls.push(['change password', data]),
+  };
+  const h = await renderAuthEntry(t, 'android', theme, auth);
+  await h.change('パスワード', 'old-password');
+  await h.press('パスワードを忘れた方はこちら');
+  await h.change('メールアドレス', '   reader@example.com  ');
+  await act(async () => h.input('メールアドレス').props.onSubmitEditing());
+  assert.deepEqual(calls, [['reset email', { email: 'reader@example.com' }]]);
+  assert.equal(h.text('アカウントがある場合、再設定リンクが届きます'), true);
+  await h.press('ログインに戻る');
+  assert.equal(h.input('パスワード').props.value, '');
+
+  recoveryMode = true;
+  const Screen = h.view.root.type;
+  await act(async () => h.view.update(React.createElement(Screen)));
+  assert.equal(h.title(), '新しいパスワード設定');
+  assert.equal(h.input('メールアドレス'), undefined);
+  const newPassword = h.input('新しいパスワード（6文字以上）');
+  assert.equal(newPassword.props.secureTextEntry, true);
+  assert.equal(newPassword.props.autoComplete, 'new-password');
+  await h.change('新しいパスワード（6文字以上）', 'new-password');
+  assert.equal(h.button().props.disabled, true);
+  await h.change('新しいパスワード（確認）', 'new-password');
+  await act(async () => h.button().props.onPress());
+  assert.deepEqual(calls.at(-1), ['change password', { newPassword: 'new-password' }]);
+  assert.equal(h.input('新しいパスワード（確認）').props.value, '');
 });
 
 test('dismissing the first Emlis tutorial records a skip and closing replay returns to Settings', async () => {

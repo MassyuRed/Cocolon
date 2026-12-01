@@ -201,6 +201,12 @@ export default function SettingsOtherScreen({ navigation, embedded = false }) {
           position="first"
         />
         <SettingActionRow
+          title="パスワード変更"
+          icon="lock-closed-outline"
+          disabled={isBusy || !user?.id}
+          onPress={() => navigation.navigate("ChangePassword")}
+        />
+        <SettingActionRow
           title="ログアウト"
           icon="log-out-outline"
           disabled={isBusy}

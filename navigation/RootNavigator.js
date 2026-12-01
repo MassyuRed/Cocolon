@@ -15,23 +15,24 @@ import AppStartupLoadingView from "../runtime/AppStartupLoadingView";
 import MainTabs from "./MainTabs";
 
 export default function RootNavigator() {
-  const { session, initializing, recoveryMode, authOwnerGeneration } = useAuth();
+  const { session, initializing, recoveryMode, checkingRecoveryLink, authOwnerGeneration } = useAuth();
+  const authPending = initializing || checkingRecoveryLink;
   const { subscriptionBootstrapLoaded, tier, loading, ownerId: subscriptionOwnerId } = useSubscription();
   const { tutorialResetToken } = useTutorial();
   const ownerId = session?.user?.id;
   const deepInsightTier = getDeepInsightTier(tier, loading, ownerId, subscriptionOwnerId);
 
   useLayoutEffect(() => {
-    setNotificationNavigationOwner(session?.user?.id, !initializing && !recoveryMode);
+    setNotificationNavigationOwner(session?.user?.id, !authPending && !recoveryMode);
     return () => setNotificationNavigationOwner(null, false);
-  }, [initializing, recoveryMode, session?.user?.id, authOwnerGeneration]);
+  }, [authPending, recoveryMode, session?.user?.id, authOwnerGeneration]);
 
   useLayoutEffect(() => {
     setDeepInsightNotificationAccess(ownerId, deepInsightTier);
   }, [ownerId, deepInsightTier, initializing, recoveryMode, authOwnerGeneration]);
 
   useEffect(() => {
-    if (!session || recoveryMode || !subscriptionBootstrapLoaded) {
+    if (!session || authPending || recoveryMode || !subscriptionBootstrapLoaded) {
       stopIapPurchaseObserver();
       return;
     }
@@ -42,10 +43,10 @@ export default function RootNavigator() {
     return () => {
       stopIapPurchaseObserver();
     };
-  }, [!!session, recoveryMode, subscriptionBootstrapLoaded]);
+  }, [!!session, authPending, recoveryMode, subscriptionBootstrapLoaded]);
 
   useEffect(() => {
-    if (!session || recoveryMode) return;
+    if (!session || authPending || recoveryMode) return;
     const userId = session?.user?.id;
     if (!userId) return;
     syncPushTokenOnce({ userId }).catch((e) => {
@@ -64,17 +65,17 @@ export default function RootNavigator() {
         if (typeof unsubscribe === "function") unsubscribe();
       } catch {}
     };
-  }, [session?.user?.id, recoveryMode]);
+  }, [session?.user?.id, authPending, recoveryMode]);
 
   useEffect(() => {
-    if (!session || recoveryMode) return;
+    if (!session || authPending || recoveryMode) return;
     const t = setTimeout(() => {
       tryOpenRouteIfPending();
     }, 0);
     return () => { clearTimeout(t); };
-  }, [!!session, recoveryMode]);
+  }, [!!session, authPending, recoveryMode]);
 
-  if (initializing) {
+  if (authPending) {
     return <AppStartupLoadingView />;
   }
 

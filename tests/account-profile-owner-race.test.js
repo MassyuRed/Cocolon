@@ -14,7 +14,7 @@ function transport(owner = 'A') {
   const gets = [], writes = [];
   const profileNames = new Map();
   let current = owner;
-  const session = id => id ? { user: { id }, access_token: 'synthetic-' + id } : null;
+  const session = id => id ? { user: { id, email: `${id}@example.test` }, access_token: 'synthetic-' + id } : null;
   const auth = { getSession: async () => ({ data: { session: session(current) } }) };
   const response = body => ({ ok: true, status: 200, text: async () => JSON.stringify(body) });
   const fetch = async (url, options) => {
@@ -42,7 +42,7 @@ function transport(owner = 'A') {
 
 function authProvider(owner = 'A', initialRead = null, { initialUrl = null, initialSceneURL, env = {} } = {}) {
   const api = transport(owner), slots = [], effects = [];
-  const authLinkCalls = [], localSignOuts = [];
+  const authLinkCalls = [], localSignOuts = [], passwordRequests = [], passwordVerifications = [];
   let cursor = 0, dirty = false, authCallback, urlCallback, initial = true, value, nativeSignOuts = 0;
   const slot = create => { const i = cursor++; if (!(i in slots)) slots[i] = create(); return i; };
   const getSession = api.auth.getSession;
@@ -50,7 +50,10 @@ function authProvider(owner = 'A', initialRead = null, { initialUrl = null, init
     if (initial) { initial = false; if (initialRead) return initialRead.promise; }
     return getSession();
   }, onAuthStateChange: fn => { authCallback = fn; return { data: { subscription: { unsubscribe() {} } } }; },
-  exchangeCodeForSession: async code => { authLinkCalls.push(['code', code]); return { error: null }; },
+  exchangeCodeForSession: async code => {
+    authLinkCalls.push(['code', code]);
+    return (await api.linkResult) ?? { error: null };
+  },
   setSession: async tokens => { authLinkCalls.push(['session', tokens]); return { error: null }; },
   verifyOtp: async otp => { authLinkCalls.push(['otp', otp]); return { error: null }; },
   signOut: async options => {
@@ -83,6 +86,17 @@ function authProvider(owner = 'A', initialRead = null, { initialUrl = null, init
       return { remove() {} };
     } },
     ensureAccountProfile: api.ensureAccountProfile, clearAccountProfilePushToken: api.clearAccountProfilePushToken,
+    createPasswordVerificationClient: () => ({ auth: {
+      signInWithPassword: async args => {
+        passwordVerifications.push(args);
+        return (await api.verificationResult) ?? { data: { user: { id: 'A' }, session: {} } };
+      },
+      signOut: async ({ scope }) => { assert.equal(scope, 'local'); api.verificationSignOut = true; },
+    } }),
+    requestOwnerPasswordChange: async (token, signal, attributes) => {
+      passwordRequests.push({ token, signal, attributes });
+      return (await api.passwordResult) ?? { id: 'A' };
+    },
     console: { warn() {}, error() {} }, process: { env },
   };
   const source = strip(read('AuthContext.js')).replace(
@@ -91,12 +105,70 @@ function authProvider(owner = 'A', initialRead = null, { initialUrl = null, init
   const Component = Function(...Object.keys(bindings), source + '\nreturn AuthProvider;')(...Object.values(bindings));
   const render = () => { cursor = 0; dirty = false; value = Component({ children: null, initialSceneURL }); while (effects.length) effects.shift()(); return value; };
   render();
-  return { api, render, authLinkCalls, localSignOuts, get value() { return value; }, get nativeSignOuts() { return nativeSignOuts; },
+  return { api, render, authLinkCalls, localSignOuts, passwordRequests, passwordVerifications,
+    get value() { return value; }, get nativeSignOuts() { return nativeSignOuts; },
     openUrl(url) { urlCallback({ url }); },
     switchTo(id) { api.setOwner(id); authCallback(id ? 'SIGNED_IN' : 'SIGNED_OUT', api.session(id)); },
     async settle() { for (let i = 0; i < 8; i += 1) { await tick(); if (dirty) render(); } },
   };
 }
+
+test('password change verifies on an isolated session and pins requests to the active owner', async () => {
+  const p = authProvider();
+  await p.settle();
+  const controller = new AbortController();
+  const owner = { expectedUserId: 'A', signal: controller.signal };
+  await p.value.changePassword({ ...owner, requestCode: true });
+  await p.value.changePassword({ ...owner, currentPassword: ' old password ', newPassword: 'new password', nonce: '123456' });
+  assert.deepEqual(p.passwordVerifications, [{ email: 'A@example.test', password: ' old password ' }]);
+  assert.deepEqual(p.passwordRequests, [
+    { token: 'synthetic-A', signal: controller.signal, attributes: undefined },
+    { token: 'synthetic-A', signal: controller.signal, attributes: {
+      password: 'new password', current_password: ' old password ', nonce: '123456',
+    } },
+  ]);
+  assert.equal(p.nativeSignOuts, 0);
+  assert.equal(p.api.verificationSignOut, true);
+  assert.equal(p.value.user.id, 'A');
+});
+
+test('password change cannot continue after an invalid password or a change of owner', async () => {
+  const p = authProvider();
+  await p.settle();
+  const args = { expectedUserId: 'A', signal: new AbortController().signal, currentPassword: 'invalid', newPassword: 'test-value' };
+  p.api.verificationResult = { error: { code: 'invalid_credentials' } };
+  await assert.rejects(p.value.changePassword(args), { code: 'invalid_credentials' });
+  assert.deepEqual(p.passwordRequests, []);
+  const pending = deferred();
+  p.api.verificationResult = pending.promise;
+  const stale = p.value.changePassword(args);
+  await tick();
+  p.switchTo('B');
+  p.switchTo('A');
+  pending.resolve({ data: { user: { id: 'A' }, session: {} } });
+  await assert.rejects(stale, { code: 'account_changed' });
+  assert.deepEqual(p.passwordRequests, []);
+  assert.equal(p.nativeSignOuts, 0);
+  assert.equal(p.api.verificationSignOut, true);
+});
+
+test('recovery link keeps navigation gated while exchanging and gives a safe expiry message', async () => {
+  const p = authProvider(null);
+  await p.settle();
+  const pending = deferred();
+  p.api.linkResult = pending.promise;
+  p.openUrl('cocolon://reset-password?code=fixture');
+  await p.settle();
+  assert.equal(p.value.checkingRecoveryLink, true);
+  p.openUrl('cocolon://reset-password?code=fixture');
+  assert.deepEqual(p.authLinkCalls, [['code', 'fixture']]);
+  pending.resolve({ error: new Error('provider details') });
+  await p.settle();
+  assert.equal(p.value.checkingRecoveryLink, false);
+  assert.equal(p.value.recoveryMode, false);
+  assert.match(p.value.authError, /新しいリンクを発行/);
+  assert.doesNotMatch(p.value.authError, /provider details/);
+});
 
 test('public profile and unrelated URLs do not reach the auth client on cold or warm open', async () => {
   const p = authProvider('A', null, { initialUrl: 'https://emlis.app/u/test-profile?code=fixture' });
