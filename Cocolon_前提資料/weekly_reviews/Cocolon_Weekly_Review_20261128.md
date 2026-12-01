@@ -1627,6 +1627,17 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [アプリの実装](https://github.com/MassyuRed/Cocolon/commit/ae816a4bb752b92041594080644b1462c48b3bb9) · [API・DBの実装](https://github.com/MassyuRed/mashos-api/commit/bd19f471d944b2ce8f218a1e86678e244c27ad85) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc78oss0916s73eui6o0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc78ot95efls73fkda3g)
 
 
+<a id="subscription-ui-color-themes-20261201"></a>
+
+### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
+
+- **配色。** ミストブルー＆インディゴ、アプリコット＆テラコッタ、セージ＆フォレスト、ライラック＆プラム、ブラッシュピンク＆ローズ。Mashの参考スクショからライラック系の背景・カード・選択色を採り、現行の共通配色に適用した。ホーム・分析・ピース・設定とタブバーで同じ配色を使う。
+- **プランと保存。** 設定の「カラーテーマ」に従来の3種類と新しい5種類を掲載。Plus・Premiumは8種類から選べる。Freeは新しい5種類の色見本と鍵を見られる。従来のテーマの選択を端末に保存し、有料テーマの選択は端末のアカウント単位で保存する。Freeへの変更やログアウト時は従来テーマへ戻り、同じアカウントで再度有料になれば保存済みの選択が復帰する。
+- **通常反映と検証。** 次回のアプリビルド用ソースは `60fa089`。共通色の読みやすさ、従来テーマの設定の再読、別アカウントへの切り替え、プラン変更、退会時の端末設定の消去を含む関連181件が通過した。広範囲の検査で失敗したEmlis履歴2件とPieceの端末判定2件は変更前にも再現した。Metroを使う検査1件も両方で依存不足により未完了。iOS・Androidのビルドと配布は行っていない。端末での見え方は次回ビルド後に確認する。
+
+[アプリの実装](https://github.com/MassyuRed/Cocolon/commit/60fa08909ca8deb8ddd864609ad2ab574caa080e)
+
+
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。

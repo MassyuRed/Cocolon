@@ -6,7 +6,7 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
-**12/1 JST・PlusのPiece画像編集を通常反映。** 次回ビルド用のアプリソースは `ae816a4`、本番API・ワーカーは `bd19f47`。Freeは従来の設定を使う。Plusはゴシック・明朝、13配色、単色・小さな水玉・細い斜めストライプ・自前の小花、左・中央・右揃えを選べる。文字サイズは標準との差を広げる。旧配色・旧サイズは保存済み作品の値を保持する。アプリビルドは次回指示時。 [画像編集の仕様と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-plus-image-editor-and-right-align-20261201)
+**12/1 JST・PlusのPiece画像編集を通常反映。** この変更を含むアプリのコミットは `ae816a4`、本番API・ワーカーは `bd19f47`。Freeは従来の設定を使う。Plusはゴシック・明朝、13配色、単色・小さな水玉・細い斜めストライプ・自前の小花、左・中央・右揃えを選べる。文字サイズは標準との差を広げる。旧配色・旧サイズは保存済み作品の値を保持する。アプリビルドは次回指示時。 [画像編集の仕様と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-plus-image-editor-and-right-align-20261201)
 
 **12/1 JST・Freeの自己理解、わたしマップの再開とDeepInsightを通常反映。** APIとワーカーは `cd13239`。実9Bで気づきの両立と時点を保ったFreeの新規初回応答を通常反映。わたしマップは同じワーカー・同じ記録の再試行で検証済みの段階を使い、実9Bの架空4記録で本文・図の保存と同版再読を確認した。DeepInsightは仮の晩を尋ねる問いの時点をそろえた。Plusの自己理解、入力追加をまたぐモデル処理の再利用、本人回答付きPieceの新規推論は継続。 [実応答・保存・通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-self-reception-and-map-stage-retry-20261201)
 
@@ -552,7 +552,7 @@ CMEEは三中核を支える共有生成中枢。独立した第四の商品中�
 | 共有URL・native／Web入口 | 共有profile URL→公開API→Accountに加え、11/1にiOS cocolon scheme/URL転送とvisibility HTTP失敗時502を実装 | API配置/RN Upload済み。本人認証復帰、HTTPS universal linkのdomain entitlement/Web補助は残件。実漏出を観測したという意味ではない |
 | ランキング・感情集計 | §43の次RN候補でRankingタブ/stack入口/表示設定/guideを撤去。保存データ・APIは削除しない。Pieceの全体感情集計は別経路として維持 | 7101で依頼UI修正完了を本人確認。全体感情TOP3はアプリ内集計で、社会全体の代表値ではない |
 | 通知・未読 | push token同期、未読状態、問い・report・感情更新から対応画面へ戻るrouting | token登録と配送成功を分ける。ログアウト／account切替時の本人境界、全cold／warm動作は別確認 |
-| アプリ設定・購読 | theme、全体／個別通知、プラン購入・復元・管理、entitlement。11/1にfinish両失敗の伝播/同一購入の結果共有とowner世代ごとの旧応答遮断を修正 | RN6701内部配布・本人起動済み。実storeのfinish／失効／account切替／復元・release判定は残る。料金表示だけで有料品質成立としない |
+| アプリ設定・購読 | 設定のカラーテーマは従来の3種類に有料5種類を追加し、Plus・Premiumで選択できる。Freeにも色見本を表示し、鍵付きで無効にする。有料の選択は端末のアカウント単位で保存する。全体／個別通知、プラン購入・復元・管理、entitlement。11/1にfinish両失敗の伝播/同一購入の結果共有とowner世代ごとの旧応答遮断を修正。 | カラーテーマは次回のアプリビルド用ソース `60fa089` に反映し、端末表示は未確認。RN6701内部配布・本人起動済み。実storeのfinish／失効／account切替／復元・release判定は残る。料金表示だけで有料品質成立としない。 [配色・プラン判定の検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#subscription-ui-color-themes-20261201) |
 | ガイド・tutorial・お知らせ | 設定上部の「アプリの使い方」にホーム・分析・ピース・感情通知の4章を集約。ホームとピースの末尾から該当章を開き、わたしマップの「分析について」内から分析章へも移動できる。本文・用語解説、チュートリアル再体験とお知らせ導線を維持 チュートリアルの冒頭「はじめに」で、記録の非公開、ピース・分析、共有範囲とフォローを紹介する。 | 4章の切替、関連入口と用語解説をRNテストで確認。iOS 8201へ収録し、端末表示は未確認。チュートリアルの模擬体験は通常の入力や保存と別 |
 | ログアウト・退会 | feature flag・二段確認・account削除API後local cleanup／signOutは実装あり。累積map月参照にはauth.users CASCADE、単体Piece削除RPCあり | 11/14 source照合ではaccount_delete_serviceに新Piece familyの明示削除がなく、foundation owner UUIDにもauth/profiles FKを確認できない。preview／export／quota等のlive別trigger・消去経路を確認し不足時修復する要調査。実データ残存を観測したとはしない。退会と購読解約、外部保存済み画像の境界を分ける |
 | ProfileCreate旧資産 | `ProfileCreateScreen.js`・`api_profile_create.py`は現存 | fresh Root＋4 Stackに通常route／importを確認できず。通常入口接続済みへ昇格しない |
