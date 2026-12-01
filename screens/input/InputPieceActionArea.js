@@ -16,7 +16,7 @@ import Button from '../../components/CocolonButton';
 import { createPieceCreateController } from '../../features/piece/PieceCreateController';
 import { PieceApiError, preparePiecePreviewRequest, requestPieceSourceRef } from '../../features/piece/pieceApi';
 import { readPiecePreviewDisplay } from '../../features/piece/piecePreviewModel';
-import { supportsPieceSavedImage } from '../../features/piece/pieceLayout';
+import { canRenderPieceSavedImage } from '../../features/piece/pieceRenderer';
 import { piecePublicationAudience, rememberPiecePublication } from '../../features/piece/pieceOwnerModel';
 import PiecePreviewModal from '../../components/piece/PiecePreviewModal';
 
@@ -684,7 +684,7 @@ export default class InputPieceActionArea extends React.Component {
       if (action === 'post') return this.context.isFeatureEnabled('piece_v2_visibility_toggle_enabled', false) === true &&
         this.context.isFeatureEnabled('piece_v2_public_write_enabled', false) === true;
       return action === 'image' && this.context.isFeatureEnabled('piece_v2_export_enabled', false) === true &&
-        supportsPieceSavedImage(rendererVersion);
+        canRenderPieceSavedImage(rendererVersion);
     } catch { return false; }
   }
 

@@ -420,8 +420,8 @@ function rawHarness(p = sample(), nativeInspect, saved = false, nativeCandidates
     ['features/piece/pieceApi.js', ['PieceApiError', 'readPiecePreviewSnapshot', 'readPieceOwnerSnapshot', 'supportsPieceVisualStyle', 'supportsPieceGradientBackdrop', 'supportsPieceAppearanceBackdrop', 'supportsPieceLayoutEdit']],
     ['features/piece/piecePreviewModel.js', ['readPiecePreviewDisplay', 'verifyPieceArtifactHashes']],
     ['features/piece/pieceOwnerModel.js', ['readPieceOwnerDisplay']],
-    ['features/piece/pieceLayout.js', ['PIECE_BITMAP_RENDERER_VERSION', 'PIECE_BITMAP_RENDERER_V2_VERSION', 'PIECE_ANDROID_BITMAP_RENDERER_VERSION', 'PIECE_BITMAP_PREVIEW_VERSION', 'PIECE_ANDROID_BITMAP_PREVIEW_VERSION', 'PIECE_NATIVE_PREVIEW_VERSION', 'PIECE_NATIVE_PREVIEW_V4_VERSION', 'PIECE_NATIVE_PREVIEW_V5_VERSION', 'PIECE_NATIVE_PREVIEW_V6_VERSION', 'PIECE_NATIVE_PREVIEW_V7_VERSION', 'PIECE_NATIVE_PREVIEW_V8_VERSION', 'PIECE_NATIVE_PREVIEW_V9_VERSION', 'PIECE_NATIVE_PREVIEW_CONTAINMENT_V1_VERSION', 'PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION', 'preparePieceNativeSavedDisplay', 'preparePieceNativeCard', 'preparePieceNativePreview', 'createPieceNativeMeasurement', 'pieceNativeAlignmentOffset', 'pieceNativeTypography', 'recordPieceNativeMeasurement']],
-    ['features/piece/pieceRenderer.js', ['supportsPieceBitmapCreation', 'isPieceBitmapSaveAdmitted', 'pieceBitmapNativeView', 'pieceGradientNativeView', 'pieceBitmapDeadlineCurrent', 'renderPieceBitmapCanvas', 'releasePieceBitmapCanvas', 'readPieceBitmapCanvas', 'pieceAndroidBitmapNativeView', 'readPieceAndroidBitmapCanvas',
+    ['features/piece/pieceLayout.js', ['PIECE_BITMAP_RENDERER_VERSION', 'PIECE_BITMAP_RENDERER_V2_VERSION', 'PIECE_ANDROID_BITMAP_RENDERER_VERSION', 'PIECE_BITMAP_PREVIEW_VERSION', 'PIECE_ANDROID_BITMAP_PREVIEW_VERSION', 'PIECE_NATIVE_PREVIEW_VERSION', 'PIECE_NATIVE_PREVIEW_V4_VERSION', 'PIECE_NATIVE_PREVIEW_V5_VERSION', 'PIECE_NATIVE_PREVIEW_V6_VERSION', 'PIECE_NATIVE_PREVIEW_V7_VERSION', 'PIECE_NATIVE_PREVIEW_V8_VERSION', 'PIECE_NATIVE_PREVIEW_V9_VERSION', 'PIECE_NATIVE_PREVIEW_CONTAINMENT_V1_VERSION', 'PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION', 'preparePieceNativeSavedDisplay', 'preparePieceNativeCard', 'preparePieceNativePreview', 'createPieceNativeMeasurement', 'pieceNativeAlignmentOffset', 'pieceNativeTypography', 'recordPieceNativeMeasurement', 'supportsPieceSavedImage']],
+    ['features/piece/pieceRenderer.js', ['supportsPieceBitmapCreation', 'canRenderPieceSavedImage', 'isPieceBitmapSaveAdmitted', 'pieceBitmapNativeView', 'pieceGradientNativeView', 'pieceBitmapDeadlineCurrent', 'renderPieceBitmapCanvas', 'releasePieceBitmapCanvas', 'readPieceBitmapCanvas', 'pieceAndroidBitmapNativeView', 'readPieceAndroidBitmapCanvas',
       'renderPieceAndroidBitmapCanvas', 'releasePieceAndroidBitmapCanvas', 'capturePieceAndroidBitmapCanvas', 'inspectPieceText', 'readPieceTextInspection', 'inspectPieceSelectedLine', 'readPieceSelectedLineInspection', 'readPieceSelectedLineV2Inspection', 'inspectPieceSelectedLineV2', 'readPieceSelectedLineV3Inspection', 'inspectPieceSelectedLineV3', 'readPieceSelectedLineV4Inspection', 'inspectPieceSelectedLineV4', 'pieceContainmentV2DeadlineCurrent', 'measurePieceCandidates']],
     ['features/piece/pieceMeasuredWrap.js', ['planPieceMeasuredRows']],
     ['components/piece/PieceVisualCard.js', ['PieceVisualCard']],
@@ -3036,6 +3036,7 @@ test('explicit bitmap admission verifies current closed artifact and bridge with
   const p = h.card.props.display.preview;
   assert.equal(h.context.NativeModules.PieceTextMetrics.bitmapRendererVersion, undefined);
   assert.equal(h.supportsPieceBitmapCreation(), true);
+  assert.equal(h.canRenderPieceSavedImage(p.renderer_version), true);
   assert.equal(h.isPieceBitmapSaveAdmitted(p, h.token), true);
   assert.equal(h.fit(), undefined, 'renderer eligibility alone is not mounted fit');
   const counts = [h.bitmapCalls.length, h.bitmapReleases.length, h.candidateCalls.length];
@@ -3051,6 +3052,8 @@ test('explicit bitmap admission verifies current closed artifact and bridge with
   const manager=h.context.UIManager.getViewManagerConfig;
   h.context.UIManager.getViewManagerConfig=()=>null;
   assert.equal(h.supportsPieceBitmapCreation(),false);
+  assert.equal(h.canRenderPieceSavedImage(p.renderer_version), false);
+  assert.equal(h.canRenderPieceSavedImage('piece.rn_native_preview.prototype.v3'), true);
   h.context.UIManager.getViewManagerConfig=()=>{throw Error('PRIVATE');};
   assert.equal(h.supportsPieceBitmapCreation(),false);
   assert.equal(h.isPieceBitmapSaveAdmitted(p,h.token),false);h.context.UIManager.getViewManagerConfig=manager;
@@ -3692,6 +3695,9 @@ test('Android ordinary Piece requires the compiled renderer and retains a valid 
   assert.equal(h.card.getAndroidRasterTarget(), null);
   delete h.module.bitmapRendererVersion;
   assert.equal(h.isPieceBitmapSaveAdmitted(h.packet, displayToken), false);
+  assert.equal(h.canRenderPieceSavedImage(h.packet.renderer_version), true, 'saved images do not need a preview negotiation marker');
+  delete h.module.captureAndroidBitmapCanvas;
+  assert.equal(h.canRenderPieceSavedImage(h.packet.renderer_version), false);
   h.card.componentWillUnmount();
   assert.equal(handle.isCurrent(h.packet, displayToken), false);
 });

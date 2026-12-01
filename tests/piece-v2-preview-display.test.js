@@ -66,7 +66,9 @@ const pieceHttp = value => ({ status: 200, json: async () => value });
 // below are test doubles, NOT a React renderer or a device/image acceptance test.
 const modalPath = path.join(__dirname, '../components/piece/PiecePreviewModal.js');
 const hostPath = path.join(__dirname, '../screens/input/InputPieceActionArea.js');
-function previewUiHarness({ send, currentState = 'active', admitSave = false, platform = 'ios', pieceTextMetrics } = {}) {
+const iosBitmapMethods = Object.fromEntries(['measureExplorationCandidates', 'renderBitmapCanvas', 'releaseBitmapCanvas']
+  .map(name => [name, () => assert.fail(`capability check cannot call ${name}`)]));
+function previewUiHarness({ send, currentState = 'active', admitSave = false, platform = 'ios', pieceTextMetrics, bitmapCanvasAvailable = false } = {}) {
   let now = NOW, serial = 0, keySerial = 0, modalKey, hookIndex, modalState = [];
   const calls = [], alerts = [], timers = new Map(), appListeners = new Set();
   const React = {
@@ -104,6 +106,8 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
     ScrollView: 'ScrollView', Button: 'Button', Pressable: 'Pressable',
     ActivityIndicator: 'ActivityIndicator', SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView',
     NativeModules: { PieceTextMetrics: pieceTextMetrics }, Platform: { OS: platform }, findNodeHandle: () => null,
+    UIManager: { getViewManagerConfig: name => bitmapCanvasAvailable && name === 'PieceBitmapCanvas' ? {} : null },
+    requireNativeComponent: () => assert.fail('capability check cannot register a native component'),
     setTimeout: (callback, delay) => { const id = ++serial; timers.set(id, { callback, delay, at: now + delay }); return id; },
     clearTimeout: id => timers.delete(id),
     apiFetch: async (...args) => { calls.push(args); return send ? send(...args) : pieceHttp(response()); },
@@ -1171,7 +1175,7 @@ for (const [title, initialAction] of [['アプリ内に投稿する', 'post'], [
   test(`preview ${initialAction} privately saves once and hands off the exact same Piece`, async () => {
     const navigations = [], source = request().source_ref;
     const candidate = { ...response(), renderer_version: 'piece.rn_bitmap_renderer.ios.v2' };
-    const u = previewUiHarness({ admitSave: true, send: async (url, init) => pieceHttp(
+    const u = previewUiHarness({ admitSave: true, pieceTextMetrics: iosBitmapMethods, bitmapCanvasAvailable: true, send: async (url, init) => pieceHttp(
       init.method === 'GET' ? source : url.endsWith('/save') ? uiSaveReceipt() : candidate) });
     u.host.props = { savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
       idempotencyKey: 'saved-preview-action-key' }, isSaveAdmitted: () => true,
@@ -1198,13 +1202,50 @@ for (const [title, initialAction] of [['アプリ内に投稿する', 'post'], [
     u.host.componentWillUnmount();
   });
 }
+for (const platform of ['ios', 'android']) {
+  test(`text-first Piece on ${platform} can post when the saved image renderer is unavailable`, async () => {
+    const navigations = [], source = request().source_ref;
+    // A client without a compatible renderer receives the server's existing iOS bitmap profile.
+    const candidate = { ...response(), renderer_version: 'piece.rn_bitmap_renderer.ios.v1' };
+    const u = previewUiHarness({ platform, pieceTextMetrics: iosBitmapMethods, send: async (url, init) => pieceHttp(
+      init.method === 'GET' ? source : url.endsWith('/save') ? uiSaveReceipt({ consumption_id: null }) : candidate) });
+    u.host.props = { textFirst: true, savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
+      idempotencyKey: 'text-first-without-image' }, navigation: { getParent: () => ({ navigate: (...args) => navigations.push(args) }) } };
+    u.host.context = { runtime: {}, isFeatureEnabled: name => ['piece_v2_preview_enabled', 'piece_v2_save_enabled',
+      'piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled', 'piece_v2_public_write_enabled',
+      'piece_v2_export_enabled'].includes(name) };
+    u.mount();
+    try {
+      await u.host.createFromSavedInput(); await pieceTick();
+      const text = u.nodes(u.tree()).find(node => node.props.testID === 'piece-canonical-text');
+      assert.equal(text.children[0], candidate.piece_text);
+      const image = uiButton(u, '画像化して共有する');
+      assert.equal(image.props.disabled, true);
+      assert.equal(image.props.onPress, undefined);
+      assert.equal(u.calls.length, 2, 'source GET and preview do not start a save or image use');
+      const post = uiButton(u, 'Emlisに投稿');
+      assert.equal(post.props.disabled, false);
+      post.props.onPress();
+      assert.equal(u.calls.length, 2, 'posting still requires confirmation');
+      u.alerts[0][2].find(button => button.text === '投稿する').onPress();
+      await pieceTick();
+      assert.deepEqual(u.calls.map(([url]) => url), ['/emotion/piece/source-ref/' + source.source_input_id,
+        '/emotion/piece/preview', '/emotion/piece/save']);
+      assert.equal(JSON.parse(u.calls[2][1].body).defer_image_quota, true);
+      if (platform === 'ios') dismissPiecePreview(u);
+      assert.equal(navigations.length, 1);
+      assert.equal(navigations[0][1].params.savedPiece.initialAction, 'post');
+    } finally { u.host.componentWillUnmount(); }
+  });
+}
+
 for (const initialAction of ['post', 'image']) {
   test(`text-first ${initialAction} selects the same saved ID, with publication cancellation before save`, async () => {
     const navigations = [], source = request().source_ref;
     const candidate = { ...response(), renderer_version: 'piece.rn_bitmap_renderer.ios.v2' };
     candidate.quota = { ...candidate.quota, saved_count: candidate.quota.save_limit, remaining_count: 0, can_save: false };
     let saveRequests = 0;
-    const u = previewUiHarness({ send: async (url, init) => {
+    const u = previewUiHarness({ pieceTextMetrics: iosBitmapMethods, bitmapCanvasAvailable: true, send: async (url, init) => {
       if (!url.endsWith('/save')) return pieceHttp(init.method === 'GET' ? source : candidate);
       if (++saveRequests === 1) throw Error('lost ACK');
       return pieceHttp(uiSaveReceipt({ consumption_id: null, idempotency_replayed: true }));

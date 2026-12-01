@@ -1004,7 +1004,11 @@ for (const configuredBase of [null, 'https://emlis-development.invalid///']) {
     await act(async () => { root = Renderer.create(React.createElement(Screen)); });
     const open = () => root.root.findByProps({ accessibilityLabel: 'この記録のEmlisからの応答を開く' }).props.onPress();
     await act(async () => open());
-    assert.equal(root.root.findByType(Modal).props.pieceEnabled, false);
+    const reader = root.root.findByType(Modal);
+    assert.equal(reader.props.pieceEnabled, true, 'history passes the enabled Piece preview flag to the reader');
+    assert.equal(reader.findByType('Modal').props.visible, true);
+    assert.ok(reader.findAllByType('Text').some(node => node.props.children === row.memo),
+      'the reader retains the original record alongside the pending question');
     assert.match(JSON.stringify(root.toJSON()), /その時、どう感じましたか/);
     await act(async () => root.root.findByProps({ accessibilityLabel: 'Emlisへの回答' }).props.onChangeText('今は嬉しい。'));
     await act(async () => root.root.findAllByType('Button').find(b => b.props.children === '回答を送る').props.onPress());
@@ -1643,36 +1647,42 @@ test('a response create waiting for dismissal cannot cross an owner change', asy
   await act(async () => root.unmount());
 });
 
-function loadPieceCreateScreen(Host, { focused, owner, enabled, renderer }) {
+function loadPieceCreateScreen(Host, { focused, owner, enabled }) {
   return load('screens/PieceCreateScreen.js', {
     'react-native': { ScrollView: 'ScrollView', Text: 'Text', View: 'View', StyleSheet: { create: x => x } },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' }, '@react-navigation/native': { useIsFocused: focused },
     '../AuthContext': { useAuth: () => ({ session: { user: { id: owner() } } }) },
     '../AppRuntimeContext': { useAppRuntime: () => ({ isFeatureEnabled: enabled }) },
     '../TutorialContext': { useTutorial: () => ({ isTutorialMode: false }) }, '../theme/ThemeContext': { useTheme: () => ({ colors: {} }) },
+    '../ui/uiTokens': load('ui/uiTokens.js'),
     '../components/CocolonBackButton': 'Back', './input/InputPieceActionArea': { default: Host, __esModule: true },
-    '../features/piece/pieceRenderer': renderer,
   }).default;
 }
 
-for (const [os, viewConfig] of [['android', {}], ['ios', null]]) test(`Piece creation blocks source work on unsupported ${os} device`, async () => {
-  const Host = React.forwardRef(() => assert.fail('unsupported device must not mount the source/preview host'));
-  const Screen = loadPieceCreateScreen(Host, { focused: () => true, owner: () => 'owner', enabled: () => true,
-    renderer: pieceRendererFor(os, viewConfig) });
+for (const [os, viewConfig] of [['android', {}], ['ios', null]]) test(`Piece creation starts the text-first host without an image renderer on ${os}`, async () => {
+  const renderer = pieceRendererFor(os, viewConfig);
+  assert.equal(renderer.supportsPieceBitmapCreation(), false);
+  const calls = [];
+  const Host = React.forwardRef((props, ref) => {
+    React.useImperativeHandle(ref, () => ({ createFromSavedInput: () => calls.push(props.savedInput) }));
+    return React.createElement('PieceHost', props);
+  });
+  const Screen = loadPieceCreateScreen(Host, { focused: () => true, owner: () => 'owner', enabled: () => true });
+  const savedInput = { savedInputId: 'input', expectedUserId: 'owner', idempotencyKey: 'request' };
   let root;
   await act(async () => { root = Renderer.create(React.createElement(Screen, {
-    route: { params: { savedInput: { savedInputId: 'input', expectedUserId: 'owner', idempotencyKey: 'request' } } },
+    route: { params: { savedInput } },
     navigation: { goBack() {} },
   })); });
-  assert.equal(root.root.findByProps({ accessibilityRole: 'alert' }).props.children, 'この端末ではピースの画像を作成できません。');
+  assert.equal(root.root.findByType('PieceHost').props.textFirst, true);
+  assert.deepEqual(calls, [savedInput]);
   await act(async () => root.unmount());
 });
 
-for (const waitFor of ['focus', 'runtime']) test(`Piece creation on the original iOS bitmap bridge waits for ${waitFor}, then consumes explicit request once`, async () => {
+for (const waitFor of ['focus', 'runtime']) test(`text-first Piece creation waits for ${waitFor}, then consumes the explicit request once`, async () => {
   let focused = waitFor !== 'focus', enabled = waitFor !== 'runtime', owner = 'owner'; const calls = [];
   const Host = React.forwardRef((props, ref) => { React.useImperativeHandle(ref, () => ({ createFromSavedInput: () => calls.push(props.savedInput) })); return React.createElement('PieceHost', props); });
-  const Screen = loadPieceCreateScreen(Host, { focused: () => focused, owner: () => owner, enabled: () => enabled,
-    renderer: pieceRendererFor('ios', {}) });
+  const Screen = loadPieceCreateScreen(Host, { focused: () => focused, owner: () => owner, enabled: () => enabled });
   const savedInput = { savedInputId: 'input', expectedUserId: owner, idempotencyKey: 'one-explicit-request' };
   const saveRecovery = {};
   const props = { route: { params: { savedInput } }, navigation: { goBack() {} }, saveRecovery }; let root;

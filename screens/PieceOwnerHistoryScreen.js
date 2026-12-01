@@ -8,7 +8,8 @@ import { useTutorial } from '../TutorialContext';
 import { createPieceOwnerHistoryController } from '../features/piece/PieceOwnerHistoryController';
 import { PieceApiError, hasPiecePlusEditorOptions, requestPieceOwner } from '../features/piece/pieceApi';
 import { consumePiecePublication, piecePublicationAudience, readPieceOwnerDisplay } from '../features/piece/pieceOwnerModel';
-import { preparePieceNativeSavedDisplay, supportsPieceSavedImage } from '../features/piece/pieceLayout';
+import { preparePieceNativeSavedDisplay } from '../features/piece/pieceLayout';
+import { canRenderPieceSavedImage } from '../features/piece/pieceRenderer';
 import { isPieceExpandedAppearance, PIECE_LAYOUT_EDIT_DEFAULTS, PIECE_THEME_APPEARANCE_DEFAULTS, pieceRecipeWithSelection } from '../features/piece/piecePalette';
 import { pieceVisualRecipeHash } from '../features/piece/piecePreviewModel';
 import Button from '../components/CocolonButton';
@@ -201,7 +202,7 @@ export class PieceOwnerHistoryHost extends React.Component {
   }
   async openImageEditor(record) {
     if (!this.current() || this.imageEditor || this.controller?.getView().record !== record ||
-        this.props.flags?.piece_v2_export_enabled !== true || !supportsPieceSavedImage(record.renderer_version)) return;
+        this.props.flags?.piece_v2_export_enabled !== true || !canRenderPieceSavedImage(record.renderer_version)) return;
     this.cancelExport();
     const editor = { anchor: record, record, stamp: this.stamp(), busy: true, capabilities: null,
       abort: new AbortController(), needsRefresh: false, message: '', draft: null, fit: null };
@@ -346,7 +347,7 @@ export class PieceOwnerHistoryHost extends React.Component {
   async prepareExport(record) {
     if (!this.current() || this.props.flags?.piece_v2_export_enabled !== true ||
         this.controller?.getView().phase !== 'detail' || this.controller.getView().record !== record ||
-        !supportsPieceSavedImage(record.renderer_version) || this.exportAttempt?.busy ||
+        !canRenderPieceSavedImage(record.renderer_version) || this.exportAttempt?.busy ||
         this.exportStopStamp === this.stamp() ||
         (this.exportMessage?.displayed === record && this.exportMessage?.needsReread === true) ||
         this.exportOperationFor(record)?.phase === 'running') return;
@@ -496,7 +497,7 @@ export class PieceOwnerHistoryHost extends React.Component {
     const available = view && view.phase !== 'hidden';
     const record = available && (!this.props.postedOnly || view.record?.visibility_scope === 'public' ||
       this.savedTarget()?.pieceId === view.record?.piece_id) ? view.record : null;
-    const imageSupported = record && supportsPieceSavedImage(record.renderer_version);
+    const imageSupported = record && canRenderPieceSavedImage(record.renderer_version);
     const exportEnabled = imageSupported && this.props.flags?.piece_v2_export_enabled === true;
     const canChangeVisibility = record && view.permissions.visibility && (record.visibility_scope === 'public' || view.permissions.publish);
     const targetKey = this.targetKey();

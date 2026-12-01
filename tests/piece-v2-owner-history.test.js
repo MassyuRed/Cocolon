@@ -28,14 +28,21 @@ function record(extra = {}) {
     lifecycle_status: 'saved', saved_at: '2026-10-10T01:00:00+00:00', row_version: 2,
     renderer_version: 'piece.rn_native_preview.prototype.v3', ...extra };
 }
-function harness({ send, session, random, exportPrepare, os = 'ios', pieceTextMetrics } = {}) {
+const ownerScripts = new Map();
+function harness({ send, session, random, exportPrepare, os = 'ios', pieceTextMetrics, bitmapCanvasAvailable = true } = {}) {
   const calls = [], sessions = [], alerts = [], feedChanges = [], appListeners = new Set();
   const React = { Component: class {
     constructor(props) { this.props = props; this.state = {}; }
     setState(v) { this.state = { ...this.state, ...(typeof v === 'function' ? v(this.state) : v) }; }
   }, createElement: (type, props, ...children) => typeof type === 'function' ? type(props || {}) : { type, props: props || {}, children } };
   const context = vm.createContext({ React, AbortController, Uint8Array, Date, Object, JSON,
-    Platform: { OS: os }, NativeModules: { PieceTextMetrics: pieceTextMetrics },
+    Platform: { OS: os }, NativeModules: { PieceTextMetrics: {
+      ...Object.fromEntries(['measureExplorationCandidates', 'renderBitmapCanvas', 'releaseBitmapCanvas']
+        .map(name => [name, () => assert.fail(`capability check cannot call ${name}`)])),
+      ...pieceTextMetrics,
+    } },
+    UIManager: { getViewManagerConfig: name => bitmapCanvasAvailable && name === 'PieceBitmapCanvas' ? {} : null },
+    requireNativeComponent: () => assert.fail('capability check cannot register a native component'),
     crypto: { getRandomValues: random || (bytes => crypto.randomFillSync(bytes)) },
     apiFetch: async (...args) => { calls.push(args); return send ? send(...args) : packet(record()); },
     getAccessToken: async owner => { sessions.push(owner); return session ? session(owner, sessions.length) : 'synthetic'; },
@@ -53,14 +60,19 @@ function harness({ send, session, random, exportPrepare, os = 'ios', pieceTextMe
     ['features/piece/piecePreviewModel.js', ['verifyPieceArtifactHashes', 'pieceVisualRecipeHash']],
     ['features/piece/pieceOwnerModel.js', ['readPieceOwnerDisplay', 'pieceOwnerPermissions',
       'piecePublicationAudience', 'rememberPiecePublication', 'consumePiecePublication']],
-    ['features/piece/pieceLayout.js', ['supportsPieceSavedImage', 'preparePieceNativeSavedDisplay']],
+    ['features/piece/pieceLayout.js', ['PIECE_NATIVE_PREVIEW_VERSION', 'PIECE_ANDROID_BITMAP_RENDERER_VERSION',
+      'supportsPieceSavedImage', 'preparePieceNativeSavedDisplay']],
+    ['features/piece/pieceRenderer.js', ['canRenderPieceSavedImage']],
     ['features/piece/PieceOwnerHistoryController.js', ['createPieceOwnerHistoryController']],
     ['components/piece/PieceOwnerCard.js', ['PieceOwnerCard']],
     ['screens/PieceOwnerHistoryScreen.js', ['PieceOwnerHistoryHost']],
   ];
   for (const [file, names] of exports) {
-    const source = fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/^import .*;$/gm, '').replace(/^export default /gm, '').replace(/^export /gm, '');
-    vm.runInContext(`{\n${source}\n${names.map(n => `globalThis.${n} = ${n};`).join('\n')}\n}`, context, { filename: file });
+    if (!ownerScripts.has(file)) {
+      const source = fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/^import .*;$/gm, '').replace(/^export default /gm, '').replace(/^export /gm, '');
+      ownerScripts.set(file, new vm.Script(`{\n${source}\n${names.map(n => `globalThis.${n} = ${n};`).join('\n')}\n}`, { filename: file }));
+    }
+    ownerScripts.get(file).runInContext(context);
   }
   context.subscribeNexusFeedChanges((ownerId, tabs) => feedChanges.push([ownerId, [...tabs]]));
   const controller = context.createPieceOwnerHistoryController();
@@ -1640,13 +1652,13 @@ test('saved detail only offers image preparation on devices that support the sav
   const old = 'piece.rn_native_preview.prototype.v3';
   const bitmapV1 = 'piece.rn_bitmap_renderer.ios.v1';
   const bitmapV2 = 'piece.rn_bitmap_renderer.ios.v2';
-  for (const [os, renderer, supported] of [
+  for (const [os, renderer, supported, bitmapCanvasAvailable = true] of [
     ['android', old, true], ['android', bitmapV1, false], ['android', bitmapV2, false],
-    ['ios', bitmapV1, true], ['ios', bitmapV2, true], ['ios', 'unknown-renderer.v1', false],
+    ['ios', bitmapV1, true], ['ios', bitmapV2, true], ['ios', bitmapV1, false, false], ['ios', 'unknown-renderer.v1', false],
   ]) {
     const saved = record({ renderer_version: renderer });
     let preparations = 0;
-    const h = harness({ os, send: () => packet(saved), exportPrepare: async () => {
+    const h = harness({ os, bitmapCanvasAvailable, send: () => packet(saved), exportPrepare: async () => {
       preparations += 1;
       return { record: saved };
     } });
@@ -1655,6 +1667,7 @@ test('saved detail only offers image preparation on devices that support the sav
     await tick();
     const tree = host.render();
     assert.ok(texts(tree).includes(saved.piece_text));
+    assert.ok(button(host, 'Emlisに投稿'));
     assert.ok(button(host, 'このPieceを削除'));
     assert.equal(nodes(tree).some(n => n.type === 'PieceVisualCard'), false);
     assert.equal(!!button(host, '画像化して共有する'), supported);

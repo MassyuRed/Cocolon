@@ -2,7 +2,7 @@
  * Results are local drawing evidence, never server fit/save/export authority.
  */
 import { NativeModules, Platform, findNodeHandle, requireNativeComponent, UIManager } from 'react-native';
-import { PIECE_NATIVE_PREVIEW_V4_VERSION, PIECE_NATIVE_PREVIEW_V5_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION, PIECE_ANDROID_BITMAP_PREVIEW_VERSION, PIECE_ANDROID_BITMAP_RENDERER_VERSION, PIECE_BITMAP_PREVIEW_VERSION, PIECE_BITMAP_RENDERER_VERSION, PIECE_BITMAP_RENDERER_V2_VERSION, pieceNativeAlignmentOffset, pieceNativeBodyOffset, preparePieceNativePreview } from './pieceLayout';
+import { PIECE_NATIVE_PREVIEW_VERSION, PIECE_NATIVE_PREVIEW_V4_VERSION, PIECE_NATIVE_PREVIEW_V5_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION, PIECE_ANDROID_BITMAP_PREVIEW_VERSION, PIECE_ANDROID_BITMAP_RENDERER_VERSION, PIECE_BITMAP_PREVIEW_VERSION, PIECE_BITMAP_RENDERER_VERSION, PIECE_BITMAP_RENDERER_V2_VERSION, pieceNativeAlignmentOffset, pieceNativeBodyOffset, preparePieceNativePreview, supportsPieceSavedImage } from './pieceLayout';
 
 const pieceNoStart = new Set(Array.from('、。，．,？！!?：；:;)]）］｝】〉》」』〕〗〙〛ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ'));
 const pieceNoEnd = new Set(Array.from('([（［｛【〈《「『〔〖〘〚'));
@@ -23,6 +23,19 @@ export function supportsPieceBitmapCreation() {
     const module = NativeModules.PieceTextMetrics;
     return ['measureExplorationCandidates', 'renderBitmapCanvas', 'releaseBitmapCanvas'].every(name => typeof module?.[name] === 'function') &&
       typeof UIManager?.getViewManagerConfig === 'function' && !!UIManager.getViewManagerConfig('PieceBitmapCanvas');
+  } catch { return false; }
+}
+
+// The server's renderer version is compatible only if this app can draw it.
+// Android saved rendering uses the canvas methods, irrespective of new-preview negotiation.
+export function canRenderPieceSavedImage(rendererVersion) {
+  if (!supportsPieceSavedImage(rendererVersion)) return false;
+  if (rendererVersion === PIECE_NATIVE_PREVIEW_VERSION) return true;
+  try {
+    if (rendererVersion === PIECE_ANDROID_BITMAP_RENDERER_VERSION) {
+      return typeof NativeModules.PieceTextMetrics?.measureCandidates === 'function' && hasAndroidBitmapCanvas();
+    }
+    return typeof requireNativeComponent === 'function' && supportsPieceBitmapCreation();
   } catch { return false; }
 }
 
@@ -155,13 +168,16 @@ export async function renderPieceBitmapCanvas(node, expected) {
 }
 
 let androidBitmapNativeView;
+function hasAndroidBitmapCanvas() {
+  const module = NativeModules.PieceTextMetrics;
+  return typeof requireNativeComponent === 'function' && !!UIManager?.getViewManagerConfig?.('PieceAndroidBitmapCanvas') &&
+    ['renderAndroidBitmapCanvas', 'releaseAndroidBitmapCanvas', 'captureAndroidBitmapCanvas']
+      .every(name => typeof module?.[name] === 'function');
+}
+
 export function pieceAndroidBitmapNativeView() {
   try {
-    if (Platform.OS !== 'android' || typeof requireNativeComponent !== 'function' ||
-        !UIManager?.getViewManagerConfig?.('PieceAndroidBitmapCanvas')) return null;
-    const module = NativeModules.PieceTextMetrics;
-    if (!['renderAndroidBitmapCanvas', 'releaseAndroidBitmapCanvas', 'captureAndroidBitmapCanvas']
-      .every(name => typeof module?.[name] === 'function')) return null;
+    if (Platform.OS !== 'android' || !hasAndroidBitmapCanvas()) return null;
     if (!androidBitmapNativeView) androidBitmapNativeView = requireNativeComponent('PieceAndroidBitmapCanvas');
     return androidBitmapNativeView;
   } catch { return null; }
