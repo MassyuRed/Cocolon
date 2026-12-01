@@ -823,7 +823,7 @@ test('history pagination replaces the list when the server changes membership ti
 
 test('returning from a monthly map keeps the verified history and already opened pages', async () => {
   const first = row('2026-10-01');
-  const second = row('2026-09-01');
+  const second = row('2024-09-01');
   const h = harness(async url => url.includes('/report-reads/status') ? { read_ids: [] } : url.includes('offset=1')
     ? { items: [second], has_more: false, subscription_tier: 'plus' }
     : { items: [first], has_more: true, next_offset: 1, subscription_tier: 'plus' });
@@ -836,17 +836,17 @@ test('returning from a monthly map keeps the verified history and already opened
   await act(async () => { view = Renderer.create(element(before)); });
   const footer = view.root.findByType('FlatList').props.ListFooterComponent;
   await act(async () => footer.props.onPress());
-  assert(button(view, '2026年9月'));
+  assert(button(view, '2024年9月'));
   assert.equal(h.calls.length, 5);
   await act(async () => view.unmount());
   await act(async () => { view = Renderer.create(element(before)); });
   assert(button(view, '2026年10月'));
-  assert(button(view, '2026年9月'));
+  assert(button(view, '2024年9月'));
   assert.equal(h.calls.length, 5);
   await act(async () => view.update(element({ ...before, versionKey: 'map-after' })));
   assert.equal(h.calls.length, 8);
   assert.equal(h.calls.filter(([method]) => method === 'POST').length, 2);
-  assert(!button(view, '2026年9月'));
+  assert(!button(view, '2024年9月'));
   await act(async () => h.load('lib/emotionRecordChanges.js').notifyEmotionRecordsChanged(owner));
   assert.equal(h.calls.length, 11);
   h.plan.tier = 'free';
@@ -860,7 +860,7 @@ test('returning from a monthly map keeps the verified history and already opened
 test('monthly map access and PDF export require a paid plan',()=>{
   const h=harness(()=>({}));const policy=h.load('components/selfStructure/watashiMapAccessPolicy.js');
   assert.equal(policy.canViewWatashiMapHistory('free'),false);
-  assert.equal(policy.getWatashiMapHistoryLimit('free'),0);assert.equal(policy.getWatashiMapHistoryLimit('plus'),12);
+  assert.equal(policy.getWatashiMapHistoryLimit('free'),0);assert.equal(policy.getWatashiMapHistoryLimit('plus'),null);
   assert.equal(policy.getWatashiMapHistoryLimit('premium'),null);
   assert.equal(policy.canExportWatashiMapPdf('free'),false);
 });

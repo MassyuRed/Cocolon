@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   getDeepInsight,
+  getDeepInsightHistory,
   getDeepInsightQuestion,
   requestDeepInsightQuestion,
   saveDeepInsightAnswer,
@@ -60,6 +61,8 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
   const [questionErrors, setQuestionErrors] = useState({});
   const [notificationSaving, setNotificationSaving] = useState(false);
   const [notificationError, setNotificationError] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [failedHistoryCursor, setFailedHistoryCursor] = useState(null);
   const isCurrent = useCallback((request) => current.current === request && !request.signal.aborted, []);
 
   const publish = useCallback((request, next) => {
@@ -191,6 +194,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
             theme_available_today: result.theme_available_today,
             theme_next_available_at: result.theme_next_available_at,
             history,
+            history_next_cursor: result.history_next_cursor,
           },
         });
         return;
@@ -254,6 +258,8 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     setQuestionErrors({});
     setNotificationSaving(false);
     setNotificationError(false);
+    setHistoryLoading(false);
+    setFailedHistoryCursor(null);
     return () => {
       controller.abort();
       if (cache.writer === request) {
@@ -396,6 +402,38 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     }
   }, [changeData, denyAccess, isCurrent]);
 
+  const loadMoreHistory = useCallback(async () => {
+    const request = current.current;
+    const cursor = request?.view?.data?.history_next_cursor;
+    if (!request || !isCurrent(request) || request.historyLoading || typeof cursor !== "string" || !cursor) return;
+    request.historyLoading = true;
+    setHistoryLoading(true);
+    setFailedHistoryCursor(null);
+    try {
+      const { items, next_cursor: nextCursor } = await getDeepInsightHistory(cursor, request.options);
+      const latest = request.view;
+      if (!isCurrent(request) || latest?.data?.history_next_cursor !== cursor) return;
+      if (!Array.isArray(items) || (nextCursor !== null && (!nextCursor || typeof nextCursor !== "string" || nextCursor === cursor))) {
+        throw new Error("Invalid DeepInsight history page");
+      }
+      const history = [...(latest.data.history || [])];
+      const seen = new Set(history.map((question) => question.id));
+      for (const item of items) {
+        if (!item?.id || seen.has(item.id)) continue;
+        history.push(item);
+        seen.add(item.id);
+      }
+      publish(request, { ...latest, data: { ...latest.data, history, history_next_cursor: nextCursor } });
+    } catch (error) {
+      if (paidPlanRequired(error)) denyAccess(request);
+      else if (isCurrent(request) && request.view?.data?.history_next_cursor === cursor
+        && error?.name !== "AbortError" && error?.name !== "AccountChangedError") setFailedHistoryCursor(cursor);
+    } finally {
+      request.historyLoading = false;
+      if (isCurrent(request)) setHistoryLoading(false);
+    }
+  }, [denyAccess, isCurrent, publish]);
+
   return {
     data,
     accessDenied: savedView?.accessDenied === true,
@@ -408,6 +446,9 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     notificationSaving,
     notificationError,
     setThemeNotification,
+    historyLoading,
+    historyError: failedHistoryCursor !== null && failedHistoryCursor === data?.history_next_cursor,
+    loadMoreHistory,
     reload: () => load(current.current),
     refreshTheme: () => load(current.current, true),
     issueRecords: () => data?.can_use_records !== false && issue(current.current, "records"),

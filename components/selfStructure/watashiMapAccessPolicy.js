@@ -5,7 +5,7 @@ export const WATASHI_MAP_TIERS = Object.freeze({
 });
 
 export const WATASHI_MAP_HISTORY_RETENTION_LABEL = Object.freeze({
-  plus: "月次マップの閲覧範囲：直近12回分",
+  plus: "月次マップの閲覧範囲：全期間",
   premium: "月次マップの閲覧範囲：全期間",
 });
 
@@ -49,7 +49,7 @@ export function canViewWatashiMapHistory(rawTier) {
 }
 
 export function getWatashiMapHistoryLimit(rawTier) {
-  return { free: 0, plus: 12, premium: null }[normalizeWatashiMapTier(rawTier)];
+  return canViewWatashiMapHistory(rawTier) ? null : 0;
 }
 
 export function canViewWatashiMapMode(rawTier, rawMode) {
@@ -90,10 +90,7 @@ export function getWatashiMapHistoryLockBody(rawTier) {
   if (tier === WATASHI_MAP_TIERS.FREE) {
     return WATASHI_MAP_PAID_NOTICE;
   }
-  if (tier === WATASHI_MAP_TIERS.PLUS) {
-    return "Plusプランでは、保存された直近12回分の月次マップを振り返れます。";
-  }
-  return "Premiumプランではわたしマップ履歴を制限なく振り返れます。";
+  return "保存されたすべての月次マップを振り返れます。";
 }
 
 export function getWatashiMapDetailLockLabel(rawTier, rawMode = "standard") {

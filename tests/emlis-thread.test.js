@@ -1037,6 +1037,7 @@ test('Home emotion history reuses only its still-authorized initial page across 
   let serverValidOwner = null;
   let firstCreatedAt = new Date(now - 1000).toISOString();
   let freeBoundary = now + 50_000;
+  let legacyRetention = true;
   let snapshot = { current: null };
   const calls = [];
   let releaseResponse;
@@ -1071,7 +1072,9 @@ test('Home emotion history reuses only its still-authorized initial page across 
       holdNextResponse = false;
       await new Promise(resolve => { releaseResponse = resolve; });
     }
-    const mode = { free: 'current_and_previous_month_jst', plus: 'rolling_365d', premium: 'unlimited' }[tier];
+    const mode = legacyRetention
+      ? { free: 'current_and_previous_month_jst', plus: 'rolling_365d', premium: 'unlimited' }[tier]
+      : 'unlimited';
     return { ok: true, json: async () => ({
       user_id: serverValidOwner ?? owner,
       items: [row(payload.query || (payload.offset ? 'next-page' : held ? 'stale-page' : 'initial-page'))],
@@ -1171,6 +1174,16 @@ test('Home emotion history reuses only its still-authorized initial page across 
   });
   assert.equal(calls.length, 17, 'a write racing the first page causes a fresh read of the same conditions');
   assert.deepEqual(ids(), ['initial-page']);
+  legacyRetention = false;
+  tier = 'free';
+  firstCreatedAt = '2019-11-26T02:00:00Z';
+  await reopen();
+  assert.equal(calls.length, 18);
+  await reopen();
+  assert.equal(calls.length, 18, 'all-history metadata allows the normal snapshot reuse for Free');
+  await act(async () => list().props.onEndReached());
+  assert.equal(calls.at(-1).offset, 50);
+  assert.deepEqual(ids(), ['initial-page', 'next-page']);
 });
 
 // This build regression also uses the app's existing RN / Metro dependencies.

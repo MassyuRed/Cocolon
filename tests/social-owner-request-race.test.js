@@ -62,6 +62,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       ?? { unread_count: 0, resonated: true, resonances: 1 };
     const p = new URL(url).pathname;
     if (p === '/deep-insight') return control.deepInsightState;
+    if (p === '/deep-insight/history') return control.deepInsightHistory;
     if (p.startsWith('/deep-insight/questions/')) return control.notifiedQuestion;
     if (p === '/self-structure/latest/status') return control.mapStatus || { version_key: null, has_visible_content: false };
     if (p === '/nexus/pieces') return { items: control.pieceFeedItems || [] };
@@ -2238,6 +2239,57 @@ test('an old reflection notification opens its own question and answer outside r
 const deepInsightReturnData = (answer) => ({ can_use_theme: true, can_use_records: true,
   record_available_today: false, theme_available_today: true, records: null, theme: null,
   history: [{ id: 'saved-answer', lane: 'theme', question_text: '質問', answer_text: answer, answered_at: '2026-11-26' }] });
+
+test('DeepInsight reads older answers for the same owner, retries a failed page, and keeps one copy of each answer', async t => {
+  const cursor = 'first/=+?';
+  const first = deepInsightReturnData('最近の本人の回答');
+  const older = { ...first.history[0], id: 'old-answer', answer_text: '何年も前の本人の回答', answered_at: '2020-11-26' };
+  const oldest = { ...older, id: 'oldest-answer', answer_text: '最も古い本人の回答', answered_at: '2019-11-26' };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    deepInsightState: { ...first, history_next_cursor: cursor },
+    deepInsightHistory: { items: [first.history[0], older], next_cursor: 'next-page' },
+    failRead: call => call.path === '/deep-insight/history',
+  });
+  const button = label => h.root.root.findAllByType('CocolonButton').find(node => node.props.children === label);
+  const display = () => JSON.stringify(h.root.toJSON());
+  assert.deepEqual(h.calls.map(call => call.path), ['/deep-insight']);
+  await act(async () => { await button('さらに読み込む').props.onPress(); });
+  assert.match(display(), /回答の履歴を読み込めませんでした/);
+  assert.match(display(), /最近の本人の回答/);
+
+  h.control.failRead = null;
+  await act(async () => { await button('もう一度読み込む').props.onPress(); });
+  assert.equal(h.calls.at(-1).owner, 'A');
+  assert.equal(new URL(h.calls.at(-1).url).searchParams.get('cursor'), cursor);
+  assert.equal(new URL(h.calls.at(-1).url).searchParams.get('limit'), '30');
+  assert.match(display(), /何年も前の本人の回答/);
+  assert.equal(h.root.root.findAllByType('Text').filter(node => node.props.children === '最近の本人の回答').length, 1);
+
+  h.control.deepInsightHistory = { items: [oldest], next_cursor: null };
+  await act(async () => { await button('さらに読み込む').props.onPress(); });
+  assert.equal(new URL(h.calls.at(-1).url).searchParams.get('cursor'), 'next-page');
+  assert.match(display(), /最も古い本人の回答/);
+  assert.equal(button('さらに読み込む'), undefined);
+});
+
+test('DeepInsight discards a history page resolved after changing accounts', async t => {
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    deepInsightState: { ...deepInsightReturnData('最初の利用者の回答'), history_next_cursor: 'older-page' },
+    holdRead: call => call.path === '/deep-insight/history',
+  });
+  const button = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === 'さらに読み込む');
+  await act(async () => { void button.props.onPress(); await tick(); });
+  const page = h.calls.at(-1);
+  assert.equal(page.owner, 'A');
+  const laterOwner = deepInsightReturnData('次の利用者の回答');
+  h.control.deepInsightState = { ...laterOwner, history_next_cursor: 'older-page' };
+  await h.switchTo('B');
+  await h.resolve(page, { items: [{ ...laterOwner.history[0], id: 'private-a', answer_text: '最初の利用者の古い回答' }], next_cursor: null });
+  const display = JSON.stringify(h.root.toJSON());
+  assert.doesNotMatch(display, /最初の利用者/);
+  assert.match(display, /次の利用者の回答/);
+  assert.match(display, /さらに読み込む/);
+});
 
 test('Free or unresolved subscription never opens a direct DeepInsight screen or reads its data', async t => {
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {

@@ -111,7 +111,7 @@ function PaidDeepInsightScreen({ ownerId, accessKey, returnCache, expiresAt, not
 function DeepInsightContent({ insight, ownerId, notification, scroll, navigation, styles, colors }) {
   const { data, loadError, notifiedQuestion, notificationReadFailed, themeRefreshError, questionLoads, questionErrors,
     reload, refreshTheme, issueRecords, issueTheme, answer,
-    notificationSaving, notificationError, setThemeNotification } = insight;
+    notificationSaving, notificationError, setThemeNotification, historyLoading, historyError, loadMoreHistory } = insight;
   const { isFeatureEnabled } = useAppRuntime();
   const { subscriptionBootstrap, tier } = useSubscription();
   const [theme, setTheme] = useState(null);
@@ -350,7 +350,7 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
   const historyCard = (
     <View key="history" style={styles.card} onLayout={scrollToNotification("history")}>
       <Text accessibilityRole="header" style={styles.heading}>回答の履歴</Text>
-      {displayedHistory.length === 0 && <Text style={styles.body}>まだ履歴はありません。</Text>}
+      {displayedHistory.length === 0 && !data.history_next_cursor && <Text style={styles.body}>まだ履歴はありません。</Text>}
       {displayedHistory.map((question) => (
         <View key={question.id} style={styles.historyItem}>
           <Text style={styles.detail}>{question.issued_on} · {question.theme || LANE_LABELS[question.lane]}</Text>
@@ -370,6 +370,14 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
           )}
         </View>
       ))}
+      {data.history_next_cursor && (
+        <>
+          {historyError && <Text accessibilityRole="alert" style={styles.error}>回答の履歴を読み込めませんでした。</Text>}
+          <CocolonButton variant="secondary" onPress={loadMoreHistory} loading={historyLoading}>
+            {historyError ? "もう一度読み込む" : "さらに読み込む"}
+          </CocolonButton>
+        </>
+      )}
     </View>
   );
 

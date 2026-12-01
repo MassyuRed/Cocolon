@@ -29,7 +29,6 @@ import { useAppRuntime } from "../AppRuntimeContext";
 const EMOTION_SECRET_URL = "/emotion/secret";
 const EMOTION_HISTORY_SEARCH_URL = "/emotion/history/search";
 
-// Phase2: no infinite scroll yet (Phase3). Keep this modest.
 const PAGE_LIMIT = 50;
 const HISTORY_SNAPSHOT_MS = 60_000;
 const PLUS_HISTORY_RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
@@ -204,7 +203,7 @@ function renderHighlightedText(text, rx, highlightStyle) {
 function historySnapshotExpiry(tier, retention, rows, requestedAt) {
   const expiry = requestedAt + HISTORY_SNAPSHOT_MS;
   if (retention?.tier !== tier) return 0;
-  if (tier === "premium" && retention.mode === "unlimited") return expiry;
+  if (retention.mode === "unlimited") return expiry;
   if (tier === "free" && retention.mode === "current_and_previous_month_jst") {
     return Math.min(expiry, parseIsoToDate(retention.lt_iso)?.getTime() || 0);
   }
