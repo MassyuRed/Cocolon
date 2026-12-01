@@ -50,10 +50,10 @@ const SAMPLE_EMOTION_LOG = {
 };
 
 const SAMPLE_DATE = "2026-11-26";
-const SAMPLE_RECORD = { created_at: `${SAMPLE_DATE}T10:00:00+09:00`, emotions: [{ key: "calm", weight: 1, strength: "weak" }] };
+const SAMPLE_RECORD = { created_at: `${SAMPLE_DATE}T10:00:00+09:00`, emotions: [{ key: "calm", weight: 1 }] };
 const SAMPLE_CHART_RECORDS = [
-  { created_at: "2026-11-23T08:40:00+09:00", emotions: [{ key: "joy", weight: 2, strength: "medium" }] },
-  { created_at: "2026-11-25T17:20:00+09:00", emotions: [{ key: "anxiety", weight: 2, strength: "medium" }, { key: "calm", weight: 1, strength: "weak" }] },
+  { created_at: "2026-11-23T08:40:00+09:00", emotions: [{ key: "joy", weight: 2 }] },
+  { created_at: "2026-11-25T17:20:00+09:00", emotions: [{ key: "anxiety", weight: 2 }, { key: "calm", weight: 1 }] },
   SAMPLE_RECORD,
 ];
 

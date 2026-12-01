@@ -13,12 +13,7 @@ import KokoroGraphReport from "./KokoroGraphReport";
 
 const PERIODS = [{ key: "today", label: "今日" }, { key: "week", label: "週" }, { key: "month", label: "月" }];
 const shortDate = value => `${Number(value?.slice(5, 7))}/${Number(value?.slice(8, 10))}`;
-const STRENGTH_LABELS = { weak: "弱", medium: "中", strong: "強" };
-const WEIGHT_EXPLANATION = "割合は強さに応じて集計しています（弱1・中2・強3、強さ未記録は2）。";
-function strengthLabel({ weight, strength }) {
-  if (strength === undefined) return { 1: "弱", 3: "強" }[weight] ?? "強さ不明";
-  return STRENGTH_LABELS[strength] ?? "強さ未記録";
-}
+const strength = weight => ({ 1: "弱", 2: "中", 3: "強" }[weight] || `${weight}`);
 const emptyLabel = item => item?.status === "future" ? "これから" : item?.status === "outside_history" ? "閲覧範囲外" : "記録なし";
 const mayViewDay = item => item?.status !== "future" && item?.status !== "outside_history";
 
@@ -152,7 +147,7 @@ export default function KokoroWeatherTimeline({
               <WeatherRing item={data.summary} colors={colors} styles={styles} />
               <Legend item={data.summary} styles={styles} centered />
             </View>
-            <Text style={styles.meta}>{WEIGHT_EXPLANATION}</Text>
+            <Text style={styles.meta}>割合は、選んだ感情と強さ（弱1・中2・強3）から集計しています。</Text>
           </> : <>
             <Text style={styles.note}>{data.summary.recorded_days}日分の記録</Text>
             <KokoroWeatherPeriodChart key={openRevision} items={items} period={period} selectedDate={selected?.date}
@@ -177,7 +172,6 @@ export default function KokoroWeatherTimeline({
             </View> : null}</View>
           <Text style={styles.body}>{detailItem.input_count ? `${detailItem.input_count}件の入力` : emptyLabel(detailItem)}</Text>
           {detailItem.input_count ? <Legend item={detailItem} styles={styles} /> : null}
-          {!isDay && detailItem.input_count ? <Text style={styles.meta}>{WEIGHT_EXPLANATION}</Text> : null}
           {selectedDateForRead && detail.loading ? <Text style={styles.note}>記録の内訳を読み込んでいます。</Text> : null}
           {selectedDateForRead && !detail.loading && !detailMatchesDay ? <>
             <Text style={styles.note}>記録の内訳を読み込めませんでした。</Text>
@@ -187,7 +181,7 @@ export default function KokoroWeatherTimeline({
           </> : null}
           {detailRecords.map((record, index) => <View key={`${record.created_at}:${index}`} style={styles.record}>
             <Text style={styles.meta}>{record.created_at.slice(11, 16)}</Text>
-            <Text style={styles.body}>{record.emotions.map(emotion => `${WEATHER_EMOTIONS.find(value => value.key === emotion.key)?.label || ""}・${strengthLabel(emotion)}`).join("　")}</Text>
+            <Text style={styles.body}>{record.emotions.map(emotion => `${WEATHER_EMOTIONS.find(value => value.key === emotion.key)?.label || ""}・${strength(emotion.weight)}`).join("　")}</Text>
           </View>)}
         </View> : null}
         <Text style={styles.footer}>入力した感情の記録を表示しています。記録のない時間・日は補っていません。</Text>

@@ -227,38 +227,6 @@ test('today uses the same weighted donut and time-band records from the API', as
   assert.doesNotMatch(h.text(), /こころ温度|原因|性格|アドバイス/);
 });
 
-test('each graph period distinguishes unrecorded intensity from the old API weight alone', async t => {
-  const h = await mount(t, { hold: true });
-  const day = clone(fixtures.today);
-  const [first, second] = day.time_buckets[1].records;
-  first.emotions[0].strength = null;
-  delete first.emotions[1].strength;
-  delete second.emotions[0].strength;
-  await h.answer(0, day);
-  await h.press('朝、6:00–12:00、2件');
-  const check = () => {
-    assert.match(h.text(), /08:10喜び・強さ未記録　不安・弱09:45不安・強さ不明/);
-    assert.match(h.text(), /強さ未記録は2/);
-  };
-  check();
-  for (const [label, period] of [['週', 'week'], ['月', 'month']]) {
-    await h.press(label);
-    assert.equal(periodQuery(h.calls.at(-1)).get('period'), period);
-    const requests = h.calls.length;
-    await h.answer(h.calls.length - 1, fixtures[period]);
-    if (period === 'week') {
-      const query = periodQuery(h.calls.at(-1));
-      assert.equal(query.get('period'), 'today');
-      assert.equal(query.get('anchor'), day.start_date);
-      await h.answer(h.calls.length - 1, day);
-    } else {
-      assert.equal(h.calls.length, requests, 'month reuses the authorized detail for this day');
-    }
-    check();
-    assert.match(h.text(), /12:30不安・中　怒り・弱.*18:40喜び・中　平穏・強/);
-  }
-});
-
 test('report confirms an exact range before saving one PDF without private text', async t => {
   const h = await mount(t);
   await h.press('こころグラフのレポート');

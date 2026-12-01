@@ -104,13 +104,11 @@
             "emotions": [
               {
                 "key": "joy",
-                "weight": 2,
-                "strength": "medium"
+                "weight": 2
               },
               {
                 "key": "anxiety",
-                "weight": 1,
-                "strength": "weak"
+                "weight": 1
               }
             ]
           },
@@ -119,8 +117,7 @@
             "emotions": [
               {
                 "key": "anxiety",
-                "weight": 2,
-                "strength": "medium"
+                "weight": 2
               }
             ]
           }
@@ -153,13 +150,11 @@
             "emotions": [
               {
                 "key": "anxiety",
-                "weight": 2,
-                "strength": "medium"
+                "weight": 2
               },
               {
                 "key": "anger",
-                "weight": 1,
-                "strength": "weak"
+                "weight": 1
               }
             ]
           },
@@ -168,8 +163,7 @@
             "emotions": [
               {
                 "key": "calm",
-                "weight": 2,
-                "strength": "medium"
+                "weight": 2
               }
             ]
           }
@@ -202,13 +196,11 @@
             "emotions": [
               {
                 "key": "joy",
-                "weight": 2,
-                "strength": "medium"
+                "weight": 2
               },
               {
                 "key": "calm",
-                "weight": 3,
-                "strength": "strong"
+                "weight": 3
               }
             ]
           },
@@ -217,8 +209,7 @@
             "emotions": [
               {
                 "key": "calm",
-                "weight": 2,
-                "strength": "medium"
+                "weight": 2
               }
             ]
           }

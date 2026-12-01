@@ -8,7 +8,6 @@ import { ANALYSIS_WIRE } from "../../lib/compat/legacyWireContracts";
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from "../../lib/emotionRecordChanges";
 
 const EMOTIONS = ["joy", "sadness", "anger", "anxiety", "calm"];
-const STRENGTH_WEIGHTS = { weak: 1, medium: 2, strong: 3 };
 const MAX_CACHED_READS = 12;
 const isDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 const isCount = value => Number.isInteger(value) && value >= 0;
@@ -17,11 +16,6 @@ function isAggregate(item) {
     ["ok", "no_observation", "future", "outside_history"].includes(item.status) &&
     EMOTIONS.every(key => isCount(item.emotion_weights?.[key]) && isCount(item.emotion_share_pct?.[key]) && item.emotion_share_pct[key] <= 100) &&
     EMOTIONS.reduce((sum, key) => sum + item.emotion_share_pct[key], 0) === (item.input_count ? 100 : 0);
-}
-function isRecordEmotion(emotion) {
-  if (!EMOTIONS.includes(emotion?.key) || ![1, 2, 3].includes(emotion.weight)) return false;
-  const { weight, strength } = emotion;
-  return strength === undefined || (strength === null ? weight === 2 : weight === STRENGTH_WEIGHTS[strength]);
 }
 function isWeather(data, period) {
   return data?.version === "kokoro.weather.live.v1" && data.period === period &&
@@ -33,7 +27,7 @@ function isWeather(data, period) {
     Array.isArray(data.time_buckets) && (period !== "today" || data.time_buckets.length === 4) &&
     data.time_buckets.every(item => isAggregate(item) && typeof item.key === "string" && typeof item.label === "string" && typeof item.hours === "string" &&
       Array.isArray(item.records) && item.records.every(record => typeof record.created_at === "string" && !Number.isNaN(Date.parse(record.created_at)) &&
-        Array.isArray(record.emotions) && record.emotions.every(isRecordEmotion)));
+        Array.isArray(record.emotions) && record.emotions.every(emotion => EMOTIONS.includes(emotion.key) && isCount(emotion.weight) && emotion.weight > 0)));
 }
 
 export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = true, active = true, expectedRevision = null,
