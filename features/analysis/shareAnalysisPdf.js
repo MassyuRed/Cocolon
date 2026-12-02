@@ -48,8 +48,6 @@ async function exportAnalysisPdf({ html, fileName, message, canShare }, action) 
       return true;
     }
     const url = `file://${encodeURI(path)}`;
-    handedOff = true;
-    // Android's native promise may resolve before the receiving app reads the cache file.
     const resultShare = await RNShare.open({
       type: "application/pdf",
       ...(save ? { saveToFiles: true } : message ? { message } : {}),
@@ -59,8 +57,10 @@ async function exportAnalysisPdf({ html, fileName, message, canShare }, action) 
       if (ios && save && error?.code === "CANCELLED") return { success: false };
       throw error;
     });
-    if (ios || resultShare?.success === false) handedOff = false;
-    return resultShare?.success === true;
+    const success = resultShare?.success === true;
+    // Android's native promise may resolve before the receiving app reads the cache file.
+    handedOff = !ios && success;
+    return success;
   } finally {
     try {
       if (path && !handedOff) await FileSystem.unlink(path);

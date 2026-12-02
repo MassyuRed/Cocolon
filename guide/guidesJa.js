@@ -95,6 +95,10 @@ export const guidesJa = Object.freeze({
         text: `${PREMIUM_UI_ENABLED ? "有料プラン" : "Plus"}の [[term:self_analysis|わたしマップ]] では、自分が何を大切にして場面ごとにどう選んできたかを、記録をもとに振り返れます。関連する図があるときは、本文の下に表示されます。図の項目や関係を押すと、詳しい説明が開きます。保存されたすべての月次マップを見返せます。`,
       },
       {
+        type: "p",
+        text: "「マップのPDF」から、表示中のマップの本文と図を保存・共有できます。見比べる画面では「当時のマップのPDF」「現在のマップのPDF」をそれぞれ選べます。",
+      },
+      {
         type: "note",
         text: WATASHI_MAP_PAID_NOTICE,
       },

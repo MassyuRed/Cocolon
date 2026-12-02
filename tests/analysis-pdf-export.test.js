@@ -120,6 +120,21 @@ test('Android save writes a PDF into Downloads and share keeps the handed off ca
   assert.deepEqual(denied.calls.map(([kind]) => kind), ['convert', 'permission', 'unlink']);
 });
 
+test('an unsuccessful native share removes the temporary analysis PDF', async () => {
+  for (const os of ['ios', 'android']) {
+    const unavailable = new Error('share target unavailable');
+    const failed = loadBridge({ os, onOpen: () => { throw unavailable; } });
+    await assert.rejects(failed.shareAnalysisPdf(failed.input), error => error === unavailable);
+    assert.deepEqual(failed.calls.map(([kind]) => kind), ['convert', 'open', 'unlink']);
+
+    for (const outcome of [{ success: false }, {}]) {
+      const cancelled = loadBridge({ os, onOpen: () => outcome });
+      assert.equal(await cancelled.shareAnalysisPdf(cancelled.input), false);
+      assert.deepEqual(cancelled.calls.map(([kind]) => kind), ['convert', 'open', 'unlink']);
+    }
+  }
+});
+
 test('a stale map after PDF conversion is deleted without saving or opening a share sheet', async () => {
   let current = true;
   const bridge = loadBridge({ os: 'android', onConvert: () => { current = false; } });
