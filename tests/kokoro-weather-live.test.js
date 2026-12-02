@@ -429,6 +429,44 @@ test('a record change or owner switch prevents an in-progress PDF from being sav
   await Renderer.act(async () => h.pdfSaves[1].resolve(false));
 });
 
+test('a completed native PDF save identifies an earlier report after the saved record changes', async t => {
+  const h = await mount(t);
+  await h.update({ holdSave: true });
+  await h.press('こころグラフのレポート');
+  await h.press('この期間をPDFで保存');
+  assert.equal(h.pdfSaves[0].canShare(), true);
+  assert.match(h.text(), /2日・3件の記録/);
+
+  await h.update({ hold: true });
+  await h.recordsChanged('A');
+  const read = h.calls.findLastIndex(call => periodQuery(call).get('include_records') === 'true');
+  await h.answer(read, monthReportPayload({ extraRows: { '2026-11-06': [
+    { created_at: '2026-11-06T14:15:00+09:00', emotions: [{ key: 'joy', weight: 1, strength: 'weak' }] },
+  ] } }));
+  assert.match(h.text(), /3日・4件の記録/);
+  assert.equal(h.pdfSaves[0].canShare(), false);
+
+  // Files or Downloads may have already accepted the earlier PDF before the records changed.
+  await Renderer.act(async () => h.pdfSaves[0].resolve(true));
+  assert.match(h.text(), /更新前の記録でPDFを保存しました。/);
+  const success = h.root.root.findAllByType('Text').find(node => node.props.children === 'PDFを保存しました。');
+  assert.equal(success, undefined);
+});
+
+test('returning from native PDF saving still confirms the same record version', async t => {
+  const h = await mount(t);
+  await h.update({ holdSave: true });
+  await h.press('こころグラフのレポート');
+  await h.press('この期間をPDFで保存');
+  await h.background('inactive');
+  assert.equal(h.pdfSaves[0].canShare(), false);
+  await h.background('active');
+
+  await Renderer.act(async () => h.pdfSaves[0].resolve(true));
+  assert.match(h.text(), /2日・3件の記録.*PDFを保存しました。/);
+  assert.doesNotMatch(h.text(), /更新前の記録/);
+});
+
 test('background Analysis finds unread graph and paid maps; only a displayed graph revision clears its period', async t => {
   const h = await mount(t, { hold: true, unread: true, tier: 'plus' });
   const seen = period => h.storage.get(`cocolon:kokoroGraphSeen:v1:A:${period}`);

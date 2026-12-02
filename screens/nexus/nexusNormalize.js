@@ -136,18 +136,18 @@ export function normalizeSavedPieces(json) {
           savedAt ||
           ""
       ).trim() || null;
-    const body =
-      String(
-        item?.body ||
-          item?.piece_body ||
-          item?.pieceBody ||
-          item?.answer ||
-          item?.answer_body ||
-          ""
-      ).trim() || "";
+    const publishedPiece = isPieceV2Post(item);
+    const body = String(
+      item?.body ||
+        item?.piece_body ||
+        item?.pieceBody ||
+        item?.answer ||
+        item?.answer_body ||
+        ""
+    );
     const views = Number(metrics?.views ?? item?.views ?? 0) || 0;
     const resonances = Number(metrics?.resonances ?? item?.resonances ?? 0) || 0;
-    const canResonate = viewerState.can_resonate ?? viewerState.canResonate ?? !isPieceV2Post(item);
+    const canResonate = viewerState.can_resonate ?? viewerState.canResonate ?? !publishedPiece;
 
     return {
       ...item,
@@ -173,7 +173,7 @@ export function normalizeSavedPieces(json) {
         q_key: qKey,
         title,
       },
-      body,
+      body: publishedPiece ? body : body.trim(),
       created_at: createdAt,
       metrics: {
         ...metrics,

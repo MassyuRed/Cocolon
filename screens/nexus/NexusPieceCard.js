@@ -34,9 +34,10 @@ export default function NexusPieceCard({
   const viewerCanModerate = viewerUserId && postOwner && postOwner !== viewerUserId;
   const ownerName = String(item?.owner?.display_name || readShareCode(item?.owner, "") || "ユーザー").trim();
   const createdAt = formatDateLabel(item?.created_at);
-  const body = String(item?.body || "").trim();
-  const title = String(item?.question?.title || "").trim();
   const publishedPiece = isPieceV2Post(item);
+  const rawBody = String(item?.body || "");
+  const body = publishedPiece ? rawBody : rawBody.trim();
+  const title = String(item?.question?.title || "").trim();
   const isNew = isUnread ?? isPieceNew(item);
   const isResonated = isPieceResonated(item);
   const resonances = Number(item?.metrics?.resonances ?? item?.resonances ?? 0) || 0;

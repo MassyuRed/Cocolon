@@ -368,10 +368,11 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     if (!request || !isCurrent(request)) return undefined;
     request.focused = true;
     cache.writer = request;
-    const refresh = () => {
+    const refresh = (onFocus = false) => {
       if (!request.focused || !isCurrent(request)) return;
       if (pastExpiry(request.view, expiresAt)) publish(request, null);
-      if (request.view?.stamp !== readStamp(request)) void load(request);
+      // A still-open theme may have been answered from another device while away.
+      if (request.view?.stamp !== readStamp(request) || (onFocus && isUnanswered(request.view?.data?.theme))) void load(request);
       else if (themeUnlockDue(request.view)) void load(request, true);
       else issueIfAvailable(request);
     };
@@ -385,7 +386,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       }
       previousState = state;
     });
-    refresh();
+    refresh(true);
     return () => {
       request.focused = false;
       unsubscribe();

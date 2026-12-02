@@ -21,7 +21,7 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
   const [calendarMonth, setCalendarMonth] = useState(() => kokoroReportMonth(initialDate));
   const [selecting, setSelecting] = useState("start");
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [savedRecordsRevision, setSavedRecordsRevision] = useState(null);
   const [saveError, setSaveError] = useState(false);
   const savingRef = useRef(false);
   const mounted = useRef(false);
@@ -73,7 +73,7 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
     if (savingRef.current || (calendarMin && date < calendarMin) || date > calendarMax) return;
     latest.current = null;
     setSaveError(false);
-    setSaved(false);
+    setSavedRecordsRevision(null);
     if (endpoint) {
       const next = { startDate, endDate: date };
       if (isKokoroReportRange(next, availability)) setRange(next);
@@ -91,7 +91,7 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
     if (!canShare()) return;
     savingRef.current = true;
     setSaving(true);
-    setSaved(false);
+    setSavedRecordsRevision(null);
     setSaveError(false);
     try {
       const stored = await saveAnalysisPdf({
@@ -99,7 +99,7 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
         fileName: `kokoro-graph-${selected.report.startDate}-to-${selected.report.endDate}`,
         canShare,
       });
-      if (mounted.current && stored) setSaved(true);
+      if (mounted.current && stored) setSavedRecordsRevision(recordsRevision);
     } catch {
       if (canShare()) setSaveError(true);
     } finally {
@@ -155,7 +155,10 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
               </> : null}
           </View>
           <Text style={styles.detail}>選んだ期間の感情の強さの推移、週ごとの集計、日ごとの記録を1つのPDFにまとめます。</Text>
-          {saved ? <Text accessibilityLiveRegion="polite" style={styles.detail}>PDFを保存しました。</Text> : null}
+          {savedRecordsRevision !== null ? <Text accessibilityLiveRegion="polite" style={styles.detail}>
+            {savedRecordsRevision === getEmotionRecordRevision(scope.owner)
+              ? "PDFを保存しました。" : "更新前の記録でPDFを保存しました。"}
+          </Text> : null}
           {saveError ? <Text accessibilityLiveRegion="polite" style={styles.detail}>PDFを保存できませんでした。もう一度お試しください。</Text> : null}
           <CocolonPressable style={[styles.save, (!report || saving) && styles.disabled]} accessibilityRole="button"
             accessibilityLabel="この期間をPDFで保存"

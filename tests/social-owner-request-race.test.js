@@ -723,9 +723,9 @@ test('MainTabs refreshes the unread badge without prefetching protected emotion 
 
 test('the opt-in post feed renders new Piece text, preserves old Q&A, and refreshes after withdrawal', async t => {
   const nativePiece = { source_type: 'piece_v2', q_instance_id: 'piece:posted', owner: { user_id: 'A', display_name: '自分' },
-    body: '保存した同じピースの本文', created_at: '2026-11-21T00:00:00Z' };
+    body: '　静かに考える時間を大切にしています。  \n\n一人で決めたいわけではありません。　', created_at: '2026-11-21T00:00:00Z' };
   const legacyPiece = { source_type: 'emotion_generated', q_instance_id: 'legacy', owner: { user_id: 'C', display_name: 'C-name' },
-    question: { title: '既存投稿の問い' }, body: '既存投稿の答え', created_at: '2026-11-20T00:00:00Z' };
+    question: { title: '既存投稿の問い' }, body: '　既存投稿の答え  ', created_at: '2026-11-20T00:00:00Z' };
   let focused = true;
   const h = await harness(t, 'screens/NexusScreen.js', undefined, {
     realFeedCards: true, pieceFeedItems: [nativePiece, legacyPiece],
@@ -735,6 +735,7 @@ test('the opt-in post feed renders new Piece text, preserves old Q&A, and refres
   assert.equal(new URL(h.calls.find(call => call.path === '/nexus/pieces').url).searchParams.get('include_piece_v2'), 'true');
   assert.ok(text().includes(nativePiece.body));
   assert.ok(text().includes('既存投稿の問い'));
+  assert.ok(text().includes(legacyPiece.body.trim()));
   assert.equal(text().filter(label => label === '問い').length, 1);
   assert.equal(text().filter(label => label === '答え').length, 1);
 
@@ -748,7 +749,7 @@ test('the opt-in post feed renders new Piece text, preserves old Q&A, and refres
   focused = true;
   await h.navigationEvent('focus');
   assert.ok(!text().includes(nativePiece.body));
-  assert.ok(text().includes(legacyPiece.body));
+  assert.ok(text().includes(legacyPiece.body.trim()));
   assert.deepEqual(nexusReadCounts(h), [2, 0, 0]);
 });
 
@@ -756,7 +757,8 @@ test('public Piece hearts show zero for the writer and persist a followed post i
   const own = { source_type: 'piece_v2', q_instance_id: 'piece:own', owner: { user_id: 'A', display_name: '自分' },
     body: '自分のピース本文', created_at: '2026-11-26T01:00:00Z', viewer_state: { can_resonate: true } };
   let followed = { source_type: 'piece_v2', q_instance_id: 'piece:followed', owner: { user_id: 'C', display_name: 'かれん' },
-    body: '相手のピース本文', created_at: '2026-11-26T00:00:00Z', metrics: { resonances: 0 },
+    body: '　急いで返事をしなくていいと思いました。 \n\nメモに書いてから話すことにしました。　',
+    created_at: '2026-11-26T00:00:00Z', metrics: { resonances: 0 },
     viewer_state: { can_resonate: true, is_resonated: false } };
   const h = await harness(t, 'screens/NexusScreen.js', undefined, {
     realFeedCards: true, pieceFeedItems: [own, followed], colors: { TITLE_GOLD: '#800020', SECTION_BORDER: '#D7D2C9' },
@@ -2791,6 +2793,38 @@ test('DeepInsight reuses a successful read on ordinary focus and across stack re
   assert.match(JSON.stringify(h.root.toJSON()), /復帰時に確認した回答/);
 });
 
+for (const event of ['focus', 'reopen']) test(`DeepInsight ${event} reads the current theme answer saved on another device`, async t => {
+  const cache = { snapshot: null, foregroundRevision: 0 };
+  const question = { id: 'pending-theme', lane: 'theme', theme: '日々の過ごし方',
+    question_text: '本を選ぶ前に何を確かめますか？', answered_at: null };
+  const next = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const starting = { ...deepInsightReturnData('以前の回答'), theme: question,
+    theme_available_today: false, theme_next_available_at: next, theme_notification_enabled: true };
+  const draft = '長さから選びます。';
+  const saved = { ...question, answer_text: '読める時間を先に確かめます。', answered_at: new Date().toISOString() };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    tier: 'plus', returnCache: cache, deepInsightState: starting,
+  });
+  await act(async () => { h.find('TextInput').props.onChangeText(draft); });
+  assert.equal(cache.snapshot.data.theme.id, question.id);
+  if (event === 'focus') await h.navigationEvent('blur');
+  h.control.deepInsightState = { ...starting, theme: saved, history: [saved, ...starting.history] };
+  if (event === 'focus') await h.navigationEvent('focus');
+  else await h.reopen();
+
+  assert.equal(h.root.root.findAllByType('TextInput').length, 0);
+  assert.deepEqual(cache.snapshot.data.theme, saved);
+  assert.deepEqual(cache.snapshot.data.history.filter(item => item.id === question.id), [saved]);
+  assert.equal(cache.snapshot.data.theme_next_available_at, next);
+  assert.equal(cache.snapshot.data.theme_notification_enabled, true);
+  assert.match(JSON.stringify(h.root.toJSON()), /長さから選びます/);
+  assert.equal(h.control.storage[`cocolon.deepInsightDraft.v1:A:${question.id}`], draft);
+  await h.reopen();
+  assert.deepEqual(h.calls.map(call => [call.options.method, call.path, call.owner]), [
+    ['GET', '/deep-insight', 'A'], ['GET', '/deep-insight', 'A'],
+  ]);
+});
+
 test('a lost theme issue response without an active slot is recovered when DeepInsight reopens', async t => {
   const returnCache = { snapshot: null, foregroundRevision: 0 };
   const starting = deepInsightReturnData('以前の回答');
@@ -2814,7 +2848,9 @@ test('a lost theme issue response without an active slot is recovered when DeepI
     ['GET', '/deep-insight'], ['POST', '/deep-insight/questions'], ['GET', '/deep-insight'], ['GET', '/deep-insight'],
   ]);
   await h.reopen();
-  assert.equal(h.calls.length, 4);
+  assert.equal(h.calls.length, 5);
+  assert.deepEqual([h.calls.at(-1).options.method, h.calls.at(-1).path], ['GET', '/deep-insight']);
+  assert.match(JSON.stringify(h.root.toJSON()), /どんな準備なら続けられそうですか/);
 });
 
 for (const concurrent of [false, true]) test(`DeepInsight recovers the ${concurrent ? 'concurrently answered' : 'committed'} theme and schedule after losing the issue response`, async t => {
@@ -2845,9 +2881,11 @@ for (const concurrent of [false, true]) test(`DeepInsight recovers the ${concurr
   assert.match(visible, /次の問いは.*日本時間.*から受け取れます/);
   assert.doesNotMatch(visible, /テーマの問いを受け取れませんでした/);
   await h.reopen();
-  assert.deepEqual(h.calls.map(call => [call.options.method, call.path]), [
+  const readsAndWrite = [
     ['GET', '/deep-insight'], ['POST', '/deep-insight/questions'], ['GET', '/deep-insight'],
-  ]);
+  ];
+  if (!concurrent) readsAndWrite.push(['GET', '/deep-insight']);
+  assert.deepEqual(h.calls.map(call => [call.options.method, call.path]), readsAndWrite);
   assert(h.calls.every(call => call.owner === 'A'));
 });
 
