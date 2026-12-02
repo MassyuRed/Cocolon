@@ -163,9 +163,11 @@ test('even short Watashi Map structures start separate pages from the same first
   assert.match(html, /\.map-page \+ \.map-page \{ page-break-before: always; break-before: page;/);
   const [header, ...pages] = html.split('<section class="map-page">');
   assert.match(header, /<h1>わたしマップ<\/h1>/);
+  assert.equal((header.match(/class="pdf-brand"/g) || []).length, 1);
   assert.equal(pages.length, 3);
   for (const [i, page] of pages.entries()) {
-    assert(page.startsWith(`<h2>${titles[i]}</h2>`));
+    assert.match(page, new RegExp(`<h2>${titles[i]}</h2>`));
+    assert.equal((page.match(/class="pdf-brand"/g) || []).length, i === 0 ? 0 : 1);
     assert(page.includes(map.overview.primary_structures[i].description));
     assert.doesNotMatch(page, /続き/);
   }
@@ -189,7 +191,8 @@ test('a long Watashi Map repeats the heading and keeps its entire reading and di
   assert(pages.length > 1);
   assert(pages[0].startsWith('<h2>返事の前に確かめること</h2>'));
   for (const page of pages.slice(1)) {
-    assert(page.startsWith('<h2>返事の前に確かめること（続き）</h2>'));
+    assert.match(page, /<h2>返事の前に確かめること（続き）<\/h2>/);
+    assert.equal((page.match(/class="pdf-brand"/g) || []).length, 1);
     assert(page.includes('いくつかの場面に共通すること'));
   }
   const copies = [...html.matchAll(/<p class="map-copy">([\s\S]*?)<\/p>/g)].map(([, copy]) => copy);

@@ -227,7 +227,8 @@ test('long Watashi Map PDFs keep readable complete diagrams for each group', () 
     const html = buildWatashiMapPdfDocument(source);
     assert.match(html, /@page \{ size: A4; margin: [1-9]\d*mm;/);
     assert.equal((html.match(/class="map-graph pdf-block"/g) || []).length, 3);
-    assert.equal((html.match(/<path d=/g) || []).length, 6);
+    const figures = [...html.matchAll(/<svg class="map-lines"[^>]*>([\s\S]*?)<\/svg>/g)];
+    assert.equal(figures.reduce((sum, [, figure]) => sum + (figure.match(/<path d=/g) || []).length, 0), 6);
     assert.doesNotMatch(html, /transform:scale|class="map-pair pdf-block"/);
     for (const item of [...map.nodes.map(node => node.title), ...map.edges.map(edge => edge.label)]) {
       assert(html.includes(item));

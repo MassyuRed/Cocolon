@@ -244,7 +244,7 @@ test('report confirms an exact range before saving one PDF without private text'
   const [pdf] = h.pdfSaves;
   assert.equal(h.pdfSaves.length, 1);
   assert.equal(pdf.fileName, 'kokoro-graph-2026-11-03-to-2026-11-08');
-  assert.match(pdf.html, /<h1>感情記録<\/h1>/);
+  assert.match(pdf.html, /<h1>こころグラフ｜感情記録<\/h1>/);
   assert.match(pdf.html, /対象6日間・記録あり2日・3件/);
   assert.match(pdf.html, /Emlisのこころグラフに本人が記録した感情と強さをまとめています。/);
   assert.match(pdf.html, /期間の全体像/);
@@ -305,9 +305,12 @@ test('dense single-date PDF records continue on labeled pages without losing ent
   const html = buildKokoroGraphReportHtml(report);
   const [overview, ...detailPages] = html.split('<section class="detail-page">');
   assert.match(overview, /感情ごとの強さの推移/);
+  assert.equal((overview.match(/class="pdf-brand"/g) || []).length, 1);
   assert.doesNotMatch(overview, /<time>/);
   assert.equal(detailPages.length, 3);
   for (const [index, page] of detailPages.entries()) {
+    assert.match(page, /<p class="detail-title">こころグラフ｜感情記録<\/p>/);
+    assert.equal((page.match(/class="pdf-brand"/g) || []).length, 1);
     assert.match(page, /対象期間 2026年11月8日 - 2026年11月8日（日本時間）/);
     assert.match(page, /このページの記録 2026年11月8日（日本時間）/);
     assert.equal(page.includes('日ごとの記録（続き）'), index > 0);

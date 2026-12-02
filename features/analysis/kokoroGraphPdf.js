@@ -1,5 +1,5 @@
 import { EMOTION_COLORS } from "../../ui/emotionColors";
-import { buildAnalysisPdfDocument, escapePdfText } from "./analysisPdfDocument";
+import { buildAnalysisPdfDocument, escapePdfText, renderAnalysisPdfPageHeader } from "./analysisPdfDocument";
 
 const DAY = 86400000;
 const JST_OFFSET = 9 * 3600000;
@@ -143,7 +143,6 @@ const REPORT_STYLE = `
   @page { margin: 13mm; }
   body { padding: 0; font-size: 12px; line-height: 1.45; }
   .pdf-header { padding-bottom: 9px; margin-bottom: 12px; }
-  .pdf-brand { font-size: 12px; }
   h1 { font-size: 25px; }
   .pdf-subtitle { font-size: 12px; }
   .kokoro-report h2 { font-size: 17px; margin-bottom: 6px; }
@@ -264,7 +263,7 @@ function renderDailyEntries(entries, continued) {
 
 export function buildKokoroGraphReportHtml(report) {
   const { range, coverage, weeks } = report;
-  const title = "感情記録";
+  const title = "こころグラフ｜感情記録";
   const names = EMOTION_COLORS.map(emotion => `<th scope="col">${emotionStyle(emotion)}${emotion.label}</th>`).join("");
   const calendar = weeks.map((week, index) => {
     const prefix = index === 0 ? Array(report.startWeekday).fill(null) : [];
@@ -302,8 +301,8 @@ export function buildKokoroGraphReportHtml(report) {
     const chronology = renderDailyEntries(page, index !== 0);
     if (compact) return weeklySection + chronology;
     return `<section class="detail-page">
-      <header class="detail-header"><p class="detail-title">${title}</p>
-        <p class="subtitle">対象期間 ${range}（日本時間）</p></header>
+      ${renderAnalysisPdfPageHeader(`<p class="detail-title">${title}</p>
+        <p class="subtitle">対象期間 ${range}（日本時間）</p>`, "detail-header")}
       ${weeklySection}${chronology}
     </section>`;
   }).join("");

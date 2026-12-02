@@ -1,4 +1,4 @@
-import { buildAnalysisPdfDocument, escapePdfText } from '../../features/analysis/analysisPdfDocument';
+import { buildAnalysisPdfDocument, escapePdfText, renderAnalysisPdfPageHeader } from '../../features/analysis/analysisPdfDocument';
 import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 import { buildSemanticMapLayout, isDirectionalChoiceRelation, readSemanticMapProjection,
   SEMANTIC_SCOPE_LABELS, semanticStructureFigureRefs } from './semanticMapContract';
@@ -77,8 +77,10 @@ function composeSection({ title, scope = '', description = '', blocks = [] }, do
   const finishPage = () => {
     if (!content.length) return;
     const heading = pageTitle();
-    pages.push(`<section class="map-page">${heading ? `<h2>${escapePdfText(heading)}</h2>` : ''}
-      ${scope ? `<p class="map-scope">${escapePdfText(scope)}</p>` : ''}${content.join('')}</section>`);
+    const labels = `${heading ? `<h2>${escapePdfText(heading)}</h2>` : ''}
+      ${scope ? `<p class="map-scope">${escapePdfText(scope)}</p>` : ''}`;
+    const header = !pages.length && documentHeaderHeight ? labels : renderAnalysisPdfPageHeader(labels);
+    pages.push(`<section class="map-page">${header}${content.join('')}</section>`);
     content = [];
     startPage();
   };
