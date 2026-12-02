@@ -6,7 +6,7 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
-**12/2 JST・本番APIとワーカーは `a6aad17`。** 次回ビルド用のアプリソースは `5ec68ed`。実9Bで架空長文履歴の2区間を確認し、第1区間の関係分析を止めた入力上限超過を特定した。上限を保持した修正版を模擬応答で検証。わたしマップの429待機中に記録が増えても、待機時刻を保つ。EmlisAIは庭の花のPlus初回の受け止めを整えた。ピース投稿で絞り込み中に投稿者をブロックしたら、絞り込みを解除する。 [今回の通常反映と実9B](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-native-history-partitions-and-cooldown-20261202) · [先行の429復旧](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-real-map-backoff-and-matched-views-20261202)
+**12/2 JST・本番APIとワーカーは `32cb436`。** 次回ビルド用のアプリソースは `65df579`。わたしマップの区間内で項目生成の上限を超えた場合は、架空の説明例だけを外す。統合前の入力が依然上限を超える場合は、同じ中間結果の再試行を繰り返さない。実9Bでは第1区間の計画1件を受理したが、試験時の項目生成で止まり、複数区間の統合・保存・再読は未確認。Plus自己理解への返事、別端末で削除されたピースの画像準備、回答付きピース・通報・ブロックの案内を改善した。 [今回の通常反映と実9B](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-native-map-node-capacity-and-guide-20261202) · [先行の429復旧](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-real-map-backoff-and-matched-views-20261202)
 
 **12/2 JST・通報と利用者ブロックを通常導線に追加。** 投稿と他者プロフィールから通報・ブロック、設定の「その他」から解除できる。生成内容はEmlisの返事・問い、DeepInsightの問い、Piece、わたしマップから通報できる。ブロックで双方のフォローと保留中の申請を解除し、投稿・感情通知・アプリ内検索に反映する。Supabase移行は `20261202083058`。次回ビルド後の実機操作、運営による通報確認・対応、両OSのPlus購入・復元・失効の受入れは残る。 [通常導線と保存範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-replies-map-and-moderation-20261202)
 
