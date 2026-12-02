@@ -169,7 +169,10 @@ test('the monthly viewer exports the overview and saved relationships from an un
 });
 
 test('unscoped PDF preserves isolated saved items without shrinking a tall diagram', () => {
-  const archived = { ...copy(semantic), edges: [] };
+  const archived = { ...copy(semantic), edges: [], nodes: Array.from({ length: 24 }, (_, i) => ({
+    ...semantic.nodes[0], node_ref: `n${i + 1}`, title: `保存した記録${i + 1}`,
+  })) };
+  archived.accessibility_linear_order = archived.nodes.map(node => node.node_ref);
   const h = harness(() => ({}));
   const { buildWatashiMapPdfDocument } = h.load('components/selfStructure/watashiMapPdfDocument.js');
   const html = buildWatashiMapPdfDocument(row('2026-10-01', archived));
@@ -180,9 +183,13 @@ test('unscoped PDF preserves isolated saved items without shrinking a tall diagr
 
 test('dense saved maps keep unbroken relation labels inside printable columns', () => {
   const map = planMap('plus');
+  map.nodes.push(copy(semantic.nodes.find(node => node.node_ref === 'n2')));
+  map.accessibility_linear_order.push('n2');
+  map.overview.primary_structures[0].node_refs = map.accessibility_linear_order;
   map.nodes.forEach((node, i) => { node.title = String(i + 1) + 'W'.repeat(79); });
   const label = 'W'.repeat(80);
   map.edges[0].label = label;
+  map.edges.push({ ...map.edges[0], edge_ref: 'e99', from_ref: 'n3', to_ref: 'n2' });
   const h = harness(() => ({}));
   const { buildWatashiMapPdfDocument } = h.load('components/selfStructure/watashiMapPdfDocument.js');
   const html = buildWatashiMapPdfDocument({ ...row('2026-11-01', map), ...scopedPlan('plus') });
@@ -191,6 +198,42 @@ test('dense saved maps keep unbroken relation labels inside printable columns', 
   assert.match(html, /\.map-pair \{[^}]*overflow-wrap: break-word/);
   assert(html.includes(label));
   for (const node of map.nodes) assert(html.includes(node.title));
+});
+
+test('long Watashi Map PDFs keep readable complete diagrams for each group', () => {
+  const h = harness(() => ({}));
+  const { buildWatashiMapPdfDocument } = h.load('components/selfStructure/watashiMapPdfDocument.js');
+  const map = { ...copy(semantic), nodes: [], edges: [], accessibility_linear_order: [] };
+  const topics = ['手芸教室', '展示案内', '自転車講習'];
+  const structures = topics.map(topic => {
+    const node_refs = Array.from({ length: 3 }, (_, i) => {
+      const ref = `n${map.nodes.length + 1}`;
+      const title = `${topic}で返事をした記録${i + 1}`;
+      map.nodes.push({ ...semantic.nodes[0], node_ref: ref, title });
+      return ref;
+    });
+    for (let i = 0; i < 2; i += 1) {
+      const label = `${topic}で担当範囲を聞いて返事をした場面の記録${i + 1}`;
+      map.edges.push({ ...semantic.edges[0], edge_ref: `e${map.edges.length + 1}`,
+        from_ref: node_refs[i], to_ref: node_refs[i + 1], label });
+    }
+    map.accessibility_linear_order.push(...node_refs);
+    return { title: `${topic}の選び方`, description: `${topic}での返事を比べました。`,
+      scope: 'across_records', node_refs };
+  });
+  for (const scoped of [false, true]) {
+    if (scoped) map.overview.primary_structures = structures;
+    const source = scoped ? { ...row('2026-11-01', map), ...scopedPlan('plus') } : row('2026-10-01', map);
+    const html = buildWatashiMapPdfDocument(source);
+    assert.match(html, /@page \{ size: A4; margin: [1-9]\d*mm;/);
+    assert.equal((html.match(/class="map-graph pdf-block"/g) || []).length, 3);
+    assert.equal((html.match(/<path d=/g) || []).length, 6);
+    assert.doesNotMatch(html, /transform:scale|class="map-pair pdf-block"/);
+    for (const item of [...map.nodes.map(node => node.title), ...map.edges.map(edge => edge.label)]) {
+      assert(html.includes(item));
+    }
+    if (scoped) for (const structure of structures) assert(html.includes(structure.description));
+  }
 });
 
 test('compact saved map PDF graphs wrap unbroken node titles and relation labels inside their boxes', () => {

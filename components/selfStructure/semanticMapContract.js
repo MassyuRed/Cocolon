@@ -102,13 +102,13 @@ function arrowPath(points) {
 }
 
 // A static layout keeps the same relationships in the same place after a tap.
-function buildSemanticMapLayout(p, availableWidth = 340, textHeights = {}) {
+function buildSemanticMapLayout(p, availableWidth = 340, textHeights = {},
+  { minimumNodeHeight = 112, maximumLabelWidth = 136, compactSingleLabels = false } = {}) {
   // Keep both node touch targets at least 44 points wide when placed side by side.
   const width = Math.max(136, Math.floor(availableWidth));
   const nodeWidth = Math.min(166, (width - 48) / 2);
-  const nodeHeight = Math.max(112, ...p.nodes.map(node => (textHeights[node.node_ref] || 0) + 26));
+  const nodeHeight = Math.max(minimumNodeHeight, ...p.nodes.map(node => (textHeights[node.node_ref] || 0) + 26));
   const labelHeight = Math.max(44, ...p.edges.map(edge => (textHeights[edge.edge_ref] || 0) + 10));
-  const rowPitch = nodeHeight + 2 * labelHeight + 28;
   const nodesByRef = new Map(p.nodes.map(node => [node.node_ref, node]));
   const adjacency = new Map(p.nodes.map(n => [n.node_ref, []]));
   p.edges.forEach(e => { adjacency.get(e.from_ref).push(e.to_ref); adjacency.get(e.to_ref).push(e.from_ref); });
@@ -129,6 +129,17 @@ function buildSemanticMapLayout(p, availableWidth = 340, textHeights = {}) {
     }
   });
   for (let i = 0; i < isolated.length; i += 2) layers.push(isolated.slice(i, i + 2));
+  let labelsPerGap = 2;
+  if (compactSingleLabels) {
+    // A chain on paper only needs one slot in each gap.
+    const rows = new Map(layers.flatMap((layer, row) => layer.map(ref => [ref, row])));
+    const gaps = p.edges.map(edge => {
+      const from = rows.get(edge.from_ref), to = rows.get(edge.to_ref);
+      return Math.abs(from - to) === 1 ? Math.min(from, to) : -1;
+    });
+    if (!gaps.includes(-1) && unique(gaps)) labelsPerGap = 1;
+  }
+  const rowPitch = nodeHeight + labelsPerGap * labelHeight + 28;
   const positions = new Map();
   layers.forEach((layer, row) => layer.forEach((ref, column) => positions.set(ref, {
     x: row === 0 && layer.length === 1 ? (width - nodeWidth) / 2
@@ -154,7 +165,7 @@ function buildSemanticMapLayout(p, availableWidth = 340, textHeights = {}) {
       const neighbor = positions.get(ref);
       return neighbor.row === lower.row && (neighbor.x + neighbor.width / 2 < width / 2) !== leftTarget;
     });
-    const labelWidth = Math.min(136, split ? (width - 32) / 2 : width - 32);
+    const labelWidth = Math.min(maximumLabelWidth, split ? (width - 32) / 2 : width - 32);
     for (let row = minRow; row < Math.max(minRow + 1, maxRow); row += 1) {
       [10, labelHeight + 18].forEach(offset => [targetCenter, width / 2, width * 0.25, width * 0.75].forEach(center => {
         candidates.push({ x: Math.max(8, Math.min(width - labelWidth - 8, center - labelWidth / 2)),

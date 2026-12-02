@@ -6,15 +6,28 @@ import { isLegacySemanticDowngrade } from './cumulativeMapContract';
 import { buildWatashiMapV2ViewModel } from './watashiMapV2Contract';
 
 const GRAPH_WIDTH = 482;
-const MAX_GRAPH_HEIGHT = 612;
+const PRINT_NODE_MIN_HEIGHT = 64;
+const PRINT_LABEL_WIDTH = 166;
+const PAGE_MARGIN_MM = 13;
+// Reserve room for the scope label and the figure's own margins.
+const MAX_GRAPH_HEIGHT = Math.floor((297 - 2 * PAGE_MARGIN_MM) * 96 / 25.4) - 54;
 const WATASHI_MAP_STYLES = `
+  @page { size: A4; margin: ${PAGE_MARGIN_MM}mm; }
+  @media print {
+    body { padding: 0; }
+    .pdf-header { padding-bottom: 10px; margin-bottom: 16px;
+      break-after: avoid; page-break-after: avoid; }
+  }
   .map-structure { margin: 0 0 24px; }
   .map-structure + .map-structure { border-top: 1px solid #ddd4df; padding-top: 18px; }
+  .map-structure-together:not(:first-child) { break-inside: avoid; page-break-inside: avoid; }
   .map-copy, .map-node, .map-edge, .map-pair span, .map-legacy-node { white-space: pre-wrap; }
-  .map-scope { margin-bottom: 10px; color: #5e4866; font-size: 13px; }
-  .map-graph { position: relative; margin: 8px auto 10px; }
-  .map-canvas, .map-lines, .map-node, .map-edge { position: absolute; }
-  .map-canvas, .map-lines { top: 0; left: 0; }
+  .map-copy { margin-bottom: 8px; }
+  .map-scope { margin-bottom: 6px; color: #5e4866; font-size: 13px; }
+  .map-scope-with-figure { break-after: avoid; page-break-after: avoid; }
+  .map-graph { position: relative; margin: 6px auto 8px; }
+  .map-lines, .map-node, .map-edge { position: absolute; }
+  .map-lines { top: 0; left: 0; }
   /* Bound the tracks so unbroken text can wrap with break-word in older WebKit. */
   .map-node, .map-edge, .map-pair { overflow-wrap: break-word; }
   .map-node, .map-edge { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; text-align: center; }
@@ -29,7 +42,7 @@ const WATASHI_MAP_STYLES = `
     border-radius: 9px; background: #f5f0f7; font-weight: 600; }
   .map-legacy-connection { text-align: center; margin-top: 8px; }
   .map-connector { font-size: 13px; line-height: 1.5; }
-  .map-connector strong { display: block; color: #624570; font-size: 20px; }
+  .map-connector strong { margin-left: 4px; color: #624570; font-size: 16px; }
   .map-relation { padding: 12px 14px; margin: 8px 0; background: #f5f0f7; border-radius: 9px; }
 `;
 
@@ -67,30 +80,71 @@ function renderLegacyRelations(edges) {
   }).join('');
 }
 
-function renderMapFigure(projection, refs) {
-  if (!refs.length) return '';
-  const nodes = projection.nodes.filter(node => refs.includes(node.node_ref));
-  const edges = projection.edges.filter(edge => refs.includes(edge.from_ref) && refs.includes(edge.to_ref));
-  const textHeights = Object.fromEntries([
-    ...nodes.map(node => [node.node_ref, 23 * linesNeeded(node.title, 8)]),
-    ...edges.map(edge => [edge.edge_ref, 18 * linesNeeded(edge.label, 8)]),
-  ]);
-  const layout = buildSemanticMapLayout({ nodes, edges, accessibility_linear_order:
-    projection.accessibility_linear_order.filter(ref => refs.includes(ref)) }, GRAPH_WIDTH, textHeights);
-  // A dense graph remains legible as individual connections if sizing it to one page would shrink the labels too far.
-  const scale = Math.min(1, MAX_GRAPH_HEIGHT / layout.height);
-  if (scale < 0.75) return relationPairs(nodes, edges);
+function renderMapLayout(layout) {
   const paths = layout.edges.map(edge => `<path d="${edge.path} ${edge.arrowPath}"
     fill="none" stroke="#74637b" stroke-width="2"${
       ['SELF_OUTSIDE_GAP', 'CONTEXT_CONTRAST'].includes(edge.relation_kind) ? ' stroke-dasharray="5 5"' : ''}/>`).join('');
   const boxes = layout.nodes.map(node => `<div class="map-node${
     node.perspective === 'OBSERVED_INTERACTION' ? ' map-node-outside' : ''}" style="${boxCss(node.box)}">${escapePdfText(node.title)}</div>`).join('');
   const labels = layout.edges.map(edge => `<div class="map-edge" style="${boxCss(edge.labelBox)}">${escapePdfText(edge.label)}</div>`).join('');
-  return `<figure class="map-graph pdf-block" style="width:${layout.width * scale}px;height:${layout.height * scale}px">
-    <div class="map-canvas" style="width:${layout.width}px;height:${layout.height}px;transform:scale(${scale});transform-origin:top left">
-      <svg class="map-lines" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout.width} ${layout.height}"
-        width="${layout.width}" height="${layout.height}" aria-hidden="true">${paths}</svg>${boxes}${labels}
-    </div></figure>`;
+  return `<figure class="map-graph pdf-block" style="width:${layout.width}px;height:${layout.height}px">
+    <svg class="map-lines" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout.width} ${layout.height}"
+      width="${layout.width}" height="${layout.height}" aria-hidden="true">${paths}</svg>${boxes}${labels}
+  </figure>`;
+}
+
+function connectedFigureRefs(order, edges) {
+  const neighbors = new Map(order.map(ref => [ref, []]));
+  for (const edge of edges) {
+    neighbors.get(edge.from_ref).push(edge.to_ref);
+    neighbors.get(edge.to_ref).push(edge.from_ref);
+  }
+  const unseen = new Set(order);
+  const groups = [];
+  const isolated = new Set();
+  for (const ref of order) {
+    if (!unseen.delete(ref)) continue;
+    if (!neighbors.get(ref).length) {
+      isolated.add(ref);
+      continue;
+    }
+    const group = [ref];
+    for (const member of group) {
+      for (const neighbor of neighbors.get(member)) {
+        if (unseen.delete(neighbor)) group.push(neighbor);
+      }
+    }
+    groups.push(new Set(group));
+  }
+  return { groups, isolated };
+}
+
+function renderMapFigure(projection, refs) {
+  if (!refs.length) return { html: '', together: true };
+  const order = projection.accessibility_linear_order.filter(ref => refs.includes(ref));
+  const nodes = projection.nodes.filter(node => refs.includes(node.node_ref));
+  const edges = projection.edges.filter(edge => refs.includes(edge.from_ref) && refs.includes(edge.to_ref));
+  const textHeights = Object.fromEntries([
+    ...nodes.map(node => [node.node_ref, 23 * linesNeeded(node.title, 8)]),
+    ...edges.map(edge => [edge.edge_ref, 18 * linesNeeded(edge.label, 10)]),
+  ]);
+  const layoutFor = (figureNodes, figureEdges, figureOrder) =>
+    buildSemanticMapLayout({ nodes: figureNodes, edges: figureEdges, accessibility_linear_order: figureOrder },
+      GRAPH_WIDTH, textHeights, {
+        minimumNodeHeight: PRINT_NODE_MIN_HEIGHT, maximumLabelWidth: PRINT_LABEL_WIDTH, compactSingleLabels: true,
+      });
+  const whole = layoutFor(nodes, edges, order);
+  if (whole.height <= MAX_GRAPH_HEIGHT) return { html: renderMapLayout(whole), together: true };
+
+  const { groups, isolated } = connectedFigureRefs(order, edges);
+  if (groups.length === 1 && !isolated.size) return { html: relationPairs(nodes, edges), together: false };
+  const diagrams = groups.map(group => {
+    const figureNodes = nodes.filter(node => group.has(node.node_ref));
+    const figureEdges = edges.filter(edge => group.has(edge.from_ref));
+    const layout = layoutFor(figureNodes, figureEdges, order.filter(ref => group.has(ref)));
+    return layout.height <= MAX_GRAPH_HEIGHT ? renderMapLayout(layout) : relationPairs(figureNodes, figureEdges);
+  });
+  return { html: diagrams.join('') + relationPairs(nodes.filter(node => isolated.has(node.node_ref)), []), together: false };
 }
 
 export function hasWatashiMapPdfContent(row) {
@@ -113,16 +167,17 @@ export function buildWatashiMapPdfDocument(row, subtitle) {
   const structures = projection.overview.primary_structures || [];
   const sections = structures.map(structure => {
     const refs = semanticStructureFigureRefs(projection, structure.node_refs, tier);
-    return `<section class="map-structure">
+    const { html, together } = renderMapFigure(projection, refs);
+    return `<section class="map-structure${together ? ' map-structure-together' : ''}">
       <h2>${escapePdfText(structure.title)}</h2>
       <p class="map-copy">${escapePdfText(structure.description)}</p>
-      <p class="map-scope">${SEMANTIC_SCOPE_LABELS[structure.scope]}</p>
-      ${renderMapFigure(projection, refs)}
+      <p class="map-scope${html ? ' map-scope-with-figure' : ''}">${SEMANTIC_SCOPE_LABELS[structure.scope]}</p>
+      ${html}
     </section>`;
   }).join('');
   const overview = `${tier ? '' : `<h2>${escapePdfText(projection.overview.title)}</h2>`}
     <p class="map-copy">${escapePdfText(projection.overview.summary)}</p>
-    ${tier || structures.length ? '' : renderMapFigure(projection, projection.accessibility_linear_order)}`;
+    ${tier || structures.length ? '' : renderMapFigure(projection, projection.accessibility_linear_order).html}`;
   const structureRelations = PREMIUM_UI_ENABLED && projection.overview.structure_relations?.length
     ? `<section class="map-structure"><h2>選び方のつながり</h2>${projection.overview.structure_relations
       .map(({ kind, first_index, second_index, description }) => `<div class="map-relation pdf-block">
