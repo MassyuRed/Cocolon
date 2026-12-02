@@ -179,13 +179,28 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         return;
       }
       const previous = request.view;
+      const historyFirstCursor = result.history_next_cursor;
+      let history = result.history || [];
+      let historyNextCursor = historyFirstCursor;
+      let continuedHistoryIds;
+      // Continuation pages still belong to this history when the first page
+      // ends at the same question. Refresh that page without rewinding them.
+      if (historyFirstCursor && previous?.historyFirstCursor === historyFirstCursor && previous.continuedHistoryIds) {
+        const freshIds = new Set(history.map(question => question.id));
+        const older = previous.data.history.filter(question =>
+          previous.continuedHistoryIds.has(question.id) && !freshIds.has(question.id));
+        history = [...history, ...older];
+        historyNextCursor = previous.data.history_next_cursor;
+        continuedHistoryIds = new Set(older.map(question => question.id));
+      }
       if (themeOnly && previous?.data) {
-        const history = result.history || [];
         const refreshedNotification = history.find((question) =>
           question.lane === "records" && question.id === previous.notifiedQuestion?.id);
         publish(request, {
           ...previous,
           checkedThemeUnlock: previous.data.theme_next_available_at,
+          historyFirstCursor,
+          continuedHistoryIds,
           notifiedQuestion: refreshedNotification ?? previous.notifiedQuestion,
           data: {
             ...previous.data,
@@ -194,7 +209,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
             theme_available_today: result.theme_available_today,
             theme_next_available_at: result.theme_next_available_at,
             history,
-            history_next_cursor: result.history_next_cursor,
+            history_next_cursor: historyNextCursor,
           },
         });
         return;
@@ -206,7 +221,9 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         readAt: requestedAt,
         checkedThemeUnlock: previous && Date.parse(result.theme_next_available_at) <= requestedAt
           ? result.theme_next_available_at : null,
-        data: result,
+        historyFirstCursor,
+        continuedHistoryIds,
+        data: continuedHistoryIds ? { ...result, history, history_next_cursor: historyNextCursor } : result,
         notifiedQuestion,
         notificationReadFailed,
       });
@@ -418,12 +435,14 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       }
       const history = [...(latest.data.history || [])];
       const seen = new Set(history.map((question) => question.id));
+      const continuedHistoryIds = new Set(latest.continuedHistoryIds);
       for (const item of items) {
         if (!item?.id || seen.has(item.id)) continue;
         history.push(item);
         seen.add(item.id);
+        continuedHistoryIds.add(item.id);
       }
-      publish(request, { ...latest, data: { ...latest.data, history, history_next_cursor: nextCursor } });
+      publish(request, { ...latest, continuedHistoryIds, data: { ...latest.data, history, history_next_cursor: nextCursor } });
     } catch (error) {
       if (paidPlanRequired(error)) denyAccess(request);
       else if (isCurrent(request) && request.view?.data?.history_next_cursor === cursor

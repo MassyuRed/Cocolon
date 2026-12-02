@@ -2272,6 +2272,44 @@ test('DeepInsight reads older answers for the same owner, retries a failed page,
   assert.equal(button('さらに読み込む'), undefined);
 });
 
+test('DeepInsight refreshes the first history page without losing loaded older answers', async t => {
+  const first = { ...deepInsightReturnData('最近の本人の回答'), theme_available_today: false,
+    theme_next_available_at: new Date(Date.now() - 1000).toISOString(), history_next_cursor: 'first-page' };
+  const boundary = { ...first.history[0], id: 'first-page-end', answer_text: '最初のページの末尾の回答' };
+  first.history.push(boundary);
+  const older = { ...first.history[0], id: 'old-answer', question_text: '以前に発行された問い',
+    answer_text: '以前に保存した本人の回答', answered_at: '2020-11-26' };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    tier: 'plus', deepInsightState: first,
+    deepInsightHistory: { items: [older], next_cursor: null },
+  });
+  const more = () => h.root.root.findAllByType('CocolonButton').find(node => node.props.children === 'さらに読み込む');
+  const display = () => JSON.stringify(h.root.toJSON());
+  await act(async () => { await more().props.onPress(); });
+  assert.match(display(), /以前に発行された問い/);
+  assert.match(display(), /以前に保存した本人の回答/);
+  assert.equal(more(), undefined);
+
+  const latest = { ...first.history[0], id: 'fresh-answer', answer_text: '更新されたページの回答' };
+  h.control.deepInsightState = { ...first, theme_available_today: true, history: [latest, boundary] };
+  await h.fireTimers();
+  assert.match(display(), /考えたいテーマを選んでください/);
+  assert.match(display(), /更新されたページの回答/);
+  assert.doesNotMatch(display(), /最近の本人の回答/);
+  assert.match(display(), /以前に発行された問い/);
+  assert.match(display(), /以前に保存した本人の回答/);
+  assert.equal(more(), undefined);
+  assert.deepEqual(h.calls.map(call => call.path), ['/deep-insight', '/deep-insight/history', '/deep-insight']);
+
+  h.control.deepInsightState = { ...h.control.deepInsightState, history_next_cursor: 'changed-first-page' };
+  await h.backgroundCycle();
+  assert.doesNotMatch(display(), /以前に保存した本人の回答/);
+  assert.ok(more());
+  await act(async () => { await more().props.onPress(); });
+  assert.equal(new URL(h.calls.at(-1).url).searchParams.get('cursor'), 'changed-first-page');
+  assert.match(display(), /以前に保存した本人の回答/);
+});
+
 test('DeepInsight discards a history page resolved after changing accounts', async t => {
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
     deepInsightState: { ...deepInsightReturnData('最初の利用者の回答'), history_next_cursor: 'older-page' },
