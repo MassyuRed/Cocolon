@@ -22,7 +22,7 @@ const WATASHI_MAP_STYLES = `
   .map-edge { padding: 4px 8px; border: 1px solid #d6cadb; border-radius: 9px; background: #fff;
     color: #483650; font-size: 13px; line-height: 18px; }
   .map-pair { display: grid; grid-template-columns: 1fr 0.95fr 1fr; align-items: center;
-    text-align: center; gap: 8px; margin: 10px 0; }
+    text-align: center; gap: 8px; margin: 10px 0; overflow-wrap: anywhere; }
   .map-pair span:first-child, .map-pair span:last-child, .map-legacy-node { padding: 8px; border: 1px solid #c0b2c5;
     border-radius: 9px; background: #f5f0f7; font-weight: 600; }
   .map-legacy-connection { text-align: center; margin-top: 8px; }

@@ -134,6 +134,20 @@ test('map comparison exports only the explicitly chosen saved version and stops 
   await act(async () => view.unmount());
 });
 
+test('dense saved maps keep unbroken relation labels inside printable columns', () => {
+  const map = planMap('plus');
+  map.nodes.forEach((node, i) => { node.title = String(i + 1) + 'W'.repeat(79); });
+  const label = 'W'.repeat(80);
+  map.edges[0].label = label;
+  const h = harness(() => ({}));
+  const { buildWatashiMapPdfDocument } = h.load('components/selfStructure/watashiMapPdfDocument.js');
+  const html = buildWatashiMapPdfDocument({ ...row('2026-11-01', map), ...scopedPlan('plus') });
+  assert.match(html, /<div class="map-pair pdf-block">/);
+  assert.match(html, /\.map-pair \{[^}]*overflow-wrap: anywhere/);
+  assert(html.includes(label));
+  for (const node of map.nodes) assert(html.includes(node.title));
+});
+
 test('cumulative admission binds profile, counts, artifact id and projection',()=>{
   assert.equal(contract.checkedCurrentResult(latest()).id,id(projection));
   for(const bad of [ {...latest(),source_profile:'period.v1'}, {...latest(),report_id:'bad'},
