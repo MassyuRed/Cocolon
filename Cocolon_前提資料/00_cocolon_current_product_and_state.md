@@ -6,7 +6,7 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
-**12/3 JST・本番APIとワーカーは `1bf5200`。** 次回ビルド用のアプリソースは `0553385`。 長文マップの最初の関係生成とEmlisAI Freeの観測後の一言を改善した。長文2区間を実9Bで統合・保存・再読する検証は残る。 [今回の通常反映と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-map-relation-input-and-confirmed-state-20261203) · [先行の再試行と実機残件](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-map-cooldown-and-answer-recovery-20261203)
+**12/3 JST・本番APIとワーカーは `8f55c54`。** 次回ビルド用のアプリソースは `5e8809f`。実9Bで長文マップの2区間と統合に9応答を得た。主要構造を採用できず保存0件。本人原文から返却時刻と選択の対比を復元する修正は隔離環境で保存・再読を確認し、修正版の実9Bは未確認。 [今回の通常反映と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-live-long-history-admission-and-reader-recovery-20261203)
 
 **12/2 JST・通報と利用者ブロックを通常導線に追加。** 投稿と他者プロフィールから通報・ブロック、設定の「その他」から解除できる。生成内容はEmlisの返事・問い、DeepInsightの問い、Piece、わたしマップから通報できる。ブロックで双方のフォローと保留中の申請を解除し、投稿・感情通知・アプリ内検索に反映する。Supabase移行は `20261202083058`。次回ビルド後の実機操作、運営による通報確認・対応、両OSのPlus購入・復元・失効の受入れは残る。 [通常導線と保存範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-replies-map-and-moderation-20261202)
 

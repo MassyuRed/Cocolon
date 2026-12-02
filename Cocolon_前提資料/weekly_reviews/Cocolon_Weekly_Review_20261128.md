@@ -2309,3 +2309,17 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 - **通常反映。** 12/3 JST 03:57:20に[API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc86jjflk1mc73bbt9v0)、03:57:11に[ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc86jjijnfac73dvu1h0)が `1bf5200` で稼働し、両プロセスの起動ログを確認した。配備後の実行中と期限到来済みのジョブはいずれも0件。 次回ビルド用アプリは `0553385`。Supabaseの移行、GPU設定変更、iOS・Androidビルド、本番データへの試験書き込みは実施していない。
 
 [本番コード](https://github.com/MassyuRed/mashos-api/commit/1bf52005d4d8e8959abb29098c2c53385685c19d) · [次回ビルド用アプリ](https://github.com/MassyuRed/Cocolon/commit/0553385af7b3a1b33583bac16051cb85fc592193) · [EmlisAIの元の実9B](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7n51ijnfac7386ps40)
+
+<a id="cmee-live-long-history-admission-and-reader-recovery-20261203"></a>
+
+### 12/3 JST・長文わたしマップの実9Bと、確定結果の表示
+
+- **長文わたしマップの実9B。** 本番と同じ `1bf5200` の通常ワーカーで、架空6件・102日を1件と5件に分割した。先頭区間の関係生成は48,368バイトで、49,152バイトの上限内。2区間と統合の全9要求がHTTP 200で終了した。処理は350.9秒。最終段階で利用者に返す主要構造を採用できず、保存は0件で再読は成立しなかった。応答の本文は取得していないため、どの項目・関係が採用条件を満たさなかったかは未確認。追加ジョブは実行せず、今回のRender CLIトークンを失効した。
+- **わたしマップの修正。** 統合の生成結果に主要構造がなく、元の本人記録に同じ対象の返却時刻について、決められた場面と決まらなかった場面、各場面での本人の選択がそろうときに、その対比を本文と図へ反映する。時刻が同じで予算が違う例、比較対象が違う例、同じ条件で逆の選択がある例は除外した。旧版では保存0件だった同じ模擬9応答で、6件の本文と比較線を保存し同じ版を再読できた。今回の実9Bで採用条件を満たさなかった理由と、修正版の実9Bでの保存・再読は未確認。
+- **保存の再開。** 同じ6件の模擬推論を隔離PostgreSQLで9工程まで通し、最後の保存のみ一時エラーにした。別のワーカーが保存済みの2区間と統合3工程を読み直して、推論を追加せずに保存した。現在版と詳細の保存ID・本文・図が一致し、保存と通知予約は各1件。
+- **混雑時の通常処理。** 隔離PostgreSQLで一人目の統合を模擬429で45秒待機させ、二人目のわたしマップ、FreeとPlusのEmlisAI、回答付きPiece、DeepInsightの発行・再読を通した。期限までは一人目を再取得せず、期限後は別ワーカーが未完了の統合関係だけを再実行した。各利用者の保存・通知は各1件で、相手の詳細は取得できなかった。待機は試験用の時計で制御し、実負荷の待ち時間・費用は未測定。
+- **EmlisAI Plus。** 二つの過去の好みを分け、その上で本人がまだ分からないと書いた点を、時点や意味を変えずに引用してEmlisの言葉で受け止める。過去の実9B応答の再生で、初回、正式回答、スキップ、同じ本文の再読を確認した。関連861件が通過。
+- **次回アプリ。** 未読ピースを表示した直後に閲覧不可が確定した場合、投稿と共鳴履歴を読み直す。一時的な失敗では未読を保つ。DeepInsightの通知設定は、通信切れのあと本人の保存状態を再読できたら一致した設定のエラーを消す。設定は再送しない。こころグラフPDFはPlus期限切れ後もFreeで使えるため、本人・対象期間が有効なら保存ボタンが動作する。関連399件が通過。
+- **通常反映。** 12/3 JST 04:37:31に[API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc876duk1f9s73fru8sg)、04:37:31に[ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc876f7b9u1s73fr79hg)を `8f55c54` で稼働確認し、両方の起動ログを照合した。次回ビルド用アプリは `5e8809f`。 iOS・Androidのビルド、GPU設定変更、本番への試験データ書き込みは行っていない。配備用Render CLIトークンは稼働確認後に失効した。
+
+[実9B単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc86tnuk1f9s73fr67o0) · [本番コード](https://github.com/MassyuRed/mashos-api/commit/8f55c54d6cb838eee6ceb749177f239e0fd7a30f) · [次回ビルド用アプリ](https://github.com/MassyuRed/Cocolon/commit/5e8809f3eaba07bad80b722006d826dfc4e17328)
