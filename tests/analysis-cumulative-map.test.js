@@ -143,9 +143,26 @@ test('dense saved maps keep unbroken relation labels inside printable columns', 
   const { buildWatashiMapPdfDocument } = h.load('components/selfStructure/watashiMapPdfDocument.js');
   const html = buildWatashiMapPdfDocument({ ...row('2026-11-01', map), ...scopedPlan('plus') });
   assert.match(html, /<div class="map-pair pdf-block">/);
-  assert.match(html, /\.map-pair \{[^}]*overflow-wrap: anywhere/);
+  assert.match(html, /\.map-pair \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 0\.95fr\) minmax\(0, 1fr\)/);
+  assert.match(html, /\.map-pair \{[^}]*overflow-wrap: break-word/);
   assert(html.includes(label));
   for (const node of map.nodes) assert(html.includes(node.title));
+});
+
+test('compact saved map PDF graphs wrap unbroken node titles and relation labels inside their boxes', () => {
+  const map = planMap('plus');
+  const title = 'M'.repeat(48);
+  const label = 'W'.repeat(48);
+  map.nodes[0].title = title;
+  map.edges[0].label = label;
+  const h = harness(() => ({}));
+  const { buildWatashiMapPdfDocument } = h.load('components/selfStructure/watashiMapPdfDocument.js');
+  const html = buildWatashiMapPdfDocument({ ...row('2026-11-01', map), ...scopedPlan('plus') });
+  assert.match(html, /<figure class="map-graph pdf-block"/);
+  assert.match(html, /\.map-node, \.map-edge \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(html, /\.map-node, \.map-edge, \.map-pair \{[^}]*overflow-wrap: break-word/);
+  assert(html.includes(title));
+  assert(html.includes(label));
 });
 
 test('cumulative admission binds profile, counts, artifact id and projection',()=>{

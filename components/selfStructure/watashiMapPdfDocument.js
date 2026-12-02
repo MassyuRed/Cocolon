@@ -15,14 +15,16 @@ const WATASHI_MAP_STYLES = `
   .map-graph { position: relative; margin: 8px auto 10px; }
   .map-canvas, .map-lines, .map-node, .map-edge { position: absolute; }
   .map-canvas, .map-lines { top: 0; left: 0; }
-  .map-node, .map-edge { display: flex; align-items: center; justify-content: center; text-align: center; }
+  /* Bound the tracks so unbroken text can wrap with break-word in older WebKit. */
+  .map-node, .map-edge, .map-pair { overflow-wrap: break-word; }
+  .map-node, .map-edge { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; text-align: center; }
   .map-node { padding: 10px; border: 1.4px solid #b3a2bb; border-radius: 14px; background: #f5f0f7;
     color: #302039; font-size: 16px; font-weight: 600; line-height: 23px; }
   .map-node-outside { background: #eef4f5; border-color: #98acb0; }
   .map-edge { padding: 4px 8px; border: 1px solid #d6cadb; border-radius: 9px; background: #fff;
     color: #483650; font-size: 13px; line-height: 18px; }
-  .map-pair { display: grid; grid-template-columns: 1fr 0.95fr 1fr; align-items: center;
-    text-align: center; gap: 8px; margin: 10px 0; overflow-wrap: anywhere; }
+  .map-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr) minmax(0, 1fr);
+    align-items: center; text-align: center; gap: 8px; margin: 10px 0; }
   .map-pair span:first-child, .map-pair span:last-child, .map-legacy-node { padding: 8px; border: 1px solid #c0b2c5;
     border-radius: 9px; background: #f5f0f7; font-weight: 600; }
   .map-legacy-connection { text-align: center; margin-top: 8px; }
