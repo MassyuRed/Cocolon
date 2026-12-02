@@ -1600,6 +1600,25 @@ test('Piece RN surfaces preserve entry routing, read-side feed, tutorial pieces,
 });
 
 
+test('Piece guide names the create action available after an Emlis answer', () => {
+  const labels = ['ピースの作成', 'この回答を含めてピースを作成'];
+  assertIncludes(read('screens/input/EmlisThreadModal.js'), labels, 'Emlis reply actions');
+  assertIncludes(read('guide/guidesJa.js'), labels.map(label => `「${label}」`), 'Piece guide');
+});
+
+test('Follow guide names the ordinary report, block, and unblock actions', () => {
+  const guide = read('guide/guidesJa.js');
+  for (const [path, label] of [
+    ['screens/nexus/NexusPieceCard.js', '投稿を通報'],
+    ['screens/account/AccountProfileSection.js', 'ユーザーを通報'],
+    ['components/ModerationActions.js', 'ブロックする'],
+    ['screens/SettingsOtherScreen.js', 'ブロックしたユーザー'],
+  ]) {
+    assertIncludes(read(path), [label], path);
+    assertIncludes(guide, [`「${label}」`], 'Follow guide');
+  }
+});
+
 test('Tutorial screens keep the current guided flow count and generated fixture boundary', () => {
   const tutorialFlow = read('screens/TutorialFlowScreen.js');
   const scenario = read('tutorial/tutorialScenarioData.js');
