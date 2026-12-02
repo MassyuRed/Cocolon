@@ -97,6 +97,8 @@ async function harness(t, file, initialTab = 'following', options = {}) {
     }
     const readStatus = options.method === 'GET' ? control.readStatus?.(call) : undefined;
     if (readStatus) return packet(defaultBody(url, options), readStatus < 400, readStatus);
+    const writeStatus = options.method !== 'GET' ? control.writeStatus?.(call) : undefined;
+    if (writeStatus) return packet(defaultBody(url, options), writeStatus < 400, writeStatus);
     return packet(defaultBody(url, options), options.method === 'GET' ? !control.failRead?.(call) : !control.failWrite);
   };
   const timer = (callback, ms) => { const entry = { callback, ms, active: true }; timers.push(entry); return entry; };
@@ -2572,6 +2574,43 @@ test('DeepInsight keeps the draft and does not notify the map for a different sa
   assert.deepEqual(confirmedOwners, []);
   assert.equal(h.find('TextInput').props.value, saved.answer_text);
   assert.equal(h.control.storage[`cocolon.deepInsightDraft.v1:A:${pending.id}`], saved.answer_text);
+});
+
+test('DeepInsight reads the answer already saved for the same question and keeps different local text as a draft', async t => {
+  const question = { id: 'pending-theme', lane: 'theme', theme: '日々の過ごし方',
+    question_text: 'いつ落ち着けますか？', answered_at: null };
+  const starting = { ...deepInsightReturnData('以前の回答'), theme: question, theme_available_today: false };
+  const saved = { ...question, answer_text: '窓を開けたあとが落ち着きます。', answered_at: '2026-11-30T01:00:00Z' };
+  const draft = '外を一人で歩いたあとです。';
+  const cache = { snapshot: null, foregroundRevision: 0 };
+  const confirmedOwners = [];
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    returnCache: cache, deepInsightState: starting, notifiedQuestion: saved,
+    screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
+    writeStatus: call => call.path === '/deep-insight/answers' ? 409 : undefined,
+    writeResponse: path => path === '/deep-insight/answers' ? { detail: 'deep_insight_answer_conflict' } : null,
+  });
+  await act(async () => { h.find('TextInput').props.onChangeText(draft); });
+  const save = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '回答を保存する');
+  await act(async () => { await save.props.onPress(); });
+  const draftKey = `cocolon.deepInsightDraft.v1:A:${question.id}`;
+  assert.equal(h.root.root.findAllByType('TextInput').length, 0);
+  assert.deepEqual(confirmedOwners, ['A']);
+  assert.deepEqual(cache.snapshot.data.history.filter(item => item.id === question.id), [saved]);
+  assert.equal(cache.snapshot.data.theme.answer_text, saved.answer_text);
+  assert.match(JSON.stringify(h.root.toJSON()), /回答は保存済みです/);
+  assert.match(JSON.stringify(h.root.toJSON()), /この端末の未保存の下書き/);
+  assert.equal(h.control.storage[draftKey], draft);
+  await h.reopen();
+  assert.match(JSON.stringify(h.root.toJSON()), /外を一人で歩いたあとです/);
+  const discard = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '下書きを削除する');
+  await act(async () => { discard.props.onPress(); });
+  assert.doesNotMatch(JSON.stringify(h.root.toJSON()), /外を一人で歩いたあとです/);
+  assert.equal(h.control.storage[draftKey], undefined);
+  assert.deepEqual(h.calls.map(call => [call.options.method, call.path]), [
+    ['GET', '/deep-insight'], ['POST', '/deep-insight/answers'], ['GET', '/deep-insight/questions/pending-theme'],
+  ]);
+  assert(h.calls.every(call => call.owner === 'A'));
 });
 
 test('an unsaved DeepInsight answer reopens only for its owner and original question', async t => {

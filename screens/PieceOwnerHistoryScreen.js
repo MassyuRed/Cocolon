@@ -303,10 +303,14 @@ export class PieceOwnerHistoryHost extends React.Component {
     const { piece_id: pieceId } = editor.anchor;
     if (editor.needsRefresh) await this.act('openDetail', pieceId);
     const record = this.controller?.getView().record;
-    if (prepare && this.current() && this.stamp() === editor.stamp && record?.piece_id === pieceId &&
-        record.row_version === editor.record.row_version && record.visual_recipe_hash === editor.record.visual_recipe_hash) {
+    if (!prepare || !this.current() || this.stamp() !== editor.stamp || record?.piece_id !== pieceId) return;
+    if (this.exportIdentity(record) === this.exportIdentity(editor.record)) {
       void this.prepareExport(record);
+      return;
     }
+    this.exportMessage = { text: '保存済みのピースが更新されました。最新の画像設定を確認してから、もう一度お試しください。',
+      displayed: record, stamp: editor.stamp };
+    this.setState(s => ({ revision: s.revision + 1 }));
   }
   cancelExport() {
     const old = this.exportAttempt; this.exportAttempt = null; this.exportMessage = null;
@@ -362,9 +366,7 @@ export class PieceOwnerHistoryHost extends React.Component {
       const job = await preparePieceExportPrototype({ pieceId: record.piece_id, expectedUserId: this.props.owner,
         signal: attempt.abort.signal, isCurrent: () => this.exportCurrent(attempt), confirmImageUse: true });
       if (!this.exportCurrent(attempt)) return;
-      const identity = value => JSON.stringify([value.piece_id, value.row_version, value.piece_text_hash,
-        value.content_payload_hash, value.visual_recipe_hash, value.renderer_version]);
-      if (identity(job.record) !== identity(record)) {
+      if (this.exportIdentity(job.record) !== this.exportIdentity(record)) {
         attempt.needsReread = true;
         throw new Error('PIECE_TEMPORARILY_UNAVAILABLE');
       }

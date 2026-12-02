@@ -41,8 +41,13 @@ function saveMayHaveCompleted(error) {
     && (error?.status == null || error.status === 408 || error.status >= 500);
 }
 
-function matchesSavedAnswer(saved, question, text) {
-  return saved?.id === question.id && saved.lane === question.lane && saved.answered_at && saved.answer_text === text;
+function answerAlreadySaved(error) {
+  return error?.status === 409 && error.body?.detail === "deep_insight_answer_conflict";
+}
+
+function isSavedAnswer(saved, question) {
+  return saved?.id === question.id && saved.lane === question.lane && saved.answered_at
+    && typeof saved.answer_text === "string" && Boolean(saved.answer_text.trim());
 }
 
 function updateHistoryAnswer(history, saved) {
@@ -394,21 +399,24 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     request.answers.add(question.id);
     try {
       const saved = await saveDeepInsightAnswer(question.id, text, request.options).then(
-        (result) => result.question,
+        ({ question: result }) => {
+          if (!isSavedAnswer(result, question) || result.answer_text !== text) {
+            throw new Error("Invalid saved DeepInsight answer");
+          }
+          return result;
+        },
         async (error) => {
-          if (!saveMayHaveCompleted(error) || !isCurrent(request) || request.view?.accessDenied) throw error;
-          // A lost response can follow a committed answer. Read only this question while the form is waiting.
+          const alreadySaved = answerAlreadySaved(error);
+          if ((!alreadySaved && !saveMayHaveCompleted(error)) || !isCurrent(request) || request.view?.accessDenied) throw error;
+          // A lost response or an answer saved on another device can leave this form out of date.
           const confirmed = await getDeepInsightQuestion(question.id, request.options).catch((readError) => {
             throw paidPlanRequired(readError) ? readError : error;
           });
-          if (!matchesSavedAnswer(confirmed, question, text)) throw error;
+          if (!isSavedAnswer(confirmed, question) || (!alreadySaved && confirmed.answer_text !== text)) throw error;
           return confirmed;
         },
       );
       if (!isCurrent(request) || request.view?.accessDenied) return;
-      if (!matchesSavedAnswer(saved, question, text)) {
-        throw new Error("Invalid saved DeepInsight answer");
-      }
       changeData(request, (previous) => ({
         ...previous,
         notifiedQuestion: previous.notifiedQuestion?.id === saved.id ? saved : previous.notifiedQuestion,
@@ -426,7 +434,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         return;
       }
       // If confirmation could not finish, preserve the draft and recheck on the next focus.
-      if (saveMayHaveCompleted(error)) changeData(request, invalidateRead);
+      if (answerAlreadySaved(error) || saveMayHaveCompleted(error)) changeData(request, invalidateRead);
       throw error;
     } finally {
       request.answers.delete(question.id);

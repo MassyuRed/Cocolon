@@ -41,6 +41,87 @@ const sessionA = () => Promise.resolve({ data: { session: {
   user: { id: 'owner-A' }, access_token: 'synthetic-token-A',
 } } });
 
+const moderationTarget = '10000000-0000-4000-8000-000000000020';
+
+function moderationHarness(fetch, getSession = sessionA) {
+  const { api, sent } = harness(getSession, { fetch });
+  const module = { exports: {} };
+  const source = fs.readFileSync(path.join(__dirname, '../lib/moderationApi.js'), 'utf8');
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  vm.runInNewContext(code, { module, exports: module.exports, require(name) {
+    if (name === './apiClient') return api;
+    if (name === '../screens/account/followChanges') return { publishFollowChange() {} };
+    throw new Error(`Unexpected import: ${name}`);
+  } });
+  return { sent, setModerationBlock: module.exports.setModerationBlock };
+}
+
+for (const blocked of [true, false]) {
+  test(`moderation confirms the saved ${blocked ? 'block' : 'unblock'} after losing its reply`, async () => {
+    const responseLost = new Error('Connection closed after commit');
+    const holder = new Set(blocked ? [] : [moderationTarget]);
+    const controller = new AbortController();
+    const { sent, setModerationBlock } = moderationHarness(async (_, request) => {
+      if (request.method === 'GET') {
+        const items = Array.from(holder, user_id => ({ user_id }));
+        return { ok: true, status: 200, text: async () => JSON.stringify({ items }) };
+      }
+      if (blocked) holder.add(moderationTarget);
+      else holder.delete(moderationTarget);
+      return { ok: true, status: 200, text: async () => { throw responseLost; } };
+    });
+    await setModerationBlock(moderationTarget, blocked, { expectedUserId: 'owner-A', signal: controller.signal });
+    assert.deepEqual(sent.map(({ url, options }) => [new URL(url).pathname, options.method]), [
+      [`/moderation/blocks/${moderationTarget}`, blocked ? 'PUT' : 'DELETE'], ['/moderation/blocks', 'GET'],
+    ]);
+    assert.ok(sent.every(({ options }) => options.headers.Authorization === 'Bearer synthetic-token-A'));
+  });
+}
+
+test('moderation keeps a failed write when the read is unsuccessful, malformed or disagrees', async () => {
+  for (const outcome of [{ items: [{ user_id: moderationTarget }] }, { items: [{}] }, null]) {
+    const writeError = new Error('Network closed');
+    const { sent, setModerationBlock } = moderationHarness(async (_, request) => {
+      if (request.method !== 'GET') throw writeError;
+      if (outcome === null) throw new Error('Read failed');
+      return { ok: true, status: 200, text: async () => JSON.stringify(outcome) };
+    });
+    await assert.rejects(setModerationBlock(moderationTarget, false, { expectedUserId: 'owner-A' }), error => error === writeError);
+    assert.deepEqual(sent.map(({ options }) => options.method), ['DELETE', 'GET']);
+  }
+});
+
+test('moderation only reads back after an ambiguous result on the original owner', async () => {
+  for (const status of [200, 404]) {
+    const { sent, setModerationBlock } = moderationHarness(async () => ({
+      ok: status === 200, status, text: async () => status === 200 ? '{"ok":true}' : '{"detail":"User not found"}',
+    }));
+    const pending = setModerationBlock(moderationTarget, true, { expectedUserId: 'owner-A' });
+    if (status === 200) await pending;
+    else await assert.rejects(pending, error => error.status === 404);
+    assert.deepEqual(sent.map(({ options }) => options.method), ['PUT']);
+  }
+
+  const controller = new AbortController();
+  const { sent, setModerationBlock } = moderationHarness(async () => {
+    controller.abort();
+    throw new Error('Cancelled during write');
+  });
+  await assert.rejects(setModerationBlock(moderationTarget, true, { expectedUserId: 'owner-A', signal: controller.signal }), /Cancelled/);
+  assert.deepEqual(sent.map(({ options }) => options.method), ['PUT']);
+});
+
+test('moderation cannot read another account after an ambiguous write', async () => {
+  let session = sessionA;
+  const writeError = new Error('Network closed during owner switch');
+  const { sent, setModerationBlock } = moderationHarness(async () => {
+    session = async () => ({ data: { session: { user: { id: 'owner-B' }, access_token: 'synthetic-token-B' } } });
+    throw writeError;
+  }, () => session());
+  await assert.rejects(setModerationBlock(moderationTarget, true, { expectedUserId: 'owner-A' }), error => error === writeError);
+  assert.deepEqual(sent.map(({ options }) => options.method), ['PUT']);
+});
+
 test('cancelled owner scope never invokes fetch even when token resolution succeeds', async () => {
   const controller = new AbortController();
   controller.abort();

@@ -152,8 +152,10 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
   useEffect(() => {
     if (!data) return;
     const saved = [data.theme, data.records, notifiedQuestion, ...(data.history || [])];
-    const completed = new Set(saved.filter((item) => item?.answered_at && drafts[item.id]?.text)
-      .map((item) => item.id));
+    const completed = new Set(saved.filter((item) => {
+      const text = item?.answered_at && drafts[item.id]?.text?.trim();
+      return text && text === item.answer_text;
+    }).map((item) => item.id));
     if (!completed.size) return;
     for (const id of completed) void saveDeepInsightDraft(ownerId, id, "").catch(() => {});
     setDrafts((previous) => {
@@ -176,7 +178,8 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
     inFlightAnswers.current.add(id);
     updateDraft(id, { saving: true, error: false });
     try {
-      if (await answer(question, text)) {
+      const saved = await answer(question, text);
+      if (saved?.answer_text === text) {
         void saveDeepInsightDraft(ownerId, id, "").catch(() => {});
         updateDraft(id, { text: "" });
       }
@@ -186,6 +189,11 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
       inFlightAnswers.current.delete(id);
       updateDraft(id, { saving: false });
     }
+  };
+
+  const hasUnsubmittedDraft = (question) => {
+    const text = drafts[question.id]?.text?.trim();
+    return Boolean(text && text !== question.answer_text);
   };
 
   const renderQuestionReport = (questionId) => validSourceId(questionId) ? <ModerationActions
@@ -325,7 +333,7 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
           </CocolonButton>
         </>
       ) : (
-        data.theme?.answered_at ? <Text style={styles.body}>回答を保存しました。回答の履歴から見返せます。</Text>
+        data.theme?.answered_at ? <Text style={styles.body}>回答は保存済みです。回答の履歴から見返せます。</Text>
           : !nextThemeLabel && <Text style={styles.body}>テーマの問いは発行済みです。</Text>
       ))}
       {data.can_use_theme && !data.theme_available_today && nextThemeLabel && (
@@ -365,6 +373,15 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
               <Text style={styles.question}>{question.question_text}</Text>
               {renderQuestionReport(question.id)}
               <Text style={styles.body} selectable>{question.answer_text}</Text>
+              {hasUnsubmittedDraft(question) && (
+                <>
+                  <Text style={styles.detail}>この端末の未保存の下書き</Text>
+                  <Text style={styles.body} selectable>{drafts[question.id].text}</Text>
+                  <CocolonButton variant="secondary" onPress={() => editDraft(question.id, "")}>
+                    下書きを削除する
+                  </CocolonButton>
+                </>
+              )}
               {canCreatePiece && question.lane === "records" && question.answered_at &&
                 validSourceId(question.id) && validSourceId(question.piece_source_input_id) && (
                   <CocolonButton variant="secondary" onPress={() => openPiece(question)}>

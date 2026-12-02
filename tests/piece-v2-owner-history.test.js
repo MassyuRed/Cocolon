@@ -1022,6 +1022,65 @@ test('a newer saved appearance needs a detail reread before preparing an image',
   host.componentWillUnmount();
 });
 
+for (const concurrentChange of ['appearance', 'visibility']) {
+  test(`the image-editor handoff reports a concurrent ${concurrentChange} and waits for a new share request`, async () => {
+    let saved = record();
+    const original = saved;
+    const events = [];
+    let detailsAfterEdit = 0;
+    const capabilities = { format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
+      aspect_ratios: ['4:5'], branding_modes: ['required_subtle'] };
+    const h = harness({ send: (url, init) => {
+      if (url.endsWith('/appearance')) {
+        if (init.method === 'GET') {
+          return packet({ piece_id: PID, row_version: saved.row_version, plan_capabilities: capabilities });
+        }
+        const { visual_selection, expected_row_version } = JSON.parse(init.body);
+        assert.equal(expected_row_version, 2);
+        const visual_recipe = h.pieceRecipeWithSelection(saved.visual_recipe, visual_selection);
+        saved = { ...saved, visual_recipe, visual_recipe_hash: h.pieceVisualRecipeHash(visual_recipe), row_version: 3 };
+        return packet({ piece_id: PID, row_version: saved.row_version, visual_recipe_hash: saved.visual_recipe_hash });
+      }
+      if (saved.row_version === 3 && ++detailsAfterEdit === 2) {
+        saved = concurrentChange === 'visibility' ? { ...saved, visibility_scope: 'public', row_version: 4 }
+          : { ...saved, visual_recipe: original.visual_recipe, visual_recipe_hash: original.visual_recipe_hash, row_version: 4 };
+      }
+      return packet(saved);
+    }, exportPrepare: async () => {
+      events.push(['prepare', saved.row_version, saved.piece_text_hash, saved.visual_recipe_hash]);
+      return { record: saved, capture: async () => ({
+        dispose: async () => {}, saveToPhotos: async () => {
+          events.push(['photo', saved.row_version]); return { outcome: 'saved_to_photos' };
+        },
+      }) };
+    } });
+    const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
+    host.componentDidMount(); await tick();
+    await button(host, '画像化して共有する').props.onPress();
+    imageEditorModal(host).props.onVisualChange({ theme_id: 'quiet_night', aspect_ratio: '4:5', branding_mode: 'required_subtle' });
+    const { savedAppearance: editor } = imageEditorModal(host).props;
+    editor.onFit({ key: h.preparePieceNativeSavedDisplay(editor.draft).key, isCurrent: () => true }, null);
+    await imageEditorModal(host).props.onSaveImage(); await tick();
+    assert.equal(imageEditorModal(host), undefined);
+    assert.deepEqual(events, []);
+    assert.equal(host.controller.getView().record.row_version, 4);
+    assert.equal(host.controller.getView().record.piece_text, original.piece_text);
+    assert.equal(host.controller.getView().record.visual_recipe_hash, saved.visual_recipe_hash);
+    assert.match(texts(host.render()).join(' '), /保存済みのピースが更新されました/);
+    assert.equal(button(host, '同じPieceを読み込み直す'), undefined);
+
+    await button(host, '画像化して共有する').props.onPress();
+    assert.equal(imageEditorModal(host).props.savedAppearance.record.row_version, 4);
+    await imageEditorModal(host).props.onSaveImage(); await tick();
+    assert.deepEqual(events, [['prepare', 4, original.piece_text_hash, saved.visual_recipe_hash]]);
+    host.exportAttempt.onTarget({ isCurrent: () => true }, null);
+    await selectImageDestination(h, host, '写真に保存');
+    assert.deepEqual(events.at(-1), ['photo', 4]);
+    assert.equal(h.calls.filter(([, init]) => init.method === 'PATCH').length, 1);
+    host.componentWillUnmount();
+  });
+}
+
 test('a private reread or a definitive publication refusal cannot show 投稿完了', async () => {
   for (const refused of [false, true]) {
     const h = harness({ send: (_url, init) => init.method !== 'PATCH' ? packet(record()) : refused
