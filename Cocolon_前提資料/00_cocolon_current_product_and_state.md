@@ -6,7 +6,7 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
-**12/2 JST・本番APIとワーカーは `466a900`。** 次回ビルド用のアプリソースは `338b798`。実9Bの混在条件でEmlisAI・Piece・DeepInsightは保存・再読でき、わたしマップは初回推論の429で停止した。EmlisAIの本文、反例で外れたマップの詳細と月次保存、日付をまたぐDeepInsightの結果を修正。アプリソースではPieceの公開状態の更新とPlusの購入復元を修正した。 [実9B混在条件と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-live-mixed-and-retained-detail-20261202) · [先行の実9Bマップと長期履歴保存](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-real-new-map-and-answer-recovery-20261202)
+**12/2 JST・本番APIとワーカーは `176d76e`。** 次回ビルド用のアプリソースは `0847b8a`。実9Bで92日間の架空6件を処理し、実際の429の後に通常ワーカーが再取得し、保存・同版再読まで確認した。EmlisAIはPlus初回の原文の繰り返しを整えた。月次マップの比較は、古い現在版を表示・既読にせず、確認した現在版を読み直す。購読状況を一時的に読めない時は、同じ本人について確認済みの案内を保つ。 [実9Bと今回の通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-real-map-backoff-and-matched-views-20261202) · [先行の混在試験](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-live-mixed-and-retained-detail-20261202)
 
 **12/2 JST・通報と利用者ブロックを通常導線に追加。** 投稿と他者プロフィールから通報・ブロック、設定の「その他」から解除できる。生成内容はEmlisの返事・問い、DeepInsightの問い、Piece、わたしマップから通報できる。ブロックで双方のフォローと保留中の申請を解除し、投稿・感情通知・アプリ内検索に反映する。Supabase移行は `20261202083058`。次回ビルド後の実機操作、運営による通報確認・対応、両OSのPlus購入・復元・失効の受入れは残る。 [通常導線と保存範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-replies-map-and-moderation-20261202)
 
