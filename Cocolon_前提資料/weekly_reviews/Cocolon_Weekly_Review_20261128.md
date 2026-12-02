@@ -2410,3 +2410,14 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 - **EmlisAI。** 通常Plusの最初の問いを未回答でスキップした後、模擬応答に記録を受け止める本文と余分な問いが続いた場合は、完結した本文を同じ版で保存し再読する。問いだけの返事は保存しない。正式な問いID1件、未回答、当回の記録のみを用いること、同じ要求を再送しても本文を作り直さないことを隔離DBで確認した。既に受け取った応答と既存の各分岐も確認し、関連925件が通過した。
 - **DeepInsight。** Plusのテーマの画面50件、本人による同じ問いの回答・再読9件、本人回答をマップの材料として保存・再読する2件が通過した。長文を含む継続利用の待ち時間と費用、新しい実9Bの出力品質、次回の実機操作を継続する。
 - **通常反映。** RenderのAPI・ワーカーは `2f8db9e`。配備前に統合APIの重点84件が通過し、配備後に公開ヘルスとワーカーの待機処理を確認した。同じ統合版の回帰は634件すべて通過した。iOS・Androidのビルド、Supabaseの移行、Runpodの変更は行っていない。 [APIのコード](https://github.com/MassyuRed/mashos-api/commit/2f8db9e35230decb3c91ca65471efd4bc36b62f8) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8abh15efls73dmdmd0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8abgl9fdbs73b4usf0)
+
+<a id="cmee-map-pdf-complete-and-author-focus-20261203"></a>
+
+### 12/3 JST・図とPDFの一致、長文Pieceの主題、Plus初回の受け止め
+
+- **わたしマップのPDF。** 同じ保存版の全体図に出る節間の関係線、節の図に入らない関係線・項目がPDFから落ちることを再現した。各構造の見出し・本文・図の後に「ほかの項目・関係」を置き、APIが返した図の端点・方向・ラベル・孤立項目を保つ。架空の保存版をChromiumでA4の7ページに出力し、24項目・48本と複数ページの前後リンクを確認した。対象121件が通過。 [次回ビルド用ソース](https://github.com/MassyuRed/Cocolon/commit/fef045cb235526fd9822befe87064c301db02e2d)
+- **図の蓄積。** 通常の保存・再読試験では、構造の4項目が埋まった後の第五の場面が、判断の例外を裏付ける本人の記録として保存済みの項目と内部根拠に残る。一方で、その項目に対応する関係線は保存されず、Plusの表示に届かない。条件を変えた否定対照も含め4件を隔離PostgreSQLで確認した。次の実装範囲は、現在の4項目の意味・順序を保ち、同じ根拠で照合できる追加場面と関係を同じ保存版の続きとして読み出すこと。旧版・権限を保ち、全体の24項目・48本を超える場合には保存側も対応する。
+- **長文Piece。** 思考欄にいくつかの話題があり、その中で本人が残したい主題を一つ明記した場合は、その段落を優先する。明記が複数に分かれた場合に別の段落を選んでしまう挙動も修正した。Free・Plusと競合例の計3件で修正前の不具合を再現。修正後は新しい架空事例で73文字が9:16のプレビュー、隔離PostgreSQLへの保存、本人再読で一致した。こちらの作者応答は模擬。従来の6,660文字の実9B応答は174文字の同じ本文とハッシュで通常HTTPの保存・再読・フィード・画像出力入力に届いた。
+- **EmlisAIとDeepInsight。** Plusの通常初回で正式な問いを出さない場合も、完結した受け止めに続く余分な問いを外して保存する。最初のスキップ後の挙動と過去の受領済み応答を保つ。関連履歴の有無を含む模擬15組を隔離DBで比較し、同版保存・再読または問いだけの応答の拒否が期待通りになった数は7組から15組。EmlisAIの回帰909件、DeepInsightの発行・回答からマップまでの296件が通過した。
+- **長文が混在した場合の待機と費用。** 既存の実9Bで、架空4人の四機能試験は15要求中14件が200。マップは429で30秒待ってから再開し、処理177秒で同じ版を保存・再読した。別の架空6件・102日の長文マップは297.5秒で保存・再読。現行コードの隔離試験でも429の再予約確定後はワーカーが次の取得へ進んだ。Runpodの当該混在試験を含む1時間の請求はGPUとディスク合わせて約0.277米ドル。長文を含む通常の混在時の待ち時間分布や機能別費用の裏付けは未取得。 [混在試験](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7u54u8bjmc73ct1jsg) · [長文試験](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc89dcmq1p3s73d1p9ug)
+- **通常反映。** APIを統合して重点89件が通過した。本番APIとワーカーは `ea7ccfe` で稼働し、APIのヘルスとワーカーの待機処理を確認した。iOS・Androidビルド、追加の実9B推論、Supabase移行、GPU設定変更は行っていない。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/ea7ccfef36cec1b8cd25537b69f17b06a08a8d84) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8aik2jnfac73eaqjlg) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8aik5g1s2s7398sep0)
