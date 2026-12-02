@@ -621,12 +621,21 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
         return;
       }
 
-      await syncPurchaseToSubscriptionTier(targetPurchase, restoreScope.options);
+      const restored = await syncPurchaseToSubscriptionTier(targetPurchase, { ...restoreScope.options, reverify: true });
       if (!isRestoreScopeCurrent(restoreScope)) return;
+      if (restored?.ok !== true) {
+        Alert.alert("復元できませんでした", "購入内容を確認できませんでした。時間をおいてもう一度お試しください。");
+        return;
+      }
       await refreshScreenState({ force: true });
 
       if (isRestoreScopeCurrent(restoreScope)) Alert.alert("復元が完了しました", "ご購入内容を復元しました。");
     } catch (e) {
+      if (!isRestoreScopeCurrent(restoreScope)) return;
+      // A verified inactive purchase is saved before the server returns its current status.
+      if (e?.httpStatus === 422 && e.apiDetail?.entitlement_status) {
+        await refreshScreenState({ force: true });
+      }
       if (isRestoreScopeCurrent(restoreScope)) Alert.alert("復元できませんでした", buildIapErrorMessage(e));
     } finally {
       if (isRestoreScopeCurrent(restoreScope)) setRestoreRequest(null);

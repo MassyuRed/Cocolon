@@ -82,7 +82,7 @@ export function createPieceOwnerHistoryController(configuration = {}) {
       ...(action === 'detail' || action === 'visibility' ? {
         detailRetry: { pieceId: value.piece_id, notice: action === 'detail' ? notice : '',
           visibilityReceipt, previousVisibilityScope: retryVisibilityScope,
-          ...(retryVisibilityScope ? { message: visibilityUncertainMessage } : {}) },
+          ...(retryVisibilityScope && !notice ? { message: visibilityUncertainMessage } : {}) },
       } : {}) };
     active = ticket;
     const previousPage = action === 'history' && value.cursor !== null ? state : null;
@@ -110,7 +110,7 @@ export function createPieceOwnerHistoryController(configuration = {}) {
           record.visibility_scope === visibilityReceipt.visibility_scope && record.row_version === visibilityReceipt.row_version;
         let message = visibilityReceipt && !confirmed ? '状態が変わったため、最新のPieceを取得しました。' : notice;
         if (previousVisibilityScope) {
-          message = record.visibility_scope === 'public' ? '現在、このピースは投稿されています。' : '現在、このピースは非公開です。';
+          message = message || (record.visibility_scope === 'public' ? '現在、このピースは投稿されています。' : '現在、このピースは非公開です。');
           if (record.visibility_scope !== previousVisibilityScope) {
             notifyNexusFeedChange(ticket.context.expectedUserId, ['piece']);
             if (!current(ticket)) return;
@@ -156,6 +156,7 @@ export function createPieceOwnerHistoryController(configuration = {}) {
         active = null;
         await run('detail', { piece_id: value.piece_id }, {
           notice: '状態が変わっていたため、最新のPieceを取得しました。内容を確認してから操作してください。',
+          previousVisibilityScope: previousRecord?.visibility_scope,
         });
         return;
       }

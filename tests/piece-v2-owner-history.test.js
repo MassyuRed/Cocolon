@@ -1683,6 +1683,49 @@ for (const pause of ['active', 'background', 'runtime']) test(`lost withdrawal c
   assert.ok(!contents.includes(saved.piece_text));
   host.componentWillUnmount();
 });
+
+for (const originalScope of ['public', 'private']) {
+  test(`a visibility conflict from ${originalScope} refreshes the feed after the same saved Piece is read`, async () => {
+    const initial = record({ visibility_scope: originalScope });
+    const latestScope = originalScope === 'public' ? 'private' : 'public';
+    const latest = { ...initial, row_version: initial.row_version + 1, visibility_scope: latestScope };
+    let changedOnOtherDevice = false;
+    const h = harness({ send: (url, init) => {
+      const saved = changedOnOtherDevice ? latest : initial;
+      if (url.includes('/history')) return packet(page(saved.visibility_scope === 'public' ? [saved] : []));
+      if (init.method === 'PATCH') {
+        changedOnOtherDevice = true;
+        return packet({ code: 'PIECE_CONFLICT' }, 409);
+      }
+      return packet(saved);
+    } });
+    const host = ownerHost(h, originalScope === 'public' ? null : savedEntry(), { postedOnly: true, flags });
+    host.componentDidMount(); await tick();
+    if (originalScope === 'public') await host.act('openDetail', PID);
+    button(host, originalScope === 'public' ? '投稿を取り下げる' : 'Emlisに投稿').props.onPress();
+    h.alerts[0][2][1].onPress(); await tick();
+    const writes = h.calls.filter(([, init]) => init.method === 'PATCH');
+    assert.equal(writes.length, 1);
+    assert.deepEqual(JSON.parse(writes[0][1].body), { expected_row_version: initial.row_version, visibility_scope: latestScope });
+    assert.equal(h.calls[h.calls.indexOf(writes[0]) + 1][0], '/emotion/piece/' + PID);
+    assert.deepEqual(h.feedChanges, [[OWNER, ['piece']]]);
+    assert.equal(h.alerts.length, 1);
+    const view = host.controller.getView();
+    assert.match(view.message, /状態が変わっていたため、最新のPieceを取得しました/);
+    if (latestScope === 'private') {
+      assert.equal(view.phase, 'history');
+      assert.equal(view.items.length, 0);
+      assert.ok(!texts(host.render()).includes(initial.piece_text));
+    } else {
+      assert.equal(view.record.row_version, latest.row_version);
+      assert.equal(view.record.piece_text_hash, initial.piece_text_hash);
+      assert.equal(view.visibilityConfirmation, null);
+      assert.ok(button(host, '投稿を取り下げる'));
+    }
+    host.componentWillUnmount();
+  });
+}
+
 for (const unavailable of [{ enabled: false }, { enabled: 'true' }, { enabled: undefined },
   { owner: null }, { initializing: true }, { tutorial: true }]) {
   test('ordinary owner entry is absent when unavailable: ' + JSON.stringify(unavailable), () => {

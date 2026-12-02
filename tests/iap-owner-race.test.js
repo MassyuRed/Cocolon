@@ -8,12 +8,12 @@ const tick = async () => { for (let i=0;i<40;i++) await Promise.resolve(); };
 const strip = source => source.replace(/^import\s[\s\S]*?;\r?\n/gm,'').replace(/^export\s+(?=(?:async\s+)?(?:function|const)\b)/gm,'').replace(/^export\s*\{[^}]*\};?\s*$/gm,'');
 const sku='test.plus', purchase={ productId:sku,transactionId:'synthetic-tx',transactionReceipt:'synthetic-receipt',purchaseToken:'synthetic-purchase-token' };
 function service(platform='ios') {
-  let owner='A', connectHold=null, lookupHold=null, restoreHold=null, authHold=null, authHoldAt=0, authCalls=0, nativeHandler=null, postHold=null;
+  let owner='A', connectHold=null, lookupHold=null, restoreHold=null, authHold=null, authHoldAt=0, authCalls=0, nativeHandler=null, postHold=null, updateResponse=null;
   const posts=[], native=[], finishes=[], alerts=[], restoreLookups=[];
   const supabase={auth:{getSession:async()=>{authCalls++;if(authHold&&authCalls===authHoldAt)await authHold.promise;return {data:{session:owner?{user:{id:owner},access_token:'synthetic-'+owner}:null}};}}};
   const bindings={Platform:{OS:platform},supabase,readRuntimeApiBaseUrl:()=> 'https://example.test',captureApiError(){},AbortController,
     setTimeout:(fn,ms)=>{const t=setTimeout(fn,ms);t.unref();return t;},clearTimeout,process:{env:{}},
-    fetch:async(url,opts)=>{if(opts.signal?.aborted)throw Object.assign(Error('cancelled'),{name:'AbortError'}); posts.push({owner:opts.headers.Authorization,body:JSON.parse(opts.body)});if(postHold)await postHold.promise;return {ok:true,status:200,text:async()=>JSON.stringify({subscription_tier:'plus'})};}};
+    fetch:async(url,opts)=>{if(opts.signal?.aborted)throw Object.assign(Error('cancelled'),{name:'AbortError'}); posts.push({owner:opts.headers.Authorization,body:JSON.parse(opts.body)});if(postHold)await postHold.promise;return updateResponse ?? {ok:true,status:200,text:async()=>JSON.stringify({subscription_tier:'plus'})};}};
   const client=Function(...Object.keys(bindings),strip(read('lib/apiClient.js'))+'\nreturn {apiPost};')(...Object.values(bindings));
   const ib={Platform:{OS:platform},supabase,postSubscriptionUpdate:(payload,opts)=>client.apiPost('/subscription/update',payload,opts),
     RNIap:{initConnection:async()=>{if(connectHold)await connectHold.promise;return true;},
@@ -23,7 +23,8 @@ function service(platform='ios') {
     getAllSkus:()=>[sku],getPlanSku:()=>sku,SUBSCRIPTION_PUBLIC_CONFIG:{},getPlanForProductAndBasePlan:()=> 'plus',getPlanForProductId:()=> 'plus',getPurchaseBasePlanId:()=>'',
     getPurchaseSku:()=>sku,getRecognizedBasePlanIdsForPlan:()=>[],getRecognizedSkus:()=>[sku],getRecognizedSkusForPlan:()=>[sku]};
   const api=Function(...Object.keys(ib),strip(read('lib/iap/iapService.js'))+'\nreturn {syncPurchaseToSubscriptionTier,requestSubscriptionForPlan,restoreAvailablePurchases};')(...Object.values(ib));
-  return {...api,posts,native,finishes,alerts,restoreLookups,supabase,setOwner:id=>{owner=id;},get authCalls(){return authCalls;},
+  return {...api,platform,posts,native,finishes,alerts,restoreLookups,supabase,setOwner:id=>{owner=id;},get authCalls(){return authCalls;},
+    setUpdateResponse(response){updateResponse=response;},
     onNative(handler){nativeHandler=handler;},holdAuthAt(call){authHoldAt=call;authHold=deferred();return authHold;},holdPost(){postHold=deferred();return postHold;},
     holdConnect(){connectHold=deferred();return connectHold;},holdLookup(){lookupHold=deferred();return lookupHold;},holdRestore(){restoreHold=deferred();return restoreHold;}};
 }
@@ -97,7 +98,7 @@ function restoreFromScreen(p, caller = 'subscription') {
   const refreshes = [];
   const bindings={...p,user:{id:'A'},restoreLoading:false,actionBusy:false,setRestoreLoading(){},setRestoreRequest(){},getPlanSku:()=>sku,
     restoreScope, isRestoreScopeCurrent: candidate => candidate === restoreScope && !candidate.options.signal.aborted,
-    plusRecognizedSkus:new Set([sku]),premiumRecognizedSkus:new Set(),Platform:{OS:'ios'},Alert:{alert:(...args)=>p.alerts.push(args)},
+    plusRecognizedSkus:new Set([sku]),premiumRecognizedSkus:new Set(),Platform:{OS:p.platform},Alert:{alert:(...args)=>p.alerts.push(args)},
     refreshSubscriptionState:async()=>{},refreshScreenState:async options=>refreshes.push(options),buildIapErrorMessage:e=>e.message};
   let source;
   if(caller==='account'){
@@ -171,4 +172,46 @@ test('subscription restore ignores completed native lookup after the screen life
   assert.deepEqual(p.posts, []);
   assert.deepEqual(p.alerts, []);
   assert.deepEqual(refreshes, []);
+});
+
+for (const platform of ['ios', 'android']) {
+  test(`${platform} restore checks the current store status of a previously verified purchase`, async () => {
+    const p = service(platform);
+    await p.syncPurchaseToSubscriptionTier(purchase, { expectedUserId: 'A' });
+    p.setUpdateResponse({ ok: false, status: 422,
+      text: async () => JSON.stringify({ detail: { code: 'subscription_inactive',
+        message: 'Subscription is inactive', entitlement_status: 'expired' } }) });
+    const { run, refreshes } = restoreFromScreen(p);
+    await run();
+    assert.deepEqual(p.posts.map(post => post.owner), ['Bearer synthetic-A', 'Bearer synthetic-A']);
+    assert.equal(p.finishes.length, 1);
+    assert.deepEqual(refreshes, [{ force: true }]);
+    assert.equal(p.alerts[0][0], '復元できませんでした');
+  });
+}
+
+test('normal IAP listeners stay deduplicated and coalesce with an explicit restore', async () => {
+  const p = service();
+  await p.syncPurchaseToSubscriptionTier(purchase, { expectedUserId: 'A' });
+  const duplicate = await p.syncPurchaseToSubscriptionTier(purchase, { expectedUserId: 'A' });
+  assert.equal(duplicate.skipped, true);
+  assert.equal(p.posts.length, 1);
+
+  const held = p.holdPost();
+  const { run, refreshes } = restoreFromScreen(p);
+  const restore = run();
+  try {
+    await tick();
+    assert.equal(p.posts.length, 2);
+    const listener = p.syncPurchaseToSubscriptionTier(purchase, { expectedUserId: 'A' });
+    await tick();
+    assert.equal(p.posts.length, 2);
+    held.resolve();
+    await Promise.all([restore, listener]);
+  } finally {
+    held.resolve();
+  }
+  assert.equal(p.finishes.length, 2);
+  assert.deepEqual(refreshes, [{ force: true }]);
+  assert.equal(p.alerts[0][0], '復元が完了しました');
 });
