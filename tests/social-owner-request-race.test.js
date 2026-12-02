@@ -1595,6 +1595,30 @@ const mapStatusPath = '/self-structure/latest/status';
 const mapPush = (user = 'A', version = 'map-new') => ({ type: 'watashi_map_updated', user_id: user,
   version_key: version, report_id: 'synthetic-report', target: 'watashi_map' });
 
+test('a confirmed DeepInsight answer invalidates the same owner’s current map before the next poll', async t => {
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'plus',
+    mapStatus: { status: 'ok', version_key: 'map-old', has_visible_content: true, map_subscription_tier: 'plus' },
+  });
+  const savedSnapshot = { state: { row: { id: 'map-old' } }, startedAt: Date.now() };
+  const snapshot = () => h.find('AnalysisStackNavigator').props.mapReadSnapshot;
+  snapshot().current = savedSnapshot;
+  const answerSaved = h.find('InputStackNavigator').props.onDeepInsightAnswerSaved;
+  const readsBefore = h.calls.filter(row => row.path === mapStatusPath).length;
+  h.control.mapStatus = { ...h.control.mapStatus, refresh_status: 'queued' };
+  await act(async () => { answerSaved('A'); });
+  assert.equal(snapshot().current, null);
+  assert.equal(h.calls.filter(row => row.path === mapStatusPath).length, readsBefore + 1);
+  assert.equal(h.find('AnalysisStackNavigator').props.currentMapStatus.refreshStatus, 'queued');
+  assert.equal(h.bannerCount(), 0);
+
+  await h.switchTo('B');
+  snapshot().current = savedSnapshot;
+  const readsAfterSwitch = h.calls.filter(row => row.path === mapStatusPath).length;
+  await act(async () => { answerSaved('A'); });
+  assert.equal(snapshot().current, savedSnapshot);
+  assert.equal(h.calls.filter(row => row.path === mapStatusPath).length, readsAfterSwitch);
+});
+
 test('Plus map completion shows the existing in-app banner without FCM and one version is not announced twice', async t => {
   const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'plus',
     mapStatus: { version_key: 'map-old', has_visible_content: true },
@@ -2410,12 +2434,13 @@ test('a lost theme issue response is recovered when DeepInsight reopens', async 
 
 test('DeepInsight immediately confirms a theme answer after losing the response without posting again', async t => {
   const returnCache = { snapshot: null, foregroundRevision: 0 };
+  const confirmedOwners = [];
   const question = { id: 'pending-theme', lane: 'theme', theme: '日々の過ごし方',
     question_text: 'いつ落ち着けますか？', answered_at: null };
   const starting = { ...deepInsightReturnData('以前の回答'), theme: question, theme_available_today: false };
   const saved = { ...question, answer_text: '窓を開けたあとが落ち着きます。', answered_at: '2026-11-30T01:00:00Z' };
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    returnCache, deepInsightState: starting,
+    returnCache, deepInsightState: starting, screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
   });
   await act(async () => { h.root.root.findByType('TextInput').props.onChangeText(saved.answer_text); });
   const draftKey = `cocolon.deepInsightDraft.v1:A:${question.id}`;
@@ -2426,7 +2451,9 @@ test('DeepInsight immediately confirms a theme answer after losing the response 
   const save = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '回答を保存する');
   await act(async () => { void save.props.onPress(); });
   assert.equal(h.root.root.findByType('TextInput').props.editable, false);
+  assert.deepEqual(confirmedOwners, []);
   await h.resolve(h.calls.at(-1), saved);
+  assert.deepEqual(confirmedOwners, ['A']);
   assert.match(JSON.stringify(h.root.toJSON()), /窓を開けたあとが落ち着きます/);
   assert.equal(h.root.root.findAllByType('TextInput').length, 0);
   assert.equal(h.control.storage[draftKey], undefined);
@@ -2434,6 +2461,24 @@ test('DeepInsight immediately confirms a theme answer after losing the response 
     ['GET', '/deep-insight'], ['POST', '/deep-insight/answers'], ['GET', '/deep-insight/questions/pending-theme'],
   ]);
   assert(h.calls.every(call => call.owner === 'A'));
+});
+
+test('DeepInsight keeps the draft and does not notify the map for a different saved question', async t => {
+  const pending = { id: 'pending-theme', lane: 'theme', theme: 'これからのこと',
+    question_text: '何から始めますか？', answered_at: null };
+  const saved = { ...pending, id: 'another-question', answer_text: '道具を用意します。', answered_at: '2026-11-30T01:00:00Z' };
+  const confirmedOwners = [];
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    deepInsightState: { ...deepInsightReturnData('以前の回答'), theme: pending, theme_available_today: false },
+    screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
+    writeResponse: path => path === '/deep-insight/answers' ? { question: saved } : null,
+  });
+  await act(async () => { h.find('TextInput').props.onChangeText(saved.answer_text); });
+  const save = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '回答を保存する');
+  await act(async () => { await save.props.onPress(); });
+  assert.deepEqual(confirmedOwners, []);
+  assert.equal(h.find('TextInput').props.value, saved.answer_text);
+  assert.equal(h.control.storage[`cocolon.deepInsightDraft.v1:A:${pending.id}`], saved.answer_text);
 });
 
 test('an unsaved DeepInsight answer reopens only for its owner and original question', async t => {
@@ -2550,12 +2595,14 @@ test('DeepInsight refreshes on a confirmed owner input update and fences plan, o
 });
 
 test('DeepInsight preserves a saved answer when a concurrent older fetch completes', async t => {
+  const confirmedOwners = [];
   const pending = { id: 'pending', lane: 'theme', question_text: 'お題', answered_at: null };
   const saved = { ...pending, answer_text: '保存できた回答', answered_at: '2026-11-26' };
   const stale = { ...deepInsightReturnData('先に取得した回答'), theme: pending };
   const ready = { ...stale, theme: saved, history: [saved, ...stale.history] };
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
     deepInsightState: stale, writeResponse: path => path === '/deep-insight/answers' ? { question: saved } : null,
+    screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
   });
   h.control.holdRead = call => call.path === '/deep-insight';
   await h.backgroundCycle();
@@ -2567,6 +2614,7 @@ test('DeepInsight preserves a saved answer when a concurrent older fetch complet
   h.control.deepInsightState = ready;
   h.control.holdRead = null;
   await h.resolve(oldRead, stale);
+  assert.deepEqual(confirmedOwners, ['A']);
   assert.match(JSON.stringify(h.root.toJSON()), /保存できた回答/);
   assert.equal(h.root.root.findAllByType('TextInput').length, 0);
   assert.equal(h.calls.filter(call => call.path === '/deep-insight').length, 3);

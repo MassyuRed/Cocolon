@@ -40,7 +40,7 @@ const THEME_TIME_FORMAT = new Intl.DateTimeFormat("ja-JP", {
 });
 export const DeepInsightReturnCacheContext = createContext(null);
 
-export default function DeepInsightScreen({ navigation, route, readyKey }) {
+export default function DeepInsightScreen({ navigation, route, readyKey, onAnswerSaved }) {
   const { user, authOwnerGeneration } = useAuth();
   const { tier, planCode, entitlementStatus, expiresAt, loading, ownerId: subscriptionOwnerId } = useSubscription();
   const deepInsightTier = getDeepInsightTier(tier, loading, user?.id, subscriptionOwnerId);
@@ -59,13 +59,14 @@ export default function DeepInsightScreen({ navigation, route, readyKey }) {
       expiresAt={expiresAt}
       notification={notification}
       readyKey={readyKey}
+      onAnswerSaved={onAnswerSaved}
       navigation={navigation}
     />
   );
 }
 
-function PaidDeepInsightScreen({ ownerId, accessKey, returnCache, expiresAt, notification, readyKey, navigation }) {
-  const insight = useDeepInsight(ownerId, notification, { accessKey, returnCache, expiresAt, readyKey });
+function PaidDeepInsightScreen({ ownerId, accessKey, returnCache, expiresAt, notification, readyKey, onAnswerSaved, navigation }) {
+  const insight = useDeepInsight(ownerId, notification, { accessKey, returnCache, expiresAt, readyKey, onAnswerSaved });
   const { colors, themeName } = useTheme();
   const styles = useMemo(() => createStyles(colors, themeName), [colors, themeName]);
   const scroll = useRef(null);

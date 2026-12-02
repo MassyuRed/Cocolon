@@ -17,7 +17,7 @@ import FollowListScreen from "../screens/FollowListScreen";
 
 const InputStack = createNativeStackNavigator();
 
-export default function InputStackNavigator({ onInitialInputSettled, appStartupReady, saveRecovery, deepInsightReadyKey }) {
+export default function InputStackNavigator({ onInitialInputSettled, appStartupReady, saveRecovery, deepInsightReadyKey, onDeepInsightAnswerSaved }) {
   const { user, authOwnerGeneration } = useAuth();
   const ownerId = user?.id;
   const { tier, loading, ownerId: subscriptionOwnerId } = useSubscription();
@@ -42,7 +42,7 @@ export default function InputStackNavigator({ onInitialInputSettled, appStartupR
           appStartupReady={appStartupReady} saveRecovery={saveRecovery} />}
       </InputStack.Screen>
       {canOpenDeepInsight(deepInsightTier) && <InputStack.Screen name="DeepInsight">
-        {(props) => <DeepInsightScreen {...props} readyKey={deepInsightReadyKey} />}
+        {(props) => <DeepInsightScreen {...props} readyKey={deepInsightReadyKey} onAnswerSaved={onDeepInsightAnswerSaved} />}
       </InputStack.Screen>}
       <InputStack.Screen name="TutorialIntro" component={EmlisTutorialScreen} options={{ gestureEnabled: false }} />
       <InputStack.Screen

@@ -41,6 +41,10 @@ function saveMayHaveCompleted(error) {
     && (error?.status == null || error.status === 408 || error.status >= 500);
 }
 
+function matchesSavedAnswer(saved, question, text) {
+  return saved?.id === question.id && saved.lane === question.lane && saved.answered_at && saved.answer_text === text;
+}
+
 const invalidateRead = (previous) => ({ ...previous, stamp: null });
 
 function reusableSnapshot(cache, accessKey, notification, expiresAt) {
@@ -49,7 +53,7 @@ function reusableSnapshot(cache, accessKey, notification, expiresAt) {
     ? entry : null;
 }
 
-export default function useDeepInsight(ownerId, notification, { accessKey, returnCache, expiresAt, readyKey = null }) {
+export default function useDeepInsight(ownerId, notification, { accessKey, returnCache, expiresAt, readyKey = null, onAnswerSaved }) {
   const fallbackCache = useRef({ snapshot: null, foregroundRevision: 0 });
   const ready = useRef(readyKey);
   const cache = returnCache ?? fallbackCache.current;
@@ -369,12 +373,14 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
           const confirmed = await getDeepInsightQuestion(question.id, request.options).catch((readError) => {
             throw paidPlanRequired(readError) ? readError : error;
           });
-          if (confirmed?.id !== question.id || confirmed.lane !== question.lane
-            || !confirmed.answered_at || confirmed.answer_text !== text) throw error;
+          if (!matchesSavedAnswer(confirmed, question, text)) throw error;
           return confirmed;
         },
       );
       if (!isCurrent(request) || request.view?.accessDenied) return;
+      if (!matchesSavedAnswer(saved, question, text)) {
+        throw new Error("Invalid saved DeepInsight answer");
+      }
       changeData(request, (previous) => ({
         ...previous,
         notifiedQuestion: previous.notifiedQuestion?.id === saved.id ? saved : previous.notifiedQuestion,
@@ -384,6 +390,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
           history: [saved, ...(previous.data.history || []).filter((item) => item.id !== saved.id)],
         },
       }));
+      onAnswerSaved?.(request.ownerId);
       return saved;
     } catch (error) {
       if (paidPlanRequired(error)) {
@@ -396,7 +403,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     } finally {
       request.answers.delete(question.id);
     }
-  }, [changeData, denyAccess, isCurrent]);
+  }, [changeData, denyAccess, isCurrent, onAnswerSaved]);
 
   const setThemeNotification = useCallback(async (enabled) => {
     const request = current.current;

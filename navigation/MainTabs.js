@@ -1045,6 +1045,12 @@ export default function MainTabs() {
     }
   }, [canReadWatashiMap, isAppActive, mapPollScope, showSelfStructureBanner, hideSelfStructureBanner, ownerRequest, isOwnerCurrent]);
 
+  const onDeepInsightAnswerSaved = React.useCallback((ownerId) => {
+    if (ownerId !== ownerRequest.owner || !isOwnerCurrent(ownerRequest) || mapPollScopeRef.current !== mapPollScope) return;
+    mapReadSnapshot.current = null;
+    void refreshSelfStructureLatestStatus();
+  }, [isOwnerCurrent, ownerRequest, mapPollScope, mapReadSnapshot, refreshSelfStructureLatestStatus]);
+
   useEffect(() => {
     if (!isAppActive || !ownerRequest.owner) return undefined;
     try {
@@ -1285,6 +1291,7 @@ export default function MainTabs() {
         >
           {(props) => <InputStackNavigator {...props} onInitialInputSettled={onInitialInputSettled}
             appStartupReady={appStartupReady} saveRecovery={saveRecovery}
+            onDeepInsightAnswerSaved={onDeepInsightAnswerSaved}
             deepInsightReadyKey={deepInsightReady?.deepInsightScope === deepInsightScope && isOwnerCurrent(deepInsightReady.scope)
               ? deepInsightReady.key : null} />}
         </Tab.Screen>
