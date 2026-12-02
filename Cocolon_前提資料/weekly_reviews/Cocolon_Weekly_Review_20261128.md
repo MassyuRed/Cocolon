@@ -1669,6 +1669,19 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [通常版](https://github.com/MassyuRed/mashos-api/commit/21d1284224e723c3fd6597e0e9b0a09d139a550e) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7lrrgm7kps73fd0tq0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7lrrh5efls73drc5b0)
 
 
+<a id="cmee-plus-question-opening-piece-deep-insight-20261202"></a>
+
+### 12/2 JST・Plusの問い前と回答後、回答付きPiece、DeepInsightの別候補
+
+- **Plus自己理解。** 正式な問いを出す直前の返事は当回の本人原文を使い、回答後は本人の答えと関係する履歴を使う。承認された実9B単発比較は手伝い・庭の手入れ・古本市の3題材、問い前と回答後の計6応答。題材ごとに正式な問いを1件だけ発行し、同じ問いIDに結び付いた本人の回答と返事を試験用保存先から同じ版で再読した。前回停止した古本市の回答後も、棚を先に決められる条件を保って保存した。問い前の3応答に残った過去の見方の現在形化と、庭の回答後の心理変化・原因の加筆は、取得した4本文を隔離PostgreSQLで再生して修正を照合した。問い前では過去にどう思っていたかと現在の未確定を分ける。回答後は、終える時刻を先に決められる日なら家族と手入れをしたいという本人の条件と意向を受け取る。最終版での新規実9Bは未実施。 [実9B単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7m1gt9fdbs73dgri40)
+- **Piece。** 上記の手伝いの記録から、同じ本人の正式なホームの問いと回答IDを照合して、実9Bで新しいPieceを1件生成した。原文の迷いと本人が答えた条件付きの希望をそれぞれの段落に保持し、非公開の試験用保存先から本文と版を再読した。両方の生成に実9Bを使用し、保存先は単発ジョブ内。本番DBと端末表示は未検証。
+- **DeepInsight。** 同じ本人に別テーマで既に出た質問と文面が同じ場合、保存が拒否される経路を隔離PostgreSQLで再現した。保存が拒否された後に既出との一致と発行枠を確かめ、同じテーマの別候補を当初の制限時間内で1件だけ試す。他テーマの本文を生成材料に渡さない。関連392件が通過。
+- **並行確認。** DeepInsightの受付当番の回答を保存し、同じわたしマップのワーカーで再分析する架空試験を準備した。試験応答で独立する構造・図の線・旧月次版の保持と新しい現在版の再読を確認。役割と台車の両条件を説明する新しい実9Bの本文・図、追記をまたぐ生成処理の再利用、こころグラフを踏まえた声かけの変化、通常感情の新しい題材、両OSの実機と全履歴の照合は継続する。
+- **通常反映。** 本番API・ワーカーとも `023db25`。APIヘルスとワーカーのキュー照会を確認した。関連回帰では884件が初回に通過した。隔離DBの時刻比較1件は同一ミリ秒で一度失敗し、単独再実行で通過した。Supabase移行、本番DBへの試験書き込み、GPU設定変更、iOS・Androidのビルド・配布は行っていない。
+
+[通常版コード](https://github.com/MassyuRed/mashos-api/commit/023db25e52ba283978219c968e5be5c1bccaee26) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7m52favr4c73d7f1c0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7m5afavr4c73d7g1a0)
+
+
 <a id="subscription-ui-color-themes-20261201"></a>
 
 ### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
