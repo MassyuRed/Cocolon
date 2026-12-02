@@ -150,3 +150,51 @@ test('Watashi Map PDF uses the visible prose and direction, omitting details, ev
   assert.equal(buildWatashiMapPdfDocument({ ...row, map_subscription_tier: 'free' }), null);
   assert.equal(buildWatashiMapPdfDocument({ ...row, content_json: {} }), null);
 });
+
+test('even short Watashi Map structures start separate pages from the same first-page title', () => {
+  const { buildWatashiMapPdfDocument } = loadModule('components/selfStructure/watashiMapPdfDocument.js');
+  const map = { ...structuredClone(fixture), nodes: [], edges: [], accessibility_linear_order: [] };
+  const titles = ['引き受ける範囲', '渡す前に確かめること', '買うときの条件'];
+  map.overview.primary_structures = titles.map(title => ({
+    title, description: `${title}を記録から見返しました。`, scope: 'across_records', node_refs: [],
+  }));
+  const html = buildWatashiMapPdfDocument({ content_json: { watashiMap: map },
+    map_plan_scoped: true, map_subscription_tier: 'plus' }, '2026年11月');
+  assert.match(html, /\.map-page \+ \.map-page \{ page-break-before: always; break-before: page;/);
+  const [header, ...pages] = html.split('<section class="map-page">');
+  assert.match(header, /<h1>わたしマップ<\/h1>/);
+  assert.equal(pages.length, 3);
+  for (const [i, page] of pages.entries()) {
+    assert(page.startsWith(`<h2>${titles[i]}</h2>`));
+    assert(page.includes(map.overview.primary_structures[i].description));
+    assert.doesNotMatch(page, /続き/);
+  }
+});
+
+test('a long Watashi Map repeats the heading and keeps its entire reading and diagram', () => {
+  const { buildWatashiMapPdfDocument } = loadModule('components/selfStructure/watashiMapPdfDocument.js');
+  const map = structuredClone(fixture);
+  const edge = map.edges[0];
+  const refs = [edge.from_ref, edge.to_ref];
+  map.nodes = map.nodes.filter(node => refs.includes(node.node_ref));
+  map.edges = [edge];
+  map.accessibility_linear_order = refs;
+  const description = Array.from({ length: 54 }, (_, i) =>
+    `${i + 1}件目は、どこまで引き受けられるかを本人が伝えてから返事をした記録です。`).join('\n');
+  map.overview.primary_structures = [{ title: '返事の前に確かめること', description,
+    scope: 'across_records', node_refs: refs }];
+  const html = buildWatashiMapPdfDocument({ content_json: { watashiMap: map },
+    map_plan_scoped: true, map_subscription_tier: 'plus' });
+  const pages = html.split('<section class="map-page">').slice(1);
+  assert(pages.length > 1);
+  assert(pages[0].startsWith('<h2>返事の前に確かめること</h2>'));
+  for (const page of pages.slice(1)) {
+    assert(page.startsWith('<h2>返事の前に確かめること（続き）</h2>'));
+    assert(page.includes('いくつかの場面に共通すること'));
+  }
+  const copies = [...html.matchAll(/<p class="map-copy">([\s\S]*?)<\/p>/g)].map(([, copy]) => copy);
+  assert.equal(copies.join(''), description);
+  const graph = pages.filter(page => page.includes('class="map-graph pdf-block"'));
+  assert.equal(graph.length, 1);
+  assert(graph[0].includes(edge.label));
+});
