@@ -1901,6 +1901,19 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [初回配備のコード](https://github.com/MassyuRed/mashos-api/commit/87171aa7709a1a4d65023dd21d734b94405bb50b) · [統合版コード](https://github.com/MassyuRed/mashos-api/commit/737a5bc02d7ccbaa08f6df954d4ad0e02ea5c69c) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7qeke7bikc73emsrsg) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7qejt9fdbs73c22k90)
 
 
+<a id="cmee-503-9b-recovery-20261202"></a>
+
+### 12/2 JST・長履歴マップの最終関係を実9Bで復旧、Plusの喜びの返事を改善
+
+- **わたしマップの原因。** 11:12と13:56 JSTのRunpodログに、最終関係の出力制約が次のトークンを一つも許可できず停止した記録があった。稼働中の提供コードと関連する制約・通信の版を照合した。同じ架空履歴をCPUの制約に通すと、任意の関係線を生成し始めたあとに原文との照合で閉じられない枝を再現できた。修正版は確定済みの比較と関係線を保持し、未確定の一線だけを外して、同じ時間とトークンの上限内で一度だけ生成を続ける。最終の採用検査は引き続き適用する。
+- **実9Bと保存・再読。** 既存A5000の推論プロセスを一時的に修正版へ切り替え、14:24〜14:25 JSTに前段8応答を再利用して最終関係を1回実行した。Runpodログで一線を閉じて生成を再開し完了したこと、Renderで新しいHTTP 200を受け取ったことを照合した。展示パネルを断った二場面の理由と、独立した電池ケースの判断を本文に保持し、図は4本の比較線を表示した。隔離ジョブで保存1件、現在版と詳細から同じID・本文・図を再読し、通知予約1件を確認した。同じ新規の最終応答を隔離PostgreSQLへ再生し、途中結果を保存した別ワーカーから最終段階だけを再実行して、同じ保存版を再読できた。 [単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7qn168bjmc73cjcbgg)
+- **推論の通常提供。** 保存・再読が成立したため、修正版を通常提供に残した。既存の推論設定と両認証経路、ヘルスを照合した。元の提供コードを保持し、既に稼働していたもしもルートの条件ID検査を含む版 `a817f26` に今回の生成修正を重ねた。稼働中の提供コードSHA-256は `eef8fac5bb330f49667b2e2c03899ac119294e301c17c0ec5f7f55632b7ad818`。関連197件が通過した。
+- **EmlisAI。** Plusで前日や同日に喜びを記録している場合も、今回の喜びの理由が明記されていれば、本人の言葉に沿って理由に直接応じる。本人が予約できたことと、その知らせを聞いたことを区別する。先行記録が非公開になった後の再読、初回・問い前・回答後・スキップ後を含む隔離PostgreSQLの関連897件を確認した。取得済み9B応答を再生した。APIとワーカーは `46cad89` で通常稼働し、公開ヘルスとキュー照会はHTTP 200。
+- **実行範囲。** 本番DBへ試験データを書き込む操作と移行、Podの停止、追加GPU、iOS・Androidのアプリビルド・配布は各0件。長期の実履歴に一般化できる範囲、追加記録をまたぐ推論結果の再利用、両OSの実機表示とPDFは引き続き確認する。
+
+[推論コード](https://github.com/MassyuRed/mashos-api/commit/f1421845ec2bcc29c97c86a52c8d4738f19acf74) · [API・ワーカーの版](https://github.com/MassyuRed/mashos-api/commit/46cad89ece07baa693a6db2e8372ab3f87924ea4) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7ql3l9el5s738unbqg) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7ql3u8bjmc73cj78jg)
+
+
 <a id="subscription-ui-color-themes-20261201"></a>
 
 ### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
