@@ -24,6 +24,7 @@ import PiecePreviewModal from '../components/piece/PiecePreviewModal';
 const h = React.createElement;
 const flagNames = ['piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled',
   'piece_v2_public_write_enabled', 'piece_v2_delete_enabled', 'piece_v2_export_enabled'];
+const savedPieceUnavailable = '保存済みのピースを確認できませんでした。詳細を読み直してください。';
 
 export class PieceOwnerHistoryHost extends React.Component {
   constructor(props) {
@@ -231,8 +232,12 @@ export class PieceOwnerHistoryHost extends React.Component {
         editor.needsRefresh = true;
         editor.message = 'ピースが更新されました。詳細を読み直してから、もう一度画像の設定を開いてください。';
       }
-    } catch {
-      if (this.imageEditorCurrent(editor)) editor.message = '画像設定を読み込めませんでした。保存済みの見た目で画像を準備できます。';
+    } catch (error) {
+      if (this.imageEditorCurrent(editor)) {
+        editor.needsRefresh = error?.code === 'PIECE_NOT_FOUND';
+        editor.message = editor.needsRefresh ? savedPieceUnavailable :
+          '画像設定を読み込めませんでした。保存済みの見た目で画像を準備できます。';
+      }
     } finally {
       if (this.imageEditorCurrent(editor)) {
         editor.busy = false;
@@ -388,11 +393,12 @@ export class PieceOwnerHistoryHost extends React.Component {
     } catch (error) {
       if (error?.code === 'PIECE_FEATURE_DISABLED' && this.stopExport(attempt)) return;
       if (this.exportCurrent(attempt)) {
+        const missing = error?.code === 'PIECE_NOT_FOUND';
         this.cancelExport(); this.exportMessage = {
-          text: attempt.needsReread === true
+          text: missing ? savedPieceUnavailable : attempt.needsReread === true
             ? '保存済みのPieceが更新されています。同じPieceを読み直してから画像を準備してください。'
             : '画像を準備できませんでした。もう一度お試しください。',
-          needsReread: attempt.needsReread === true, displayed:attempt.displayed,stamp:attempt.stamp};
+          needsReread: missing || attempt.needsReread === true, displayed:attempt.displayed,stamp:attempt.stamp};
         this.setState(s => ({ revision: s.revision + 1 }));
       }
     }
@@ -462,10 +468,11 @@ export class PieceOwnerHistoryHost extends React.Component {
           this.setState(s => ({ revision: s.revision + 1 }));
           return;
         }
-        const needsReread = ['PIECE_CONFLICT', 'PIECE_HASH_MISMATCH'].includes(error?.code);
+        const missing = error?.code === 'PIECE_NOT_FOUND';
+        const needsReread = missing || ['PIECE_CONFLICT', 'PIECE_HASH_MISMATCH'].includes(error?.code);
         if (needsReread || error?.code === 'PIECE_QUOTA_EXHAUSTED') {
           this.cancelExport();
-          this.exportMessage = { text: needsReread
+          this.exportMessage = { text: missing ? savedPieceUnavailable : needsReread
             ? 'ピースが更新されています。詳細を読み直してから画像を準備してください。'
             : new PieceApiError('PIECE_QUOTA_EXHAUSTED').message,
           displayed: attempt.displayed, stamp: attempt.stamp, needsReread };

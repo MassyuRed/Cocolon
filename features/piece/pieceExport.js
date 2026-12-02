@@ -130,7 +130,7 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
           } catch (error) {
             check(); if (disposed) throw failed();
             if (error?.code === 'PIECE_TEMPORARILY_UNAVAILABLE') throw new PieceExportReceiptRetryError();
-            if (['PIECE_FEATURE_DISABLED', 'PIECE_CONFLICT'].includes(error?.code)) throw new PieceApiError(error.code);
+            if (['PIECE_FEATURE_DISABLED', 'PIECE_CONFLICT', 'PIECE_NOT_FOUND'].includes(error?.code)) throw new PieceApiError(error.code);
             throw failed();
           }
           check(); if (disposed) throw failed();
@@ -149,7 +149,7 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
         }
       };
       const stoppedBeforeHandoff = error => nativeStatus === 'not_started' &&
-        ['PIECE_FEATURE_DISABLED', 'PIECE_QUOTA_EXHAUSTED', 'PIECE_CONFLICT', 'PIECE_HASH_MISMATCH'].includes(error?.code);
+        ['PIECE_FEATURE_DISABLED', 'PIECE_QUOTA_EXHAUSTED', 'PIECE_CONFLICT', 'PIECE_HASH_MISMATCH', 'PIECE_NOT_FOUND'].includes(error?.code);
       return Object.freeze({
         // Candidate metadata only. No body, local URI, recipient or formal receipt.
         get nativeStatus() { return nativeStatus; },

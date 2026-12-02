@@ -2356,6 +2356,63 @@ for (const action of ['saveToPhotos', 'openShare']) test(`known stop in ${action
   u.host.componentWillUnmount();
 });
 
+for (const stage of ['appearance', 'export preparation']) test(`a Piece removed by another device during ${stage} asks for the same detail again`, async () => {
+  const saved = record();
+  const capabilities = { format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
+    aspect_ratios: ['4:5'], branding_modes: ['required_subtle'] };
+  let removed = false;
+  const h = harness({
+    send: url => {
+      if (removed) return packet({ code: 'PIECE_NOT_FOUND' }, 404);
+      if (url.endsWith('/appearance')) return packet({ piece_id: PID, row_version: saved.row_version, plan_capabilities: capabilities });
+      return packet(saved);
+    },
+    exportPrepare: async options => ({ record: await h.requestPieceOwner('export', { piece_id: PID }, options) }),
+  });
+  const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
+  host.componentDidMount(); await tick();
+  assert.ok(texts(host.render()).includes(saved.piece_text));
+  if (stage === 'appearance') {
+    removed = true;
+    await button(host, '画像化して共有する').props.onPress();
+    const editor = imageEditorModal(host);
+    assert.equal(editor.props.onSaveImage, null);
+    await editor.props.onReloadSavedAppearance();
+  } else {
+    await button(host, '画像化して共有する').props.onPress();
+    removed = true;
+    await imageEditorModal(host).props.onSaveImage(); await tick();
+    assert.equal(button(host, '画像化して共有する').props.disabled, true);
+    await button(host, '同じPieceを読み込み直す').props.onPress();
+  }
+  assert.equal(h.calls.at(-1)[0], '/emotion/piece/' + PID);
+  assert.equal(host.controller.getView().code, 'PIECE_NOT_FOUND');
+  assert.ok(!texts(host.render()).includes(saved.piece_text));
+  assert.equal(host.exportAttempt, null);
+  host.componentWillUnmount();
+});
+
+for (const [action, errorStage] of [['saveToPhotos', 'exportError'], ['openShare', 'imageUseError']]) {
+  test(`a Piece removed by another device before ${action} cannot be handed off and asks for the same detail again`, async () => {
+    let removed = false;
+    const u = await nativeExportHost(action, false, () => removed ? packet({ code: 'PIECE_NOT_FOUND' }, 404) : packet(record()), true);
+    removed = true;
+    u.native.state[errorStage] = { code: 'PIECE_NOT_FOUND' };
+    u.finish(); await u.pending;
+    assert.equal(u.native.calls.some(call => call[0] === 'image-use'), errorStage === 'imageUseError');
+    assert.equal(u.native.calls.some(call => ['photo', 'share'].includes(call[0])), false);
+    assert.equal(u.host.exportAttempt, null);
+    const reread = button(u.host, '同じPieceを読み込み直す');
+    assert.ok(reread);
+    assert.equal(button(u.host, '画像化して共有する').props.disabled, true);
+    await reread.props.onPress();
+    assert.equal(u.h.calls.at(-1)[0], '/emotion/piece/' + PID);
+    assert.equal(u.host.controller.getView().code, 'PIECE_NOT_FOUND');
+    assert.ok(!texts(u.host.render()).includes(record().piece_text));
+    u.host.componentWillUnmount();
+  });
+}
+
 for (const action of ['saveToPhotos', 'openShare']) test(`a Piece updated after preparation asks for a fresh detail before ${action}`, async () => {
   let saved = record();
   const u = await nativeExportHost(action, false, () => packet(saved), true);

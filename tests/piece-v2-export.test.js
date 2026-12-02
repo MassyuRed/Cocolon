@@ -241,7 +241,7 @@ for (const action of ['saveToPhotos','openShare']) {
     for (const code of ['PIECE_FEATURE_DISABLED','PIECE_AUTH_REQUIRED','PIECE_NOT_FOUND']) {
       const h=harness(), asset=await image(h);
       h.state.exportError=Object.assign(new Error(code),{code});
-      if (code === 'PIECE_FEATURE_DISABLED') await assert.rejects(asset[action](), error => error.code === code);
+      if (code !== 'PIECE_AUTH_REQUIRED') await assert.rejects(asset[action](), error => error.code === code);
       else await failure(asset[action]());
       assert.equal(count(h,'photo'),0);assert.equal(count(h,'share'),0);
     }
@@ -605,6 +605,17 @@ test('receipt acknowledgement precedes OS handoff, and a lost response retries t
   assert.ok(h.calls.lastIndexOf(receipts[1]) < h.calls.findIndex(call=>call[0]==='photo'));
   assert.equal(count(h,'photo'),1);
   assert.equal(count(h,'profile'),3);
+});
+
+test('a missing saved Piece at receipt confirmation remains identifiable without native handoff', async () => {
+  const h = harness({ record: { ...fixture(), renderer_version: receiptRenderer }, confirmImageUse: true });
+  h.state.receiptSupported = true;
+  const asset = await (await h.prepare()).capture(bitmapTarget(h));
+  h.state.receiptError = { code: 'PIECE_NOT_FOUND' };
+  await assert.rejects(asset.openShare(), error => error.code === 'PIECE_NOT_FOUND');
+  assert.equal(count(h, 'receipt'), 1);
+  assert.equal(count(h, 'image-use'), 0);
+  assert.equal(count(h, 'share'), 0);
 });
 
 for (const action of ['saveToPhotos', 'openShare']) {
