@@ -65,7 +65,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
     if (p === '/deep-insight/history') return control.deepInsightHistory;
     if (p.startsWith('/deep-insight/questions/')) return control.notifiedQuestion;
     if (p === '/self-structure/latest/status') return control.mapStatus || { version_key: null, has_visible_content: false };
-    if (p === '/nexus/pieces') return { items: control.pieceFeedItems || [] };
+    if (p === '/nexus/pieces') return { items: control.pieceFeed?.(new URL(url)) ?? control.pieceFeedItems ?? [] };
     if (p === '/nexus/pieces/unread-status') return control.pieceUnreadStatus ?? { has_unread: false };
     if (p === '/piece/resonances/pieces' || p === '/nexus/history/resonances') {
       const limit = Number(new URL(url).searchParams.get('limit')) || 20;
@@ -182,6 +182,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       if (target === 'components/UnreadBadge.js') return { __esModule: true, default: 'UnreadBadge', BottomTabUnreadBadge: 'UnreadBadge', ScreenUnreadBadge: 'UnreadBadge' };
       if (control.realFeedCards && ['screens/nexus/NexusPieceFeedSection.js', 'screens/nexus/NexusPieceCard.js',
         'screens/nexus/NexusHistorySection.js'].includes(target)) return load(target);
+      if (control.realModerationActions && target === 'components/ModerationActions.js') return load(target);
       if (control.realNexusTabs && target === 'screens/nexus/NexusTabBar.js') return load(target);
       if (target === 'components/selfStructure/watashiMapAccessPolicy.js') return load(target);
       if (target.startsWith('components/') || target.startsWith('runtime/') || /navigation\/.*StackNavigator\.js$/.test(target) ||
@@ -804,6 +805,45 @@ test('public Piece hearts show zero for the writer and persist a followed post i
   await switchTab('piece');
   assert.deepEqual(findCount(), [0, 0]);
   assert.equal(findToggle().props.accessibilityState.selected, false);
+});
+
+test('blocking the author of a filtered Piece immediately returns to the remaining feed', async t => {
+  const followed = { source_type: 'piece_v2', q_instance_id: 'piece:followed', owner: { user_id: 'C', display_name: 'C-name' },
+    body: 'ブロック対象のピース本文', created_at: '2026-11-26T00:00:00Z' };
+  const other = { ...followed, q_instance_id: 'piece:other', owner: { user_id: 'D', display_name: 'D-name' }, body: '別の人のピース本文' };
+  const blockedAuthor = url => url.searchParams.get('user_id') === 'C';
+  let blocked = false;
+  const h = await harness(t, 'screens/NexusScreen.js', undefined, {
+    realFeedCards: true, realModerationActions: true,
+    pieceFeed: url => blocked ? [other] : blockedAuthor(url) ? [followed] : [followed, other],
+    holdRead: call => blocked && call.path === '/follow/list',
+    readStatus: call => blocked && call.path === '/nexus/pieces' && blockedAuthor(new URL(call.url)) ? 403 : undefined,
+    writeResponse: (path, options) => {
+      assert.equal(path, '/moderation/blocks/C');
+      assert.equal(options.method, 'PUT');
+      blocked = true;
+      return { ok: true };
+    },
+  });
+  const feedReads = () => h.calls.filter(call => call.path === '/nexus/pieces').map(call => new URL(call.url));
+  const hasText = body => h.root.root.findAllByType('Text').some(node => node.props.children === body);
+  await act(async () => { h.find('NexusOwnerPickerModal').props.handleSelectOwnerOption({ mode: 'user', userId: 'C' }); await tick(); });
+  assert.ok(blockedAuthor(feedReads().at(-1)));
+  assert.ok(hasText(followed.body));
+  assert.ok(!hasText(other.body));
+
+  const feedCount = feedReads().length;
+  await act(async () => { h.root.root.findByProps({ accessibilityLabel: 'ブロックする' }).props.onPress(); });
+  const confirm = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === 'ブロックを確定');
+  await act(async () => { await confirm.props.onPress(); });
+  const following = h.calls.findLast(call => call.path === '/follow/list');
+  assert.ok(following.promise, 'the following list is still loading');
+  assert.deepEqual(h.mutations().map(call => [call.owner, call.options.method, call.path]), [['A', 'PUT', '/moderation/blocks/C']]);
+  assert.ok(!feedReads().slice(feedCount).some(blockedAuthor), 'the blocked author must not be queried again');
+  assert.equal(feedReads().at(-1).searchParams.get('following_only'), 'false');
+  assert.ok(hasText(other.body));
+  assert.ok(!hasText(followed.body));
+  await h.resolve(following, { rows: [{ id: 'D', display_name: 'D-name' }] });
 });
 
 test('legacy followed Q&A heart can be removed using the established removal route', async t => {

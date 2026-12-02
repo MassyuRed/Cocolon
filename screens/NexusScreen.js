@@ -192,7 +192,13 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
   useEffect(() => {
     if (!viewerUserId || isTutorialMode) return undefined;
     const unsubscribeFollow = subscribeToFollowChanges(viewerUserId, authOwnerGeneration, viewerUserId, null,
-      () => invalidateReads(FOLLOW_DEPENDENT_READS));
+      (change) => {
+        if (change.kind === "moderation" && change.blocked === true && change.target === ownerFilterUserId) {
+          setOwnerFilterMode(OWNER_FILTER_ALL);
+          setOwnerFilterUserId(null);
+        }
+        invalidateReads(FOLLOW_DEPENDENT_READS);
+      });
     const unsubscribeNexus = subscribeNexusFeedChanges((ownerId, tabs) => {
       if (ownerId === viewerUserId) invalidateReads(tabs);
     });
@@ -200,7 +206,7 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
       unsubscribeFollow();
       unsubscribeNexus();
     };
-  }, [viewerUserId, authOwnerGeneration, isTutorialMode, invalidateReads]);
+  }, [viewerUserId, authOwnerGeneration, isTutorialMode, invalidateReads, ownerFilterUserId]);
 
   const pieceReadScopeRef = useRef(null);
   if (!pieceReadScopeRef.current || pieceReadScopeRef.current.owner !== ownerRequest ||
