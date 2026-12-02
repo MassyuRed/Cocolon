@@ -19,6 +19,7 @@ import { useTheme } from "../theme/ThemeContext";
 import { useSubscription } from "../SubscriptionContext";
 import { useAuth } from "../AuthContext";
 import { useAppRuntime } from "../AppRuntimeContext";
+import { useOwnerRequestScope } from "../hooks/useOwnerRequestScope";
 import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
@@ -411,7 +412,8 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   const isDark = themeName === "dark";
   const { isFeatureEnabled } = useAppRuntime();
   const runtimeSubscriptionSalesEnabled = isFeatureEnabled("subscription_sales_enabled", true);
-  const { user } = useAuth();
+  const { user, authOwnerGeneration } = useAuth();
+  const { scope: restoreScope, isCurrent: isRestoreScopeCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
 
   const {
     tier: ctxTier,
@@ -432,7 +434,8 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
 
   const [iapReady, setIapReady] = useState(false);
   const [purchaseBusyPlan, setPurchaseBusyPlan] = useState("");
-  const [restoreLoading, setRestoreLoading] = useState(false);
+  const [restoreRequest, setRestoreRequest] = useState(null);
+  const restoreLoading = restoreRequest === restoreScope;
   const [returningFromStore, setReturningFromStore] = useState(false);
 
   const bootstrap = subscriptionBootstrap || {};
@@ -572,16 +575,23 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
 
   const onRestorePurchases = useCallback(async () => {
     if (actionBusy) return;
+    if (!restoreScope.owner) {
+      Alert.alert("ログインが必要です", "購入内容の復元にはログインが必要です。");
+      return;
+    }
+    if (!isRestoreScopeCurrent(restoreScope)) return;
 
-    setRestoreLoading(true);
+    setRestoreRequest(restoreScope);
     try {
       const { data: sessionData } = await supabase.auth.getSession();
-      const accessToken = sessionData?.session?.access_token ?? null;
-      if (!accessToken) {
+      const session = sessionData?.session;
+      if (!isRestoreScopeCurrent(restoreScope) || (session && session.user?.id !== restoreScope.owner)) return;
+      if (!session?.access_token) {
         Alert.alert("ログインが必要です", "購入内容の復元にはログインが必要です。");
         return;
       }
       const purchases = await restoreAvailablePurchases();
+      if (!isRestoreScopeCurrent(restoreScope)) return;
 
       if (!Array.isArray(purchases) || purchases.length === 0) {
         Alert.alert(
@@ -611,20 +621,23 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
         return;
       }
 
-      await syncPurchaseToSubscriptionTier(targetPurchase, { expectedUserId: sessionData?.session?.user?.id });
+      await syncPurchaseToSubscriptionTier(targetPurchase, restoreScope.options);
+      if (!isRestoreScopeCurrent(restoreScope)) return;
       await refreshScreenState({ force: true });
 
-      Alert.alert("復元が完了しました", "ご購入内容を復元しました。");
+      if (isRestoreScopeCurrent(restoreScope)) Alert.alert("復元が完了しました", "ご購入内容を復元しました。");
     } catch (e) {
-      Alert.alert("復元できませんでした", buildIapErrorMessage(e));
+      if (isRestoreScopeCurrent(restoreScope)) Alert.alert("復元できませんでした", buildIapErrorMessage(e));
     } finally {
-      setRestoreLoading(false);
+      if (isRestoreScopeCurrent(restoreScope)) setRestoreRequest(null);
     }
   }, [
     actionBusy,
+    isRestoreScopeCurrent,
     plusRecognizedSkus,
     premiumRecognizedSkus,
     refreshScreenState,
+    restoreScope,
   ]);
 
   const onOpenManageSubscription = useCallback(async () => {

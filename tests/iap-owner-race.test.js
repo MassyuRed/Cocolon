@@ -9,7 +9,7 @@ const strip = source => source.replace(/^import\s[\s\S]*?;\r?\n/gm,'').replace(/
 const sku='test.plus', purchase={ productId:sku,transactionId:'synthetic-tx',transactionReceipt:'synthetic-receipt',purchaseToken:'synthetic-purchase-token' };
 function service(platform='ios') {
   let owner='A', connectHold=null, lookupHold=null, restoreHold=null, authHold=null, authHoldAt=0, authCalls=0, nativeHandler=null, postHold=null;
-  const posts=[], native=[], finishes=[], alerts=[];
+  const posts=[], native=[], finishes=[], alerts=[], restoreLookups=[];
   const supabase={auth:{getSession:async()=>{authCalls++;if(authHold&&authCalls===authHoldAt)await authHold.promise;return {data:{session:owner?{user:{id:owner},access_token:'synthetic-'+owner}:null}};}}};
   const bindings={Platform:{OS:platform},supabase,readRuntimeApiBaseUrl:()=> 'https://example.test',captureApiError(){},AbortController,
     setTimeout:(fn,ms)=>{const t=setTimeout(fn,ms);t.unref();return t;},clearTimeout,process:{env:{}},
@@ -19,11 +19,11 @@ function service(platform='ios') {
     RNIap:{initConnection:async()=>{if(connectHold)await connectHold.promise;return true;},
       getSubscriptions:async()=>{if(lookupHold)await lookupHold.promise;return [{productId:sku}];},
       requestSubscription:async args=>{native.push(args);if(nativeHandler)return nativeHandler(args,native.length);return purchase;},finishTransaction:async args=>finishes.push(args),
-      getAvailablePurchases:async()=>{if(restoreHold)await restoreHold.promise;return [purchase];}},
+      getAvailablePurchases:async()=>{restoreLookups.push(owner);if(restoreHold)await restoreHold.promise;return [purchase];}},
     getAllSkus:()=>[sku],getPlanSku:()=>sku,SUBSCRIPTION_PUBLIC_CONFIG:{},getPlanForProductAndBasePlan:()=> 'plus',getPlanForProductId:()=> 'plus',getPurchaseBasePlanId:()=>'',
     getPurchaseSku:()=>sku,getRecognizedBasePlanIdsForPlan:()=>[],getRecognizedSkus:()=>[sku],getRecognizedSkusForPlan:()=>[sku]};
   const api=Function(...Object.keys(ib),strip(read('lib/iap/iapService.js'))+'\nreturn {syncPurchaseToSubscriptionTier,requestSubscriptionForPlan,restoreAvailablePurchases};')(...Object.values(ib));
-  return {...api,posts,native,finishes,alerts,supabase,setOwner:id=>{owner=id;},get authCalls(){return authCalls;},
+  return {...api,posts,native,finishes,alerts,restoreLookups,supabase,setOwner:id=>{owner=id;},get authCalls(){return authCalls;},
     onNative(handler){nativeHandler=handler;},holdAuthAt(call){authHoldAt=call;authHold=deferred();return authHold;},holdPost(){postHold=deferred();return postHold;},
     holdConnect(){connectHold=deferred();return connectHold;},holdLookup(){lookupHold=deferred();return lookupHold;},holdRestore(){restoreHold=deferred();return restoreHold;}};
 }
@@ -91,11 +91,15 @@ test('same-owner purchase preserves native account token and server verification
   const p=service();await p.requestSubscriptionForPlan('plus',{expectedUserId:'A'});
   assert.equal(p.native[0].appAccountToken,'A');assert.equal(p.posts[0].owner,'Bearer synthetic-A');assert.equal(p.finishes.length,1);
 });
-for(const caller of ['account','subscription'])test(`${caller} restoration keeps A while native purchase lookup waits`,async()=>{
-  const p=service(),held=p.holdRestore();let source;
-  const bindings={...p,user:{id:'A'},restoreLoading:false,actionBusy:false,setRestoreLoading(){},getPlanSku:()=>sku,
+function restoreFromScreen(p, caller = 'subscription') {
+  const controller = new AbortController();
+  const restoreScope = { owner: 'A', options: { expectedUserId: 'A', signal: controller.signal } };
+  const refreshes = [];
+  const bindings={...p,user:{id:'A'},restoreLoading:false,actionBusy:false,setRestoreLoading(){},setRestoreRequest(){},getPlanSku:()=>sku,
+    restoreScope, isRestoreScopeCurrent: candidate => candidate === restoreScope && !candidate.options.signal.aborted,
     plusRecognizedSkus:new Set([sku]),premiumRecognizedSkus:new Set(),Platform:{OS:'ios'},Alert:{alert:(...args)=>p.alerts.push(args)},
-    refreshSubscriptionState:async()=>{},refreshScreenState:async()=>{},buildIapErrorMessage:e=>e.message};
+    refreshSubscriptionState:async()=>{},refreshScreenState:async options=>refreshes.push(options),buildIapErrorMessage:e=>e.message};
+  let source;
   if(caller==='account'){
     source=read('screens/account/useAccountSubscription.js').split('  const onRestorePurchases = async () => {')[1].split('\n  return {')[0];
   }else{
@@ -103,7 +107,68 @@ for(const caller of ['account','subscription'])test(`${caller} restoration keeps
   }
   source=source.replace(/\n  };\s*$/,'');
   const run=Function(...Object.keys(bindings),'return async function(){'+source+'\n};')(...Object.values(bindings));
+  return { run, controller, refreshes };
+}
+
+for(const caller of ['account','subscription'])test(`${caller} restoration keeps A while native purchase lookup waits`,async()=>{
+  const p=service(),held=p.holdRestore();
+  const { run } = restoreFromScreen(p, caller);
   const work=run();await tick();p.setOwner('B');held.resolve();await work;
   assert.equal(p.posts.length,0);assert.equal(p.finishes.length,0);assert.equal(p.alerts.length,1);
   assert.match(p.alerts[0][1],/アカウントが切り替わりました/);
+});
+
+test('subscription restore never starts native lookup when the first session belongs to another owner', async () => {
+  const p = service(), held = p.holdAuthAt(1);
+  const { run, refreshes } = restoreFromScreen(p);
+  const work = run();
+  await tick();
+  p.setOwner('B');
+  held.resolve();
+  await work;
+  assert.deepEqual(p.restoreLookups, []);
+  assert.deepEqual(p.posts, []);
+  assert.deepEqual(p.finishes, []);
+  assert.deepEqual(p.alerts, []);
+  assert.deepEqual(refreshes, []);
+});
+
+test('a retired subscription screen cannot start restore even when the same account returns', async () => {
+  const p = service(), held = p.holdAuthAt(1);
+  const { run, controller } = restoreFromScreen(p);
+  const work = run();
+  await tick();
+  p.setOwner('B');
+  controller.abort();
+  p.setOwner('A');
+  held.resolve();
+  await work;
+  assert.deepEqual(p.restoreLookups, []);
+  assert.deepEqual(p.posts, []);
+  assert.deepEqual(p.alerts, []);
+});
+
+test('same-owner subscription restore verifies, finishes and refreshes the plan', async () => {
+  const p = service();
+  const { run, refreshes } = restoreFromScreen(p);
+  await run();
+  assert.deepEqual(p.restoreLookups, ['A']);
+  assert.deepEqual(p.posts.map(post => post.owner), ['Bearer synthetic-A']);
+  assert.equal(p.finishes.length, 1);
+  assert.deepEqual(refreshes, [{ force: true }]);
+  assert.equal(p.alerts[0][0], '復元が完了しました');
+});
+
+test('subscription restore ignores completed native lookup after the screen lifetime ends', async () => {
+  const p = service(), held = p.holdRestore();
+  const { run, controller, refreshes } = restoreFromScreen(p);
+  const work = run();
+  await tick();
+  assert.deepEqual(p.restoreLookups, ['A']);
+  controller.abort();
+  held.resolve();
+  await work;
+  assert.deepEqual(p.posts, []);
+  assert.deepEqual(p.alerts, []);
+  assert.deepEqual(refreshes, []);
 });
