@@ -1803,6 +1803,19 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [通常版コード](https://github.com/MassyuRed/mashos-api/commit/6d2aa6b46338beba36fe1cd710bad5c06911f936) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7oi9k9v7es73f2ahf0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7oi9h7lnhs73fqq8bg)
 
 
+<a id="cmee-skip-piece-and-independent-map-20261202"></a>
+
+### 12/2 JST・問い見送り後の返事、本人回答付きPieceと独立する二つのマップ構造
+
+- **EmlisAI。** Plusの正式な問いを見送った架空例で、実9Bは本人の二文を復唱した後、「お手伝いをしたいという気持ちがある」と補っていた。取得済みの本文を隔離PostgreSQLの通常経路で再生した。修正版は、本人が以前は手伝うのが好きだと思っていたことと、どんなときに手伝いたくなるのかはまだ分からないことを受け取る。同じ見送りを送り直しても本文と版が一致し、新しい問いや回答は発生しない。 [取得済み実9B](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc781bkipgvc73fk3csg)
+- **こころグラフ。** 前日・当日の先行・当回のすべてで平穏を選んだ架空例で、同日の先行と当回が同じ強さでも、前日からの強さの違いを声かけで伝える。当日にも平穏の記録があったことを別に伝え、既存の保存版を読み直せる。元の記録を非公開または編集した後、同じ版の当回本文に戻ることを隔離の通常経路で確認した。模擬の作者応答を使用。
+- **わたしマップ。** 「試聴機が使えたとしても、手荷物が増えた日は、卓上の録音機を買わなかった」と書かれた条件付きの反例を、書かれた条件のまま本文と図に含める。DeepInsightの本人回答を含む別の「展示台の片づけを引き受ける条件」と混ぜず、各三場面を保存した。別人の行動、意向、別の前提や対象では元の構造を保った。隔離PostgreSQLで現在版・詳細の同一IDと旧月次版を照合し、アプリソースの見比べ表示とPDF用HTMLに同じ本文・比較線を渡した。模擬の作者応答を使用。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/9ebf2caffa1be826c02085fd927e758695b443aa)
+- **Piece。** 自己理解の思考欄が本人の「！」・「!」で終わる場合も、同じ話題についての条件付き回答を次の文につなげて作品にできる。思考二段落、正式な回答、独立した行動を含む架空例を、画像設定後に隔離PostgreSQLで保存し、同じ版・本文ハッシュをアプリソースの詳細と画像化入力に渡して照合した。作者が記号を句点に置き換えた対照は採用しなかった。模擬の作者応答を使用。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/9ebf2caffa1be826c02085fd927e758695b443aa)
+- **通常反映。** API・ワーカーは `682f4b6` で稼働した。API起動とワーカーのSupabaseキュー照会HTTP 200を確認した。わたしマップ統合の最終段階で発生したHTTP 503の原因と、新規実9Bからの最終保存は継続。既存の検証原本の全照合と両OS実機のPDF保存・画像出力にも未確認の範囲がある。追加推論、本番Supabaseへの試験書き込みと移行、両OSのアプリビルド・配布は各0件。
+
+[通常版コード](https://github.com/MassyuRed/mashos-api/commit/682f4b66deea13679849c98b86019ed75b5274a7) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7onmrm8hqs73d4sqog) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7onn15efls7398eg6g)
+
+
 <a id="subscription-ui-color-themes-20261201"></a>
 
 ### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
