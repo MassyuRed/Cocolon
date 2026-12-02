@@ -115,8 +115,11 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
         check();
         const { record: latest, receipt: receiptSupported } = await readExportRecord();
         check();
-        if (receiptSupported !== requireReceipt || !['piece_id', 'row_version', 'piece_text_hash', 'content_payload_hash',
-          'visual_recipe_hash', 'renderer_version'].every(key => latest[key] === record[key])) throw failed();
+        if (!['piece_id', 'row_version', 'piece_text_hash', 'content_payload_hash',
+          'visual_recipe_hash', 'renderer_version'].every(key => latest[key] === record[key])) {
+          throw new PieceApiError('PIECE_CONFLICT');
+        }
+        if (receiptSupported !== requireReceipt) throw failed();
         if (await pngIdentity(path, input.width, input.height, requireReceipt) !== assetHash) throw failed();
         check(); if (disposed) throw failed();
         if (receipt) {
@@ -126,7 +129,7 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
           } catch (error) {
             check(); if (disposed) throw failed();
             if (error?.code === 'PIECE_TEMPORARILY_UNAVAILABLE') throw new PieceExportReceiptRetryError();
-            if (error?.code === 'PIECE_FEATURE_DISABLED') throw new PieceApiError('PIECE_FEATURE_DISABLED');
+            if (['PIECE_FEATURE_DISABLED', 'PIECE_CONFLICT'].includes(error?.code)) throw new PieceApiError(error.code);
             throw failed();
           }
           check(); if (disposed) throw failed();

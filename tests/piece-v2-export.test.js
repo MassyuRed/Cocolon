@@ -247,9 +247,10 @@ for (const action of ['saveToPhotos','openShare']) {
     }
   });
   test(`changed saved artifact before ${action} prevents OS handoff`,async()=>{
-    const h=harness(), asset=await image(h);
+    const h=harness({confirmImageUse:true}), asset=await image(h);
     h.state.latestRecord={...h.record,row_version:h.record.row_version+1};
-    await failure(asset[action]());
+    await assert.rejects(asset[action](), error => error.code === 'PIECE_CONFLICT');
+    assert.equal(count(h,'image-use'),0);
     assert.equal(count(h,'photo'),0);assert.equal(count(h,'share'),0);
   });
 }
@@ -621,12 +622,13 @@ test('unsupported server keeps existing export behavior; strict invalid PNG send
 });
 
 test('terminal receipt rejection removes copy; unknown OS outcome cannot rewrite the generation receipt', async()=>{
-  const h=harness({record:{...fixture(),renderer_version:receiptRenderer}});
+  const h=harness({record:{...fixture(),renderer_version:receiptRenderer},confirmImageUse:true});
   h.state.receiptSupported=true;
   h.state.receiptError={code:'PIECE_CONFLICT'};
   const asset=await (await h.prepare()).capture(bitmapTarget(h));
-  await failure(asset.openShare());
+  await assert.rejects(asset.openShare(), error => error.code === 'PIECE_CONFLICT');
   assert.equal(count(h,'receipt'),1);
+  assert.equal(count(h,'image-use'),0);
   assert.equal(count(h,'share'),0);
   assert.ok(h.calls.some(c=>c[0]==='unlink' && c[1].startsWith('/cache/piece-export/')));
   await failure(asset.openShare());

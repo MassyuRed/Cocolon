@@ -727,6 +727,54 @@ test('a newer confirmed current Map updates a monthly comparison without reading
   await act(async () => view.unmount());
 });
 
+test('a monthly comparison follows refresh status changes for the same saved map', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const past = copy(projection);
+  past.nodes[0].visible_label = '月次の確定した分析';
+  const current = copy(projection);
+  current.projection_of = 'artifact:00000000000000000000000000000066@1';
+  current.nodes[0].visible_label = '現在の保存済みの分析';
+  const stored = row('2026-10-01', past);
+  const h = harness(async url => {
+    if (url.includes('/reports/')) return { item: stored };
+    if (url.endsWith('/latest/status')) return {
+      status: 'ok', has_visible_content: true, version_key: current.projection_of,
+    };
+    return latest(current);
+  });
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  const month = { reportId: stored.id, month: stored.snapshot_month };
+  const status = refreshStatus => ({ checkedAt: Date.now() + 1, hasContent: true,
+    versionKey: current.projection_of, refreshStatus });
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen, month)); });
+  t.after(async () => act(async () => view.unmount()));
+  await act(async () => button(view, '現在のマップと見比べる').props.onPress());
+  const before = h.calls.length;
+
+  await act(async () => view.update(React.createElement(Screen, { ...month, currentMapStatus: status('queued') })));
+  const notices = () => view.root.findAllByType('Text').map(node => [node.props.children].flat().join(''));
+  let visible = JSON.stringify(view.toJSON());
+  assert(notices().includes('現在のわたしマップを更新中です。保存したマップを先に表示しています。'));
+  assert(visible.includes('月次の確定した分析') && visible.includes('現在の保存済みの分析'));
+  assert.equal(h.calls.length, before);
+
+  await act(async () => { t.mock.timers.tick(3000); });
+  visible = JSON.stringify(view.toJSON());
+  assert(!visible.includes('更新中です。'));
+  assert(visible.includes('月次の確定した分析') && visible.includes('現在の保存済みの分析'));
+  await act(async () => { t.mock.timers.tick(3000); });
+  assert.deepEqual(h.calls.slice(before).map(([verb, url]) => [verb, url]), [
+    ['GET', '/self-structure/latest/status'],
+  ]);
+
+  await act(async () => view.update(React.createElement(Screen, { ...month, currentMapStatus: status('failed') })));
+  visible = JSON.stringify(view.toJSON());
+  assert(visible.includes('更新結果を取得できませんでした。再取得で確認できます。'));
+  assert(visible.includes('月次の確定した分析') && visible.includes('現在の保存済みの分析'));
+  assert.equal(h.calls.length, before + 1);
+});
+
 test('month comparison puts both saved readings before the comparison controls, metadata and update status', async t => {
   const past = copy(semantic);
   past.overview.primary_structures = [{ title: '当時の選び方', description: 'その頃は返事を急いでいました。',

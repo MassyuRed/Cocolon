@@ -1823,12 +1823,12 @@ for(const boundary of ['history','owner','target','flag'])test(`terminal export 
 
 
 
-function exportAssetHarness(saved) {
+function exportAssetHarness(saved, confirmImageUse = false) {
   const prefix = fs.readFileSync(path.join(__dirname, 'piece-v2-export.test.js'), 'utf8')
     .split('for (const version of')[0];
   const context = vm.createContext({ require, __dirname, queueMicrotask, Buffer });
   vm.runInContext(prefix + '\nglobalThis.makeExport = harness;', context);
-  return context.makeExport({ os: 'ios', record: saved });
+  return context.makeExport({ os: 'ios', record: saved, confirmImageUse });
 }
 
 async function nativeExportHost(action, ordinary = false, send = ownerSend, beforeNative = false) {
@@ -1842,7 +1842,7 @@ async function nativeExportHost(action, ordinary = false, send = ownerSend, befo
     u.host.exportAttempt.onTarget(u.target, null);
   } else await u.ready();
   u.host.props = { ...u.host.props, presentationActive: true, runtimePending: false };
-  const native = exportAssetHarness(u.host.controller.getView().record);
+  const native = exportAssetHarness(u.host.controller.getView().record, true);
   const job = await native.prepare();
   const asset = await job.capture(native.target());
   let finish;
@@ -2179,6 +2179,28 @@ for (const action of ['saveToPhotos', 'openShare']) test(`known stop in ${action
   await u.host.prepareExport(displayed);
   assert.equal(u.events.filter(event => Array.isArray(event) && event[0] === 'prepare').length, prepares);
   assert.equal(u.native.calls.filter(call => ['photo', 'share'].includes(call[0])).length, 0);
+  u.host.componentWillUnmount();
+});
+
+for (const action of ['saveToPhotos', 'openShare']) test(`a Piece updated after preparation asks for a fresh detail before ${action}`, async () => {
+  let saved = record();
+  const u = await nativeExportHost(action, false, () => packet(saved), true);
+  saved = { ...saved, row_version: 3, visibility_scope: 'public' };
+  u.native.state.latestRecord = saved;
+  u.finish(); await u.pending;
+  assert.equal(u.host.controller.getView().record.row_version, 2);
+  assert.equal(u.host.exportAttempt, null);
+  assert.equal(u.native.calls.some(call => ['photo', 'share', 'image-use'].includes(call[0])), false);
+  const reread = button(u.host, '同じPieceを読み込み直す');
+  assert.ok(reread);
+  assert.equal(button(u.host, '画像化して共有する').props.disabled, true);
+  await reread.props.onPress();
+  const next = u.host.controller.getView().record;
+  assert.equal(next.row_version, 3);
+  assert.equal(next.piece_text_hash, saved.piece_text_hash);
+  assert.equal(next.visual_recipe_hash, saved.visual_recipe_hash);
+  assert.equal(button(u.host, '画像化して共有する').props.disabled, false);
+  assert.equal(u.host.exportAttempt, null);
   u.host.componentWillUnmount();
 });
 

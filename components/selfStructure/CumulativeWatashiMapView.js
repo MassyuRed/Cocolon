@@ -240,7 +240,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
       }
       if (active()) {
         return present({ key, row, now, comparisonUnavailable: withCurrent && !now, comparisonFailed, emptyReason,
-          comparisonReadStartedAt: withCurrent && reportId ? startedAt : null, refreshStatus, mapSubscriptionTier });
+          comparisonCheckedAt: withCurrent && reportId ? startedAt : null, refreshStatus, mapSubscriptionTier });
       }
     } catch (error) {
       if (active() && isWatashiMapSubscriptionRequired(error)) {
@@ -303,7 +303,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   useEffect(() => {
     if (!reportId || !compare || !focused || !appActive || planLoading || state.key !== key || state.loading
         || !state.row || mapLoad.current || !currentMapStatus
-        || !(currentMapStatus.checkedAt > state.comparisonReadStartedAt)) return;
+        || !(currentMapStatus.checkedAt > state.comparisonCheckedAt)) return;
     if (currentMapStatus.accessDenied) {
       setState({ key, error: 'マップを取得できませんでした。通信状況や現在の閲覧範囲を確認して、再取得してください。' });
       return;
@@ -315,6 +315,15 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
         || !!state.now?.retained_previous !== (currentMapStatus.skipReason === 'analysis_previous_map_retained')
         || (!state.now && emptyAnalysisReason({ skip_reason: currentMapStatus.skipReason }) !== state.emptyReason)) {
       load(true, false, true, tierChanged ? null : state.row);
+      return;
+    }
+    const refreshStatus = readRefreshStatus({
+      refresh_status: currentMapStatus.refreshStatus, skip_reason: currentMapStatus.skipReason,
+    });
+    if (refreshStatus !== state.refreshStatus || state.refreshError) {
+      setState(previous => previous === state ? {
+        ...previous, refreshStatus, refreshError: false, comparisonCheckedAt: currentMapStatus.checkedAt,
+      } : previous);
     }
   }, [reportId, compare, focused, appActive, planLoading, state, key, currentMapStatus, load]);
 
@@ -337,6 +346,10 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
         const data = await apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, withWatashiMapRetainedRead({
           expectedUserId: owner, headers: { 'Cache-Control': 'no-store' }, timeoutMs: 15000 }));
         if (!active()) return;
+        if (reportId && stateRef.current.comparisonCheckedAt > startedAt) {
+          schedule();
+          return;
+        }
         if (data?.status !== 'ok' || typeof data.has_visible_content !== 'boolean'
             || (data.version_key != null && typeof data.version_key !== 'string')) throw new Error('analysis_refresh_status_invalid');
         const refreshStatus = readRefreshStatus(data);
@@ -362,7 +375,8 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
         if (stateRef.current.refreshStatus !== refreshStatus || stateRef.current.emptyReason !== emptyReason || stateRef.current.refreshError) {
           const previous = stateRef.current;
           if (previous.key !== key) return;
-          const next = { ...previous, emptyReason, refreshStatus, refreshError: false };
+          const next = { ...previous, emptyReason, refreshStatus, refreshError: false,
+            ...(reportId ? { comparisonCheckedAt: startedAt } : {}) };
           if (!reportId && !pendingRefresh(refreshStatus) && refreshStatus !== 'failed') {
             snapshot.current = { state: next, startedAt };
           }

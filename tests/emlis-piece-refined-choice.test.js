@@ -29,6 +29,7 @@ function loadModal(native = {}) {
     if (name === '../../ui/uiTokens') return { MODAL_ORIENTATIONS: ['portrait'] };
     if (name === '../../runtime/interpretationCorrectionUi') return require('../runtime/interpretationCorrectionUi');
     if (name === '../../components/CocolonButton') return p => React.createElement('Button', p, p.children);
+    if (name === '../../components/ModerationActions') return () => null;
     if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView' };
     return require(name);
   }, module, module.exports);
