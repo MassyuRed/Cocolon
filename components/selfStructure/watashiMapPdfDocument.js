@@ -165,6 +165,21 @@ function relationPairs(nodes, edges) {
   return [...pairs, ...isolated];
 }
 
+function outsideFigureBlocks(projection, figures) {
+  const remainingRefs = new Set(projection.accessibility_linear_order.filter(ref =>
+    !figures.some(refs => refs.includes(ref))));
+  const remainingEdges = projection.edges.filter(edge => !figures.some(refs =>
+    refs.includes(edge.from_ref) && refs.includes(edge.to_ref)));
+  for (const edge of remainingEdges) {
+    remainingRefs.add(edge.from_ref);
+    remainingRefs.add(edge.to_ref);
+  }
+  const nodesByRef = new Map(projection.nodes.map(node => [node.node_ref, node]));
+  const nodes = projection.accessibility_linear_order.filter(ref => remainingRefs.has(ref))
+    .map(ref => nodesByRef.get(ref));
+  return relationPairs(nodes, remainingEdges);
+}
+
 function renderLegacyRelations(edges) {
   return edges.map(edge => {
     const connector = `<div aria-hidden="true">${edge.ordered ? '↓' : '│'}</div>`;
@@ -265,9 +280,10 @@ export function buildWatashiMapPdfDocument(row, subtitle) {
       blocks: renderLegacyRelations(legacy.edges) }];
   } else {
     const structures = projection.overview.primary_structures || [];
-    sections = structures.map(structure => ({
+    const figures = structures.map(structure => semanticStructureFigureRefs(projection, structure.node_refs, tier));
+    sections = structures.map((structure, index) => ({
       title: structure.title, description: structure.description, scope: SEMANTIC_SCOPE_LABELS[structure.scope],
-      blocks: mapFigureBlocks(projection, semanticStructureFigureRefs(projection, structure.node_refs, tier)),
+      blocks: mapFigureBlocks(projection, figures[index]),
     }));
     if (!sections.length) {
       sections.push({ title: tier ? '' : projection.overview.title, description: projection.overview.summary,
@@ -285,6 +301,10 @@ export function buildWatashiMapPdfDocument(row, subtitle) {
             <span>${escapePdfText(second)}</span></div></div>` };
       });
       sections.push({ title: '選び方のつながり', blocks });
+    }
+    if (structures.length) {
+      const blocks = outsideFigureBlocks(projection, figures);
+      if (blocks.length) sections.push({ title: 'ほかの項目・関係', blocks });
     }
   }
   const headerHeight = 98 + (subtitle ? 6 + 26 * linesNeeded(subtitle, 42) : 0);

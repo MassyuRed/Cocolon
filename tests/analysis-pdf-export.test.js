@@ -166,6 +166,39 @@ test('Watashi Map PDF uses the visible prose and direction, omitting details, ev
   assert.equal(buildWatashiMapPdfDocument({ ...row, content_json: {} }), null);
 });
 
+test('a paid saved map PDF retains relations between sections and items outside the section figures', () => {
+  const { buildWatashiMapPdfDocument } = loadModule('components/selfStructure/watashiMapPdfDocument.js');
+  const map = structuredClone(fixture);
+  const [first, second, bridge, branch] = map.edges;
+  map.edges = [
+    first,
+    { ...second, from_ref: 'n4', to_ref: 'n6' },
+    { ...bridge, from_ref: 'n1', to_ref: 'n6', relation_kind: 'CRITERION_EXPRESSION',
+      label: '節をまたぐ選択', explanation: '表示用の線に含めない詳細' },
+    { ...branch, from_ref: 'n1', to_ref: 'n3', label: '節外につながる線' },
+  ];
+  map.overview.primary_structures = [
+    { title: '決める前に確かめること', description: '本人が先に範囲を伝えた場面です。',
+      scope: 'across_records', node_refs: ['n1', 'n2'] },
+    { title: '任された場面で選ぶこと', description: '本人の関わり方が分かれた場面です。',
+      scope: 'across_records', node_refs: ['n4', 'n6'] },
+  ];
+  const row = { content_json: { watashiMap: map }, map_plan_scoped: true, map_subscription_tier: 'plus' };
+  const html = buildWatashiMapPdfDocument(row);
+  const firstFigure = html.indexOf(first.label);
+  const secondFigure = html.indexOf(second.label);
+  const appendix = html.indexOf('<h2>ほかの項目・関係</h2>');
+  assert(html.indexOf(map.overview.primary_structures[0].description) < firstFigure);
+  assert(firstFigure < html.indexOf(map.overview.primary_structures[1].description));
+  assert(secondFigure < appendix, 'each conclusion still precedes its own figure and the remaining relationships');
+  assert.match(html.slice(appendix), /節をまたぐ選択<strong>→<\/strong>/);
+  assert.match(html.slice(appendix), /節外につながる線<strong>―<\/strong>/);
+  for (const { title } of map.nodes) assert(html.includes(title), title);
+  for (const { label } of map.edges) assert.equal(html.split(label).length - 1, 1, label);
+  assert.doesNotMatch(html, /表示用の線に含めない詳細|artifact:|evidence_badge/);
+  assert.equal(buildWatashiMapPdfDocument({ ...row, map_subscription_tier: 'free' }), null);
+});
+
 test('even short Watashi Map structures start separate pages from the same first-page title', () => {
   const { buildWatashiMapPdfDocument } = loadModule('components/selfStructure/watashiMapPdfDocument.js');
   const map = { ...structuredClone(fixture), nodes: [], edges: [], accessibility_linear_order: [] };
