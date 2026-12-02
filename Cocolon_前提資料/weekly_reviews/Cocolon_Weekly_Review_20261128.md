@@ -2421,3 +2421,13 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 - **EmlisAIとDeepInsight。** Plusの通常初回で正式な問いを出さない場合も、完結した受け止めに続く余分な問いを外して保存する。最初のスキップ後の挙動と過去の受領済み応答を保つ。関連履歴の有無を含む模擬15組を隔離DBで比較し、同版保存・再読または問いだけの応答の拒否が期待通りになった数は7組から15組。EmlisAIの回帰909件、DeepInsightの発行・回答からマップまでの296件が通過した。
 - **長文が混在した場合の待機と費用。** 既存の実9Bで、架空4人の四機能試験は15要求中14件が200。マップは429で30秒待ってから再開し、処理177秒で同じ版を保存・再読した。別の架空6件・102日の長文マップは297.5秒で保存・再読。現行コードの隔離試験でも429の再予約確定後はワーカーが次の取得へ進んだ。Runpodの当該混在試験を含む1時間の請求はGPUとディスク合わせて約0.277米ドル。長文を含む通常の混在時の待ち時間分布や機能別費用の裏付けは未取得。 [混在試験](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7u54u8bjmc73ct1jsg) · [長文試験](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc89dcmq1p3s73d1p9ug)
 - **通常反映。** APIを統合して重点89件が通過した。本番APIとワーカーは `ea7ccfe` で稼働し、APIのヘルスとワーカーの待機処理を確認した。iOS・Androidビルド、追加の実9B推論、Supabase移行、GPU設定変更は行っていない。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/ea7ccfef36cec1b8cd25537b69f17b06a08a8d84) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8aik2jnfac73eaqjlg) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8aik5g1s2s7398sep0)
+
+<a id="cmee-saved-map-fifth-branch-and-post-only-20261203"></a>
+
+### 12/3 JST・わたしマップの追加場面、画像に収まらないPieceの投稿、Plus初回の時点
+
+- **わたしマップの追加場面。** 判断基準に関係する本人の条件付きの選択が既存の4項目に続く場合、照合できた場面と対比線を新しい保存版に残す。四項目、本文、保存時の順序、既存月次版を保つ。隔離DBの通常ワーカーで「手袋が使えても通院時刻が早まった日には引き受けなかった」を第五の場面として保存し、現在版と通常の詳細HTTPから同じID・本文・枝を再読した。同じ条件を確かめられない対照、Free、別本人、旧形の要求を確認した。有料画面では該当する構造の枝から往復でき、同じ保存版を用いたA4のPDFでは該当節に一度だけ載る。認可した続きが保存された新しい版が対象。以前の月次や保存版の内容は保存時のまま。既存の全体24項目・48線を超える保存と分割取得は継続。 [アプリの通常反映](https://github.com/MassyuRed/Cocolon/commit/a79c0f2a297931f056582780e671ec4aafb1cb4b)
+- **長文Piece。** 画像用の短い案を作れない場合と、許容回数の調整後も端末の計測で本文が収まらない場合は、本人が確認した候補を既存の投稿確認から投稿できる。調整中や通信不明中は従来どおり結果を待つ。画像共有は端末で全行の収まりを確認した候補に限る。二つの架空画面試験で、送信・保存・投稿へ渡る候補IDと本文・画像設定が同じことを確認した。両OSの端末PNGは継続。
+- **EmlisAI。** Plusの通常初回で、前日・一昨日・5日前の本人の記録を「今日」「きょう」「本日」と返して保存する例を隔離DBで再現。受け止めの文脈がその過去記録であることを照合し、日本時間で記録の時点を補正する。同日の先行記録、本人の引用、当回記録にも同じ感情表現がある対照を維持した。診断用の模擬応答を使い、保存後に同じ版を再読した。関連元資料とDeepInsightへの引き継ぎも回帰で確認した。
+- **検証範囲。** アプリの統合回帰507件、APIの統合重点68件が通過。有料図の読取は保存版の本人・版・根拠の範囲を照合する。互換の図と新しい図を同時要求しても明示更新の推論を共有する。広域の旧試験4件は従来版でも同じFreeへの証拠取得制限403で停止することを確認した。
+- **通常反映。** Renderの本番API・ワーカーは `9e3d46e`。公開ヘルスとワーカーの待機処理を確認した。iOS・Androidのビルド、追加の実9B推論、Supabase移行、GPU設定変更は行っていない。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/9e3d46e5a2d423a1ff546c9c1c624cab5486f7d5) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8appt9el5s73fleq50) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8appuq1p3s73d59e70)
