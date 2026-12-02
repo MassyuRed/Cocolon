@@ -1209,11 +1209,16 @@ for (const [title, initialAction] of [['アプリ内に投稿する', 'post'], [
     u.host.componentWillUnmount();
   });
 }
-for (const platform of ['ios', 'android']) {
-  test(`text-first Piece on ${platform} can post when the saved image renderer is unavailable`, async () => {
+for (const platform of ['ios', 'android']) for (const tall of [false, true]) {
+  test(`text-first Piece on ${platform} can post a ${tall ? '9:16' : 'legacy'} draft without an image renderer`, async () => {
     const navigations = [], source = request().source_ref;
     // A client without a compatible renderer receives the server's existing iOS bitmap profile.
-    const candidate = { ...response(), renderer_version: 'piece.rn_bitmap_renderer.ios.v1' };
+    const candidate = { ...(tall ? changedVisual(response(), { aspect_ratio: '9:16' }, 0) : response()),
+      renderer_version: 'piece.rn_bitmap_renderer.ios.v1' };
+    if (tall) {
+      candidate.plan_capabilities.aspect_ratios = ['9:16'];
+      candidate.layout_fit_supported = true;
+    }
     const u = previewUiHarness({ platform, pieceTextMetrics: iosBitmapMethods, send: async (url, init) => pieceHttp(
       init.method === 'GET' ? source : url.endsWith('/save') ? uiSaveReceipt({ consumption_id: null }) : candidate) });
     u.host.props = { textFirst: true, savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
@@ -1287,7 +1292,7 @@ for (const initialAction of ['post', 'image']) {
     u.host.componentWillUnmount();
   });
 }
-test('measured overflow obtains a shorter draft and waits for its own native fit before confirmation', async () => {
+for (const reopen of [false, true]) test(`measured overflow binds the shorter draft to its original recipe ${reopen ? 'after reopening' : 'on direct retry'}`, async () => {
   const source = request().source_ref, navigations = [];
   const candidate = changedVisual(response('quote'), { aspect_ratio: '9:16' }, 0);
   candidate.renderer_version = 'piece.rn_bitmap_renderer.ios.v2';
@@ -1303,6 +1308,7 @@ test('measured overflow obtains a shorter draft and waits for its own native fit
     if (url.endsWith('/save')) return pieceHttp(uiSaveReceipt({ piece_id: fitted.preview_id, consumption_id: null }));
     if (!JSON.parse(init.body).fit) return pieceHttp(candidate);
     if (++fitRequests === 1) throw Error('unknown transport outcome');
+    if (reopen && fitRequests === 2) return pieceHttp(changedVisual(fitted, { theme_id: 'quiet_night' }, 0));
     return pieceHttp(fitted);
   } });
   u.host.props = { textFirst: true, savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
@@ -1333,23 +1339,34 @@ test('measured overflow obtains a shorter draft and waits for its own native fit
       fit: { preview_id: candidate.preview_id, expected_preview_revision: candidate.preview_revision,
         expected_visual_recipe_hash: candidate.visual_recipe_hash, max_characters: maxCharacters },
     });
+    if (reopen) {
+      u.host.close();
+      dismissPiecePreview(u);
+      await u.host.createFromSavedInput();
+      await pieceTick();
+      assert.equal(fitRequests, 2);
+      assert.equal(u.host.controller.getView().phase, 'unavailable');
+      assert.equal(u.nodes(u.tree()).some(node => node.props.testID === 'piece-canonical-text'), false);
+    }
     uiButton(u, '文章の調整を再試行').props.onPress();
     await pieceTick();
-    assert.equal(fitRequests, 2);
-    assert.equal(u.calls[3][1].body, firstAttempt.body);
-    assert.equal(u.calls[3][1].headers['Idempotency-Key'], firstAttempt.headers['Idempotency-Key']);
+    assert.equal(fitRequests, reopen ? 3 : 2);
+    for (const [, retry] of u.calls.slice(3)) {
+      assert.equal(retry.body, firstAttempt.body);
+      assert.equal(retry.headers['Idempotency-Key'], firstAttempt.headers['Idempotency-Key']);
+    }
     assert.equal(u.nodes(u.tree()).find(node => node.props.testID === 'piece-canonical-text').children[0], fitted.piece_text);
     assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, true);
     u.host.receiveSaveFit({ isCurrent: (_preview, token) => token === before }, null);
     assert.equal(uiButton(u, '画像化して共有する').props.disabled, true);
     overflow(visualIdentity(candidate), before, maxCharacters);
-    assert.equal(fitRequests, 2);
+    assert.equal(fitRequests, reopen ? 3 : 2);
     const newToken = u.host.controller.getView().visualToken;
     u.host.receiveSaveFit({ isCurrent: (preview, token) => preview.preview_id === fitted.preview_id && token === newToken }, null);
     assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, false);
     uiButton(u, '画像化して共有する').props.onPress();
     await pieceTick();
-    const saved = JSON.parse(u.calls[4][1].body);
+    const saved = JSON.parse(u.calls.at(-1)[1].body);
     assert.equal(saved.preview_id, fitted.preview_id);
     assert.equal(saved.piece_text_hash, fitted.piece_text_hash);
     assert.equal(saved.content_payload_hash, fitted.content_payload_hash);
