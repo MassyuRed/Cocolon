@@ -81,11 +81,27 @@ function isDirectionalChoiceRelation(edge, from, to) {
     && to.node_kind === 'CHOICE_OUTPUT';
 }
 
-function semanticStructureFigureRefs(projection, nodeRefs, planScoped) {
-  if (!planScoped) return nodeRefs;
+function semanticStructureFigureRefs(projection, structure, tier) {
+  const { node_refs: nodeRefs } = structure;
+  if (!tier) return nodeRefs;
   const linked = new Set(projection.edges.filter(edge => nodeRefs.includes(edge.from_ref) && nodeRefs.includes(edge.to_ref))
     .flatMap(edge => [edge.from_ref, edge.to_ref]));
-  return nodeRefs.filter(ref => linked.has(ref));
+  const figureRefs = nodeRefs.filter(ref => linked.has(ref));
+  if (tier !== 'plus' && tier !== 'premium') return figureRefs;
+
+  // Paid projections can include a verified comparison with an additional
+  // choice outside the four primary references. Attach only leaves whose
+  // starting choice belongs to this section alone.
+  const otherRefs = new Set(projection.overview.primary_structures.filter(section => section !== structure)
+    .flatMap(section => section.node_refs));
+  const choices = new Set(projection.nodes.filter(node => node.perspective === 'SELF' && node.node_kind === 'CHOICE_OUTPUT')
+    .map(node => node.node_ref));
+  const continuations = projection.edges.filter(edge => edge.relation_kind === 'CONTEXT_CONTRAST'
+    && linked.has(edge.from_ref) && !otherRefs.has(edge.from_ref) && choices.has(edge.from_ref)
+    && !nodeRefs.includes(edge.to_ref) && !otherRefs.has(edge.to_ref) && choices.has(edge.to_ref)
+    && projection.edges.filter(link => link.from_ref === edge.to_ref || link.to_ref === edge.to_ref).length === 1);
+  const leafRefs = new Set(continuations.map(edge => edge.to_ref));
+  return [...figureRefs, ...projection.accessibility_linear_order.filter(ref => leafRefs.has(ref))];
 }
 
 function arrowPath(points) {

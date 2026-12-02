@@ -199,6 +199,33 @@ test('a paid saved map PDF retains relations between sections and items outside 
   assert.equal(buildWatashiMapPdfDocument({ ...row, map_subscription_tier: 'free' }), null);
 });
 
+test('a fifth saved choice appears with the conclusion it continues in the PDF', () => {
+  const { buildWatashiMapPdfDocument } = loadModule('components/selfStructure/watashiMapPdfDocument.js');
+  const map = structuredClone(fixture);
+  const [from, target] = ['n1', 'n5'].map(ref => map.nodes.find(node => node.node_ref === ref));
+  from.node_kind = target.node_kind = 'CHOICE_OUTPUT';
+  target.title = '同じ条件でも見送った場面';
+  const edge = (number, from_ref, to_ref, label = `関係${number}`) => ({
+    ...fixture.edges[0], edge_ref: `e${number}`, from_ref, to_ref, label, relation_kind: 'CONTEXT_CONTRAST',
+  });
+  const continuation = edge(4, 'n1', 'n5', '条件が変わったときの対比');
+  map.edges = [edge(1, 'n1', 'n2'), edge(2, 'n1', 'n3'), edge(3, 'n1', 'n4'), continuation, edge(5, 'n6', 'n7')];
+  map.overview.primary_structures = [
+    { title: '確認してから選ぶ', description: '条件に応じて選び方が変わります。',
+      scope: 'across_records', node_refs: ['n1', 'n2', 'n3', 'n4'] },
+    { title: '別の構造', description: '別の判断を扱います。', scope: 'across_records', node_refs: ['n6', 'n7'] },
+  ];
+  const row = { content_json: { watashiMap: map }, map_plan_scoped: true, map_subscription_tier: 'plus' };
+  const html = buildWatashiMapPdfDocument(row);
+  const relation = html.indexOf(continuation.label);
+  assert(relation > html.indexOf(map.overview.primary_structures[0].description));
+  assert(html.indexOf(target.title) < html.indexOf('<h2>別の構造</h2>'));
+  assert(relation < html.indexOf('<h2>別の構造</h2>'));
+  assert.equal(html.split(continuation.label).length - 1, 1);
+  assert(!html.includes('<h2>ほかの項目・関係</h2>'));
+  assert.equal(buildWatashiMapPdfDocument({ ...row, map_subscription_tier: 'free' }), null);
+});
+
 test('even short Watashi Map structures start separate pages from the same first-page title', () => {
   const { buildWatashiMapPdfDocument } = loadModule('components/selfStructure/watashiMapPdfDocument.js');
   const map = { ...structuredClone(fixture), nodes: [], edges: [], accessibility_linear_order: [] };

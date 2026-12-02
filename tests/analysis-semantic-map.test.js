@@ -499,6 +499,52 @@ test('dense figures disclose branches with the saved relation direction and a re
   await act(async () => view.unmount());
 });
 
+test('a paid map opens a fifth saved choice from the same structure', async () => {
+  const map = copy(fixture);
+  const first = { title: '確認してから選ぶ', description: '条件に応じて選び方が変わります。',
+    scope: 'across_records', node_refs: ['n1', 'n2', 'n3', 'n4'] };
+  const second = { title: '別の構造', description: 'ここでは別の判断を扱います。',
+    scope: 'across_records', node_refs: ['n6', 'n7'] };
+  map.overview.primary_structures = [first, second];
+  const [from, target] = ['n1', 'n5'].map(ref => map.nodes.find(node => node.node_ref === ref));
+  from.node_kind = target.node_kind = 'CHOICE_OUTPUT';
+  target.title = '同じ条件でも見送った場面';
+  const edge = (number, from_ref, to_ref, label = `関係${number}`) => ({
+    ...fixture.edges[0], edge_ref: `e${number}`, from_ref, to_ref, label, relation_kind: 'CONTEXT_CONTRAST',
+  });
+  const continuation = edge(4, 'n1', 'n5', '条件が変わったときの対比');
+  map.edges = [edge(1, 'n1', 'n2'), edge(2, 'n1', 'n3'), edge(3, 'n1', 'n4'), continuation, edge(5, 'n6', 'n7')];
+
+  const Map = loadRenderer();
+  const render = (mapSubscriptionTier, contentJson = map) => React.createElement(Map, { contentJson, mapSubscriptionTier });
+  let view;
+  await act(async () => { view = Renderer.create(render('plus')); });
+  const item = testID => view.root.findByProps({ testID });
+  const press = async testID => act(async () => item(testID).props.onPress());
+  const group = view.root.findAllByType('Text').find(node => node.props.children === first.title).parent;
+  assert.equal(group.children[1].props.children, first.description);
+  assert(group.findByProps({ testID: 'semantic-branch-n5' }));
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-branch-n6' }).length, 0);
+  assert.deepEqual(map.overview.primary_structures[0].node_refs, ['n1', 'n2', 'n3', 'n4']);
+  await press('semantic-branch-n1');
+  assert(item('semantic-branch-relation-e4').props.accessibilityLabel.startsWith(`${from.title}と${target.title}`));
+  await press('semantic-branch-destination-e4');
+  assert(item('semantic-branch-detail-n5'));
+  await press('semantic-branch-back');
+  assert(item('semantic-branch-detail-n1'));
+
+  const shared = copy(map);
+  shared.overview.primary_structures[1].node_refs.push('n1');
+  await act(async () => view.update(render('plus', shared)));
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-branch-n5' }).length, 0);
+  await act(async () => view.update(render(null)));
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-branch-n5' }).length, 0);
+  assert(item('semantic-full-map-open'));
+  await act(async () => view.update(render('free')));
+  assert.equal(view.toJSON(), null);
+  await act(async () => view.unmount());
+});
+
 test('a saved 24-item, 48-relation map fits, zooms and scrolls in bounded SVG bands and reads every relation', async () => {
   const map = copy(fixture);
   map.nodes = Array.from({ length: 24 }, (_, index) => ({

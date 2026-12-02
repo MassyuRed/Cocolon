@@ -1377,6 +1377,68 @@ for (const reopen of [false, true]) test(`measured overflow binds the shorter dr
   } finally { u.host.componentWillUnmount(); }
 });
 
+for (const declined of [true, false]) test(`text-first keeps the checked text publishable when image fitting ${declined ? 'declines' : 'runs out'}`, async () => {
+  const source = request().source_ref, navigations = [];
+  const original = changedVisual(response('quote'), { aspect_ratio: '9:16' }, 0);
+  original.renderer_version = 'piece.rn_bitmap_renderer.ios.v2';
+  original.layout_fit_supported = true;
+  const drafts = [original, ...['静かに考える時間を大切にしています。', '考える時間を大切にしています。'].map((text, i) => {
+    const draft = { ...clone(original), preview_id: `30000000-0000-4000-8000-00000000001${i}`, piece_text: text };
+    draft.content_payload.body_blocks = [text];
+    draft.piece_text_hash = hash(text);
+    draft.content_payload_hash = hash(JSON.stringify(canonical(draft.content_payload)));
+    return draft;
+  })];
+  let fitRequests = 0, saveRequests = 0;
+  const published = declined ? original : drafts[2];
+  const u = previewUiHarness({ pieceTextMetrics: iosBitmapMethods, bitmapCanvasAvailable: true, send: async (url, init) => {
+    if (init.method === 'GET') return pieceHttp(source);
+    if (url.endsWith('/save')) {
+      saveRequests++;
+      assert.deepEqual(JSON.parse(init.body), {
+        preview_id: published.preview_id, expected_preview_revision: published.preview_revision,
+        piece_text_hash: published.piece_text_hash, content_payload_hash: published.content_payload_hash,
+        visual_recipe_hash: published.visual_recipe_hash, visibility_scope: 'private', defer_image_quota: true,
+      });
+      return pieceHttp(uiSaveReceipt({ piece_id: published.preview_id, consumption_id: null }));
+    }
+    if (!JSON.parse(init.body).fit) return pieceHttp(original);
+    fitRequests++;
+    return declined ? { status: 422, json: async () => ({ code: 'PIECE_FORMAT_NOT_ELIGIBLE' }) } : pieceHttp(drafts[fitRequests]);
+  } });
+  u.host.props = { textFirst: true, savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
+    idempotencyKey: 'text-first-unfitted-publication' }, navigation: { getParent: () => ({ navigate: (...args) => navigations.push(args) }) } };
+  u.host.context = { runtime: {}, isFeatureEnabled: name => ['piece_v2_preview_enabled', 'piece_v2_save_enabled',
+    'piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled', 'piece_v2_public_write_enabled',
+    'piece_v2_export_enabled'].includes(name) };
+  u.mount();
+  try {
+    await u.host.createFromSavedInput();
+    await pieceTick();
+    for (const draft of declined ? [original] : drafts) {
+      assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, true);
+      const token = u.host.controller.getView().visualToken;
+      u.host.receiveTextOverflow(visualIdentity(draft), token, [...draft.piece_text].length - 1);
+      await pieceTick();
+    }
+    assert.equal(fitRequests, declined ? 1 : 2);
+    assert.equal(u.nodes(u.tree()).find(node => node.props.testID === 'piece-canonical-text').children[0], published.piece_text);
+    assert.equal(uiButton(u, '画像化して共有する').props.disabled, true);
+    u.host.chooseTextDestination(visualIdentity(published), u.host.controller.getView().visualToken, 'image');
+    assert.equal(saveRequests, 0);
+    const post = uiButton(u, 'Emlisに投稿');
+    assert.equal(post.props.disabled, false);
+    post.props.onPress();
+    assert.equal(saveRequests, 0);
+    u.alerts[0][2].find(button => button.text === '投稿する').onPress();
+    await pieceTick();
+    assert.equal(saveRequests, 1);
+    dismissPiecePreview(u);
+    assert.equal(navigations[0][1].params.savedPiece.pieceId, published.preview_id);
+    assert.equal(navigations[0][1].params.savedPiece.initialAction, 'post');
+  } finally { u.host.componentWillUnmount(); }
+});
+
 test('saved confirmation opens the existing owner screen with only piece ID and expected owner, including after close', async () => {
   const u = await savedNavigationFixture();
   const first = uiButton(u, '保存したPieceを確認'); assert.ok(first);

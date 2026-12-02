@@ -201,6 +201,7 @@ export function createPieceCreateController(configuration = {}) {
       visualToken: view.phase === 'received' ? state.ticket : null,
       formatNotice: view.phase === 'received' ? formatNotice : null,
       fitNotice: view.phase === 'received' ? fitNotice : null,
+      fitUnavailable: view.phase === 'received' && fitFailureToken === state.ticket,
       ...(fitIntent && view.phase === 'unavailable' && view.canRetry ? { retryKind: 'fit' } : {}),
       loadingKind: view.phase === 'loading' && fitIntent ? 'fit' :
         view.phase === 'loading' && formatIntent ? 'format' :
@@ -843,7 +844,7 @@ export function createPieceCreateController(configuration = {}) {
     await runCancellation();
   }
 
-  async function commitPreview(identity, displayToken, idempotencyKey, isAdmitted, deferImageQuota = false) {
+  async function commitPreview(identity, displayToken, idempotencyKey, isAdmitted, deferImageQuota = false, destination) {
     if (disposed || !enabled || !saveEnabled || !operation || boundaryCode || active ||
         visualRecovery || visualDraft || cancelIntent || saveIntent || !displayToken || displayToken !== state.ticket ||
         typeof idempotencyKey !== 'string' || !/^[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?$/.test(idempotencyKey)) return;
@@ -854,7 +855,7 @@ export function createPieceCreateController(configuration = {}) {
         identity.preview_revision !== preview.preview_revision ||
         identity.visual_recipe_hash !== preview.visual_recipe_hash) return;
     try {
-      if (typeof isAdmitted !== 'function' || isAdmitted(preview, displayToken) !== true) return;
+      if (typeof isAdmitted !== 'function' || isAdmitted(preview, displayToken, destination) !== true) return;
     } catch { return; }
     // Admission code can synchronously close, revoke, or change the context.
     if (disposed || !enabled || !saveEnabled || operation !== captured || boundaryCode || active ||
@@ -896,8 +897,8 @@ export function createPieceCreateController(configuration = {}) {
     return commitPreview(identity, displayToken, idempotencyKey, configuration.isSaveAdmitted);
   }
 
-  function saveTextPreview(identity, displayToken, idempotencyKey) {
-    return commitPreview(identity, displayToken, idempotencyKey, configuration.isTextSaveAdmitted, true);
+  function saveTextPreview(identity, displayToken, idempotencyKey, destination) {
+    return commitPreview(identity, displayToken, idempotencyKey, configuration.isTextSaveAdmitted, true, destination);
   }
 
   function restoreSaveRecovery({ savedInputId, expectedUserId, idempotencyKey, saveEnabled: allowSave,

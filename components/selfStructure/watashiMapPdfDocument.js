@@ -280,7 +280,7 @@ export function buildWatashiMapPdfDocument(row, subtitle) {
       blocks: renderLegacyRelations(legacy.edges) }];
   } else {
     const structures = projection.overview.primary_structures || [];
-    const figures = structures.map(structure => semanticStructureFigureRefs(projection, structure.node_refs, tier));
+    const figures = structures.map(structure => semanticStructureFigureRefs(projection, structure, tier));
     sections = structures.map((structure, index) => ({
       title: structure.title, description: structure.description, scope: SEMANTIC_SCOPE_LABELS[structure.scope],
       blocks: mapFigureBlocks(projection, figures[index]),

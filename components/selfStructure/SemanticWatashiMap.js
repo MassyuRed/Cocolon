@@ -87,7 +87,7 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
   const layoutScope = `${diagramScope}:${width}:${height}:${fontScale}`;
   const measuredLarge = largeFigures?.scope === layoutScope ? largeFigures.indices : [];
   const diagramOverrides = diagramDisclosure?.scope === diagramScope ? diagramDisclosure.overrides : null;
-  const figures = structures.map(({ node_refs }) => semanticStructureFigureRefs(projection, node_refs, mapSubscriptionTier));
+  const figures = structures.map(structure => semanticStructureFigureRefs(projection, structure, mapSubscriptionTier));
   const large = figures.map((refs, index) => !compact && (measuredLarge.includes(index)
     || refs.length > INLINE_NODE_LIMIT
     || projection.edges.filter(edge => refs.includes(edge.from_ref) && refs.includes(edge.to_ref)).length > INLINE_RELATION_LIMIT));

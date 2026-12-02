@@ -135,7 +135,7 @@ export default class InputPieceActionArea extends React.Component {
     this.clearSource();
     this.controller = createPieceCreateController({
       isSaveAdmitted: (preview, token) => this.isSaveAdmitted(preview, token),
-      isTextSaveAdmitted: (preview, token) => this.isTextSaveAdmitted(preview, token),
+      isTextSaveAdmitted: (preview, token, action) => this.isTextSaveAdmitted(preview, token, action),
       scheduleVisualEdit: callback => {
         const timer = setTimeout(callback, 750);
         return () => clearTimeout(timer);
@@ -591,15 +591,19 @@ export default class InputPieceActionArea extends React.Component {
     } catch { return false; }
   }
 
-  isTextSaveAdmitted(preview, displayToken) {
+  isTextSaveAdmitted(preview, displayToken, action) {
     if (this.props.textFirst !== true || !this.isCurrent() || !this.state.open ||
         !this.saveEnabled() || this.savedMode && this.sourcePhase !== 'ready' ||
         this.controller.getVisualEdit?.()) return false;
-    const display = readPiecePreviewDisplay(this.controller.getView());
+    const view = this.controller.getView();
+    const display = readPiecePreviewDisplay(view);
     if (display.phase !== 'received' || display.hashVerified !== true || display.visualToken !== displayToken ||
         !preview || !display.preview || !['preview_id', 'preview_revision', 'piece_text_hash', 'content_payload_hash',
           'visual_recipe_hash', 'renderer_version', 'expires_at'].every(key => display.preview[key] === preview[key])) return false;
     if (!this.needsLayoutFit(display.preview)) return true;
+    // Once fitting has definitively finished without a usable image, the
+    // selected text can still be confirmed and posted from this same draft.
+    if (action === 'post' && view.fitUnavailable === true) return true;
     const handle = this.saveFitHandle;
     try {
       return handle?.isCurrent(preview, displayToken) === true && this.saveFitHandle === handle &&
@@ -620,7 +624,7 @@ export default class InputPieceActionArea extends React.Component {
 
   chooseTextDestination(identity, token, action) {
     const preview = readPiecePreviewDisplay(this.controller?.getView()).preview;
-    if (!this.isTextSaveAdmitted(preview, token) || !this.canOpenSavedAction(action, preview.renderer_version) ||
+    if (!this.isTextSaveAdmitted(preview, token, action) || !this.canOpenSavedAction(action, preview.renderer_version) ||
         this.postConfirmation) return;
     if (action === 'image') {
       this.savePreview(identity, token, null, null, action);
@@ -642,7 +646,7 @@ export default class InputPieceActionArea extends React.Component {
 
   savePreview(identity, displayToken, provider, handle, initialAction, publicationApproved = false) {
     const textFirst = this.props.textFirst === true;
-    const admitted = (preview, token) => textFirst ? this.isTextSaveAdmitted(preview, token) :
+    const admitted = (preview, token) => textFirst ? this.isTextSaveAdmitted(preview, token, initialAction) :
       provider === this.props.isSaveAdmitted && handle === this.saveFitHandle && this.isSaveAdmitted(preview, token);
     if (this.saveDispatching || !this.isCurrent() || !this.state.open) return;
     this.saveDispatching = true;
@@ -673,7 +677,7 @@ export default class InputPieceActionArea extends React.Component {
       const controller = this.controller;
       if (textFirst) {
         this.pendingTextAction = { action: initialAction, approval };
-        this.openAfterTextSave(controller.saveTextPreview(identity, displayToken, key));
+        this.openAfterTextSave(controller.saveTextPreview(identity, displayToken, key, initialAction));
         return;
       }
       const syncToken = this.contextSyncToken, modalEpoch = this.state.modalEpoch;
@@ -791,7 +795,7 @@ export default class InputPieceActionArea extends React.Component {
     const checked = readPiecePreviewDisplay(view);
     const provider = this.props.isSaveAdmitted, handle = this.saveFitHandle;
     const textFirst = this.props.textFirst === true;
-    const canSave = textFirst ? this.isTextSaveAdmitted(checked.preview, checked.visualToken) :
+    const canSave = textFirst ? this.isTextSaveAdmitted(checked.preview, checked.visualToken, 'post') :
       this.isSaveAdmitted(checked.preview, checked.visualToken);
     // Only this host projection can expose initial-save controls. The shared
     // display reader and native card retain their independent canSave:false.
@@ -800,9 +804,13 @@ export default class InputPieceActionArea extends React.Component {
       canSave ? Object.freeze({ ...checked, canSave: true }) : checked;
     if (!this.isCurrent() || view.visualToken !== this.controller.getView().visualToken) return null;
     const onSave = !textFirst && canSave ? (identity, token) => this.savePreview(identity, token, provider, handle) : null;
-    const destination = action => canSave && this.canOpenSavedAction(action, display.preview.renderer_version)
-      ? (identity, token) => textFirst ? this.chooseTextDestination(identity, token, action) :
-        this.savePreview(identity, token, provider, handle, action) : null;
+    const destination = action => {
+      if (!canSave || !this.canOpenSavedAction(action, display.preview.renderer_version)) return null;
+      if (!textFirst) return (identity, token) => this.savePreview(identity, token, provider, handle, action);
+      if (action === 'image' && view.fitUnavailable &&
+          !this.isTextSaveAdmitted(checked.preview, checked.visualToken, action)) return null;
+      return (identity, token) => this.chooseTextDestination(identity, token, action);
+    };
     const onPost = destination('post'), onSaveImage = destination('image');
     const onOpenSaved = display.phase === 'saved' && this.canOpenSavedPiece()
       ? () => this.openSavedPiece(view.savedReceipt) : null;
