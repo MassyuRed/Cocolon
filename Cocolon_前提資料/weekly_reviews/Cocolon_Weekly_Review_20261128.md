@@ -1776,6 +1776,19 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [通常版コード](https://github.com/MassyuRed/mashos-api/commit/3a0b6f9412f978959b4b5fad14f6b58325f73d1b) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7o7jd9fdbs73bqj8t0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7o7je7bikc73ef1i9g)
 
 
+<a id="cmee-answer-condition-and-saved-figures-20261202"></a>
+
+### 12/2 JST・回答で示した条件と、保存版から読む本文・図
+
+- **EmlisAI。** Plusの正式な問いに「帰る時間を自分で決められる朝なら、散歩に出たいと思いました」と答えた架空例で、取得済みの実9B本文は「朝の自由さが、散歩への欲求を呼び起こす鍵」と受け取っていた。隔離PostgreSQLの通常経路に同じ初回と回答後の実応答を通し、修正版は「帰る時間を自分で決められる朝なら、散歩に出たいと思ったんですね。」を保存した。正式な問い・本人回答が各1件あり、同じ版と本文を再読した。本人が理由を書いた場合と、問題のないフォローを保持する対照も確認した。聞き手の言葉の具体性と、新規実生成の確認は継続。 [取得済み実9B](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7l9im7bikc73akrhh0)
+- **こころグラフ。** 前日と当日の先行記録の両方で喜びを選んでいたPlusの「今日はうれしいです。」で、問いの前に両日の記録を踏まえた声かけを使える。取得済みの実9B本文を再生し、両日を区別して保存・再読した。どちらかを非公開にすると当回だけの本文へ戻り、正式な問いと版は同じ。無関係な怒りだけの場合と先行記録のない場合は、同じ当回の本文。比較の語尾の反復は継続して確認する。
+- **わたしマップ。** 同じ前提・対象の「断った」「引き受けなかった」を、同じ選択に関する反例として照合する。隔離PostgreSQLでDeepInsightの本人回答を使い、片方が統合に入り切らないときも三場面の本文と二本の比較線を保存して再読した。両方が収まる場合はそれぞれの場面と原文の言い回しを残す。同じ条件で逆の選択だけを書いた反例が外れた場合は、競合する旧説明を公開から外した。現在・詳細を同じ保存IDで照合し、アプリソースの現在版、月次との見比べ、PDF用HTMLでも保存された本文・図のラベルを確認した。 [照合したアプリソース](https://github.com/MassyuRed/Cocolon/commit/9ebf2caffa1be826c02085fd927e758695b443aa)
+- **Piece。** 思考欄で以前の考えと今の迷いを段落で分けた記録では、本人の条件付きの回答を迷いの段落に続ける。下絵を直す場面の架空例で、二段落の本文を画像設定後に保存し、同じ版とハッシュから再読した。同じ詳細データを画像化入力にも照合した。思考二段落に独立した行動欄と回答が加わる組み合わせは、作者に渡す既存の三段落上限を超えるため残る。
+- **通常反映。** APIとワーカーは `b565fb2` で稼働し、API起動とワーカーのSupabaseキュー照会HTTP 200を確認した。マップ最終段階のHTTP 503の原因は未特定。今回の追加推論、Supabaseへの試験書き込みと移行、両OSのビルド・配布は各0件。端末のPDF・画像描画と全履歴の検証原本には未照合の範囲が残る。
+
+[通常版コード](https://github.com/MassyuRed/mashos-api/commit/b565fb207be31d8f828713d0f479ad729f07d2d1) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7od5d9fdbs73br687g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7od5d9fdbs73br67k0)
+
+
 <a id="subscription-ui-color-themes-20261201"></a>
 
 ### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
