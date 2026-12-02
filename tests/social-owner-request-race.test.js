@@ -2629,6 +2629,71 @@ test('DeepInsight immediately confirms a theme answer after losing the response 
   assert(h.calls.every(call => call.owner === 'A'));
 });
 
+for (const exit of ['foreground', 'reopen', 'account change']) test(`DeepInsight scopes a saved answer confirmed after two failed replies on ${exit}`, async t => {
+  const cache = { snapshot: null, foregroundRevision: 0 };
+  const confirmedOwners = [];
+  const question = { id: 'pending-theme', lane: 'theme', theme: '日々の過ごし方',
+    question_text: 'いつ落ち着けますか？', answered_at: null };
+  const next = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const starting = { ...deepInsightReturnData('以前の回答'), theme: question, theme_available_today: false,
+    theme_next_available_at: next };
+  const saved = { ...question, answer_text: '窓を開けたあとが落ち着きます。', answered_at: new Date().toISOString() };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    returnCache: cache, deepInsightState: starting, failWrite: true,
+    failRead: call => call.path.endsWith('/pending-theme'),
+    screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
+  });
+  await act(async () => { h.find('TextInput').props.onChangeText(saved.answer_text); });
+  const save = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '回答を保存する');
+  await act(async () => { await save.props.onPress(); });
+  assert.match(JSON.stringify(h.root.toJSON()), /回答を保存できませんでした/);
+  assert.deepEqual(confirmedOwners, []);
+  const draftKey = `cocolon.deepInsightDraft.v1:A:${question.id}`;
+  assert.equal(h.control.storage[draftKey], saved.answer_text);
+
+  h.control.deepInsightState = { ...starting, theme: saved, history: [saved, ...starting.history] };
+  if (exit === 'account change') {
+    await h.switchTo('B');
+    assert.deepEqual(confirmedOwners, []);
+    assert.equal(h.control.storage[draftKey], saved.answer_text);
+    assert.equal(h.calls.at(-1).owner, 'B');
+    assert.deepEqual(h.mutations().map(call => call.owner), ['A']);
+    return;
+  }
+  if (exit === 'reopen') await h.reopen();
+  else await h.backgroundCycle();
+  assert.equal(cache.snapshot.data.theme.id, question.id);
+  assert.equal(cache.snapshot.data.theme_next_available_at, next);
+  assert.deepEqual(cache.snapshot.data.history.filter(item => item.id === question.id), [saved]);
+  assert.equal(h.control.storage[draftKey], undefined);
+  assert.deepEqual(confirmedOwners, ['A']);
+  await h.reopen();
+  assert.deepEqual(confirmedOwners, ['A']);
+  assert.deepEqual(h.mutations().map(call => call.path), ['/deep-insight/answers']);
+});
+
+test('DeepInsight only checks the map once when a foreground read confirms a pending save before its reply', async t => {
+  const confirmedOwners = [];
+  const question = { id: 'pending-theme', lane: 'theme', question_text: 'いつ落ち着けますか？', answered_at: null };
+  const starting = { ...deepInsightReturnData('以前の回答'), theme: question, theme_available_today: false };
+  const saved = { ...question, answer_text: '窓を開けたあとが落ち着きます。', answered_at: new Date().toISOString() };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    deepInsightState: starting, holdWrite: call => call.path === '/deep-insight/answers',
+    screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
+  });
+  await act(async () => { h.find('TextInput').props.onChangeText(saved.answer_text); });
+  const save = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '回答を保存する');
+  await act(async () => { void save.props.onPress(); });
+  const post = h.calls.at(-1);
+  assert.equal(post.path, '/deep-insight/answers');
+  h.control.deepInsightState = { ...starting, theme: saved, history: [saved, ...starting.history] };
+  await h.backgroundCycle();
+  assert.equal(h.root.root.findAllByType('TextInput').length, 0);
+  assert.deepEqual(confirmedOwners, ['A']);
+  await h.resolve(post, { question: saved });
+  assert.deepEqual(confirmedOwners, ['A']);
+});
+
 for (const status of [200, 503]) test(`DeepInsight keeps the draft and does not notify the map for a different saved question after ${status}`, async t => {
   const pending = { id: 'pending-theme', lane: 'theme', theme: 'これからのこと',
     question_text: '何から始めますか？', answered_at: null };

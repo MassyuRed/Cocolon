@@ -70,6 +70,8 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
   const ready = useRef(readyKey);
   const cache = returnCache ?? fallbackCache.current;
   const current = useRef(null);
+  const answerSaved = useRef(onAnswerSaved);
+  answerSaved.current = onAnswerSaved;
   const [view, setView] = useState(() => reusableSnapshot(cache, accessKey, notification, expiresAt));
   const [loadError, setLoadError] = useState(false);
   const [themeRefreshError, setThemeRefreshError] = useState(false);
@@ -91,6 +93,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
   const denyAccess = useCallback((request) => {
     if (!isCurrent(request)) return;
     request.autoIssueRecords = false;
+    request.pendingAnswers.clear();
     request.writes += 1;
     publish(request, {
       accessDenied: true,
@@ -106,6 +109,18 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     request.writes += 1;
     publish(request, transform(request.view));
   }, [isCurrent, publish]);
+
+  const confirmSavedAnswers = useCallback((request, questions) => {
+    let confirmed = false;
+    for (const question of questions) {
+      const pending = request.pendingAnswers.get(question?.id);
+      if (pending && isSavedAnswer(question, pending)) {
+        request.pendingAnswers.delete(question.id);
+        confirmed = true;
+      }
+    }
+    if (confirmed) answerSaved.current?.(request.ownerId);
+  }, []);
 
   const confirmThemeState = useCallback(async (request, error) => {
     if (!saveMayHaveCompleted(error) || !isCurrent(request) || request.view?.accessDenied) throw error;
@@ -229,6 +244,9 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         historyNextCursor = previous.data.history_next_cursor;
         continuedHistoryIds = new Set(older.map(question => question.id));
       }
+      if (request.pendingAnswers.size) {
+        confirmSavedAnswers(request, [result.theme, result.records, notifiedQuestion, ...history]);
+      }
       if (themeOnly && previous?.data) {
         const refreshedNotification = history.find((question) =>
           question.lane === "records" && question.id === previous.notifiedQuestion?.id);
@@ -285,11 +303,14 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         void read(request, true);
       }
     }
-  }, [denyAccess, isCurrent, issueIfAvailable, publish]);
+  }, [confirmSavedAnswers, denyAccess, isCurrent, issueIfAvailable, publish]);
 
   useEffect(() => {
     const controller = new AbortController();
     const initial = reusableSnapshot(cache, accessKey, notification, expiresAt);
+    if (cache.answerScope?.accessKey !== accessKey) {
+      cache.answerScope = { accessKey, pending: new Map() };
+    }
     const request = {
       options: { expectedUserId: ownerId, signal: controller.signal },
       signal: controller.signal,
@@ -302,6 +323,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       view: initial,
       lanes: new Set(),
       answers: new Set(),
+      pendingAnswers: cache.answerScope.pending,
       writes: 0,
     };
     current.current = request;
@@ -397,6 +419,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     const request = current.current;
     if (!request || !isCurrent(request) || request.view?.accessDenied || request.answers.has(question.id)) return;
     request.answers.add(question.id);
+    request.pendingAnswers.set(question.id, { id: question.id, lane: question.lane });
     try {
       const saved = await saveDeepInsightAnswer(question.id, text, request.options).then(
         ({ question: result }) => {
@@ -426,7 +449,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
           history: updateHistoryAnswer(previous.data.history, saved),
         },
       }));
-      onAnswerSaved?.(request.ownerId);
+      confirmSavedAnswers(request, [saved]);
       return saved;
     } catch (error) {
       if (paidPlanRequired(error)) {
@@ -435,11 +458,12 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       }
       // If confirmation could not finish, preserve the draft and recheck on the next focus.
       if (answerAlreadySaved(error) || saveMayHaveCompleted(error)) changeData(request, invalidateRead);
+      else if (isCurrent(request) && error?.name !== "AbortError") request.pendingAnswers.delete(question.id);
       throw error;
     } finally {
       request.answers.delete(question.id);
     }
-  }, [changeData, denyAccess, isCurrent, onAnswerSaved]);
+  }, [changeData, confirmSavedAnswers, denyAccess, isCurrent]);
 
   const setThemeNotification = useCallback(async (enabled) => {
     const request = current.current;
