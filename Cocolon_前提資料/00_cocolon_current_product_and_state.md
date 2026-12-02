@@ -6,7 +6,7 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
-**12/2 JST・CMEEの現在稼働はAPI・ワーカーとも `80939e0`。** 最新の架空実9B比較で見つかったPlusの無関係な履歴と、過去の好み・正式な本人回答への返事を修正した。Pieceは二段落の思考と回答、別欄の行動を保存時に三段落として保持する。わたしマップは本人と他者の選択を分け、既存区分を再利用した後の同じワーカーの503再試行で検証済み段階を再利用する。 [検証と配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-new-topics-and-map-resume-20261202)
+**12/2 JST・CMEEの現在稼働はAPI・ワーカーとも `7164927`。** こころグラフで前の記録に喜びと別の感情が併存していても、Plusでは当回本人が書いた喜びの理由に応じる。こころグラフPDFは本人の感情・強さ・時刻を受診時に示す資料とし、わたしマップPDFは内容に応じて読みやすく改ページする。アプリのソースは `399affc`。 [調査・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-kokoro-clinical-pdf-and-functional-boundaries-20261202)
 
 **12/1 JST・PlusのPiece画像編集を通常反映。** この変更を含むアプリのコミットは `ae816a4`、本番API・ワーカーは `bd19f47`。Freeは従来の設定を使う。Plusはゴシック・明朝、13配色、単色・小さな水玉・細い斜めストライプ・自前の小花、左・中央・右揃えを選べる。文字サイズは標準との差を広げる。旧配色・旧サイズは保存済み作品の値を保持する。アプリビルドは次回指示時。 [画像編集の仕様と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-plus-image-editor-and-right-align-20261201)
 

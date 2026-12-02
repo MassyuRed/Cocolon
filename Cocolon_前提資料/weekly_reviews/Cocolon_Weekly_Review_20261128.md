@@ -1961,6 +1961,46 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [実9Bの単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7rfk6k1f9s73b21f00) · [通常版コード](https://github.com/MassyuRed/mashos-api/commit/80939e0f350b96001a3a30d7b3154cde66d88fbe) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7rl1h5efls739hg47g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7rl2dg1s2s73fu9p30) · [アプリのソース](https://github.com/MassyuRed/Cocolon/commit/a5d69c87a7de80a21315c5682b0cff5575790093)
 
 
+<a id="cmee-kokoro-clinical-pdf-and-functional-boundaries-20261202"></a>
+
+### 12/2 JST・こころグラフの受診用PDF、わたしマップPDF、CMEEの接続範囲
+
+- **前提。** 前提資料、作業姿勢、最新議事録、補助経路活用の詳細設計、観測・構造分析理論とPro華恋の指摘を照合した。こころグラフは本人向けの分析表示として全プランで利用でき、Plus以降のEmlisAIは適格な先行記録を当回に応じて照合する。FreeのEmlisAIは当回の入力を使う。
+- **CMEEの接続についての提案。** こころグラフはわたしマップと並ぶ分析機能として、CMEEの全体図と利用者の通し確認に含める。記録された感情・強さ・時刻の集計とPDFには既存の確定処理を使い、Plus以降で照合された事実だけをEmlisAIの観測へ渡す。Pieceは生成と保存、および本人が明示的に投稿する出口までをつないで確認する。投稿の公開管理と共鳴、感情通知の送信条件、フォローと閲覧権限は各機能の担当箇所で処理する。通知やフォロー関係を、本人の気持ちや動機の根拠へ転用しない。既存の集計と生成の接続を確認した（サーバー169件、アプリソース30件）。
+- **受診時のこころグラフPDF。** 現行の期間指定（日本時間、両端込み最大31日）を使う。本人が選んだ喜び、平穏、悲しみ、怒り、不安を個別の折れ線で示す。複数回入力した日の線は感情別の最高強度、明細には元の日時と各感情・強さを残す。記録なしと個別の感情を選んでいない日を区別し、該当する点が続く日だけ線を引く。期間、記録のある日数、記録件数と集計対象、必要に応じて手書きできる氏名・相談欄を載せる。生活や服薬の情報は自動で取り込まない。通常の期間指定・保存経路をChromiumで確認した。1日と記録のない1日は各1頁、閲覧期間の途中から使う架空6日は2頁、月をまたぐ架空31日は3頁。31日のうち22日・29件の明細、46個の日別最高強度と白黒の図を照合した。ソースの関連618件が通過した。
+- **わたしマップPDF。** 小さい図は本文との対応を残し、長い本文や大きな図は同じPDFの複数ページを使う。紙面の読みやすさを優先し、連続するページにも余白を設ける。A4の各ページに13mmの余白を取る。小さい図は1頁で読み、三つの構造を含む例は3頁で見出し・本文・図を一組ずつ表示した。大きな旧版はつながりごとに図を分け、入りきらないものは関係単位で表示する。24項目・23関係を含む実PDFで内容欠落がないことを照合し、関連74件が通過した。
+- **EmlisAIの残件。** 先行記録が喜びと悲しみ、または喜びと怒りを含むと、当回に本人が書いた喜びの理由への返事が不足した。本人が会場を予約したことと、予約の知らせを受けたことを区別し、当回の理由へ応じる。取得済み9Bの応答を使い、隔離SQLで保存・再読、参照元を非公開にした場合の当回だけの返事を確認した。関連946件が通過した。
+- **確認範囲と通常反映。** APIとワーカーは `7164927`、PDFのアプリソースは `399affc`。本番DBの移行・試験書き込み、Pod設定変更、新規9B推論、iOS・Androidのビルド・配布は行っていない。PDFはアプリの出力経路からChromiumで印刷確認し、両OS実機の保存・共有はビルド指示後の範囲。
+
+[アプリの修正](https://github.com/MassyuRed/Cocolon/commit/399affc1dac3be654929deb01b1e1ff87db53a40) · [サーバーの修正](https://github.com/MassyuRed/mashos-api/commit/716492762bda0bcaa175d76332249540a921057e) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7rs56k1f9s73b2vj70) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7rs5d9el5s73924bgg)
+
+#### 受診時の感情記録PDFで照合した資料
+
+| 資料 | 照合した点 |
+| --- | --- |
+| [日本うつ病学会・睡眠・覚醒リズム表](https://www.secretariat.ne.jp/jsmd/gakkai/shiryo/data/suimin_kakusei_rhythm.pdf) | 31日、日ごとの気分と、時刻ごとの睡眠、外出、服薬を分ける。 |
+| [日本うつ病学会・ライフチャート](https://www.secretariat.ne.jp/jsmd/gakkai/shiryo/data/life_chart.pdf) | 平常を基線として症状の時期と強さ、出来事を示す。 |
+| [日本うつ病学会・ソーシャル・リズム・メトリック](https://www.secretariat.ne.jp/jsmd/gakkai/shiryo/data/srm_2_5.pdf) | 日ごとの全体気分と生活活動の時刻を別欄にする。 |
+| [うおざき駅前心療クリニック・週間活動記録表の記入例](https://uozaki-mental.com/wp-content/uploads/2024/07/2e6a88d27ca4092b467f228e6e8a10b0.pdf) | 落ち込みから活力の軸。時刻ごとの複数入力と空欄がある。 |
+| [国分寺イーストクリニック・感情の揺れの記録表](https://www.kokubunji-east-clinic.com/wp-content/uploads/2026/11/emotion_swing_record_sheet.pdf) | 日々の項目別記録と、出来事の時刻、感情名・強さ・状況の記録を分ける。 |
+| [むすびメンタルクリニック・週間活動記録表](https://musubi-mental.com/wp-content/uploads/2026/11/katsudo-kirokuhyo.pdf) | 時間帯の活動と全体的な快・不快を併記する。 |
+| [国立精神・神経医療研究センター・簡易CBT用ワークシート](https://cbtmap.ncnp.go.jp/wp-content/uploads/2025/03/SCBT_Allworksheets.pdf#page=5) | 活動と当時の気分の程度を日時に対応させる。 |
+| [東大病院精神神経科・生活記録表](https://npsy.umin.jp/~npsy/cgi-bin/wordpress_npsy_new/wp-content/themes/swell_child/pdf/life_record.pdf)・[感情記録表](https://npsy.umin.jp/~npsy/cgi-bin/wordpress_npsy_new/wp-content/themes/swell_child/pdf/emotion_record.pdf) | 記録対象ごとに程度を決め、出来事と個別の感情も記録できる。 |
+| [愛知医科大学病院・睡眠日誌](https://www.aichi-med-u.ac.jp/hospital/files/byoin/suiminnissi.pdf) | 日付と時刻の経過、本人の睡眠感と日中の眠気を分ける。 |
+| [五稜会病院・院内の睡眠・覚醒リズム表の紹介](https://goryokai.com/files/libs/2822/202403101014188728.pdf#page=10) | 睡眠、日常行動と本人の気分の記録例。 |
+| [厚労科研・双極症の活動と気分の記録表](https://mhlw-grants.niph.go.jp/system/files/download_pdf/2025/202517022A.pdf#page=150) | 符号付きの気分軸の両端を抑うつ方向、躁方向として定義する。 |
+| [高齢・障害・求職者雇用支援機構・リワークの生活記録例](https://www.jeed.go.jp/location/chiiki/okayama/om5ru800000059uu-att/q2k4vk000003yj76.pdf#page=8) | 時刻別の出来事と気分を記録し、空欄と「？」が共存する。 |
+| [NIMH Life Chart自己記録マニュアル・UC Irvine掲載](https://shc.uci.edu/sites/default/files/docs/NIMH.Mood_.Diary_.Pt_.Instructions.pdf) | 本人の気分評定と、躁・抑うつ症状による生活機能の支障を分ける。 |
+| [豪州西オーストラリア州CCI・双極症の気分記録](https://www.cci.health.wa.gov.au/-/media/CCI/Consumer-Modules/Keeping-Your-Balance/Keeping-Your-Balance---03---Self-Monitoring-for-Relapse-Prevention.pdf#page=3) | ±の両端は躁と抑うつ。日付の表と状況の記述欄がある。 |
+| [米ワシントン大学精神科・気分記録の用紙説明](https://depts.washington.edu/psychres/wordpress/wp-content/uploads/2017/09/moodchart_inst.pdf) | 日内の高低、服薬、出来事を相互に置き換えずに記録する。 |
+| [DBSA・Wellness Tracker](https://www.dbsalliance.org/wp-content/uploads/2020/07/DBSA-WellnessTracker-07.20.20-FLT.pdf) | 全般気分とは別に悲しみ、不安、いら立ちなどを個別に記録する。 |
+| [Hull University Teaching Hospitals NHS Trust・Mood Log](https://www.hey.nhs.uk/wp/wp-content/uploads/2023/12/Mood-log.pdf) | 月内の日付を朝・昼・夜に分け、感情カテゴリを選ぶ。 |
+| [Sherwood Forest Hospitals NHS Trust・Activity Diary](https://www.sfh-tr.nhs.uk/media/12776/2-activity-diary-worksheet.pdf) | 日内時刻・活動と感情名・その強さを記録する。 |
+| [NICE・双極症ガイドライン CG185](https://www.nice.org.uk/guidance/cg185/chapter/Recommendations)・[CANMAT/ISBDガイドライン](https://onlinelibrary.wiley.com/doi/10.1111/bdi.12609) | 気分や生活面の自己観察と診療での話し合い。両資料ともCocolonの感情を診断点数に変換する根拠を与えない。 |
+
+今回のPDFは記録された感情の種類、三段階の強さ、日付・時刻を本人の自己記録として示す。全体の気分の高低や躁・抑うつによる生活上の支障を測る用紙の数値尺度は、測定する対象が異なる。5感情をそれぞれ表示すれば、同じ日や同じ記録で複数が選ばれても推移を消さずに確認できる。記録のない日と特定の感情が選ばれなかった日も意味が異なる。睡眠や服薬などは相談時に本人が補足する事項として扱う。
+
+
 <a id="subscription-ui-color-themes-20261201"></a>
 
 ### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
