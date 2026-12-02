@@ -1816,6 +1816,20 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [通常版コード](https://github.com/MassyuRed/mashos-api/commit/682f4b66deea13679849c98b86019ed75b5274a7) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7onmrm8hqs73d4sqog) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7onn15efls7398eg6g)
 
 
+<a id="cmee-unanswered-focus-and-map-speaker-20261202"></a>
+
+### 12/2 JST・問い前の迷い、本人の主語を保つマップと「ならば」の回答付きPiece
+
+- **EmlisAI。** 古本市の架空例では、本人が「どんなときに友人を誘いたくなるのかはまだ分からない」と書いた。取得済みの実9B応答はそれを新しい可能性や温かい期待として受け取っていた。同じ応答を隔離PostgreSQLの通常経路へ再生し、以前は一人で棚を見るのが好きだと思っていたことと、まだ分からない点を保存した。過去の記録がある場合も当回の記録を根拠に、正式な一問と同じ版の本文を再読した。保存版の本文と問いをアプリソースの表示と再読に照合した。 [取得済み実9B](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7lp8mk1f9s73caa650) · [アプリソース](https://github.com/MassyuRed/Cocolon/commit/9ebf2caffa1be826c02085fd927e758695b443aa)
+- **こころグラフ。** Plusの「少し悲しかったです」に対して、前日に強い悲しみを選んだ記録があれば、本人が選んだ強さの差を今回への声かけに使う。「回復した」等の判断は加えない。先行記録がない場合、無関係な怒りだけの場合、前日の記録を非公開にした後は、当回に沿った本文と同じ問いを再読した。隔離の通常経路で模擬の作者応答を使用。
+- **わたしマップ。** 「私は、名札がそろったので、作品の受け渡しを引き受けた」のように、本人を示す主語が文頭にある思考欄を読む。名札がそろったときと足りなかったときの二つの本人の判断を、本文と一本の比較線にした。別人の行動・主体が不明な記録・希望を対照にした。隔離PostgreSQLで現在版・詳細を同じIDから再読し、木製の額の既存構造と旧月次版を保持した。アプリソースで見比べ表示とPDF用HTMLの本文・線を照合した。模擬の作者応答を使用。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/9ebf2caffa1be826c02085fd927e758695b443aa)
+- **Piece。** Plusの正式な回答に「録り終える時刻を先に決められる日ならば」と書いたときも、原文の条件表現を保って迷いの段落に回答をつなげる。独立した行動は別段落に残す。「なら」に置き換えた生成候補を対照にした。画像設定後の版と本文ハッシュを隔離PostgreSQLで再読し、アプリソースの詳細と画像化入力にも同じ本文を渡した。模擬の作者応答を使用。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/9ebf2caffa1be826c02085fd927e758695b443aa)
+- **DeepInsight。** 実9Bで取得した「どれから取りかかるかを決める基準は何ですか？」をPlusの通常APIで再生した。同じ場面・選択の「どれから取りかかるか、何を基準に決めますか？」に別テーマで回答済みなら、同じテーマから別候補を一度試す。条件の違いと引用を対照にした。別の問いを保存し、本人の回答を同じ問いIDから再読するところまで確認した。マップ更新を依頼する経路も回帰で照合した。
+- **通常反映。** APIとワーカーを `81c2765` にそろえた。API起動とワーカーのSupabaseキュー照会HTTP 200を確認した。最終統合のHTTP 503の原因、新規9Bからのマップの最終保存、全履歴の検証原本、両OS実機での画像・PDF出力の照合は継続。追加の推論試験、本番Supabaseへの試験書き込みと移行、両OSのアプリビルド・配布は各0件。
+
+[通常版コード](https://github.com/MassyuRed/mashos-api/commit/81c2765478b0feaa65b435cad85dda86d01c201d) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7osllg1s2s73flhqag) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7osll9el5s738p1gs0)
+
+
 <a id="subscription-ui-color-themes-20261201"></a>
 
 ### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
