@@ -6,7 +6,7 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
-**12/2 JST・CMEEの現在稼働はAPI・ワーカーとも `81c2765`。** Plusの問い前で本人の迷いを保つ。こころグラフでは前日から悲しみの強さが弱くなった記録も声かけに使う。わたしマップでは文頭の本人主語を判断に結び付け、回答付きPieceでは「ならば」を保つ。DeepInsightでは別テーマで回答済みの着手順を決める問いの言い換えを照合する。 [確認と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-unanswered-focus-and-map-speaker-20261202)
+**12/2 JST・CMEEの現在稼働はAPI・ワーカーとも `10b14cc`。** EmlisAIは初めて行く会での選書の条件を保ち、こころグラフで一つの記録にある悲しみと不安を声かけに使う。わたしマップは実際に成立した条件の反例で三構造の一つを更新し、Pieceは条件に続く本人主語を保持する。DeepInsightは生成前の午前0時をまたいだ発行枠を確認する。 [確認と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-written-preferences-three-map-structures-20261202)
 
 **12/1 JST・PlusのPiece画像編集を通常反映。** この変更を含むアプリのコミットは `ae816a4`、本番API・ワーカーは `bd19f47`。Freeは従来の設定を使う。Plusはゴシック・明朝、13配色、単色・小さな水玉・細い斜めストライプ・自前の小花、左・中央・右揃えを選べる。文字サイズは標準との差を広げる。旧配色・旧サイズは保存済み作品の値を保持する。アプリビルドは次回指示時。 [画像編集の仕様と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-plus-image-editor-and-right-align-20261201)
 

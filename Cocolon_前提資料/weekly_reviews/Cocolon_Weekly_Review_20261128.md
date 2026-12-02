@@ -1830,6 +1830,20 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [通常版コード](https://github.com/MassyuRed/mashos-api/commit/81c2765478b0feaa65b435cad85dda86d01c201d) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7osllg1s2s73flhqag) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7osll9el5s738p1gs0)
 
 
+<a id="cmee-written-preferences-three-map-structures-20261202"></a>
+
+### 12/2 JST・選書への返事と、三つの構造を保ったわたしマップ更新
+
+- **EmlisAI。** 読み聞かせの選書の架空例で、取得済みの実9B本文は「一人で考えるのが好きだったのが」と過去の捉え方を置き換え、どちらも大切にしていると広げていた。同じ応答を隔離PostgreSQLの通常経路へ再生した。以前の見方、「初めて行く会なら」という条件、「会の人と選ぶのも好き」と気づいたことを保ち、「会の人と選ぶ時間も楽しめるといいですね」と返した。自転車の行動は別段落、正式な問いは0件。同版の全文をアプリソースでも確認した。 [取得済み実9B](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7l9im7bikc73akrhh0) · [アプリソース](https://github.com/MassyuRed/Cocolon/commit/9ebf2caffa1be826c02085fd927e758695b443aa)
+- **こころグラフ。** 同じ先行記録で選んだ悲しみと不安を、Plusの今回の喜びへの声かけに使える。「今日はうれしいです」と、届いた返事が嬉しかったケースを、取得済み実9Bで再生した。後に無関係な怒りが別の記録にあっても、悲しみと不安の記録を照合した。悲しみと不安に無関係な感情を同時に選んだ対照、先行なし、前の記録を非公開にした対照も確認した。本人が書いた喜びの理由を保持し、正式な問いと保存版を再読した。
+- **わたしマップ。** 隔離の予算を調整して履歴を二つに分割・統合し、「試着室が使えたけれど、持ち帰る荷物が増えた日は、雨靴を買わなかった」という実際の選択を、三場面の説明と比較線に反映した。別人・希望・異なる前提は対照とした。木の筆立てと布の通園袋の構造、旧月次版を保ち、現在版・詳細の同じIDで三構造・七項目・四線を再読した。模擬の作者応答を使用。アプリソースの見比べ表示とPDF用HTMLも同じ保存版から照合した。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/9ebf2caffa1be826c02085fd927e758695b443aa)
+- **Piece。** 条件の後に本人が「私は、」と書いた正式な回答を、本人の語順のまま作品に使える。縫う順番を自分で決められる日に友人へ手伝いを頼みたいという架空の回答を迷いの段落につなぎ、独立した行動を別段落に置いた。作者が別人に置き換えた候補は採用しなかった。模擬の作者応答で、隔離PostgreSQLの版・本文ハッシュとアプリソースの詳細・画像化入力を照合した。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/9ebf2caffa1be826c02085fd927e758695b443aa)
+- **DeepInsight。** 生成前の発行可否とロック確認の間で日本時間の0時をまたいだとき、24時間の待機が明けていれば新しい日付の発行枠を一度確認する。隔離の通常Plus APIで、その日の問い1件の発行と同じIDからの再読、待機中に生成が始まらない対照を確認した。生成開始後の日付変更は引き続き対象外。
+- **通常反映。** APIとワーカーを `10b14cc` にそろえた。API起動とワーカーのSupabaseキュー照会HTTP 200を確認した。過去の最終統合の二つのRenderログは、推論要求が受け取ったHTTP 503まで確認し、発生元は未特定。新規9Bからのマップの最終保存、全履歴の検証原本、実機での画像・PDF出力は継続。追加推論、本番Supabaseへの試験書き込み・移行、両OSのアプリビルド・配布は各0件。
+
+[通常版コード](https://github.com/MassyuRed/mashos-api/commit/10b14cc4c543fdeb36a7859c2c995d202a23619a) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7p24u7bikc73ehv8ug) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7p24t9el5s738pjop0)
+
+
 <a id="subscription-ui-color-themes-20261201"></a>
 
 ### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
