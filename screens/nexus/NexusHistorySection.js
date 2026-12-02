@@ -35,6 +35,7 @@ function NexusHistoryControls({ visible, historyOrder, handleSetHistoryOrder, st
 export default function NexusHistorySection({
   isTutorialMode,
   historyState,
+  viewerUserId,
   historyOrder,
   historyLoadedModeKey,
   styles,
@@ -63,6 +64,7 @@ export default function NexusHistorySection({
         <NexusPieceCard
           key={String(qInstanceId)}
           item={item}
+          viewerUserId={isTutorialMode ? null : viewerUserId}
           isUnread={unreadRows?.has(qInstanceId) === true}
           onLayout={event => onRowLayout?.(qInstanceId, event.nativeEvent.layout)}
           onPressOwner={() => handleOpenOwner(ownerUserId)}

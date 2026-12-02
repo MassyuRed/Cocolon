@@ -13,6 +13,7 @@ import { canRenderPieceSavedImage } from '../features/piece/pieceRenderer';
 import { isPieceExpandedAppearance, PIECE_LAYOUT_EDIT_DEFAULTS, PIECE_THEME_APPEARANCE_DEFAULTS, pieceRecipeWithSelection } from '../features/piece/piecePalette';
 import { pieceVisualRecipeHash } from '../features/piece/piecePreviewModel';
 import Button from '../components/CocolonButton';
+import ModerationActions from '../components/ModerationActions';
 import { useTheme } from '../theme/ThemeContext';
 import { makeUiTokens } from '../ui/uiTokens';
 import PieceOwnerCard from '../components/piece/PieceOwnerCard';
@@ -523,7 +524,7 @@ export class PieceOwnerHistoryHost extends React.Component {
       h(View, { style: { flex: 1, padding: 20, width: '100%', maxWidth: 680, alignSelf: 'center' } },
         h(Text, { accessibilityRole: 'header', style: { ...ui?.typography?.screenTitle, color: colors.TITLE_GOLD, marginBottom: 12 } },
           target && view?.phase !== 'history' ? 'ピースの文章' : '投稿履歴'),
-        h(ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 20 } },
+        h(ScrollView, { style: { flex: 1 }, keyboardShouldPersistTaps: 'handled', contentContainerStyle: { paddingBottom: 20 } },
           !available ? h(Text, { accessibilityRole: 'alert', style: { ...ui?.typography?.body, color: colors.TEXT_ON_LIGHT } },
             target ? '現在、このピースを確認できません。' : '現在、投稿履歴を確認できません。') : null,
           available && view.message ? h(Text, { accessibilityLiveRegion: 'polite', style: { ...ui?.typography?.body, color: colors.TEXT_ON_LIGHT, marginBottom: 12 } }, view.message) : null,
@@ -533,6 +534,7 @@ export class PieceOwnerHistoryHost extends React.Component {
           attempt && imageSupported && !exportOwnsArtwork ? h(PieceVisualCard, { savedRecord: record, colors, ui }) : null,
           exportOwnsArtwork && !exportReady ? h(ActivityIndicator, { accessibilityLabel: '画像を準備中' }) : null,
           record ? h(PieceOwnerCard, { record, colors, ui, detail: true }) : null,
+          record?.piece_id ? this.props.renderReport?.(record.piece_id) : null,
           record && !imageSupported ? h(Text,
             { style: { ...ui?.typography?.description, color: colors.TEXT_SUBTLE, marginBottom: 8 } },
             'この端末では、このPieceの画像を表示・保存・共有できません。') : null,
@@ -600,6 +602,8 @@ export default function PieceOwnerHistoryScreen({ navigation, route }) {
   const flags = Object.fromEntries(flagNames.map(name => [name, runtime.isFeatureEnabled(name, false) === true]));
   return h(PieceOwnerHistoryHost, { colors, ui, navigation, savedPiece: route?.params?.savedPiece, owner: session?.user?.id || '', flags,
     postedOnly: true,
+    renderReport: pieceId => h(ModerationActions, { ownerId: session?.user?.id, targetType: 'piece_saved',
+      targetId: pieceId, reportLabel: 'ピースの文章を通報' }),
     enabled: focused && !isTutorialMode && flags.piece_v2_owner_read_enabled,
     presentationActive: focused && !isTutorialMode,
     runtimePending: runtime.runtime?.loading === true || runtime.runtime?.loaded !== true,

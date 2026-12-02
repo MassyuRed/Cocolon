@@ -1184,6 +1184,7 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
           <NexusHistorySection
             isTutorialMode={isTutorialMode}
             historyState={historyState}
+            viewerUserId={viewerUserId}
             historyOrder={historyOrder}
             historyLoadedModeKey={historyLoadedModeKey}
             styles={styles}
@@ -1240,6 +1241,7 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
           ? <RefreshControl refreshing={refreshing} onRefresh={handleRefreshTab} tintColor={colors.TITLE_GOLD} colors={[colors.TITLE_GOLD]} />
           : undefined}
         contentContainerStyle={styles.scrollContainer}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onLayout={(event) => {

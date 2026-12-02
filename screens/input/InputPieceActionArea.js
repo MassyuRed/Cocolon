@@ -19,6 +19,7 @@ import { readPiecePreviewDisplay } from '../../features/piece/piecePreviewModel'
 import { canRenderPieceSavedImage } from '../../features/piece/pieceRenderer';
 import { piecePublicationAudience, rememberPiecePublication } from '../../features/piece/pieceOwnerModel';
 import PiecePreviewModal from '../../components/piece/PiecePreviewModal';
+import ModerationActions from '../../components/ModerationActions';
 
 const element = React.createElement;
 function pieceActionKey(prefix) {
@@ -835,6 +836,10 @@ export default class InputPieceActionArea extends React.Component {
         display, textFirst, onClose: this.close, onOpenSaved, onPost, onSaveImage,
         onRetry: this.retry, onRefreshSource: this.savedMode ? this.refreshSavedInput : null,
         onRestartExpired: this.restartExpired, onVisualChange: this.changeVisual, onFormatChange: this.changeFormat, onReturnToFormat: this.returnToFormat, onCancel: this.cancelPreview, onSave,
+        renderReport: previewId => element(ModerationActions, {
+          ownerId: this.savedMode ? JSON.parse(this.boundSavedInputStamp).expectedUserId : this.props.context.expectedUserId,
+          targetType: 'piece_preview', targetId: previewId, reportLabel: 'ピースの文章を通報',
+        }),
         onSaveFitChange: this.receiveSaveFit }),
     );
   }

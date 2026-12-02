@@ -5,6 +5,7 @@ import SettingsScreen from "../screens/SettingsScreen";
 import SettingsAppSettingsScreen from "../screens/SettingsAppSettingsScreen";
 import SettingsOtherScreen from "../screens/SettingsOtherScreen";
 import ChangePasswordScreen from "../screens/ChangePasswordScreen";
+import BlockedUsersScreen from "../screens/BlockedUsersScreen";
 import AccountScreen from "../screens/AccountScreen";
 import NoticeHistoryScreen from "../screens/NoticeHistoryScreen";
 import CocolonGuideScreen from "../screens/CocolonGuideScreen";
@@ -28,6 +29,7 @@ export default function SettingsStackNavigator() {
       <SettingsStack.Screen name="SettingsAppSettings" component={SettingsAppSettingsScreen} />
       <SettingsStack.Screen name="SettingsOther" component={SettingsOtherScreen} />
       <SettingsStack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+      <SettingsStack.Screen name="BlockedUsers" component={BlockedUsersScreen} />
       <SettingsStack.Screen name="Account" component={AccountScreen} />
       <SettingsStack.Screen name="NoticeHistory">
         {(props) => <NoticeHistoryScreen {...props} fromSettings />}

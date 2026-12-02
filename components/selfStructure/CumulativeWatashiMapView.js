@@ -20,6 +20,7 @@ import MapInterpretationCorrectionDialog from './MapInterpretationCorrectionDial
 import { checkedMapAccess, checkedMapRow, checkedCurrentResult, isLegacySemanticDowngrade } from './cumulativeMapContract';
 import { makeUiTokens } from '../../ui/uiTokens';
 import CocolonButton from '../CocolonButton';
+import ModerationActions from '../ModerationActions';
 import CocolonBackButton from '../CocolonBackButton';
 import WatashiMapAccessNotice, { useWatashiMapAccess } from './WatashiMapAccessNotice';
 
@@ -531,16 +532,19 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
       <View style={{ width: 44 }} />
     </View> : null}
     {!reportId && !(visible && emptyCurrentAnalysis) ? renderLatestUpdateLabel?.(visible ? displayedCurrent?.generated_at : null) : null}
-    <Body {...(embedded ? { style: [styles.body, styles.embeddedBody] } : { contentContainerStyle: styles.body })}>
+    <Body {...(embedded ? { style: [styles.body, styles.embeddedBody] } : { contentContainerStyle: styles.body, keyboardShouldPersistTaps: 'handled' })}>
       {visible && displayedCurrent?.retained_previous ? <Text style={[styles.meta, { color: ink }]}>前回の分析を表示しています。</Text> : null}
       {visible && state.row ? <>
         {compare ? <Text style={[styles.sectionTitle, { color: ink }]} accessibilityRole="header">当時：{monthLabel(month)}</Text> : null}
         {renderMap(state.row)}
+        <ModerationActions ownerId={owner} targetType="watashi_map" targetId={state.row.id}
+          reportLabel={compare ? '当時のマップを通報' : 'マップを通報'} />
         {renderPdfAction(state.row, compare ? '当時のマップのPDF' : 'マップのPDF',
           reportId ? `${monthLabel(month)}に保存したマップ` : state.row.retained_previous ? '前回保存したマップ' : '')}
         {compare && state.now ? <>
           <Text style={[styles.sectionTitle, { color: ink }]} accessibilityRole="header">現在</Text>
           {renderMap(state.now)}
+          <ModerationActions ownerId={owner} targetType="watashi_map" targetId={state.now.id} reportLabel="現在のマップを通報" />
           {renderPdfAction(state.now, '現在のマップのPDF',
             state.now.retained_previous ? '前回保存したマップ' : '現在のマップ')}
         </> : null}

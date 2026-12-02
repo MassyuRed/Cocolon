@@ -13,6 +13,7 @@ import {
   mapDisplayNameConflictMessage,
   normalizeDisplayName,
 } from "./accountModel";
+import { subscribeToFollowChanges } from "./followChanges";
 
 function matchesProfileScope(profile, owner, generation, target) {
   return !!owner && profile?.owner === owner && profile.generation === generation && profile.target === target;
@@ -37,6 +38,7 @@ export function useAccountProfile({ user, targetUserId, isSelf }) {
   const { authOwnerGeneration, rememberOwnDisplayName, screenReadCache } = useAuth();
   const ownerRequestRef = useRef(null);
   const [profile, setProfile] = useState(null);
+  const [profileRevision, setProfileRevision] = useState(0);
   const owner = user?.id;
   const target = targetUserId || owner;
   const cached = isSelf ? screenReadCache?.ownProfile : null;
@@ -46,6 +48,7 @@ export function useAccountProfile({ user, targetUserId, isSelf }) {
   const shareCode = shown?.shareCode ?? "";
   const connectCode = shown?.connectCode ?? "";
   const loading = !!owner && !shown;
+  const unavailable = shown?.unavailable === true;
 
   const [nameDraft, setNameDraft] = useState("");
   const [nameSaving, setNameSaving] = useState(false);
@@ -85,7 +88,7 @@ export function useAccountProfile({ user, targetUserId, isSelf }) {
         if (request.signal.aborted || read.edited) return;
         console.warn("loadProfile error:", e);
         if (e?.status >= 400 && e.status < 500) {
-          read.snapshot = scope;
+          read.snapshot = { ...scope, unavailable: !isSelf && e.status === 404 };
           if (isSelf && screenReadCache) screenReadCache.ownProfile = null;
         }
         setProfile(read.snapshot);
@@ -93,8 +96,18 @@ export function useAccountProfile({ user, targetUserId, isSelf }) {
     };
 
     loadProfile();
-    return () => controller.abort();
-  }, [user?.id, target, authOwnerGeneration, isSelf, screenReadCache]);
+    const unsubscribe = !isSelf && scope.owner ? subscribeToFollowChanges(scope.owner, authOwnerGeneration, target, null, change => {
+      if (change.kind !== "moderation") return;
+      if (change.blocked) {
+        controller.abort();
+        setProfile({ ...scope, unavailable: true });
+      } else {
+        setProfile(null);
+        setProfileRevision(value => value + 1);
+      }
+    }) : null;
+    return () => { controller.abort(); unsubscribe?.(); };
+  }, [user?.id, target, authOwnerGeneration, isSelf, screenReadCache, profileRevision]);
 
   const openNameEdit = () => {
     if (!user) {
@@ -210,6 +223,7 @@ export function useAccountProfile({ user, targetUserId, isSelf }) {
     shareCode,
     connectCode,
     loading,
+    unavailable,
     nameDraft,
     setNameDraft,
     nameSaving,

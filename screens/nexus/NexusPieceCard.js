@@ -3,16 +3,18 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import CocolonPressable from "../../components/CocolonPressable";
+import ModerationActions from "../../components/ModerationActions";
 import { ScreenUnreadBadge } from "../../components/UnreadBadge";
 import { useTheme } from "../../theme/ThemeContext";
 import { makeUiTokens } from "../../ui/uiTokens";
 import { applyTypographyTokens } from "../../ui/applyTypographyTokens";
 import { readShareCode } from "../../lib/compat/legacyWireContracts";
-import { isPieceNew, isPieceResonated, isPieceV2Post } from "./nexusHistoryModel";
+import { isPieceNew, isPieceResonated, isPieceV2Post, resolvePieceOwnerUserId, resolvePieceQInstanceId } from "./nexusHistoryModel";
 import { formatDateLabel } from "./nexusNormalize";
 
 export default function NexusPieceCard({
   item,
+  viewerUserId,
   isUnread,
   onLayout,
   onPressOwner,
@@ -27,6 +29,9 @@ export default function NexusPieceCard({
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
 
+  const postOwner = resolvePieceOwnerUserId(item);
+  const postId = resolvePieceQInstanceId(item);
+  const viewerCanModerate = viewerUserId && postOwner && postOwner !== viewerUserId;
   const ownerName = String(item?.owner?.display_name || readShareCode(item?.owner, "") || "ユーザー").trim();
   const createdAt = formatDateLabel(item?.created_at);
   const body = String(item?.body || "").trim();
@@ -111,6 +116,8 @@ export default function NexusPieceCard({
           </CocolonPressable>
         ) : null}
       </View>
+      {viewerCanModerate ? <ModerationActions ownerId={viewerUserId} targetType="piece_post" targetId={postId}
+        reportLabel="投稿を通報" blockUserId={postOwner} /> : null}
     </View>
   );
 }

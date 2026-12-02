@@ -207,6 +207,12 @@ export default function SettingsOtherScreen({ navigation, embedded = false }) {
           onPress={() => navigation.navigate("ChangePassword")}
         />
         <SettingActionRow
+          title="ブロックしたユーザー"
+          icon="ban-outline"
+          disabled={isBusy || !user?.id}
+          onPress={() => navigation.navigate("BlockedUsers")}
+        />
+        <SettingActionRow
           title="ログアウト"
           icon="log-out-outline"
           disabled={isBusy}

@@ -165,6 +165,7 @@ export default function NexusPieceFeedSection({
         <NexusPieceCard
           key={String(qInstanceId || Math.random())}
           item={item}
+          viewerUserId={viewerUserId}
           onLayout={qInstanceId ? (event) => onPieceLayout?.(qInstanceId, event.nativeEvent.layout) : undefined}
           onPressOwner={() => handleOpenOwner(item?.owner?.user_id)}
           canResonate={canResonatePiece(item)}

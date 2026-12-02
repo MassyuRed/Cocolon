@@ -39,7 +39,7 @@ const textSwatches = { '#111827': '墨色', '#FFFFFF': '白', '#334155': 'スレ
 const backgroundSwatches = { '#FFFFFF': '白', '#FAF1DF': 'アイボリー', '#F8E4E8': 'ローズ',
   '#EFE6FF': 'ラベンダー', '#E3F0FA': 'ミストブルー', '#E6F1E2': 'セージ', '#182745': 'ネイビー', '#102821': '深緑' };
 
-export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange }) {
+export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, renderReport }) {
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
   const window = useWindowDimensions();
@@ -329,6 +329,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     element(Text, { style: { ...ui.typography.description, color: colors.TEXT_SUBTLE } }, '本文（全文）'),
     element(Text, { testID: 'piece-canonical-text', selectable: true,
       style: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT } }, preview.piece_text),
+    preview.preview_id ? renderReport?.(preview.preview_id) : null,
     preview.content_status === 'adjusted' ? element(Text, { style: { ...ui.typography.description,
       color: colors.TEXT_SUBTLE } }, '伝えたい内容を保ちながら、共有に向けた調整がされています。') : null) : null;
   const editorSections = [
@@ -401,10 +402,11 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
       element(SafeAreaView, { edges: ['top', 'right', 'bottom', 'left'], style: { flex: 1 } },
         element(View, { style: { flex: 1, padding: 20, width: '100%', maxWidth: 680, alignSelf: 'center', gap: 16 } },
           element(Text, { accessibilityRole: 'header', style: { ...ui.typography.sectionTitle, color: colors.TITLE_GOLD } }, 'ピースの文章'),
-          element(ScrollView, { style: { flex: 1 }, contentContainerStyle: { gap: 16, paddingBottom: 16 } },
+          element(ScrollView, { style: { flex: 1 }, keyboardShouldPersistTaps: 'handled', contentContainerStyle: { gap: 16, paddingBottom: 16 } },
             status,
             received ? element(Text, { testID: 'piece-canonical-text', selectable: true,
               style: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT } }, preview.piece_text) : null,
+            received && preview.preview_id ? renderReport?.(preview.preview_id) : null,
             recovery),
           received ? element(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } },
             ...[['Emlisに投稿', 'piece-post', onPost], ['画像化して共有する', 'piece-save-image', onSaveImage]].map(([title, testID, press]) =>

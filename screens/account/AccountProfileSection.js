@@ -7,6 +7,7 @@ import {
   View,
 } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
+import ModerationActions from "../../components/ModerationActions";
 
 function ProfileRow({ styles, label, labelAction, value, onPress, disabled }) {
   const valueNode =
@@ -52,6 +53,7 @@ export default function AccountProfileSection({
   user,
   isSelf,
   loading,
+  unavailable,
   nameSaving,
   displayName,
   shareCode,
@@ -64,11 +66,14 @@ export default function AccountProfileSection({
   isFollowRequested,
   followActionLoading,
   targetUserId,
+  moderationEnabled,
+  onBlocked,
   openNameEdit,
   onCopyShareCode,
   onToggleFollow,
   openFollowList,
 }) {
+  if (unavailable) return <Text style={styles.statusRowLabel}>このプロフィールは表示できません。</Text>;
   const followForeground = loading || followActionLoading ? colors.TEXT_SUBTLE : isFollowing || isFollowRequested ? colors.ON_SURFACE_TONAL : colors.ACCENT_TEXT;
   return (
     <>
@@ -199,6 +204,9 @@ export default function AccountProfileSection({
           ) : null}
         </View>
 
+        {moderationEnabled && !isSelf && !loading && user && targetUserId ? <ModerationActions
+          ownerId={user.id} targetType="user" targetId={targetUserId} reportLabel="ユーザーを通報"
+          blockUserId={targetUserId} onBlocked={onBlocked} /> : null}
         <Text
           style={{
             marginTop: 6,

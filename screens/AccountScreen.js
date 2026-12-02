@@ -106,6 +106,7 @@ export default function AccountScreen({ navigation, route, viewedUserId }) {
             user={user}
             isSelf={isSelf}
             loading={profile.loading}
+            unavailable={profile.unavailable}
             nameSaving={profile.nameSaving}
             displayName={profile.displayName}
             shareCode={profile.shareCode}
@@ -118,6 +119,8 @@ export default function AccountScreen({ navigation, route, viewedUserId }) {
             isFollowRequested={followState.isFollowRequested}
             followActionLoading={followState.followActionLoading}
             targetUserId={targetUserId}
+            moderationEnabled={!isTutorialMode}
+            onBlocked={() => navigation?.goBack?.()}
             openNameEdit={profile.openNameEdit}
             onCopyShareCode={profile.onCopyShareCode}
             onToggleFollow={followState.onToggleFollow}

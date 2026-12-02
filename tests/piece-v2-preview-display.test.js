@@ -103,7 +103,7 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
     useTheme: () => ({ colors: { BG_SILVER: '#F7F1F8', TEXT_ON_LIGHT: '#312436', TEXT_SUBTLE: '#6B5D6E' } }),
     Date: class extends Date { static now() { return now; } },
     KeyboardAvoidingView: 'KeyboardAvoidingView', Modal: 'Modal', View: 'View', Text: 'Text', TextInput: 'TextInput',
-    ScrollView: 'ScrollView', Button: 'Button', Pressable: 'Pressable',
+    ScrollView: 'ScrollView', Button: 'Button', Pressable: 'Pressable', ModerationActions: 'ModerationActions',
     ActivityIndicator: 'ActivityIndicator', SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView',
     NativeModules: { PieceTextMetrics: pieceTextMetrics }, Platform: { OS: platform }, findNodeHandle: () => null,
     UIManager: { getViewManagerConfig: name => bitmapCanvasAvailable && name === 'PieceBitmapCanvas' ? {} : null },

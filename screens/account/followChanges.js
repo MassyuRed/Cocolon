@@ -4,7 +4,7 @@ const listeners = new Set();
 export function subscribeToFollowChanges(owner, generation, target, source, listener) {
   const handleChange = (change) => {
     if (change.owner === owner && change.generation === generation && change.source !== source &&
-        (target === owner || target === change.target)) listener();
+        (target === owner || target === change.target)) listener(change);
   };
   listeners.add(handleChange);
   return () => { listeners.delete(handleChange); };
