@@ -6,7 +6,7 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
-**12/3 JST・本番APIとワーカーは `8f55c54`。** 次回ビルド用のアプリソースは `77b9a7c`。Pieceの投稿・共鳴履歴、別端末で回答したDeepInsight、こころグラフのPDF保存表示を修正した。 午前・午後を含む対比は隔離環境で保存・再読できた。サーバーソース `5de3035` はGitHubに反映済み。RenderのCLI認証画面でブラウザ接続が途切れ、実9Bと配備は待ち。 [今回の通常反映と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-saved-piece-theme-revisit-and-dated-map-20261203)
+**12/3 JST・本番APIとワーカーは `e7b9c8f`。** 次回ビルド用のアプリソースは `63d08a2`。長文マップで回収した実9Bの9応答を再生し、本人が行動欄に書いた返却時刻と貸し出しの選択で、6件中2件に基づく主要構造と図を同じ版で保存・再読した。残り4件の採用と、修正版での新規実9Bは未確認。DeepInsightは画面に戻ると履歴の過去の未回答テーマも読み直す。感情入力には既定どおり二欄のどちらかに本文が必要。 [今回の通常反映と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-long-map-response-replay-and-theme-history-20261203)
 
 **12/2 JST・通報と利用者ブロックを通常導線に追加。** 投稿と他者プロフィールから通報・ブロック、設定の「その他」から解除できる。生成内容はEmlisの返事・問い、DeepInsightの問い、Piece、わたしマップから通報できる。ブロックで双方のフォローと保留中の申請を解除し、投稿・感情通知・アプリ内検索に反映する。Supabase移行は `20261202083058`。次回ビルド後の実機操作、運営による通報確認・対応、両OSのPlus購入・復元・失効の受入れは残る。 [通常導線と保存範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-replies-map-and-moderation-20261202)
 
