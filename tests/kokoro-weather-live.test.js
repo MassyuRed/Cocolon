@@ -400,6 +400,18 @@ test('calendar allows the inclusive 31st day and blocks an overlapping 32nd day'
   assert.equal(periodQuery(h.calls.at(-1)).get('end_date'), '2026-11-05');
 });
 
+test('an expired local Plus date does not block an owner’s Kokoro Graph PDF', async t => {
+  const h = await mount(t, { tier: 'plus', pdfCanReadPriorMonth: true });
+  await h.update({ entitlementStatus: 'active', expiresAt: new Date(Date.now() - 1000).toISOString() });
+  await h.press('こころグラフのレポート');
+  assert.match(h.text(), /2026年11月1日 - 2026年11月8日（日本時間）/);
+
+  await h.press('この期間をPDFで保存');
+  assert.equal(h.pdfSaves.length, 1);
+  assert.equal(h.pdfSaves[0].fileName, 'kokoro-graph-2026-11-01-to-2026-11-08');
+  assert.match(h.text(), /PDFを保存しました。/);
+});
+
 test('a record change or owner switch prevents an in-progress PDF from being saved', async t => {
   const h = await mount(t);
   await h.update({ holdSave: true });

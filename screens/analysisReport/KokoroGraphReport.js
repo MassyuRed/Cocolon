@@ -87,8 +87,7 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
     if (!selected?.report || !isCurrent(selected.scope) || savingRef.current) return;
     const recordsRevision = getEmotionRecordRevision(selected.scope.owner);
     const canShare = () => latest.current === selected && isCurrent(selected.scope) &&
-      getEmotionRecordRevision(selected.scope.owner) === recordsRevision &&
-      !(selected.tier !== "free" && selected.expiresAt && Date.parse(selected.expiresAt) <= Date.now());
+      getEmotionRecordRevision(selected.scope.owner) === recordsRevision;
     if (!canShare()) return;
     savingRef.current = true;
     setSaving(true);

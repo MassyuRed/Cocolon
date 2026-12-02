@@ -1391,6 +1391,78 @@ test('Nexus acknowledges only posts actually displayed in the scroll viewport', 
   assert.equal(onPieceRead.length, 2);
 });
 
+for (const outcome of ['withdrawn', 'temporarily unavailable', 'other 404', 'obsolete layout', 'new session']) {
+  test(`a displayed unread Piece respects the read marker result (${outcome})`, async t => {
+    const original = { ...nexusItem('piece:f1fcf08d-4baf-422e-8faa-fab45f23e54e'), source_type: 'piece_v2',
+      viewer_state: { is_new: true }, body: '表示していた他者のピース' };
+    const other = { ...nexusItem('piece:9a5cbbd3-5580-48a3-b145-2ca674350e55'), source_type: 'piece_v2', body: '引き続き読めるピース' };
+    const path = '/nexus/pieces/' + encodeURIComponent(original.q_instance_id) + '/read';
+    const acknowledgements = [];
+    const h = await harness(t, 'screens/NexusScreen.js', undefined, {
+      pieceFeedItems: [original, other],
+      resonanceHistoryItems: [original],
+      screenProps: { onPieceRead: () => acknowledgements.push(true), pieceUnreadStatus: { hasUnread: true } },
+    });
+    await selectNexusTab(h, 'history');
+    await selectNexusTab(h, 'piece');
+    const feed = () => h.find('NexusPieceFeedSection').props;
+    const scroll = () => h.find('ScrollView').props;
+    const layout = (y, height) => ({ nativeEvent: { layout: { y, height } } });
+    const tabContentStyle = h.find('NexusTabBar').props.styles.tabContent;
+    await act(async () => {
+      scroll().onLayout(layout(0, 500));
+      h.root.root.findByProps({ style: tabContentStyle }).props.onLayout(layout(80, 1000));
+      feed().onPieceLayout(original.q_instance_id, { y: 60, height: 180 });
+    });
+    const superseded = outcome === 'new session' || outcome === 'obsolete layout';
+    const status = outcome === 'temporarily unavailable' ? 503 : 404;
+    const detail = outcome === 'other 404' ? 'Not Found' : status === 503 ? 'Piece read marker unavailable' : 'Piece not found';
+    h.control.writeStatus = call => call.path === path ? status : undefined;
+    h.control.writeResponse = () => ({ detail });
+    if (superseded) h.control.holdWrite = call => call.path === path;
+    if (outcome === 'withdrawn') {
+      h.control.holdRead = call => call.path === '/nexus/pieces';
+      h.control.pieceFeedItems = [other];
+      h.control.resonanceHistoryItems = [];
+    }
+    await h.fireTimers();
+    assert.deepEqual(h.mutations().map(call => [call.path, call.options.method, call.owner]), [[path, 'PUT', 'A']]);
+    if (superseded) {
+      if (outcome === 'new session') await h.switchTo('A');
+      else await act(async () => { feed().handleSetPieceOrder('oldest'); await tick(); });
+      const currentReads = nexusReadCounts(h);
+      await h.resolve(h.mutations()[0], { detail }, status);
+      assert.deepEqual(nexusReadCounts(h), currentReads);
+      assert.ok(nexusRowIds(h, 'piece').includes(original.q_instance_id));
+    } else if (outcome === 'withdrawn') {
+      assert.ok(!nexusRowIds(h, 'piece').includes(original.q_instance_id));
+      const refresh = h.calls.findLast(call => call.path === '/nexus/pieces');
+      assert.ok(refresh.promise);
+      h.control.holdRead = null;
+      await h.resolve(refresh, { items: [other] });
+      assert.deepEqual(nexusRowIds(h, 'piece'), [other.q_instance_id]);
+      await h.fireTimers();
+      assert.equal(h.mutations().length, 1);
+      await selectNexusTab(h, 'history');
+      assert.deepEqual(nexusRowIds(h, 'history'), []);
+    } else {
+      assert.deepEqual(nexusReadCounts(h), [1, 0, 1]);
+      assert.equal(feed().pieceState.items[0].viewer_state.is_new, true);
+    }
+    assert.deepEqual(acknowledgements, []);
+    if (outcome === 'temporarily unavailable') {
+      h.control.writeStatus = null;
+      h.control.writeResponse = () => ({ status: 'ok', q_instance_id: original.q_instance_id, is_new: false });
+      await act(async () => { scroll().onScroll({ nativeEvent: { contentOffset: { y: 10 } } }); });
+      await h.fireTimers();
+      assert.equal(h.mutations().length, 2);
+      assert.equal(feed().pieceState.items[0].viewer_state.is_new, false);
+      assert.deepEqual(acknowledgements, [true]);
+    }
+    assert.equal(h.alerts.length, 0);
+  });
+}
+
 test('Nexus silently refreshes an open feed when another post arrives with NEW already present', async t => {
   const first = { ...nexusItem('first'), viewer_state: { is_new: true } };
   const screenProps = { pieceUnreadStatus: { hasUnread: true, latestPostId: 'first' } };
@@ -2471,6 +2543,61 @@ test('DeepInsight confirms a notification setting after a lost write response', 
     ['GET', '/deep-insight'], ['PATCH', '/deep-insight/theme-notification'], ['GET', '/deep-insight'],
   ]);
   assert(h.calls.every(call => call.owner === 'A'));
+});
+
+for (const enabled of [false, true]) test(`DeepInsight clears the notification save error when foreground confirms ${enabled}`, async t => {
+  const starting = { ...deepInsightReturnData('本人の回答'), theme_available_today: false,
+    theme_next_available_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(), theme_notification_enabled: !enabled };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', { tier: 'plus', deepInsightState: starting });
+  const toggle = () => h.root.root.findByType('CocolonSwitch');
+  const error = /通知設定を保存できませんでした/;
+  const display = () => JSON.stringify(h.root.toJSON());
+  h.control.failWrite = true;
+  h.control.failRead = call => call.path === '/deep-insight';
+  await act(async () => { await toggle().props.onValueChange(enabled); });
+  assert.equal(toggle().props.value, !enabled);
+  assert.match(display(), error);
+
+  h.control.failRead = null;
+  await h.backgroundCycle();
+  assert.match(display(), error);
+  h.control.deepInsightState = { ...starting, theme_notification_enabled: enabled };
+  await h.backgroundCycle();
+  assert.equal(toggle().props.value, enabled);
+  assert.doesNotMatch(display(), error);
+  assert.match(display(), /次の問いは/);
+
+  h.control.deepInsightState = starting;
+  await h.backgroundCycle();
+  assert.equal(toggle().props.value, !enabled);
+  assert.doesNotMatch(display(), error);
+  assert.deepEqual(h.mutations().map(call => [call.options.method, call.path, JSON.parse(call.options.body)]), [
+    ['PATCH', '/deep-insight/theme-notification', { enabled }],
+  ]);
+});
+
+test('DeepInsight keeps a notification preference confirmed while the immediate confirmation was pending', async t => {
+  const starting = { ...deepInsightReturnData('本人の回答'), theme_notification_enabled: false };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', { tier: 'plus', deepInsightState: starting });
+  const toggle = () => h.root.root.findByType('CocolonSwitch');
+  h.control.failWrite = true;
+  h.control.holdRead = call => call.path === '/deep-insight';
+  await act(async () => { void toggle().props.onValueChange(true); });
+  const delayedConfirmation = h.calls.at(-1);
+  assert.equal(delayedConfirmation.path, '/deep-insight');
+  assert.equal(toggle().props.disabled, true);
+
+  h.control.holdRead = null;
+  h.control.deepInsightState = { ...starting, theme_notification_enabled: true };
+  await h.backgroundCycle();
+  assert.equal(toggle().props.value, true);
+  await h.resolve(delayedConfirmation, starting);
+  assert.equal(toggle().props.value, true);
+  assert.equal(toggle().props.disabled, false);
+  assert.doesNotMatch(JSON.stringify(h.root.toJSON()), /通知設定を保存できませんでした/);
+  assert.deepEqual(h.calls.map(call => [call.options.method, call.path]), [
+    ['GET', '/deep-insight'], ['PATCH', '/deep-insight/theme-notification'], ['GET', '/deep-insight'], ['GET', '/deep-insight'],
+  ]);
 });
 
 test('DeepInsight reads older answers for the same owner, retries a failed page, and keeps one copy of each answer', async t => {

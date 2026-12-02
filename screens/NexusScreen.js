@@ -108,6 +108,10 @@ function keepAfterReadFailure(previous, scope, error) {
   return (status === 0 || status >= 500) && hasSettledList(previous, scope);
 }
 
+function isPublishedPieceUnavailable(error) {
+  return error?.status === 404 && error?.body?.detail === "Piece not found";
+}
+
 export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead, emotionLogUnreadStatus,
   onEmotionLogDisplayed, resonanceUnreadStatus, onResonanceHistoryRead, onResonanceChanged }) {
   const { colors, themeName } = useTheme();
@@ -489,12 +493,16 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
         items: previous.items.map(item => resolvePieceQInstanceId(item) === id ? clearPieceUnread(item) : item),
       } : previous);
       onPieceRead?.();
-    } catch {
-      // Keep the unread dot if the API did not confirm the read. Another display can retry.
+    } catch (error) {
+      if (id.startsWith("piece:") && isPublishedPieceUnavailable(error) &&
+          isOwnerCurrent(ownerRequest) && pieceReadScopeRef.current === pieceReadScope) {
+        invalidateReads(["piece", "history"]);
+      }
+      // An unconfirmed read leaves the unread dot available for another display.
     } finally {
       pieceReads.pending.delete(id);
     }
-  }, [isOwnerCurrent, onPieceRead, ownerRequest, pieceReads]);
+  }, [invalidateReads, isOwnerCurrent, onPieceRead, ownerRequest, pieceReads, pieceReadScope]);
 
   const canReadVisibleRows = !isTutorialMode && !authInitializing &&
     !ownerPickerVisible && ownerRequest.foreground;
@@ -958,13 +966,13 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
         });
       } catch (e) {
         if (!isOwnerCurrent(ownerRequest)) return;
-        const statusCode = Number(e?.status || e?.statusCode || 0);
-        if (published && statusCode === 404 && e?.body?.detail === "Piece not found") {
+        if (published && isPublishedPieceUnavailable(e)) {
           invalidateReads(["piece", "history"]);
           Alert.alert("ピースを表示できません", "現在、このピースを閲覧できません。");
           return;
         }
         console.warn("NexusScreen: piece resonance failed", e);
+        const statusCode = Number(e?.status || e?.statusCode || 0);
         const rawMessage = String(e?.message || "").trim();
         const message =
           statusCode === 403

@@ -229,6 +229,11 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         request.followup = true;
         return;
       }
+      if (typeof request.unconfirmedThemeNotification === "boolean"
+          && request.unconfirmedThemeNotification === result.theme_notification_enabled) {
+        request.unconfirmedThemeNotification = undefined;
+        setNotificationError(false);
+      }
       const previous = request.view;
       const historyFirstCursor = result.history_next_cursor;
       let history = result.history || [];
@@ -471,6 +476,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     const request = current.current;
     if (!request || !isCurrent(request) || request.view?.accessDenied || request.savingNotification) return;
     request.savingNotification = true;
+    request.unconfirmedThemeNotification = undefined;
     setNotificationSaving(true);
     setNotificationError(false);
     try {
@@ -489,8 +495,12 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     } catch (error) {
       if (paidPlanRequired(error)) denyAccess(request);
       else if (isCurrent(request) && error?.name !== "AccountChangedError") {
+        if (saveMayHaveCompleted(error)) {
+          if (request.view?.data?.theme_notification_enabled === enabled) return;
+          request.unconfirmedThemeNotification = enabled;
+          changeData(request, invalidateRead);
+        }
         setNotificationError(true);
-        if (saveMayHaveCompleted(error)) changeData(request, invalidateRead);
       }
     } finally {
       request.savingNotification = false;
