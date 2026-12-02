@@ -48,6 +48,7 @@ function harness(get, premiumUiEnabled = true, pdfBridge = null) {
   const modules=new Map(), focus={value:true}, appListeners=new Set();
   const appState={currentState:'active',addEventListener:(event,listener)=>{appListeners.add(listener);return {remove:()=>appListeners.delete(listener)};}};
   const native={AppState:appState,Platform:{OS:'ios'},View:'View',Text:'Text',TextInput:'TextInput',ScrollView:'ScrollView',TouchableOpacity:'TouchableOpacity',ActivityIndicator:'ActivityIndicator',SafeAreaView:'SafeAreaView',
+    useWindowDimensions: () => ({ width: 390, height: 800, fontScale: 1 }),
     Modal: props=>props.visible ? React.createElement('ModalContent',props,props.children) : null,
     FlatList: props=>React.createElement('FlatList',props,props.data.map(item=>React.createElement(React.Fragment,{key:props.keyExtractor(item)},props.renderItem({item})))),
     StyleSheet:{create:x=>x},Alert:{alert(...args){alerts.push(args);}},NativeModules:{},Linking:{},Share:{},RefreshControl:'RefreshControl'};

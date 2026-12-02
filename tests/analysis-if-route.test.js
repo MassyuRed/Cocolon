@@ -60,6 +60,7 @@ function question() { return { status: 'QUESTION_PENDING', reason_codes: ['analy
 function harness(fetchResult = async () => candidate(), platform = 'android') {
   const calls = [], modules = new Map(), auth = { session: { user: { id: owner } } }, plan = { tier: 'premium', loading: false, ownerId: owner };
   const native = { Platform: { OS: platform }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
+    useWindowDimensions: () => ({ width: 390, height: 800, fontScale: 1 }),
     View: 'View', Text: 'Text', ScrollView: 'ScrollView', TextInput: 'TextInput', Switch: 'Switch', ActivityIndicator: 'ActivityIndicator',
     TouchableOpacity: 'TouchableOpacity', Modal: props => props.visible ? React.createElement('ModalContent', props, props.children) : null,
     StyleSheet: { create: value => value, absoluteFill: {} } };
@@ -82,6 +83,7 @@ function harness(fetchResult = async () => candidate(), platform = 'android') {
       if (name === 'react') return React;
       if (name === 'react-native') return native;
       if (name === 'react-native-svg') return { __esModule: true, default: 'Svg', Path: 'Path' };
+      if (name === 'react-native-vector-icons/Ionicons') return 'Icon';
       if (name === 'react-native-safe-area-context') return { SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView' };
       if (name === '@react-navigation/native') return { useIsFocused: () => true };
       if (name.startsWith('.')) {

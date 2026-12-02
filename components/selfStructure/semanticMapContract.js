@@ -199,7 +199,9 @@ function buildSemanticMapLayout(p, availableWidth = 340, textHeights = {},
     }
     const path = `M ${points.map(point => point.join(' ')).join(' L ')}`;
     const directional = isDirectionalChoiceRelation(edge, nodesByRef.get(edge.from_ref), nodesByRef.get(edge.to_ref));
-    return { ...edge, labelBox: label, path, arrowPath: directional ? arrowPath(points) : '' };
+    const ys = points.map(point => point[1]);
+    return { ...edge, labelBox: label, path, arrowPath: directional ? arrowPath(points) : '',
+      pathTop: Math.min(...ys), pathBottom: Math.max(...ys) };
   });
   return { width, height, nodes: p.accessibility_linear_order.map(ref => ({
     ...p.nodes.find(n => n.node_ref === ref), box: positions.get(ref),

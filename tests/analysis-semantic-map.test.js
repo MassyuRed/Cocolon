@@ -12,7 +12,7 @@ const { readSemanticMapProjection, buildSemanticMapLayout } = require('../compon
 const { checkedCurrentResult } = require('../components/selfStructure/cumulativeMapContract');
 const copy = value => JSON.parse(JSON.stringify(value));
 
-function loadRenderer(platform = 'android') {
+function loadRenderer(platform = 'android', dimensions = { width: 390, height: 800, fontScale: 1 }) {
   const modules = new Map();
   function load(file) {
     const filename = path.resolve(root, file);
@@ -24,7 +24,7 @@ function loadRenderer(platform = 'android') {
     const localRequire = name => {
       if (name === 'react') return React;
       if (name === 'react-native') return { View: 'View', Text: 'Text', ScrollView: 'ScrollView', Platform: { OS: platform },
-        TouchableOpacity: 'TouchableOpacity', Modal: props => props.visible
+        TouchableOpacity: 'TouchableOpacity', useWindowDimensions: () => dimensions, Modal: props => props.visible
           ? React.createElement('ModalContent', props, props.children) : null,
         StyleSheet: { create: styles => styles, absoluteFill: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 } } };
       if (name === 'react-native-svg') return { __esModule: true, default: 'Svg', Path: 'Path' };
@@ -443,4 +443,192 @@ test('a primary structure belongs to the saved map and has a known scope and an 
     [{ ...structure, scope: 'personality' }], [{ ...structure, raw_record: 'private' }], null]) {
     assert.equal(read(invalid), null);
   }
+});
+
+test('dense figures disclose branches with the saved relation direction and a return path', async () => {
+  const map = copy(fixture);
+  map.overview.primary_structures = [
+    { title: '返事をするための条件', description: '条件を確かめてから選んだ場面。',
+      scope: 'across_records', node_refs: ['n1', 'n2', 'n3', 'n6'] },
+    { title: '別の場面の読み取り', description: '別の場面でも比べたこと。',
+      scope: 'in_this_record', node_refs: ['n4', 'n5'] },
+  ];
+  const edge = (number, from_ref, to_ref, relation_kind = 'CONTEXT_CONTRAST') => ({
+    ...fixture.edges[0], edge_ref: `e${number}`, from_ref, to_ref, relation_kind, label: `関係${number}`,
+  });
+  map.edges = [
+    edge(1, 'n1', 'n6', 'CRITERION_EXPRESSION'),
+    edge(2, 'n1', 'n2'),
+    edge(3, 'n2', 'n3'),
+    edge(4, 'n3', 'n6'),
+    edge(5, 'n2', 'n6'),
+    edge(6, 'n1', 'n4'),
+    edge(7, 'n4', 'n5'),
+  ];
+  map.nodes.find(node => node.node_ref === 'n4').explanation = '11月4日の記録：共有していない原文です。';
+  const Map = loadRenderer();
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Map, { contentJson: map, mapSubscriptionTier: 'plus' })); });
+  const item = testID => view.root.findByProps({ testID });
+  const press = async testID => act(async () => item(testID).props.onPress());
+  const branches = item('semantic-map-branches');
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-map-graph' }).length, 1);
+  assert.equal(branches.findAllByType('TouchableOpacity').length, 4);
+  assert.equal(item('semantic-branch-n1').props.accessibilityState.expanded, false);
+  await press('semantic-branch-n1');
+  const title = ref => map.nodes.find(node => node.node_ref === ref).title;
+  assert.equal(item('semantic-branch-n1').props.accessibilityState.expanded, true);
+  assert(item('semantic-branch-relation-e1').props.accessibilityLabel.startsWith(`${title('n1')}から${title('n6')}へのつながり`));
+  assert(item('semantic-branch-relation-e6').props.accessibilityLabel.startsWith(`${title('n1')}と${title('n4')}`));
+  await press('semantic-branch-destination-e6');
+  assert(item('semantic-branch-detail-n4'));
+  assert(item('semantic-branch-relation-e7'));
+  assert.equal(item('semantic-branch-back').findByType('Text').props.children, `「${title('n1')}」に戻る`);
+  await press('semantic-branch-detail-n4');
+  const detail = view.root.findByType('ModalContent');
+  const detailText = detail.findAllByType('Text').map(text => text.props.children);
+  assert(detailText.includes(map.overview.primary_structures[1].description));
+  assert(!detailText.includes(map.nodes.find(node => node.node_ref === 'n4').explanation));
+  await act(async () => detail.props.onRequestClose());
+  await press('semantic-branch-back');
+  assert(item('semantic-branch-detail-n1'));
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-branch-relation-e7' }).length, 0);
+  await press('semantic-branch-relation-e1');
+  assert(view.root.findByType('ModalContent').findAllByType('Text')
+    .some(text => text.props.children === `${title('n1')}から${title('n6')}へのつながり`));
+  await act(async () => view.unmount());
+});
+
+test('a saved 24-item, 48-relation map fits, zooms and scrolls in bounded SVG bands and reads every relation', async () => {
+  const map = copy(fixture);
+  map.nodes = Array.from({ length: 24 }, (_, index) => ({
+    ...fixture.nodes[0], node_ref: `n${index + 1}`, title: `記録の項目${index + 1}`,
+    node_kind: index % 2 ? 'CHOICE_OUTPUT' : 'SELF_POSITION',
+  }));
+  map.accessibility_linear_order = map.nodes.map(node => node.node_ref);
+  const routes = Array.from({ length: 23 }, (_, index) => index % 2 ? [index + 1, index] : [index, index + 1]);
+  for (let from = 0; from < 24 && routes.length < 48; from += 2) {
+    for (let to = 1; to < 24 && routes.length < 48; to += 2) {
+      if (Math.abs(from - to) !== 1) routes.push([from, to]);
+    }
+  }
+  map.edges = routes.map(([from, to], index) => ({ ...fixture.edges[0], edge_ref: `e${index + 1}`,
+    from_ref: map.nodes[from].node_ref, to_ref: map.nodes[to].node_ref, relation_kind: 'CRITERION_EXPRESSION',
+    label: `本人が選んだ理由${index + 1}`,
+  }));
+  map.overview.primary_structures = [{ title: '選択の条件', description: '条件と本人の選択を対応させます。',
+    scope: 'across_records', node_refs: map.accessibility_linear_order.slice(0, 4) }];
+  const Map = loadRenderer('android', { width: 320, height: 650, fontScale: 1.6 });
+  const render = () => React.createElement(Map, { contentJson: map, mapSubscriptionTier: 'plus' });
+  let view;
+  const scrolls = [];
+  await act(async () => {
+    view = Renderer.create(render(), { createNodeMock(element) {
+      return element.type === 'ScrollView' ? { scrollTo: offset => scrolls.push([element.props.testID, offset]) } : null;
+    } });
+  });
+  await act(async () => view.root.findByProps({ testID: 'semantic-full-map-open' }).props.onPress());
+  const modal = view.root.findByType('ModalContent');
+  const host = id => modal.findAllByProps({ testID: id }).find(node => typeof node.type === 'string');
+  const press = id => act(async () => host(id).props.onPress());
+  const prefix = 'semantic-map-fullscreen-';
+  await act(async () => host(prefix + 'viewport').props.onLayout({
+    nativeEvent: { layout: { width: 300, height: 540 } },
+  }));
+  const graph = () => host('semantic-map-graph');
+  const relationBands = () => graph().findAllByType('Svg');
+  const dimensions = () => graph().props.style[1];
+  assert.equal(host(prefix + 'fit').props.disabled, true);
+  assert(dimensions().width < 300 && dimensions().height <= 541);
+  assert.equal(graph().findAllByType('View').filter(node => node.props.testID?.startsWith('semantic-node-')).length, 24);
+  assert.equal(graph().findAllByType('View').filter(node => node.props.testID?.startsWith('semantic-edge-')).length, 48);
+  assert.deepEqual([...new Set(relationBands().flatMap(band => band.findAllByType('Path').map(path => path.props.d)))].sort(),
+    buildSemanticMapLayout(map, 300).edges.map(edge => `${edge.path} ${edge.arrowPath}`).sort());
+
+  await press(prefix + 'zoom-in');
+  assert.equal(dimensions().width, 300);
+  assert(dimensions().height > 1024);
+  assert.equal(host(prefix + 'horizontal').props.horizontal, true);
+  assert.equal(host(prefix + 'vertical').props.nestedScrollEnabled, true);
+  const originalViewBoxes = relationBands().map(band => band.props.viewBox);
+  await act(async () => host(prefix + 'vertical').props.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 2300 } } }));
+  assert(relationBands().every(band => band.props.height <= 512));
+  assert(relationBands().length <= Math.ceil(540 / 512) + 3);
+  assert(relationBands().some(band => !originalViewBoxes.includes(band.props.viewBox)),
+    JSON.stringify({ before: originalViewBoxes, after: relationBands().map(band => band.props.viewBox) }));
+
+  await press(prefix + 'zoom-in');
+  assert(dimensions().width > 300);
+  assert(scrolls.some(([id, offset]) => id === prefix + 'vertical' && offset.y > 2300));
+  await press(prefix + 'fit');
+  assert.equal(host(prefix + 'fit').props.disabled, true);
+  assert(scrolls.some(([id, offset]) => id === prefix + 'vertical' && offset.y === 0));
+
+  await press(prefix + 'toggle-list');
+  assert.deepEqual(modal.findAllByType('Text').filter(text => text.props.testID?.startsWith(prefix + 'list-node-'))
+    .map(text => text.props.children), map.nodes.map(node => node.title));
+  assert.deepEqual(modal.findAllByType('View').filter(row => row.props.testID?.startsWith(prefix + 'list-edge-'))
+    .map(row => row.findAllByType('Text').map(text => text.props.children)), map.edges.map(edge => {
+    const from = map.nodes.find(node => node.node_ref === edge.from_ref);
+    const to = map.nodes.find(node => node.node_ref === edge.to_ref);
+    return [`${from.title}から${to.title}へのつながり`, edge.label];
+  }));
+  await press(prefix + 'close');
+  assert.equal(view.root.findAllByType('ModalContent').length, 0);
+  await act(async () => view.unmount());
+});
+
+test('an otherwise small section uses branches when measured text or width exceeds the screen', async () => {
+  const map = copy(fixture);
+  map.nodes = map.nodes.slice(0, 2);
+  map.edges = map.edges.slice(0, 1);
+  map.accessibility_linear_order = map.nodes.map(node => node.node_ref);
+  map.overview.primary_structures = [{ title: '決める前に確かめたこと', description: '同じ保存内容を見ます。',
+    scope: 'across_records', node_refs: map.accessibility_linear_order }];
+  const Map = loadRenderer();
+  for (const limitedBy of ['height', 'width']) {
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(Map, { contentJson: map, mapSubscriptionTier: 'plus' })); });
+    assert.equal(view.root.findAllByProps({ testID: 'semantic-full-map-open' }).length, 0);
+    const graph = view.root.findByProps({ testID: 'semantic-map-graph' });
+    if (limitedBy === 'height') {
+      await act(async () => graph.props.onLayout({ nativeEvent: { layout: { width: 240 } } }));
+      const node = graph.findByProps({ testID: 'semantic-node-n1' });
+      await act(async () => node.findByType('View').props.onLayout({ nativeEvent: { layout: { height: 800 } } }));
+    } else {
+      await act(async () => graph.props.onLayout({ nativeEvent: { layout: { width: 120 } } }));
+    }
+    assert(view.root.findByProps({ testID: 'semantic-map-branches' }));
+    assert(view.root.findByProps({ testID: 'semantic-full-map-open' }));
+    assert.equal(view.root.findAllByProps({ testID: 'semantic-map-graph' }).length, 0);
+    await act(async () => view.unmount());
+  }
+});
+
+test('the whole map can reveal a saved relation outside section figures and closes on report or plan change', async () => {
+  const map = copy(fixture);
+  map.nodes = map.nodes.slice(0, 3);
+  map.edges = map.edges.slice(0, 2);
+  map.accessibility_linear_order = map.nodes.map(node => node.node_ref);
+  map.overview.primary_structures = [{ title: '選び方の記録', description: '場面の条件を読んだ内容。',
+    scope: 'across_records', node_refs: ['n1', 'n2'] }];
+  const Map = loadRenderer();
+  const render = (contentJson, mapSubscriptionTier = 'plus') => React.createElement(Map, { contentJson, mapSubscriptionTier });
+  let view;
+  await act(async () => { view = Renderer.create(render(map)); });
+  const open = async () => act(async () => view.root.findByProps({ testID: 'semantic-full-map-open' }).props.onPress());
+  await open();
+  const modal = view.root.findByType('ModalContent');
+  await act(async () => modal.findAllByProps({ testID: 'semantic-map-fullscreen-toggle-list' })
+    .find(button => button.type === 'TouchableOpacity').props.onPress());
+  assert(modal.findByProps({ testID: 'semantic-map-fullscreen-list-edge-e2' }));
+  assert(modal.findByProps({ testID: 'semantic-map-fullscreen-list-node-n3' }));
+  const different = { ...copy(map), projection_of: 'artifact:00000000000000000000000000000066@1' };
+  await act(async () => view.update(render(different)));
+  assert.equal(view.root.findAllByType('ModalContent').length, 0);
+  await open();
+  await act(async () => view.update(render(different, 'premium')));
+  assert.equal(view.root.findAllByType('ModalContent').length, 0);
+  assert(view.root.findByProps({ testID: 'semantic-full-map-open' }));
+  await act(async () => view.unmount());
 });
