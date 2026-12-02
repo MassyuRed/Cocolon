@@ -261,7 +261,8 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
         setState({ key, subscriptionRequired: true });
         return;
       }
-      if (active()) setState(previous => previous.key === key && previous.row && temporarilyUnavailable(error)
+      if (active()) setState(previous => previous.key === key && previous.row
+        && previous.recordRevision === recordRevision && temporarilyUnavailable(error)
         ? { ...previous, loading: false, refreshStatus: null, refreshError: true }
         : { key, mapSubscriptionTier: previous.key === key ? previous.mapSubscriptionTier : null,
           error: 'マップを取得できませんでした。通信状況や現在の閲覧範囲を確認して、再取得してください。' });

@@ -1423,6 +1423,39 @@ test('a transport error can be retried without forcing an update',async()=>{
   await act(async()=>view.unmount());
 });
 
+test('a transport failure after a record changes offers recovery without exposing the old map', async () => {
+  const updated = copy(projection);
+  updated.projection_of = 'artifact:00000000000000000000000000000066@1';
+  updated.nodes[0].visible_label = 'UPDATED_AFTER_RECORD_CHANGE';
+  let reads = 0;
+  const h = harness(async () => {
+    reads += 1;
+    if (reads === 1) return { ...latest(), refresh_status: 'queued' };
+    if (reads === 2) throw new TypeError('Network request failed');
+    return latest(updated);
+  });
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen)); });
+  assert(JSON.stringify(view.toJSON()).includes(projection.nodes[0].visible_label));
+  assert(button(view, 'マップのPDF'));
+
+  await act(async () => h.load('lib/emotionRecordChanges.js').notifyEmotionRecordsChanged(owner));
+  const failed = JSON.stringify(view.toJSON());
+  assert(!failed.includes(projection.nodes[0].visible_label));
+  assert(!button(view, 'マップのPDF'));
+  assert(failed.includes('マップを取得できませんでした。'));
+  assert(!failed.includes('保存したマップを取得しています。'));
+  assert(!button(view, '更新を再試行'));
+
+  await act(async () => button(view, '再取得').props.onPress());
+  assert(h.calls[2][1].endsWith('?ensure=true&background=true'));
+  assert.equal(reads, 3);
+  assert(JSON.stringify(view.toJSON()).includes('UPDATED_AFTER_RECORD_CHANGE'));
+  assert(button(view, 'マップのPDF'));
+  await act(async () => view.unmount());
+});
+
 test('a queued update displays the saved map immediately and rereads only the completed saved version',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   const next=copy(projection);next.projection_of='artifact:00000000000000000000000000000066@1';next.nodes[0].visible_label='BACKGROUND_COMPLETED_MAP';

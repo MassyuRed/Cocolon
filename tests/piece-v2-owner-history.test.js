@@ -1712,6 +1712,50 @@ for (const pause of ['active', 'background', 'runtime']) test(`lost withdrawal c
   host.componentWillUnmount();
 });
 
+for (const outcome of ['acknowledged', 'recovered', 'republished']) test(`posted history read failure preserves the confirmed withdrawal (${outcome})`, async () => {
+  const replyLost = outcome !== 'acknowledged';
+  let saved = record({ visibility_scope: 'public' }), finishHistory;
+  const h = harness({ send: (url, init) => {
+    if (url.includes('/history')) {
+      if (saved.visibility_scope === 'public') return packet(page([saved]));
+      if (!finishHistory) return new Promise(resolve => { finishHistory = resolve; });
+      return packet(page([]));
+    }
+    if (init.method === 'PATCH') {
+      saved = { ...saved, visibility_scope: 'private', row_version: 3 };
+      if (replyLost) throw Error('withdrawal response lost');
+      return packet({ piece_id: PID, visibility_scope: 'private', row_version: 3 });
+    }
+    return packet(saved);
+  } });
+  const host = ownerHost(h, null, { postedOnly: true, flags });
+  host.componentDidMount(); await tick();
+  await host.act('openDetail', PID);
+  button(host, '投稿を取り下げる').props.onPress();
+  await h.alerts.at(-1)[2][1].onPress(); await tick();
+  if (replyLost) {
+    assert.equal(finishHistory, undefined);
+    await button(host, '同じPieceを読み込み直す').props.onPress(); await tick();
+  }
+  const confirmed = replyLost ? '現在、このピースは非公開です。' : '公開範囲を変更しました。';
+  assert.equal(host.controller.getView().phase, 'loading');
+  assert.ok(texts(host.render()).includes(confirmed));
+  finishHistory(packet({ code: 'PIECE_TEMPORARILY_UNAVAILABLE' }, 503)); await tick();
+  assert.equal(host.controller.getView().phase, 'unavailable');
+  assert.ok(texts(host.render()).join(' ').includes(confirmed));
+  assert.match(texts(host.render()).join(' '), /投稿履歴を読み込めませんでした/);
+  assert.ok(!texts(host.render()).includes(saved.piece_text));
+  const republished = outcome === 'republished';
+  if (republished) saved = { ...saved, visibility_scope: 'public', row_version: 4 };
+  await button(host, '投稿履歴を読み込む').props.onPress();
+  assert.equal(host.controller.getView().phase, 'history');
+  assert.equal(host.controller.getView().items.length, republished ? 1 : 0);
+  assert.equal(texts(host.render()).includes(confirmed), !republished);
+  assert.equal(h.calls.filter(([, init]) => init.method === 'PATCH').length, 1);
+  assert.deepEqual(h.feedChanges, [[OWNER, ['piece']]]);
+  host.componentWillUnmount();
+});
+
 for (const originalScope of ['public', 'private']) {
   test(`a visibility conflict from ${originalScope} refreshes the feed after the same saved Piece is read`, async () => {
     const initial = record({ visibility_scope: originalScope });

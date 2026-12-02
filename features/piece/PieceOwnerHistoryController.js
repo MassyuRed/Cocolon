@@ -62,7 +62,7 @@ export function createPieceOwnerHistoryController(configuration = {}) {
     if (!enabled()) return Object.freeze({ ...empty(), phase: 'hidden', permissions: pieceOwnerPermissions(), canRetryDelete: false, canRetryDetail: false });
     const canRetryDelete = !active && !!deletion && state.code === 'PIECE_TEMPORARILY_UNAVAILABLE' && permissions().delete;
     const canRetryDetail = !active && !deletion && !!state.detailRetry && state.code === 'PIECE_TEMPORARILY_UNAVAILABLE';
-    const { detailRetry, ...display } = state;
+    const { detailRetry, historyNotice, ...display } = state;
     return Object.freeze({ ...display, items: Object.freeze([...state.items]), permissions: permissions(),
       canRetryDelete, deleteRetryToken: canRetryDelete ? deletion.token : null,
       canRetryDetail, detailRetryToken: canRetryDetail ? detailRetry.token : null });
@@ -72,7 +72,8 @@ export function createPieceOwnerHistoryController(configuration = {}) {
     globalThis.crypto.getRandomValues(bytes);
     return 'piece-delete-' + Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
   }
-  async function run(action, value, { key = null, notice = '', visibilityReceipt = null, previousVisibilityScope = null } = {}) {
+  async function run(action, value, { key = null, notice = '', visibilityReceipt = null, previousVisibilityScope = null,
+    historyNotice = null } = {}) {
     if (!enabled() || active) return;
     let abort;
     try { abort = new AbortController(); } catch { return; }
@@ -88,7 +89,7 @@ export function createPieceOwnerHistoryController(configuration = {}) {
     const previousPage = action === 'history' && value.cursor !== null ? state : null;
     // Hide stale data while reading/mutating; never display a write as done
     // until the closed server acknowledgement has passed validation.
-    state = { ...empty(), phase: 'loading' }; emit();
+    state = { ...empty(), phase: 'loading', message: historyNotice?.message ?? '' }; emit();
     if (!current(ticket)) return;
     try {
       const result = await requestPieceOwner(action, value, { expectedUserId: context.expectedUserId,
@@ -103,7 +104,9 @@ export function createPieceOwnerHistoryController(configuration = {}) {
         }
         const items = priorItems ? [...priorItems, ...incoming] : incoming;
         if (new Set(items.map(item => item.piece_id)).size !== items.length) throw new PieceApiError('PIECE_TEMPORARILY_UNAVAILABLE');
-        state = { ...empty(), phase: 'history', items, nextCursor: result.next_cursor, message: notice };
+        const message = historyNotice && !items.some(item => item.piece_id === historyNotice.pieceId)
+          ? historyNotice.message : '';
+        state = { ...empty(), phase: 'history', items, nextCursor: result.next_cursor, message };
       } else if (action === 'detail') {
         const record = readPieceOwnerDisplay(result);
         const confirmed = visibilityReceipt && record.piece_id === visibilityReceipt.piece_id &&
@@ -148,9 +151,15 @@ export function createPieceOwnerHistoryController(configuration = {}) {
         // target. Only an acknowledged mutation owns a success notice.
         state.detailRetry = { ...ticket.detailRetry, token: Object.freeze({}) };
       }
-      if (code === 'PIECE_TEMPORARILY_UNAVAILABLE') state.message = action === 'delete'
-        ? deleteUncertainMessage
-        : ticket.detailRetry?.message || 'Pieceを読み込めませんでした。もう一度読み込んでください。';
+      if (code === 'PIECE_TEMPORARILY_UNAVAILABLE') {
+        if (historyNotice) {
+          state.historyNotice = historyNotice;
+          state.message = `${historyNotice.message}\n投稿履歴を読み込めませんでした。もう一度読み込んでください。`;
+        } else {
+          state.message = action === 'delete' ? deleteUncertainMessage
+            : ticket.detailRetry?.message || 'Pieceを読み込めませんでした。もう一度読み込んでください。';
+        }
+      }
       if (code !== 'PIECE_TEMPORARILY_UNAVAILABLE') deletion = null;
       if (code === 'PIECE_CONFLICT' && (action === 'visibility' || action === 'delete')) {
         active = null;
@@ -172,8 +181,10 @@ export function createPieceOwnerHistoryController(configuration = {}) {
   function loadHistory() {
     if (!enabled() || active || deletion) return;
     // Posted history replaces private detail. Keep its visibility notice on return.
-    const notice = configuration.postedOnly === true && state.record?.visibility_scope === 'private' ? state.message : '';
-    return run('history', { cursor: null }, { notice });
+    const historyNotice = configuration.postedOnly === true && state.record?.visibility_scope === 'private' && state.message
+      ? { pieceId: state.record.piece_id, message: state.message }
+      : state.historyNotice;
+    return run('history', { cursor: null }, { historyNotice });
   }
   function loadMore(cursor = state.nextCursor) {
     if (state.phase === 'history' && cursor && cursor === state.nextCursor) return run('history', { cursor });
