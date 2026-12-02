@@ -193,7 +193,7 @@ export function SubscriptionProvider({ children }) {
   );
 
   const refreshTierState = useCallback(
-    async ({ force = false } = {}) => {
+    async ({ force = false, afterStoreVerification } = {}) => {
       // Resolve the owner before consulting an owner-specific cache/promise.
       // An auth event during getSession invalidates this invocation as well.
       const startingEpoch = ownerEpochRef.current;
@@ -211,6 +211,10 @@ export function SubscriptionProvider({ children }) {
         return { tier: DEFAULT_TIER, epoch: -1 };
       }
       const userId = session?.user?.id || null;
+      if (afterStoreVerification && (afterStoreVerification.signal?.aborted ||
+          userId !== afterStoreVerification.expectedUserId)) {
+        return { tier: DEFAULT_TIER, epoch: -1 };
+      }
       // Concurrent startup reads may discover the same initial owner. Any
       // later switch (including away and back) still invalidates this read.
       const sameInitialDiscovery = startingOwner === undefined &&
@@ -233,7 +237,7 @@ export function SubscriptionProvider({ children }) {
       const cur = tierRef.current;
 
       if (
-        !force &&
+        !force && !afterStoreVerification &&
         cur &&
         cur !== "unknown" &&
         now - (Number(lastFetchedAtRef.current || 0) || 0) < REFRESH_TTL_MS
@@ -241,7 +245,7 @@ export function SubscriptionProvider({ children }) {
         return resultFor(cur);
       }
 
-      if (inFlightRef.current) {
+      if (inFlightRef.current && !afterStoreVerification) {
         try {
           const result = await inFlightRef.current.promise;
           return isCurrent() ? result : stale();
@@ -250,12 +254,16 @@ export function SubscriptionProvider({ children }) {
         }
       }
 
-      const p = (async () => {
+      // A read already in flight may describe the plan before store verification was saved.
+      const flight = { promise: null };
+      inFlightRef.current = flight;
+      const isLatestRead = () => isCurrent() && inFlightRef.current === flight;
+      flight.promise = (async () => {
         if (mountedRef.current) setLoading(true);
 
         try {
           const json = await getSubscriptionMe({ expectedUserId: userId });
-          if (!isCurrent()) return stale();
+          if (!isLatestRead()) return stale();
           const nextTier = normalizeTier(json?.subscription_tier);
           setTier(nextTier);
 
@@ -267,7 +275,7 @@ export function SubscriptionProvider({ children }) {
           lastFetchedAtRef.current = Date.now();
           return resultFor(nextTier);
         } catch {
-          if (!isCurrent()) return stale();
+          if (!isLatestRead()) return stale();
           const prev = tierRef.current;
           if (!prev || prev === "unknown") {
             setTier(DEFAULT_TIER);
@@ -278,14 +286,12 @@ export function SubscriptionProvider({ children }) {
           // Keep the current owner's last confirmed tier and its details together.
           return resultFor(prev);
         } finally {
-          if (isCurrent()) setLoading(false);
+          if (isLatestRead()) setLoading(false);
         }
       })();
 
-      const flight = { promise: p, userId, epoch };
-      inFlightRef.current = flight;
       try {
-        const result = await p;
+        const result = await flight.promise;
         return isCurrent() ? result : stale();
       } finally {
         if (inFlightRef.current === flight) inFlightRef.current = null;

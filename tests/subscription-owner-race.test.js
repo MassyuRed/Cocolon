@@ -83,6 +83,48 @@ test('a temporary status refresh failure preserves the same owner’s confirmed 
   assert.equal(p.render().autoRenew, false);
 });
 
+test('a read after store verification cannot reuse or be overwritten by a pre-verification read', async () => {
+  const p = provider('A');
+  const plus = { ...paid, subscription_tier: 'plus', plan_code: 'plus', modes: ['standard'] };
+  await flush();
+  p.requests[0].resolve(plus);
+  await flush();
+  const older = p.render().refreshTier({ force: true });
+  await flush();
+
+  const verified = p.render().refreshTier({ force: true, afterStoreVerification: { expectedUserId: 'A' } });
+  await flush();
+  assert.equal(p.requests.length, 3);
+  assert.equal(p.requests[2].opts.expectedUserId, 'A');
+  p.requests[2].resolve({ subscription_tier: 'free', entitlement_status: 'revoked', modes: ['light'] });
+  assert.equal(await verified, 'free');
+
+  p.requests[1].resolve(plus);
+  await older;
+  assert.equal(p.render().tier, 'free');
+  assert.equal(p.render().entitlementStatus, 'revoked');
+  assert.deepEqual(p.render().allowedSelfStructureModes, ['light']);
+  assert.equal(p.render().loading, false);
+});
+
+test('a store verification follow-up cannot replace the active read after its scope is retired', async () => {
+  const p = provider('A');
+  await flush();
+  const active = p.requests[0];
+  const held = deferred();
+  p.setSessionReader(() => held.promise);
+  const controller = new AbortController();
+  const followUp = p.render().refreshTier({ afterStoreVerification: { expectedUserId: 'A', signal: controller.signal } });
+  controller.abort();
+  held.resolve({ data: { session: { user: { id: 'A' }, access_token: 'synthetic-A' } } });
+  assert.equal(await followUp, 'free');
+  assert.equal(p.requests.length, 1);
+  active.resolve(paid);
+  await flush();
+  assert.equal(p.render().tier, 'premium');
+  assert.equal(p.render().loading, false);
+});
+
 for (const lateFailure of [false, true]) {
   test(`old owner ${lateFailure ? 'failure' : 'success'} cannot affect new owner`, async () => {
     const p = provider(); await flush(); p.switchTo('A'); await p.drain();

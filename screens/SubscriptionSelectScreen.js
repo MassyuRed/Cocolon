@@ -463,10 +463,10 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   );
 
   const refreshScreenState = useCallback(
-    async ({ force = false } = {}) => {
+    async ({ force = false, afterStoreVerification } = {}) => {
       await Promise.allSettled([
         refreshSubscriptionBootstrap({ force }),
-        refreshTier({ force }),
+        refreshTier({ force, afterStoreVerification }),
       ]);
     },
     [refreshSubscriptionBootstrap, refreshTier]
@@ -627,14 +627,14 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
         Alert.alert("復元できませんでした", "購入内容を確認できませんでした。時間をおいてもう一度お試しください。");
         return;
       }
-      await refreshScreenState({ force: true });
+      await refreshScreenState({ force: true, afterStoreVerification: restoreScope.options });
 
       if (isRestoreScopeCurrent(restoreScope)) Alert.alert("復元が完了しました", "ご購入内容を復元しました。");
     } catch (e) {
       if (!isRestoreScopeCurrent(restoreScope)) return;
       // A verified inactive purchase is saved before the server returns its current status.
       if (e?.httpStatus === 422 && e.apiDetail?.entitlement_status) {
-        await refreshScreenState({ force: true });
+        await refreshScreenState({ force: true, afterStoreVerification: restoreScope.options });
       }
       if (isRestoreScopeCurrent(restoreScope)) Alert.alert("復元できませんでした", buildIapErrorMessage(e));
     } finally {

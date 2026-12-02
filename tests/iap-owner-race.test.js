@@ -108,7 +108,7 @@ function restoreFromScreen(p, caller = 'subscription') {
   }
   source=source.replace(/\n  };\s*$/,'');
   const run=Function(...Object.keys(bindings),'return async function(){'+source+'\n};')(...Object.values(bindings));
-  return { run, controller, refreshes };
+  return { run, controller, refreshes, restoreOptions: restoreScope.options };
 }
 
 for(const caller of ['account','subscription'])test(`${caller} restoration keeps A while native purchase lookup waits`,async()=>{
@@ -151,12 +151,12 @@ test('a retired subscription screen cannot start restore even when the same acco
 
 test('same-owner subscription restore verifies, finishes and refreshes the plan', async () => {
   const p = service();
-  const { run, refreshes } = restoreFromScreen(p);
+  const { run, refreshes, restoreOptions } = restoreFromScreen(p);
   await run();
   assert.deepEqual(p.restoreLookups, ['A']);
   assert.deepEqual(p.posts.map(post => post.owner), ['Bearer synthetic-A']);
   assert.equal(p.finishes.length, 1);
-  assert.deepEqual(refreshes, [{ force: true }]);
+  assert.deepEqual(refreshes, [{ force: true, afterStoreVerification: restoreOptions }]);
   assert.equal(p.alerts[0][0], '復元が完了しました');
 });
 
@@ -181,11 +181,11 @@ for (const platform of ['ios', 'android']) {
     p.setUpdateResponse({ ok: false, status: 422,
       text: async () => JSON.stringify({ detail: { code: 'subscription_inactive',
         message: 'Subscription is inactive', entitlement_status: 'expired' } }) });
-    const { run, refreshes } = restoreFromScreen(p);
+    const { run, refreshes, restoreOptions } = restoreFromScreen(p);
     await run();
     assert.deepEqual(p.posts.map(post => post.owner), ['Bearer synthetic-A', 'Bearer synthetic-A']);
     assert.equal(p.finishes.length, 1);
-    assert.deepEqual(refreshes, [{ force: true }]);
+    assert.deepEqual(refreshes, [{ force: true, afterStoreVerification: restoreOptions }]);
     assert.equal(p.alerts[0][0], '復元できませんでした');
   });
 }
@@ -198,7 +198,7 @@ test('normal IAP listeners stay deduplicated and coalesce with an explicit resto
   assert.equal(p.posts.length, 1);
 
   const held = p.holdPost();
-  const { run, refreshes } = restoreFromScreen(p);
+  const { run, refreshes, restoreOptions } = restoreFromScreen(p);
   const restore = run();
   try {
     await tick();
@@ -212,6 +212,6 @@ test('normal IAP listeners stay deduplicated and coalesce with an explicit resto
     held.resolve();
   }
   assert.equal(p.finishes.length, 2);
-  assert.deepEqual(refreshes, [{ force: true }]);
+  assert.deepEqual(refreshes, [{ force: true, afterStoreVerification: restoreOptions }]);
   assert.equal(p.alerts[0][0], '復元が完了しました');
 });
