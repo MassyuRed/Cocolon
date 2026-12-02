@@ -1961,6 +1961,22 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [実9Bの単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7rfk6k1f9s73b21f00) · [通常版コード](https://github.com/MassyuRed/mashos-api/commit/80939e0f350b96001a3a30d7b3154cde66d88fbe) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7rl1h5efls739hg47g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7rl2dg1s2s73fu9p30) · [アプリのソース](https://github.com/MassyuRed/Cocolon/commit/a5d69c87a7de80a21315c5682b0cff5575790093)
 
 
+<a id="cmee-full-feature-selection-and-pdf-brand-20261202"></a>
+
+### 12/2 JST・全機能から必要なCMEE接続を選び、PDF表題とロゴを修正
+
+Mashの指示は、全機能を確認した上で、応答・問い・分析・作品に必要な接続を選び、すでにある接続は実際の入口から確かめ、足りない接続を実装すること。前提資料、作業姿勢とルール、最新議事録、補助設計、理論本文、Pro華恋の指摘を起点に、アプリの画面とリンク・通知、本番APIとワーカー、Supabaseの材料・保存・権限の経路を照合した。 [機能別の判断](../current_structure/04_cmee_current_structure.md#cmee-full-feature-selection-20261202)
+
+- 入力履歴で本人が記録を削除した時は、残った記録でわたしマップを作り直すよう、既存の本人用更新予約につなぐ。削除前の原文が後続の分析に混ざらないことと、最後の根拠がなくなった場合、モデルを呼ばず、失効した旧版を現在版へ戻さないことを確認した。
+- PlusのDeepInsightで本人回答の保存が確定したら、アプリからわたしマップの状態をすぐに再確認する。保存応答が途切れた場合も、同じ問いの本人回答を再読できた時に限って行う。
+- Plusのホームで正式な本人回答の新規保存が確かめられたら、返信後に既存の現在版更新を予約する。スキップ・同じ操作の再送・別の本人は予約を増やさない。削除と回答ではすでに予約した手動更新を保持する。予約が失敗した場合は、現在版を開く時に材料の変更を照合して予約できる。
+- こころグラフPDFの表題を「こころグラフ｜感情記録」にした。こころグラフとわたしマップは、アプリ画面で使うEmlisのワードマークを右上に揃えた。企業のA4文書におけるロゴの位置と余白を参考にし、どちらの続きのページにも同じ版面を使う。ChromiumのA4で13条件、合計38ページすべてにロゴが1つずつ表示され、こころグラフの明細とわたしマップの本文・図が保たれた。 [AimtecのA4文書](https://www.aimtecglobal.com/hubfs/1MKT.WEB%20Website/Pro%20Media/Soubory/Logo/CI%20a%20Logomanual/EN/CI_Aimtec_240207_EN.pdf#page=61) · [サイボウズのロゴ余白](https://cybozu.co.jp/assets_2026/pdf/philosophy/corporate-logo-concept/cybozu_logoguideline.pdf#page=7)
+- アプリソース2,421件と、隔離サーバー75件・21サブケースの回帰検査が通過した。モバイルバンドル検査は対象外とした。
+- APIとワーカー 572d50b。アプリの次回ビルド用ソース 84b5099。新規GPU推論とiOS・Androidのビルド・配布は行っていない。PDFの実機保存・共有はビルド後の確認項目。
+
+[アプリ](https://github.com/MassyuRed/Cocolon/commit/84b509978a4b173d559f2f1830c4b4d363dd0592) · [サーバー](https://github.com/MassyuRed/mashos-api/commit/572d50b5d2b3551961b01c3f4eb5a8ae55444322) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7snch5efls739ke71g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7sncrm8hqs73dgmtfg)
+
+
 <a id="cmee-emotion-evidence-and-deliberate-pdf-pages-20261202"></a>
 
 ### 12/2 JST・CMEEの接続確定と2種類のPDFのページ構成
