@@ -1789,6 +1789,20 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [通常版コード](https://github.com/MassyuRed/mashos-api/commit/b565fb207be31d8f828713d0f479ad729f07d2d1) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7od5d9fdbs73br687g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7od5d9fdbs73br67k0)
 
 
+<a id="cmee-four-source-piece-and-retained-map-20261202"></a>
+
+### 12/2 JST・本人の言葉の反復、思考二段落と独立行動のPiece
+
+- **EmlisAI。** 染め紙の架空例の実9B応答で「その場では失敗だとは思わなかった」と受け取った直後、同じ言葉を引用した受領文が続いていた。取得済み実応答を隔離PostgreSQLの通常経路に通し、直後の受領の繰り返しを外し、本人の言葉と独立した傘の行動を保存して同じ版と本文を再読した。本人が一日の平穏を実際に書いた対照と、入力に具体的に応じたフォローも照合した。
+- **こころグラフ。** Plusの「少し不安だった」は本人が当回に書いた過去形のまま受け取る。同日の平穏の後に無関係な怒りが記録されても、平穏を踏まえた問い前の声かけを保つ。隔離通常経路で両方ある場合と平穏だけの場合の保存本文を照合し、平穏を非公開にすると当回本文へ戻り、問いと版を再読できた。模擬の作者応答を使用。
+- **わたしマップ。** 同じ対象・前提の三つ目の条件付き反例が加わり、図の四項目に収まらない場合も、根拠を確認できた四場面の本文と図を保存する。別の条件で断った追加記録を、既に図に入っている場面の原因として扱わない。隔離PostgreSQLで現在版と詳細を同じIDから再読し、独立した比較と旧月次版も照合した。条件の違いを示さない追加反例が旧説明に反するときは、その説明を表示から外す対照を確認した。保存版の本文と各比較線のラベルを、アプリソースの月次比較とPDF用HTMLに渡して照合した。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/9ebf2caffa1be826c02085fd927e758695b443aa)
+- **DeepInsight。** 同じ条件で「どのくらい／どれくらい」と「何が決め手／何を目安」の両方を変えただけの問いを、既出として扱う。両方を変えた既出例と、待てる時間が分かるかどうかという前提を実際に変えた別の問いを比較した。別テーマの履歴を検索するキーにも両方の言い換えを反映する。隔離の生成候補とAPI回帰で確認した。
+- **Piece。** 思考欄に過去の考えと今の迷いの二段落があり、独立した行動と正式な回答もある場合、作品の三段落にすべて残せる。展示台の架空例では、以前の考え、迷いと本人が答えた「声をかけたくない条件」、封筒を箱に入れた行動の順に保存した。既存の三つの作者枠で思考二段落を一枠に扱う場合は、原文、回答、行動の完全一致を確かめてから元の段落を復元する。隔離PostgreSQLの本文、版、ハッシュを、アプリソースの詳細と画像化入力に照合した。模擬の作者応答を使用。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/9ebf2caffa1be826c02085fd927e758695b443aa)
+- **通常反映。** APIとワーカーは `6d2aa6b` で稼働した。API起動とワーカーのSupabaseキュー照会HTTP 200を確認した。マップ最終段階のHTTP 503の原因と新規実生成からの保存は継続。追加推論、Supabaseへの試験書き込み・移行、両OSのビルド・配布は各0件。全履歴の検証原本、実機のPDF・画像化の描画には未照合の範囲が残る。
+
+[通常版コード](https://github.com/MassyuRed/mashos-api/commit/6d2aa6b46338beba36fe1cd710bad5c06911f936) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7oi9k9v7es73f2ahf0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7oi9h7lnhs73fqq8bg)
+
+
 <a id="subscription-ui-color-themes-20261201"></a>
 
 ### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
