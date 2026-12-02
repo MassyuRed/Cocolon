@@ -5,6 +5,7 @@ import { readSemanticMapProjection, SEMANTIC_SCOPE_LABELS, semanticStructureFigu
 import SemanticMapBranches from './SemanticMapBranches';
 import SemanticMapDiagram, { relationEndpoints } from './SemanticMapDiagram';
 import SemanticMapFullScreen from './SemanticMapFullScreen';
+import SemanticMapContinuation from './SemanticMapContinuation';
 import { MODAL_ORIENTATIONS } from '../../ui/uiTokens';
 import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 
@@ -46,7 +47,8 @@ function StructureRelations({ structures, relations, styles }) {
 const INLINE_NODE_LIMIT = 4;
 const INLINE_RELATION_LIMIT = 4;
 
-export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = null, colors, isDark = false, sectionFrame, onExploreIf, onCorrectMap }) {
+export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = null, colors, isDark = false, sectionFrame,
+  onExploreIf, onCorrectMap, continuation }) {
   const projection = useMemo(() => readSemanticMapProjection(contentJson, mapSubscriptionTier), [contentJson, mapSubscriptionTier]);
   const { width, height, fontScale } = useWindowDimensions();
   const [diagramDisclosure, setDiagramDisclosure] = useState(null);
@@ -199,6 +201,9 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
     </TouchableOpacity> : null}
     {fullScreenVisible ? <SemanticMapFullScreen visible projection={projection} colors={colors} isDark={isDark}
       diagramStyles={styles} onClose={() => setFullScreenScope(null)} /> : null}
+    {continuation && (mapSubscriptionTier === 'plus' || mapSubscriptionTier === 'premium')
+      ? <SemanticMapContinuation key={continuation.key} projection={projection} styles={styles}
+          readPage={continuation.readPage} onAccessDenied={continuation.onAccessDenied} /> : null}
     {PREMIUM_UI_ENABLED ? <StructureRelations structures={structures} relations={projection.overview.structure_relations} styles={styles} /> : null}
     {mapSubscriptionTier && onCorrectMap ? <TouchableOpacity testID="semantic-overview-correction" accessibilityRole="button"
       style={styles.secondaryAction} onPress={() => onCorrectMap('overview', 'overview')}>
@@ -319,6 +324,7 @@ function makeStyles(colors, dark, sectionFrame) {
     close: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     closeText: { color: accent, fontSize: 14, fontWeight: '600' },
     detailBody: { gap: 18, paddingBottom: 8 },
+    continuationPager: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
     relatedNodes: { gap: 10 },
     unknown: { backgroundColor: tonal, padding: 16, borderRadius: 18, gap: 10 },
     detailAction: { minHeight: 48, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: tonal, borderRadius: 24, justifyContent: 'center' },

@@ -545,7 +545,7 @@ test('a paid map opens a fifth saved choice from the same structure', async () =
   await act(async () => view.unmount());
 });
 
-test('a saved 24-item, 48-relation map fits, zooms and scrolls in bounded SVG bands and reads every relation', async () => {
+test('a saved 24-item, 48-relation map keeps its zoomed position when switching between the diagram and list', async () => {
   const map = copy(fixture);
   map.nodes = Array.from({ length: 24 }, (_, index) => ({
     ...fixture.nodes[0], node_ref: `n${index + 1}`, title: `記録の項目${index + 1}`,
@@ -606,9 +606,12 @@ test('a saved 24-item, 48-relation map fits, zooms and scrolls in bounded SVG ba
   await press(prefix + 'zoom-in');
   assert(dimensions().width > 300);
   assert(scrolls.some(([id, offset]) => id === prefix + 'vertical' && offset.y > 2300));
-  await press(prefix + 'fit');
-  assert.equal(host(prefix + 'fit').props.disabled, true);
-  assert(scrolls.some(([id, offset]) => id === prefix + 'vertical' && offset.y === 0));
+  await act(async () => {
+    host(prefix + 'horizontal').props.onScroll({ nativeEvent: { contentOffset: { x: 72, y: 0 } } });
+    host(prefix + 'vertical').props.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 2520 } } });
+  });
+  const zoomedDimensions = dimensions();
+  const zoomedViewBoxes = relationBands().map(band => band.props.viewBox);
 
   await press(prefix + 'toggle-list');
   assert.deepEqual(modal.findAllByType('Text').filter(text => text.props.testID?.startsWith(prefix + 'list-node-'))
@@ -619,6 +622,14 @@ test('a saved 24-item, 48-relation map fits, zooms and scrolls in bounded SVG ba
     const to = map.nodes.find(node => node.node_ref === edge.to_ref);
     return [`${from.title}から${to.title}へのつながり`, edge.label];
   }));
+  await press(prefix + 'toggle-list');
+  assert.deepEqual(host(prefix + 'horizontal').props.contentOffset, { x: 72, y: 0 });
+  assert.deepEqual(host(prefix + 'vertical').props.contentOffset, { x: 0, y: 2520 });
+  assert.deepEqual(dimensions(), zoomedDimensions);
+  assert.deepEqual(relationBands().map(band => band.props.viewBox), zoomedViewBoxes);
+  await press(prefix + 'fit');
+  assert.equal(host(prefix + 'fit').props.disabled, true);
+  assert(scrolls.some(([id, offset]) => id === prefix + 'vertical' && offset.y === 0));
   await press(prefix + 'close');
   assert.equal(view.root.findAllByType('ModalContent').length, 0);
   await act(async () => view.unmount());

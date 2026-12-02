@@ -226,6 +226,39 @@ test('a fifth saved choice appears with the conclusion it continues in the PDF',
   assert.equal(buildWatashiMapPdfDocument({ ...row, map_subscription_tier: 'free' }), null);
 });
 
+test('pages of saved continuations print with their own structure exactly once', () => {
+  const { buildWatashiMapPdfDocument } = loadModule('components/selfStructure/watashiMapPdfDocument.js');
+  const map = structuredClone(fixture);
+  const refs = ['n1', 'n2'];
+  map.overview.primary_structures = [
+    { title: '引き受ける条件', description: '場面を見比べた結論です。', scope: 'across_records', node_refs: refs },
+    { title: '別の判断', description: '関連しない結論です。', scope: 'across_records', node_refs: ['n3', 'n4'] },
+  ];
+  map.edges = [{ ...fixture.edges[0], from_ref: 'n1', to_ref: 'n2' },
+    { ...fixture.edges[0], edge_ref: 'e2', from_ref: 'n3', to_ref: 'n4' }];
+  const continuations = Array.from({ length: 17 }, (_, index) => ({
+    axis_node_refs: refs, from_ref: 'n1', to_ref: `b${index + 1}`,
+    title: `その条件でも見送った場面【${index + 1}】`,
+    label: `別の時間条件との対比【${index + 1}】`, description: 'そのときの選択を比べます。',
+  }));
+  const wrong = { ...continuations[0], from_ref: 'n3', title: '別の構造への無関係な枝', label: '関連のない対比' };
+  const row = { content_json: { watashiMap: map }, map_plan_scoped: true, map_subscription_tier: 'plus' };
+  const html = buildWatashiMapPdfDocument(row, '2026年11月', [...continuations, wrong]);
+  const second = html.indexOf('<h2>別の判断</h2>');
+  assert(second > 0);
+  for (const item of continuations) {
+    assert.equal(html.split(item.title).length - 1, 1);
+    assert.equal(html.split(item.label).length - 1, 1);
+    assert(html.indexOf(item.label) < second);
+    assert(html.includes(`${item.label}<strong>―</strong>`));
+  }
+  assert.doesNotMatch(html, /無関係な枝|関連のない対比/);
+  assert.match(html, /引き受ける条件（続き）/);
+  assert.equal(buildWatashiMapPdfDocument({ ...row, map_subscription_tier: 'free' }, '', continuations), null);
+  assert(!buildWatashiMapPdfDocument({ ...row, map_plan_scoped: false }, '', continuations)
+    .includes(continuations[0].label));
+});
+
 test('even short Watashi Map structures start separate pages from the same first-page title', () => {
   const { buildWatashiMapPdfDocument } = loadModule('components/selfStructure/watashiMapPdfDocument.js');
   const map = { ...structuredClone(fixture), nodes: [], edges: [], accessibility_linear_order: [] };

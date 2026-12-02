@@ -36,6 +36,7 @@ function MapContent({ projection, colors, diagramStyles, styles, onClose }) {
   const [dimensions, setDimensions] = useState(null);
   const [zoom, setZoom] = useState(null);
   const [scrollBand, setScrollBand] = useState(0);
+  const [diagramOffsets, setDiagramOffsets] = useState(null);
   const horizontalScroll = useRef(null);
   const verticalScroll = useRef(null);
   const offsets = useRef({ x: 0, y: 0 });
@@ -85,9 +86,10 @@ function MapContent({ projection, colors, diagramStyles, styles, onClose }) {
   }, [dimensions, linear, ready, scale, viewport, zoom]);
 
   const toggleReadout = () => {
-    offsets.current = { x: 0, y: 0 };
-    pendingFocus.current = null;
-    setScrollBand(0);
+    if (!linear) {
+      setDiagramOffsets({ horizontal: { x: Math.max(0, offsets.current.x), y: 0 }, vertical: { x: 0, y: offsets.current.y } });
+      pendingFocus.current = null;
+    }
     setLinear(!linear);
   };
 
@@ -122,9 +124,11 @@ function MapContent({ projection, colors, diagramStyles, styles, onClose }) {
       : <View testID="semantic-map-fullscreen-viewport" onLayout={measureViewport} style={styles.viewport}>
         {viewport ? <ScrollView testID="semantic-map-fullscreen-horizontal" ref={horizontalScroll} horizontal
           nestedScrollEnabled scrollEventThrottle={16} style={styles.viewport}
+          contentOffset={diagramOffsets?.horizontal}
           onScroll={event => { offsets.current.x = event.nativeEvent.contentOffset.x; }}>
           <ScrollView testID="semantic-map-fullscreen-vertical" ref={verticalScroll} nestedScrollEnabled
             scrollEventThrottle={16} style={{ width: scrollWidth, height: viewport.height }}
+            contentOffset={diagramOffsets?.vertical}
             contentContainerStyle={{ minHeight: viewport.height, justifyContent: 'center' }}
             onScroll={event => {
               const y = Math.max(0, event.nativeEvent.contentOffset.y);

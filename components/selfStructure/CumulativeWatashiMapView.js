@@ -8,6 +8,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { SHOW_INTERPRETATION_CORRECTION } from '../../runtime/interpretationCorrectionUi';
 import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 import { apiGet, apiPost } from '../../lib/apiClient';
+import { readWatashiMapContinuationPage, WATASHI_MAP_CONTINUATION_HEADERS } from '../../lib/api/watashiMapContinuationApi';
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from '../../lib/emotionRecordChanges';
 import { SELF_STRUCTURE_WIRE, buildSelfStructureReportDetailPath, withWatashiMapRetainedRead } from '../../lib/compat/legacyWireContracts';
 import { canExportWatashiMapPdf, getWatashiMapHistoryRetentionLabel, isWatashiMapSubscriptionRequired,
@@ -132,6 +133,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   useEffect(() => () => {
     request.current += 1;
     mapLoad.current?.abort();
+    pdfRequest.current?.controller?.abort();
     pdfRequest.current = null;
   }, []);
   const ink = colors?.TEXT_ON_LIGHT || '#17212b';
@@ -168,7 +170,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
     const readMap = (path, renderer = 'semantic.v3') => {
       const options = {
         expectedUserId: owner, headers: { 'X-Watashi-Map-Renderer': renderer, 'Cache-Control': 'no-store',
-          ...(renderer === 'semantic.v3' ? { 'X-Watashi-Map-Structure-Relations': 'v1' } : {}) },
+          ...(renderer === 'semantic.v3' ? { 'X-Watashi-Map-Structure-Relations': 'v1', ...WATASHI_MAP_CONTINUATION_HEADERS } : {}) },
         signal: controller?.signal, timeoutMs: 15000,
       };
       return apiGet(path, path.split('?')[0] === SELF_STRUCTURE_WIRE.routes.latest
@@ -460,10 +462,20 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   const viewerTier = (state.key === key && state.mapSubscriptionTier) || tier;
   const canUseIfRoute = PREMIUM_UI_ENABLED && viewerTier === 'premium';
   const showMapCorrection = SHOW_INTERPRETATION_CORRECTION && !reportId;
+  const denyContinuationAccess = () => {
+    if (currentKey.current !== key) return;
+    if (!reportId) snapshot.current = null;
+    setState({ key, subscriptionRequired: true });
+  };
   const renderMap = row => row.content_json?.watashiMap?.wire_kind === 'watashi.map.v3'
       ? <SemanticWatashiMap key={`${key}:${mapScope(row)}`} contentJson={row.content_json}
           mapSubscriptionTier={row.map_plan_scoped ? row.map_subscription_tier : null} colors={colors} isDark={themeName === 'dark'}
           sectionFrame={ui.sectionFrame}
+          continuation={row.map_has_overflow && focused ? {
+            key: `${key}:${mapScope(row)}:${row.snapshot_month || ''}`,
+            readPage: (offset, signal) => readWatashiMapContinuationPage(row, offset, owner, signal),
+            onAccessDenied: denyContinuationAccess,
+          } : null}
           onExploreIf={!reportId && !row.retained_previous && canUseIfRoute ? branchRef => {
             const map = row.content_json.watashiMap;
             if (currentKey.current !== key || mapScope(stateRef.current.row) !== mapScope(row)) return;
@@ -503,19 +515,47 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   const canExport = visible && focused && !state.loading && !state.semanticRestorePending
     && !state.subscriptionRequired && canExportWatashiMapPdf(viewerTier);
   pdfScope.current = canExport ? { key, compare, row: state.row, comparison: compare ? currentComparison : null } : null;
+  useEffect(() => {
+    const pending = pdfRequest.current;
+    if (pending?.controller && !pending.canShare()) {
+      pdfRequest.current = null;
+      pending.controller.abort();
+      setExportingMap(null);
+    }
+  }, [canExport, key, compare, state.row, currentComparison]);
   const exportPdf = async (initial, row, subtitle, save) => {
-    const pending = { row };
+    const controller = row.map_has_overflow && typeof AbortController === 'function' ? new AbortController() : null;
     const canShare = () => {
       const current = pdfScope.current;
       return pdfRequest.current === pending && current?.key === initial?.key && current?.compare === initial?.compare
         && (current?.row === row || current?.comparison === row) && AppState.currentState === 'active';
     };
+    const pending = { canShare, controller };
     if (!initial || pdfRequest.current) return;
     pdfRequest.current = pending;
     if (!canShare()) { pdfRequest.current = null; return; }
     setExportingMap(row);
+    let readingContinuation = row.map_has_overflow;
     try {
-      const html = buildWatashiMapPdfDocument(row, subtitle);
+      const continuations = [];
+      if (readingContinuation) {
+        const seen = new Set();
+        let offset = 0;
+        while (offset !== null) {
+          const page = await readWatashiMapContinuationPage(row, offset, owner, controller?.signal);
+          if (!canShare()) return;
+          for (const item of page.items) {
+            const relation = `${item.from_ref}:${item.to_ref}`;
+            if (seen.has(relation)) throw new Error('analysis_map_continuation_invalid');
+            seen.add(relation);
+            continuations.push(item);
+          }
+          offset = page.nextOffset;
+        }
+        pending.controller = null;
+        readingContinuation = false;
+      }
+      const html = buildWatashiMapPdfDocument(row, subtitle, continuations);
       if (!html) throw new Error('analysis_pdf_content_unavailable');
       const { saveAnalysisPdf, shareAnalysisPdf } = require('../../features/analysis/shareAnalysisPdf');
       const exportFile = save ? saveAnalysisPdf : shareAnalysisPdf;
@@ -523,8 +563,12 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
         Alert.alert('PDFを保存しました', Platform.OS === 'android' ? 'ダウンロードから開けます。' : undefined);
       }
     } catch (error) {
-      if (canShare()) Alert.alert(save ? 'PDFを保存できませんでした' : 'PDFを共有できませんでした',
-        error?.message === 'analysis_pdf_storage_permission' ? '端末のストレージへのアクセスを許可してください。' : 'もう一度お試しください。');
+      if (canShare()) {
+        if (isWatashiMapSubscriptionRequired(error)) denyContinuationAccess();
+        else Alert.alert(save ? 'PDFを保存できませんでした' : 'PDFを共有できませんでした',
+          readingContinuation ? 'PDFに含める図の続きの関係を取得できませんでした。もう一度お試しください。'
+            : error?.message === 'analysis_pdf_storage_permission' ? '端末のストレージへのアクセスを許可してください。' : 'もう一度お試しください。');
+      }
     } finally {
       if (pdfRequest.current === pending) {
         pdfRequest.current = null;

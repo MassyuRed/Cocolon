@@ -165,6 +165,21 @@ function relationPairs(nodes, edges) {
   return [...pairs, ...isolated];
 }
 
+function savedContinuationBlocks(projection, structure, continuations) {
+  return continuations.flatMap(branch => {
+    const refs = structure.node_refs;
+    const from = projection.nodes.find(node => node.node_ref === branch.from_ref);
+    if (!from || !refs.includes(branch.from_ref) || refs.includes(branch.to_ref)
+        || branch.axis_node_refs.length !== refs.length || !refs.every(ref => branch.axis_node_refs.includes(ref))) {
+      return [];
+    }
+    const to = { node_ref: branch.to_ref, title: branch.title };
+    return relationPairs([from, to], [{
+      from_ref: branch.from_ref, to_ref: branch.to_ref, relation_kind: 'CONTEXT_CONTRAST', label: branch.label,
+    }]);
+  });
+}
+
 function outsideFigureBlocks(projection, figures) {
   const remainingRefs = new Set(projection.accessibility_linear_order.filter(ref =>
     !figures.some(refs => refs.includes(ref))));
@@ -268,7 +283,7 @@ export function hasWatashiMapPdfContent(row) {
     && !row.map_plan_scoped && !isLegacySemanticDowngrade(row));
 }
 
-export function buildWatashiMapPdfDocument(row, subtitle) {
+export function buildWatashiMapPdfDocument(row, subtitle, continuations = []) {
   if (row?.map_subscription_tier === 'free') return null;
   const tier = row?.map_plan_scoped ? row.map_subscription_tier : null;
   const projection = readSemanticMapProjection(row?.content_json, tier);
@@ -283,7 +298,10 @@ export function buildWatashiMapPdfDocument(row, subtitle) {
     const figures = structures.map(structure => semanticStructureFigureRefs(projection, structure, tier));
     sections = structures.map((structure, index) => ({
       title: structure.title, description: structure.description, scope: SEMANTIC_SCOPE_LABELS[structure.scope],
-      blocks: mapFigureBlocks(projection, figures[index]),
+      blocks: [
+        ...mapFigureBlocks(projection, figures[index]),
+        ...(tier === 'plus' || tier === 'premium' ? savedContinuationBlocks(projection, structure, continuations) : []),
+      ],
     }));
     if (!sections.length) {
       sections.push({ title: tier ? '' : projection.overview.title, description: projection.overview.summary,

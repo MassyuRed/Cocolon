@@ -1698,3 +1698,122 @@ test('an invalidated saved map clears immediately and keeps polling until its ba
   assert.equal(h.calls.filter(c=>c[1].includes('ensure=true')).length,1,'replacement polling cannot enqueue another job');
   await act(async()=>view.unmount());
 });
+
+function continuationFixture(map, offset, total) {
+  const structure = map.overview.primary_structures[0];
+  const items = Array.from({ length: Math.min(8, total - offset) }, (_, index) => {
+    const item = offset + index + 1;
+    return { axis_node_refs: structure.node_refs, from_ref: structure.node_refs[1], to_ref: `n${item + 4}`,
+      title: `別の場面の項目${item}`, label: `選び方の違い${item}`, description: `約束がある場面との違い${item}` };
+  });
+  return { status: 'ok', report_id: id(map), projection_of: map.projection_of, items, offset,
+    next_offset: offset + items.length < total ? offset + items.length : null };
+}
+
+test('map continuation flag must come from the authorized semantic wrapper', () => {
+  const map = planMap('plus');
+  const archived = row('2026-11-01', map);
+  assert.equal(contract.checkedMapRow({ ...archived, map_has_overflow: true }, scopedPlan('plus')).map_has_overflow, false);
+  assert.equal(contract.checkedMapRow(archived, { ...scopedPlan('plus'), map_has_overflow: true }).map_has_overflow, true);
+  assert.equal(contract.checkedCurrentResult({ ...latest(map), ...scopedPlan('plus'), map_has_overflow: true }).map_has_overflow, true);
+  for (const bad of [
+    { ...latest(map), ...scopedPlan('plus'), map_has_overflow: 'true' },
+    { ...latest(map), ...scopedPlan('free'), map_has_overflow: true },
+    { ...latest(), map_has_overflow: true },
+  ]) assert.throws(() => contract.checkedCurrentResult(bad));
+});
+
+test('a saved month reads its bounded continuation on demand and ignores a late page after an owner change', async () => {
+  const map = planMap('plus');
+  map.nodes[1].node_kind = 'CHOICE_OUTPUT';
+  const snapshotMonth = '2026-11-01';
+  const next = deferred();
+  const nextOwner = '00000000-0000-0000-0000-000000000002';
+  let firstPageAttempts = 0;
+  let secondPageAttempts = 0;
+  const h = harness(async (url, options) => {
+    assert.equal(options.headers['X-Watashi-Map-Continuation'], 'v1');
+    if (url.includes('/branches?')) {
+      assert.equal(options.expectedUserId, owner);
+      assert.equal(options.headers['X-Watashi-Map-Renderer'], 'semantic.v3');
+      assert.match(url, new RegExp(`${id(map)}/branches\\?offset=\\d+&month=2026-11$`));
+      if (url.includes('offset=8')) return ++secondPageAttempts === 1 ? continuationFixture(map, 8, 9) : next.promise;
+      const response = continuationFixture(map, 0, 9);
+      if (++firstPageAttempts === 1) return { ...response, projection_of: 'artifact:00000000000000000000000000000099@1' };
+      return response;
+    }
+    return { item: row(snapshotMonth, map), ...scopedPlan('plus'), map_has_overflow: options.expectedUserId === owner };
+  });
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  const screen = () => React.createElement(Screen, { reportId: id(map), month: snapshotMonth });
+  let view;
+  await act(async () => { view = Renderer.create(screen()); });
+  const open = 'semantic-map-continuation-open';
+  const control = testID => view.root.findByProps({ testID });
+  const branchCalls = () => h.calls.filter(call => call[1].includes('/branches?'));
+  assert.equal(branchCalls().length, 0);
+  await act(async () => control(open).props.onPress());
+  const displayed = () => JSON.stringify(view.toJSON());
+  assert.match(displayed(), /図の続きの関係を取得できませんでした/);
+  assert.doesNotMatch(displayed(), /別の場面の項目1/);
+  await act(async () => button(view, '再取得').props.onPress());
+  assert.match(displayed(), /先に約束したこと/);
+  assert.match(displayed(), /自分の感覚を形に残す ／ 別の場面の項目1/);
+  assert.match(displayed(), /約束がある場面との違い8/);
+  assert.doesNotMatch(displayed(), /別の場面の項目9/);
+  await act(async () => control('semantic-map-continuation-next').props.onPress());
+  assert.match(displayed(), /別の場面の項目9/);
+  assert.doesNotMatch(displayed(), /別の場面の項目1/);
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-map-continuation-next' }).length, 0);
+  await act(async () => control('semantic-map-continuation-previous').props.onPress());
+  assert.match(displayed(), /別の場面の項目1/);
+  await act(async () => control('semantic-map-continuation-next').props.onPress());
+  assert.equal(branchCalls().length, 5);
+  h.auth.session.user.id = nextOwner;
+  h.plan.ownerId = nextOwner;
+  await act(async () => view.update(screen()));
+  assert.equal(branchCalls().at(-1)[2].signal.aborted, true);
+  await act(async () => next.resolve(continuationFixture(map, 8, 9)));
+  assert.equal(view.root.findAllByProps({ testID: open }).length, 0);
+  assert.doesNotMatch(displayed(), /別の場面の項目[19]/);
+  await act(async () => view.unmount());
+});
+
+test('PDF requires every continuation page from the selected report before calling the export bridge', async () => {
+  const archived = planMap('plus');
+  const current = planMap('plus');
+  current.projection_of = 'artifact:00000000000000000000000000000066@1';
+  const snapshotMonth = '2026-11-01';
+  const exported = [];
+  let breakFinalPage = true;
+  const h = harness(async url => {
+    if (url.includes('/branches?')) {
+      assert.match(url, new RegExp(`${id(archived)}/branches\\?offset=\\d+&month=2026-11$`));
+      const offset = Number(new URL(`https://example.com${url}`).searchParams.get('offset'));
+      const response = continuationFixture(archived, offset, 17);
+      if (offset === 16 && breakFinalPage) return { ...response, next_offset: offset };
+      return response;
+    }
+    if (url.includes('/reports/')) return { item: row(snapshotMonth, archived), ...scopedPlan('plus'), map_has_overflow: true };
+    return { ...latest(current), ...scopedPlan('plus') };
+  }, false, {
+    saveAnalysisPdf: async options => { exported.push(options.html); return options.canShare(); },
+  });
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen, { reportId: id(archived), month: snapshotMonth })); });
+  await act(async () => button(view, '現在のマップと見比べる').props.onPress());
+  const exportArchived = async () => {
+    await act(async () => button(view, '当時のマップのPDF').props.onPress());
+    await act(async () => h.alerts.at(-1)[2].find(option => option.text === 'PDFを保存').onPress());
+  };
+  await exportArchived();
+  assert.equal(exported.length, 0);
+  assert.match(h.alerts.at(-1)[1], /PDFに含める図の続きの関係を取得できませんでした/);
+  breakFinalPage = false;
+  await exportArchived();
+  assert.equal(exported.length, 1);
+  assert.deepEqual(h.calls.filter(call => call[1].includes('/branches?')).map(call => call[1].match(/offset=(\d+)/)[1]),
+    ['0', '8', '16', '0', '8', '16']);
+  await act(async () => view.unmount());
+});
