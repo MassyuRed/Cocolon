@@ -6,7 +6,7 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
-**12/2 JST・本番APIとワーカーは `eaa1bc8`。** 次回ビルド用のアプリソースは `f2d26fc`。EmlisAIはPlusの自己理解にある複数の好みを、それぞれ過去の考えとして受け取る。回答付きPieceは本人の留保と正式回答をつなぎ、独立した行動を別段落に残す。わたしマップは、時間に触れていない記録でも本人の選択と自己理解の根拠がそろえば本文と図に表せる。DeepInsightは同じ場面を重ねた問いを発行前に整える。 [今回の生成・保存・再読の修正](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-saved-words-map-and-theme-20261202) · [分析PDFの修正](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-analysis-pdf-handoff-20261202) · [先行の分割履歴と混在試験](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-partitioned-history-and-replies-20261202)
+**12/2 JST・本番APIとワーカーは `87eb2b6`。** 次回ビルド用のアプリソースは `fab066a`。実9Bで残ったEmlisAIの不明示の不安、過去の好みの現在形化、回答・スキップ後の根拠のない解釈を修正した。わたしマップは、本人が保存したDeepInsightの振り返りが実際の選択に結び付くとき、本文・図に反映できる。アプリは、別端末が保存したDeepInsightの回答、共有準備中に更新されたPiece、通信断後のブロック状態を読み直せる。 [今回の実9Bと反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-live-9b-sewing-and-saved-state-20261202) · [先行の生成・保存・再読](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-saved-words-map-and-theme-20261202) · [分析PDFの修正](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-analysis-pdf-handoff-20261202)
 
 **12/2 JST・通報と利用者ブロックを通常導線に追加。** 投稿と他者プロフィールから通報・ブロック、設定の「その他」から解除できる。生成内容はEmlisの返事・問い、DeepInsightの問い、Piece、わたしマップから通報できる。ブロックで双方のフォローと保留中の申請を解除し、投稿・感情通知・アプリ内検索に反映する。Supabase移行は `20261202083058`。次回ビルド後の実機操作、運営による通報確認・対応、両OSのPlus購入・復元・失効の受入れは残る。 [通常導線と保存範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-replies-map-and-moderation-20261202)
 
