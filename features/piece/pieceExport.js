@@ -106,6 +106,7 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
       check();
       captured = true;
       let consumed = false, disposed = false, nativeStatus = 'not_started';
+      let receiptAcknowledged = false;
       const begin = () => {
         current();
         if (consumed || disposed) throw failed();
@@ -122,7 +123,7 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
         if (receiptSupported !== requireReceipt) throw failed();
         if (await pngIdentity(path, input.width, input.height, requireReceipt) !== assetHash) throw failed();
         check(); if (disposed) throw failed();
-        if (receipt) {
+        if (receipt && !receiptAcknowledged) {
           try {
             await requestPieceOwner('exportReceipt', { piece_id: pieceId, receipt },
               { expectedUserId, signal, idempotencyKey: token });
@@ -133,6 +134,7 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
             throw failed();
           }
           check(); if (disposed) throw failed();
+          receiptAcknowledged = true;
         }
         if (confirmImageUse) {
           try {

@@ -513,6 +513,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     notifiedQuestion: savedView?.notifiedQuestion,
     notificationReadFailed: savedView?.notificationReadFailed,
     themeRefreshError,
+    themeRecheckAvailable: Boolean(nextThemeAt && !themeAvailable && savedView?.checkedThemeUnlock === nextThemeAt),
     questionLoads,
     questionErrors,
     notificationSaving,

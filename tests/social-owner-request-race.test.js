@@ -2117,6 +2117,37 @@ test('theme cooldown read recovers after failure without creating a question', a
   assert.deepEqual(h.mutations(), []);
 });
 
+test('DeepInsight can recheck the same slot when the server still reports cooldown after the timer', async t => {
+  const saved = { id: 'saved-theme', lane: 'theme', theme: '日々の過ごし方', question_text: '何から始めますか？',
+    issued_on: '2026-12-01', answered_at: '2026-12-01T08:00:00Z', answer_text: '朝は窓を開けます。' };
+  const starting = { can_use_theme: true, can_use_records: false, record_available_today: false,
+    theme_available_today: false, theme_next_available_at: new Date(Date.now() - 1000).toISOString(),
+    theme_notification_enabled: true, records: null, theme: saved, history: [saved] };
+  const cache = { snapshot: null, foregroundRevision: 0 };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', { deepInsightState: starting, returnCache: cache });
+  const page = () => JSON.stringify(h.root.toJSON());
+  const retryButton = () => h.root.root.findAllByType('CocolonButton').find(node => node.props.children === 'もう一度確認する');
+  assert.equal(retryButton(), undefined);
+  await h.fireTimers();
+  assert.equal(h.calls.length, 2);
+  assert.match(page(), /次の問いは.*日本時間/);
+  assert.doesNotMatch(page(), /確認できませんでした/);
+  assert.ok(retryButton());
+
+  h.control.deepInsightState = { ...starting, theme_available_today: true, theme: null };
+  await h.reopen();
+  assert.ok(retryButton());
+  await act(async () => { await retryButton().props.onPress(); });
+  assert.match(page(), /考えたいテーマを選んでください/);
+  assert.equal(retryButton(), undefined);
+  assert.deepEqual(cache.snapshot.data.history, [saved]);
+  assert.equal(cache.snapshot.data.theme_next_available_at, starting.theme_next_available_at);
+  assert.equal(cache.snapshot.data.theme_notification_enabled, true);
+  assert.deepEqual(h.calls.map(call => [call.options.method, call.path, call.owner]), [
+    ['GET', '/deep-insight', 'A'], ['GET', '/deep-insight', 'A'], ['GET', '/deep-insight', 'A'],
+  ]);
+});
+
 test('only a qualified DeepInsight record answer opens the existing private Piece creation route', async t => {
   const questionId = '30000000-0000-4000-8000-000000000001';
   const inputId = '20000000-0000-4000-8000-000000000002';

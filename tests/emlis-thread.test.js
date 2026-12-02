@@ -338,6 +338,7 @@ function load(relative, mocks = {}, dev = true) {
   const module = { exports: {} };
   Function('require', 'module', 'exports', '__DEV__', transformed)(name => {
     if (Object.hasOwn(mocks, name)) return mocks[name];
+    if (name === '../../components/ModerationActions') return 'ModerationActions';
     if (name === '../../ui/uiTokens') return load('ui/uiTokens.js');
     if (name === '../hooks/useOwnerRequestScope') return load('hooks/useOwnerRequestScope.js', { 'react-native': mocks['react-native'] });
     if (name === '../../runtime/interpretationCorrectionUi') return require('../runtime/interpretationCorrectionUi');
@@ -1720,4 +1721,51 @@ test('GPU queue follows the first saved absolute deadline without extending it o
   await h.appState('active');
   await act(async()=>t.mock.timers.tick(1000));
   assert.equal(gets,2,'background and changed server timestamps cannot renew the first deadline');
+});
+
+test('a replacement saved attempt stops visible auto-wait and reads its result on request', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
+  const running = { state: 'INITIALIZING', original: { id: 'input' }, attempt_id: 'first',
+    processing_deadline_at: new Date(121000).toISOString(), timeline: [], can_write: true };
+  const replacement = { ...running, attempt_id: 'replacement' };
+  const saved = { ...replacement, state: 'COMPLETED', body_state: 'FINAL',
+    current_observation: { event_id: 'saved', text: '読み直した返事です。' } };
+  const reads = [];
+  const h = await mountPollingReader(t, {
+    get: async (inputId, _signal, owner) => {
+      reads.push([inputId, owner]);
+      return [running, replacement, saved][reads.length - 1];
+    },
+    action: () => assert.fail('checking the saved reply must not start generation'),
+  }, 'owner', { subscriptionTier: 'plus' });
+  const text = () => h.root.root.findAllByType('Text').map(node => node.props.children);
+  await act(async () => h.value.open('input'));
+  assert.ok(text().includes(replyWaitNotice));
+  await act(async () => t.mock.timers.tick(1000));
+  assert.equal(h.value.dto.attempt_id, 'replacement');
+  assert.ok(!text().includes(replyWaitNotice));
+  assert.ok(text().includes('応答の準備が続いています。「応答を確認する」から保存状態を確認できます。'));
+  await act(async () => t.mock.timers.tick(5000));
+  assert.equal(reads.length, 2);
+  const check = h.root.root.findAllByType('Button').find(node => node.props.children === '応答を確認する');
+  await act(async () => check.props.onPress());
+  assert.equal(h.value.dto.current_observation.text, saved.current_observation.text);
+  assert.deepEqual(reads, [['input', 'owner'], ['input', 'owner'], ['input', 'owner']]);
+});
+
+test('a skip that is still generating a reply does not report a saved answer', async t => {
+  const awaiting = { ...initial, can_write: true };
+  const refining = { ...awaiting, pending_question: null, state: 'REFINING', answer_saved: false };
+  const h = await mountPollingReader(t, {
+    get: async () => awaiting,
+    action: async (_threadId, payload) => {
+      assert.equal(payload.action, 'skip');
+      return refining;
+    },
+  }, 'owner', { subscriptionTier: 'plus' });
+  await act(async () => h.value.open('input'));
+  await act(async () => h.value.action('skip'));
+  const text = h.root.root.findAllByType('Text').map(node => node.props.children);
+  assert.ok(text.includes('Emlisの返事を更新しています。'));
+  assert.ok(!text.includes('回答は保存済みです。Emlisの返事を更新しています。'));
 });

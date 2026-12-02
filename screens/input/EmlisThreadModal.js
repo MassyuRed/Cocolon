@@ -21,7 +21,9 @@ export function threadStatus(dto) {
   if (dto.body_state === "CORRECTION_UNREFLECTED") return "説明は保存されています。読み直した返事はまだ用意できていません。";
   if (dto.body_state === "MEANING_UPDATED_BODY_UNAVAILABLE") return "回答と意味の訂正は保存されています。更新後の本文はまだ用意できていません。";
   if (dto.state === "INITIALIZING") return "記録をもとにEmlisの返事を準備しています。";
-  if (dto.state === "REFINING") return "回答は保存済みです。Emlisの返事を更新しています。";
+  if (dto.state === "REFINING") return dto.answer_saved === true
+    ? "回答は保存済みです。Emlisの返事を更新しています。"
+    : "Emlisの返事を更新しています。";
   if (dto.body_state === "ANSWER_UNREFLECTED") return "回答は保存されています。返事にはまだ反映できていない部分があります。";
   if (dto.body_state === "PARTIALLY_REFINED") return "回答の確認できた部分を反映しました。まだ読み取れていない部分も残っています。";
   if (dto.body_state === "UNCHANGED") return "回答は保存済みです。返事を変える新しい材料はなかったため、本文はそのままです。";
@@ -230,8 +232,9 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
         serverDeadlineBound: false, attemptId: null, stopped: false };
     }
     const budget = polling.current;
+    const replacementAttempt = dto.attempt_id && budget.attemptId && budget.attemptId !== dto.attempt_id;
     if (dto.attempt_id) {
-      if (budget.attemptId && budget.attemptId !== dto.attempt_id) budget.stopped = true;
+      if (replacementAttempt) budget.stopped = true;
       budget.attemptId = dto.attempt_id;
     }
     const serverDeadline = Date.parse(dto.processing_deadline_at || "");
@@ -242,7 +245,7 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
     if (error || uncertain || thread.rejected || dto.can_write === false) budget.stopped = true;
     const pending = (dto.state === "NOT_CREATED" && thread.waitForInitial)
       || ["INITIALIZING", "REFINING"].includes(dto.state);
-    if (pending && Date.now() >= budget.deadlineAt) {
+    if (pending && (replacementAttempt || Date.now() >= budget.deadlineAt)) {
       if (!readStopped) setReadStopped(true);
       return;
     }

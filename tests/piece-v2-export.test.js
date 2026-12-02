@@ -607,6 +607,47 @@ test('receipt acknowledgement precedes OS handoff, and a lost response retries t
   assert.equal(count(h,'profile'),3);
 });
 
+for (const action of ['saveToPhotos', 'openShare']) {
+  test(`retrying lost quota confirmation before ${action} keeps the acknowledged image receipt`, async () => {
+    const h = harness({ record: { ...fixture(), renderer_version: receiptRenderer }, confirmImageUse: true });
+    h.state.receiptSupported = true;
+    h.state.imageUseError = { code: 'PIECE_TEMPORARILY_UNAVAILABLE' };
+    const asset = await (await h.prepare()).capture(bitmapTarget(h));
+    await assert.rejects(asset[action](), error => error.constructor.name === 'PieceExportReceiptRetryError');
+    assert.equal(asset.nativeStatus, 'not_started');
+    assert.equal(count(h, 'receipt'), 1);
+    assert.equal(count(h, 'image-use'), 1);
+    assert.equal(count(h, 'photo') + count(h, 'share'), 0);
+
+    h.state.imageUseError = null;
+    h.state.receiptError = { code: 'PIECE_TEMPORARILY_UNAVAILABLE' };
+    h.state.shareResult = { success: true };
+    const result = await asset[action]();
+    assert.equal(result.outcome, action === 'saveToPhotos' ? 'saved_to_photos' : 'share_result_returned');
+    assert.equal(count(h, 'detail'), 3);
+    assert.equal(count(h, 'profile'), 3);
+    assert.equal(count(h, 'receipt'), 1);
+    assert.equal(count(h, 'capture'), 1);
+    const uses = h.calls.filter(call => call[0] === 'image-use');
+    assert.equal(uses.length, 2);
+    assert.deepEqual(uses[0], uses[1]);
+    assert.equal(count(h, 'photo') + count(h, 'share'), 1);
+  });
+}
+
+test('retrying only quota confirmation still stops if the saved image version changed', async () => {
+  const h = harness({ record: { ...fixture(), renderer_version: receiptRenderer }, confirmImageUse: true });
+  h.state.receiptSupported = true;
+  h.state.imageUseError = { code: 'PIECE_TEMPORARILY_UNAVAILABLE' };
+  const asset = await (await h.prepare()).capture(bitmapTarget(h));
+  await assert.rejects(asset.saveToPhotos(), error => error.constructor.name === 'PieceExportReceiptRetryError');
+  h.state.latestRecord = { ...h.record, row_version: h.record.row_version + 1 };
+  await assert.rejects(asset.saveToPhotos(), error => error.code === 'PIECE_CONFLICT');
+  assert.equal(count(h, 'receipt'), 1);
+  assert.equal(count(h, 'image-use'), 1);
+  assert.equal(count(h, 'photo'), 0);
+});
+
 test('unsupported server keeps existing export behavior; strict invalid PNG sends no receipt or OS call', async()=>{
   const record={...fixture(),renderer_version:receiptRenderer};
   const old=harness({record});

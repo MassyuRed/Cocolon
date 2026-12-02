@@ -111,7 +111,7 @@ function PaidDeepInsightScreen({ ownerId, accessKey, returnCache, expiresAt, not
 }
 
 function DeepInsightContent({ insight, ownerId, notification, scroll, navigation, styles, colors }) {
-  const { data, loadError, notifiedQuestion, notificationReadFailed, themeRefreshError, questionLoads, questionErrors,
+  const { data, loadError, notifiedQuestion, notificationReadFailed, themeRefreshError, themeRecheckAvailable, questionLoads, questionErrors,
     reload, refreshTheme, issueRecords, issueTheme, answer,
     notificationSaving, notificationError, setThemeNotification, historyLoading, historyError, loadMoreHistory } = insight;
   const { isFeatureEnabled } = useAppRuntime();
@@ -340,10 +340,10 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
         <Text style={styles.detail}>次の問いは{nextThemeLabel}（日本時間）から受け取れます。</Text>
       )}
       {themeRefreshError && (
-        <>
-          <Text style={styles.error} accessibilityRole="alert">新しい問いを受け取れるか確認できませんでした。</Text>
-          <CocolonButton variant="secondary" onPress={refreshTheme}>もう一度確認する</CocolonButton>
-        </>
+        <Text style={styles.error} accessibilityRole="alert">新しい問いを受け取れるか確認できませんでした。</Text>
+      )}
+      {(themeRefreshError || themeRecheckAvailable) && (
+        <CocolonButton variant="secondary" onPress={refreshTheme}>もう一度確認する</CocolonButton>
       )}
       {data.can_use_theme && typeof data.theme_notification_enabled === "boolean" && (
         <>
