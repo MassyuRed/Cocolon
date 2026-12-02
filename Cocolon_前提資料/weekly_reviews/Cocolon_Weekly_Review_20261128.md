@@ -1735,6 +1735,19 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [通常版コード](https://github.com/MassyuRed/mashos-api/commit/c6c1570b262db27c1e9a04facdcff369495774ee) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7nget9el5s738kefpg) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7ngfe7bikc73ecfn30)
 
 
+<a id="cmee-omitted-merge-and-authored-appraisals-20261202"></a>
+
+### 12/2 JST・統合で外れた反例の復元、過去の自己理解からPieceへの引き継ぎ
+
+- **EmlisAI。** 台所を人と片づけるのは苦手だと思っていた、いつ家族に声をかけたくなるかはまだ分からない、という元記録を使った。実9Bの問い前の返事は過去の捉え方を現在の性質にしていた。修正後にその実出力を隔離PostgreSQLで再生し、過去の自己評価と未確定を保った本文、正式な問い1件、同版再読を確認した。回答後は実9Bを使い、分け方を先に相談できる朝なら声をかけたいという条件を保存して同版再読した。Freeの地図の題材は実9Bで「今は」が落ちたため、取得本文を隔離PostgreSQLで再生して時点と否定をそろえ、保存・再読を確認した。
+- **こころグラフ。** 前日に強い喜びを記録した本人が今回「少しうれしかったです」と書いた場合、以前と今回を実際に選んだ強度で比べ、今回の喜びに応じた声をかける。実9Bを使った架空試験では同じ版から読み直し、前日の記録を非公開に変更すると比較だけを外し、正式な問いは同じものを保持した。
+- **Piece。** 以前の「苦手だと思っていた」を含む記録でも、同じ本人が正式な問いに答えると、元の迷いと条件を作品に使える。EmlisとPieceに実9Bを使い、台所を片づける例では「分け方を先に相談できる朝なら」を具体例として元の迷いとつなげた。「物置の扉を閉じた。」は別段落に残し、同じ保存版を再読した。画像化と実機操作は今回の試験範囲外。
+- **わたしマップ。** 前回の架空履歴から、実9Bで取得した二つのLEAF各3応答を照合ハッシュだけ結び直して再生した。LEAF採用後の統合組み立てで搬入口の反例が省略されるよう、その根拠選択を一つだけ外し、隔離上限21,418バイトで比較した。旧版では反例が外れ、修正版では元の完全な原文が上限内に戻った。DeepInsight回答は同じ本人の受付引継ぎの反例。新規実9Bの計画と項目に搬入口と引継ぎの両方が入り、最終の関係づけの呼び出しはHTTP 503で終了した。新規取得した前二段階に、同じ根拠を使う取得済みの最終応答を照合して再生し、展示パネルの四場面と二本の反例線、電池ケースを保存・同版再読した。
+- **通常反映。** 承認済み単発ジョブ1回で計8回呼び出し、Emlis4応答、Piece1応答、マップ統合2応答を受領した。マップ統合の最終呼び出しは503。API・ワーカー `0549f18` の稼働とAPIヘルス、ワーカーキューの照会を確認した。Supabase移行、本番DBへの試験書き込み、GPU設定変更、iOS・Androidのビルド・配布は実施していない。全履歴の検証原本の照合、通常の容量に達した異なる履歴と端末での確認は継続。 [実9Bジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7nlak9v7es73ev52sg)
+
+[通常版コード](https://github.com/MassyuRed/mashos-api/commit/0549f184a4140f83aced7b01c8028a1158e696c1) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7no6ec6qcc73d26eog) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7no6h5efls7394q0p0)
+
+
 <a id="subscription-ui-color-themes-20261201"></a>
 
 ### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
