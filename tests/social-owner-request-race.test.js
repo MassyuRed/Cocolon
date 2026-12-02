@@ -93,7 +93,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
     const hold = options.method === 'GET' ? control.holdRead : control.holdWrite;
     if (hold?.(call)) {
       Object.assign(call, deferred());
-      return call.promise.then(body => packet(body));
+      return call.promise;
     }
     const readStatus = options.method === 'GET' ? control.readStatus?.(call) : undefined;
     if (readStatus) return packet(defaultBody(url, options), readStatus < 400, readStatus);
@@ -244,7 +244,9 @@ async function harness(t, file, initialTab = 'following', options = {}) {
     }); },
     holdAuth() { control.authGate = deferred(); return control.authGate; },
     async releaseAuth(gate) { control.authGate = null; await act(async () => { gate.resolve(); await tick(); }); },
-    async resolve(call, body) { await act(async () => { call.resolve(body); await tick(); }); },
+    async resolve(call, body, status = 200) {
+      await act(async () => { call.resolve(packet(body, status < 400, status)); await tick(); });
+    },
     async fireTimers() { const pending = timers.filter(entry => entry.active && entry.ms < 10000);
       await act(async () => { for (const entry of pending) { entry.active = false; entry.callback(); } await tick(); }); },
     async pollMapStatus() { await act(async () => {
@@ -805,6 +807,82 @@ test('public Piece hearts show zero for the writer and persist a followed post i
   await switchTab('piece');
   assert.deepEqual(findCount(), [0, 0]);
   assert.equal(findToggle().props.accessibilityState.selected, false);
+});
+
+for (const scenario of ['piece', 'history', 'other 404', '503', 'network', 'different owner', 'new session']) test(`a withdrawn Piece stays hidden only after an authoritative resonance response (${scenario})`, async t => {
+  const withdrawn = { source_type: 'piece_v2', q_instance_id: 'piece:f1fcf08d-4baf-422e-8faa-fab45f23e54e',
+    owner: { user_id: 'C', display_name: 'C-name' }, body: '取り下げられた本文', created_at: '2026-11-26T00:00:00Z',
+    metrics: { resonances: 1 }, viewer_state: { can_resonate: true, is_resonated: true } };
+  const visible = { ...withdrawn, q_instance_id: 'piece:9a5cbbd3-5580-48a3-b145-2ca674350e55',
+    owner: { user_id: 'D', display_name: 'D-name' }, body: '引き続き読める本文' };
+  const inHistory = rows => rows.map(row => ({ ...row, saved_at: '2026-11-26T02:00:00Z' }));
+  const h = await harness(t, 'screens/NexusScreen.js', undefined, {
+    realFeedCards: true, pieceFeedItems: [withdrawn, visible], resonanceHistoryItems: inHistory([withdrawn, visible]),
+  });
+  const tab = scenario === 'history' ? 'history' : 'piece';
+  await selectNexusTab(h, 'history');
+  await selectNexusTab(h, tab);
+  const findText = body => h.root.root.findAllByType('Text').find(node => node.props.children === body);
+  const toggle = findText(withdrawn.body).parent.findByProps({ testID: 'nexus-piece-resonance-toggle' });
+  const path = '/nexus/pieces/' + encodeURIComponent(withdrawn.q_instance_id) + '/resonance';
+  const status = scenario === '503' ? 503 : 404;
+  const detail = scenario === 'other 404' ? 'Not Found' : status === 503 ? 'Piece resonance unavailable' : 'Piece not found';
+  h.control.writeStatus = call => {
+    if (call.path !== path) return undefined;
+    if (scenario === 'network') throw new Error('synthetic network failure');
+    return status;
+  };
+  h.control.writeResponse = () => ({ detail });
+  h.control.pieceFeedItems = [visible];
+  h.control.resonanceHistoryItems = inHistory([visible]);
+  const activeList = nexusLists[tab].path;
+  if (scenario === 'different owner' || scenario === 'new session') {
+    h.control.holdWrite = call => call.path === path;
+    let pending;
+    await act(async () => { pending = toggle.props.onPress(); await tick(); });
+    const oldRequest = h.mutations()[0];
+    await h.switchTo(scenario === 'different owner' ? 'B' : 'A');
+    const readCount = h.calls.length;
+    await h.resolve(oldRequest, { detail }, status);
+    await pending;
+    assert.equal(h.calls.length, readCount, 'late denial must not invalidate a new owner’s lists');
+    assert.ok(findText(visible.body));
+    assert.equal(h.alerts.length, 0);
+    return;
+  }
+  h.control.holdRead = call => call.path === activeList;
+  let pendingRefresh, obsolete;
+  if (scenario === 'piece' || scenario === 'history') {
+    const refresh = h.find('ScrollView').props.refreshControl;
+    await act(async () => { pendingRefresh = refresh.props.onRefresh(); await tick(); });
+    obsolete = h.calls.findLast(call => call.path === activeList);
+    assert.ok(obsolete.promise);
+  }
+  await act(async () => { await toggle.props.onPress(); await tick(); });
+  if (['other 404', '503', 'network'].includes(scenario)) {
+    assert.ok(findText(withdrawn.body));
+    assert.ok(findText(visible.body));
+    assert.deepEqual(nexusReadCounts(h), [1, 0, 1]);
+    return;
+  }
+  assert.ok(!findText(withdrawn.body), 'confirmed loss of access clears the old card before the list refresh finishes');
+  assert.deepEqual(h.alerts.at(-1).slice(0, 2), ['ピースを表示できません', '現在、このピースを閲覧できません。']);
+  const next = h.calls.findLast(call => call.path === activeList);
+  assert.notEqual(next, obsolete);
+  assert.ok(next.promise);
+  const staleRows = tab === 'history' ? inHistory([withdrawn, visible]) : [withdrawn, visible];
+  await h.resolve(obsolete, { items: staleRows });
+  await pendingRefresh;
+  assert.ok(!findText(withdrawn.body), 'a late read cannot restore the inaccessible card');
+  const refreshed = tab === 'history' ? h.control.resonanceHistoryItems : h.control.pieceFeedItems;
+  h.control.holdRead = null;
+  await h.resolve(next, { items: refreshed });
+  assert.ok(findText(visible.body));
+  await selectNexusTab(h, tab === 'piece' ? 'history' : 'piece');
+  assert.ok(!findText(withdrawn.body));
+  assert.ok(findText(visible.body));
+  assert.deepEqual(nexusReadCounts(h), tab === 'piece' ? [3, 0, 2] : [2, 0, 3]);
+  assert.deepEqual(h.mutations().map(call => [call.path, call.options.method, call.owner]), [[path, 'PUT', 'A']]);
 });
 
 test('blocking the author of a filtered Piece immediately returns to the remaining feed', async t => {
@@ -2463,6 +2541,54 @@ test('DeepInsight refreshes the first history page without losing loaded older a
   await act(async () => { await more().props.onPress(); });
   assert.equal(new URL(h.calls.at(-1).url).searchParams.get('cursor'), 'changed-first-page');
   assert.match(display(), /以前に保存した本人の回答/);
+});
+
+for (const failedSave of [false, true]) test(
+    `DeepInsight refreshes an older unanswered theme from the same cursor after ${failedSave ? 'a lost save reply' : 'another device answers it'}`, async t => {
+  const cursor = 'first-page';
+  const cache = { snapshot: null, foregroundRevision: 0 };
+  const confirmedOwners = [];
+  const next = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const current = { ...deepInsightReturnData('最近の本人の回答'), theme_available_today: false,
+    theme_next_available_at: next, history_next_cursor: cursor };
+  const older = { ...current.history[0], id: 'old-question', question_text: '片付ける前に何を確かめますか？',
+    issued_on: '2020-11-26', answer_text: null, answered_at: null };
+  const saved = { ...older, answer_text: '使う人に先に聞いています。', answered_at: new Date().toISOString() };
+  const draft = failedSave ? saved.answer_text : 'この端末で書き始めた別の下書き';
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    tier: 'plus', returnCache: cache, deepInsightState: current, deepInsightHistory: { items: [older], next_cursor: null },
+    screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
+  });
+  const button = label => h.root.root.findAllByType('CocolonButton').find(node => node.props.children === label);
+  const more = () => button('さらに読み込む');
+  const display = () => JSON.stringify(h.root.toJSON());
+  await act(async () => { await more().props.onPress(); });
+  assert.match(display(), /片付ける前に何を確かめますか/);
+  await act(async () => { h.find('TextInput').props.onChangeText(draft); });
+  assert.equal(more(), undefined);
+  if (failedSave) {
+    h.control.failWrite = true;
+    h.control.failRead = call => call.path.endsWith('/old-question');
+    await act(async () => { await button('回答を保存する').props.onPress(); });
+    assert.match(display(), /回答を保存できませんでした/);
+  }
+
+  h.control.deepInsightHistory = { items: [saved], next_cursor: null };
+  cache.foregroundRevision += 1; // InputStackNavigator advances the shared cache on foreground return.
+  await h.backgroundCycle();
+  assert.equal(h.root.root.findAllByType('TextInput').length, 0);
+  assert.match(display(), /最近の本人の回答/);
+  assert.equal(cache.snapshot.data.theme_next_available_at, next);
+  await act(async () => { await more().props.onPress(); });
+  assert.equal(new URL(h.calls.at(-1).url).searchParams.get('cursor'), cursor);
+  assert.equal(h.root.root.findAllByType('TextInput').length, 0);
+  assert.equal(h.root.root.findAllByType('Text').filter(node => node.props.children === saved.answer_text).length, 1);
+  const draftKey = `cocolon.deepInsightDraft.v1:A:${older.id}`;
+  assert.equal(h.control.storage[draftKey], failedSave ? undefined : draft);
+  if (!failedSave) assert.match(display(), /この端末で書き始めた別の下書き/);
+  assert.equal(more(), undefined);
+  assert.deepEqual(confirmedOwners, failedSave ? ['A'] : []);
+  assert.deepEqual(h.mutations().map(call => call.path), failedSave ? ['/deep-insight/answers'] : []);
 });
 
 test('DeepInsight discards a history page resolved after changing accounts', async t => {

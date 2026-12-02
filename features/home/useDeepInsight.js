@@ -234,15 +234,17 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       let history = result.history || [];
       let historyNextCursor = historyFirstCursor;
       let continuedHistoryIds;
-      // Continuation pages still belong to this history when the first page
-      // ends at the same question. Refresh that page without rewinding them.
+      // The cursor fixes the history position. An older unanswered question may
+      // have been answered on another device while that position stayed the same.
       if (historyFirstCursor && previous?.historyFirstCursor === historyFirstCursor && previous.continuedHistoryIds) {
         const freshIds = new Set(history.map(question => question.id));
         const older = previous.data.history.filter(question =>
           previous.continuedHistoryIds.has(question.id) && !freshIds.has(question.id));
-        history = [...history, ...older];
-        historyNextCursor = previous.data.history_next_cursor;
-        continuedHistoryIds = new Set(older.map(question => question.id));
+        if (!older.some(isUnanswered)) {
+          history = [...history, ...older];
+          historyNextCursor = previous.data.history_next_cursor;
+          continuedHistoryIds = new Set(older.map(question => question.id));
+        }
       }
       if (request.pendingAnswers.size) {
         confirmSavedAnswers(request, [result.theme, result.records, notifiedQuestion, ...history]);
@@ -520,6 +522,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         continuedHistoryIds.add(item.id);
       }
       publish(request, { ...latest, continuedHistoryIds, data: { ...latest.data, history, history_next_cursor: nextCursor } });
+      if (request.pendingAnswers.size) confirmSavedAnswers(request, items);
     } catch (error) {
       if (paidPlanRequired(error)) denyAccess(request);
       else if (isCurrent(request) && request.view?.data?.history_next_cursor === cursor
@@ -528,7 +531,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       request.historyLoading = false;
       if (isCurrent(request)) setHistoryLoading(false);
     }
-  }, [denyAccess, isCurrent, publish]);
+  }, [confirmSavedAnswers, denyAccess, isCurrent, publish]);
 
   return {
     data,

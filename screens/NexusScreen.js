@@ -902,12 +902,12 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
       const qInstanceId = resolvePieceQInstanceId(item);
       if (!qInstanceId || resonanceActivity.submitting.has(qInstanceId)) return;
 
+      const published = isPieceV2Post(item);
       const requestedResonance = !isPieceResonated(item);
       resonanceActivity.submitting.add(qInstanceId);
       setResonanceSubmittingIds((previous) => ({ ...previous, [qInstanceId]: true }));
 
       try {
-        const published = isPieceV2Post(item);
         const result = published
           ? await setPublishedPieceResonance({ qInstanceId, resonated: requestedResonance }, ownerRequest.options)
           : await postNexusPieceResonance({
@@ -958,8 +958,13 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
         });
       } catch (e) {
         if (!isOwnerCurrent(ownerRequest)) return;
-        console.warn("NexusScreen: piece resonance failed", e);
         const statusCode = Number(e?.status || e?.statusCode || 0);
+        if (published && statusCode === 404 && e?.body?.detail === "Piece not found") {
+          invalidateReads(["piece", "history"]);
+          Alert.alert("ピースを表示できません", "現在、このピースを閲覧できません。");
+          return;
+        }
+        console.warn("NexusScreen: piece resonance failed", e);
         const rawMessage = String(e?.message || "").trim();
         const message =
           statusCode === 403
