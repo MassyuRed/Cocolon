@@ -45,6 +45,13 @@ function matchesSavedAnswer(saved, question, text) {
   return saved?.id === question.id && saved.lane === question.lane && saved.answered_at && saved.answer_text === text;
 }
 
+function updateHistoryAnswer(history, saved) {
+  const answers = history || [];
+  return answers.some((item) => item.id === saved.id)
+    ? answers.map((item) => item.id === saved.id ? saved : item)
+    : [saved, ...answers];
+}
+
 const invalidateRead = (previous) => ({ ...previous, stamp: null });
 
 function reusableSnapshot(cache, accessKey, notification, expiresAt) {
@@ -95,6 +102,19 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     publish(request, transform(request.view));
   }, [isCurrent, publish]);
 
+  const confirmThemeState = useCallback(async (request, error) => {
+    if (!saveMayHaveCompleted(error) || !isCurrent(request) || request.view?.accessDenied) throw error;
+    const confirmed = await getDeepInsight(request.options).catch((readError) => {
+      throw paidPlanRequired(readError) ? readError : error;
+    });
+    if (!isCurrent(request) || request.view?.accessDenied) return;
+    if (confirmed?.can_use_theme === false && confirmed.can_use_records === false) {
+      denyAccess(request);
+      return;
+    }
+    return confirmed;
+  }, [denyAccess, isCurrent]);
+
   const issue = useCallback(async (request, lane, theme) => {
     if (lane === "records" && !PREMIUM_UI_ENABLED) return;
     if (!request || !isCurrent(request) || request.view?.accessDenied || request.lanes.has(lane)) return;
@@ -102,9 +122,15 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     setQuestionLoads((prev) => ({ ...prev, [lane]: true }));
     setQuestionErrors((prev) => ({ ...prev, [lane]: false }));
     try {
-      const { question, status, theme_next_available_at: nextThemeAt } =
-        await requestDeepInsightQuestion(lane, theme, request.options);
-      if (!isCurrent(request)) return;
+      const result = await requestDeepInsightQuestion(lane, theme, request.options).catch(async (error) => {
+        if (lane !== "theme") throw error;
+        const confirmed = await confirmThemeState(request, error);
+        if (!isCurrent(request) || request.view?.accessDenied) return;
+        if (confirmed?.theme?.lane !== "theme" || confirmed.theme_available_today !== false) throw error;
+        return { status: "existing", question: confirmed.theme, theme_next_available_at: confirmed.theme_next_available_at };
+      });
+      if (!isCurrent(request) || request.view?.accessDenied) return;
+      const { question, status, theme_next_available_at: nextThemeAt } = result;
       if (status === "no_question" && lane === "theme") {
         setQuestionErrors((prev) => ({ ...prev, theme: true }));
       }
@@ -116,6 +142,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
           [lane === "records" ? "record_available_today" : "theme_available_today"]:
             status === "no_question" && lane === "theme" && !nextThemeAt,
           ...(lane === "theme" && nextThemeAt !== undefined ? { theme_next_available_at: nextThemeAt } : {}),
+          ...(question?.answered_at ? { history: updateHistoryAnswer(previous.data.history, question) } : {}),
         },
       }));
     } catch (error) {
@@ -128,7 +155,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       request.lanes.delete(lane);
       if (isCurrent(request)) setQuestionLoads((prev) => ({ ...prev, [lane]: false }));
     }
-  }, [changeData, denyAccess, isCurrent]);
+  }, [changeData, confirmThemeState, denyAccess, isCurrent]);
 
   const issueIfAvailable = useCallback((request) => {
     if (!request.focused || !request.autoIssueRecords || request.notifiedQuestionId) return;
@@ -212,6 +239,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
             theme: result.theme,
             theme_available_today: result.theme_available_today,
             theme_next_available_at: result.theme_next_available_at,
+            theme_notification_enabled: result.theme_notification_enabled,
             history,
             history_next_cursor: historyNextCursor,
           },
@@ -387,7 +415,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         data: {
           ...previous.data,
           [saved.lane]: previous.data[saved.lane]?.id === saved.id ? saved : previous.data[saved.lane],
-          history: [saved, ...(previous.data.history || []).filter((item) => item.id !== saved.id)],
+          history: updateHistoryAnswer(previous.data.history, saved),
         },
       }));
       onAnswerSaved?.(request.ownerId);
@@ -412,19 +440,29 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     setNotificationSaving(true);
     setNotificationError(false);
     try {
-      const { enabled: saved } = await updateDeepInsightThemeNotification(enabled, request.options);
+      const result = await updateDeepInsightThemeNotification(enabled, request.options).catch(async (error) => {
+        const confirmed = await confirmThemeState(request, error);
+        if (!isCurrent(request) || request.view?.accessDenied) return;
+        if (confirmed?.theme_notification_enabled !== enabled) throw error;
+        return { enabled };
+      });
+      if (!isCurrent(request) || request.view?.accessDenied) return;
+      const saved = result?.enabled;
       if (typeof saved !== "boolean") throw new Error("Invalid theme notification preference");
       changeData(request, (previous) => ({
         ...previous, data: { ...previous.data, theme_notification_enabled: saved },
       }));
     } catch (error) {
       if (paidPlanRequired(error)) denyAccess(request);
-      else if (isCurrent(request) && error?.name !== "AccountChangedError") setNotificationError(true);
+      else if (isCurrent(request) && error?.name !== "AccountChangedError") {
+        setNotificationError(true);
+        if (saveMayHaveCompleted(error)) changeData(request, invalidateRead);
+      }
     } finally {
       request.savingNotification = false;
       if (isCurrent(request)) setNotificationSaving(false);
     }
-  }, [changeData, denyAccess, isCurrent]);
+  }, [changeData, confirmThemeState, denyAccess, isCurrent]);
 
   const loadMoreHistory = useCallback(async () => {
     const request = current.current;
