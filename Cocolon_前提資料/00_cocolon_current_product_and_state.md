@@ -6,7 +6,9 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
-**12/2 JST・CMEEの現在稼働はAPI・ワーカーとも `572d50b`。** 本人が記録を削除した後と、分析に使う正式なホーム回答が確定した後に、わたしマップの更新を予約する。次回ビルド用のアプリソースは `84b5099`。DeepInsightの回答後は現在のマップを再確認する。こころグラフPDFは「こころグラフ｜感情記録」。両分析PDFで全ページの右上にEmlisのワードマークを表示する。 [検証・通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-full-feature-selection-and-pdf-brand-20261202) · [全機能から選んだ接続](current_structure/04_cmee_current_structure.md#cmee-full-feature-selection-20261202)
+**12/2 JST・本番APIとワーカーは `748c4c5`。** 次回ビルド用のアプリソースは `639fad2`。Free・Plusの自己理解で、本人の過去の考えと今の迷いを保ち、Plusの正式回答では本人が書いた条件を返す。わたしマップは、引き受ける範囲を本人が選んで返事できたかが選択の違いにどう表れたかを、本文と図で示す。本人の入力削除・ホームの正式回答・DeepInsight回答後のマップ更新と、両分析PDFの毎ページ右上のワードマークを継承した。 [今回の実応答と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-replies-map-and-moderation-20261202) · [全機能から選んだ接続](current_structure/04_cmee_current_structure.md#cmee-full-feature-selection-20261202)
+
+**12/2 JST・通報と利用者ブロックを通常導線に追加。** 投稿と他者プロフィールから通報・ブロック、設定の「その他」から解除できる。生成内容はEmlisの返事・問い、DeepInsightの問い、Piece、わたしマップから通報できる。ブロックで双方のフォローと保留中の申請を解除し、投稿・感情通知・アプリ内検索に反映する。Supabase移行は `20261202083058`。次回ビルド後の実機操作、運営による通報確認・対応、両OSのPlus購入・復元・失効の受入れは残る。 [通常導線と保存範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-replies-map-and-moderation-20261202)
 
 **12/1 JST・PlusのPiece画像編集を通常反映。** この変更を含むアプリのコミットは `ae816a4`、本番API・ワーカーは `bd19f47`。Freeは従来の設定を使う。Plusはゴシック・明朝、13配色、単色・小さな水玉・細い斜めストライプ・自前の小花、左・中央・右揃えを選べる。文字サイズは標準との差を広げる。旧配色・旧サイズは保存済み作品の値を保持する。アプリビルドは次回指示時。 [画像編集の仕様と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-plus-image-editor-and-right-align-20261201)
 
