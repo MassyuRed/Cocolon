@@ -945,8 +945,10 @@ for (const postFirst of [true, false]) test(`one saved Piece keeps both destinat
   host.componentWillUnmount();
 });
 
-test('a saved Plus Piece can add right alignment while retaining its previous theme and size', async () => {
+for (const outcome of ['confirmed', 'response lost', 'not committed', 'different recipe', 'later version']) test(`a saved Plus Piece preserves the approved image settings after an appearance change: ${outcome}`, async () => {
   let saved = record({ renderer_version: 'piece.rn_bitmap_renderer.ios.v2' });
+  const original = saved;
+  const prepared = [];
   const previousTextHash = saved.piece_text_hash;
   const bridge = { bitmapRendererVersion: saved.renderer_version, visualStyleVersion: 'piece.visual_style.v1',
     gradientBackdropVersion: 'piece.gradient_backdrop.v1', appearanceBackdropVersion: 'piece.appearance_backdrop.v1',
@@ -965,12 +967,21 @@ test('a saved Plus Piece can add right alignment while retaining its previous th
       assert.equal(selection.theme_id, 'rose_berry');
       assert.equal(selection.text_size, 'small');
       assert.equal(selection.text_alignment, 'right');
-      const visual_recipe = h.pieceRecipeWithSelection(saved.visual_recipe, selection);
-      saved = { ...saved, visual_recipe, visual_recipe_hash: h.pieceVisualRecipeHash(visual_recipe), row_version: saved.row_version + 1 };
+      assert.equal(selection.font_style_id, 'serif_readable');
+      assert.equal(selection.background_style, 'dot_pattern');
+      if (outcome === 'not committed') throw Error('appearance request interrupted');
+      const visual_recipe = h.pieceRecipeWithSelection(saved.visual_recipe, outcome === 'different recipe'
+        ? { ...selection, background_style: 'stripe_pattern' } : selection);
+      saved = { ...saved, visual_recipe, visual_recipe_hash: h.pieceVisualRecipeHash(visual_recipe),
+        row_version: saved.row_version + (outcome === 'later version' ? 2 : 1) };
+      if (outcome !== 'confirmed') throw Error('appearance response lost');
       return packet({ piece_id: PID, row_version: saved.row_version, visual_recipe_hash: saved.visual_recipe_hash });
     }
     return packet(saved);
-  }, exportPrepare: async () => ({ record: saved, capture: () => { throw Error('not needed for this test'); } }) });
+  }, exportPrepare: async () => {
+    prepared.push(saved);
+    return { record: saved, capture: () => { throw Error('not needed for this test'); } };
+  } });
   Object.assign(saved.visual_recipe.theme, { theme_id: 'rose_berry' });
   Object.assign(saved.visual_recipe.font_style, { text_size: 'small' });
   saved.visual_recipe_hash = h.pieceVisualRecipeHash(saved.visual_recipe);
@@ -979,15 +990,32 @@ test('a saved Plus Piece can add right alignment while retaining its previous th
   await button(host, '画像化して共有する').props.onPress();
   const modal = imageEditorModal(host);
   modal.props.onVisualChange({ theme_id: 'rose_berry', aspect_ratio: '4:5', branding_mode: 'required_subtle',
-    text_size: 'small', text_alignment: 'right' });
+    text_size: 'small', text_alignment: 'right', font_style_id: 'serif_readable', background_style: 'dot_pattern' });
   const editor = modal.props.savedAppearance;
   assert.equal(editor.draft.visual_recipe.theme.theme_id, 'rose_berry');
   assert.equal(editor.draft.visual_recipe.font_style.text_alignment, 'right');
   const draftHash = editor.draft.visual_recipe_hash;
   editor.onFit({ key: h.preparePieceNativeSavedDisplay(editor.draft).key, isCurrent: () => true }, null);
   await imageEditorModal(host).props.onSaveImage(); await tick();
-  assert.equal(host.controller.getView().record.visual_recipe_hash, draftHash);
-  assert.equal(host.controller.getView().record.piece_text_hash, previousTextHash);
+  assert.equal(h.calls.filter(([, init]) => init.method === 'PATCH').length, 1);
+  if (outcome === 'confirmed' || outcome === 'response lost') {
+    assert.equal(imageEditorModal(host), undefined);
+    const current = host.controller.getView().record;
+    assert.equal(current.piece_id, PID);
+    assert.equal(current.row_version, 3);
+    assert.equal(current.piece_text, original.piece_text);
+    assert.equal(current.piece_text_hash, previousTextHash);
+    assert.equal(current.content_payload_hash, original.content_payload_hash);
+    assert.equal(current.visibility_scope, original.visibility_scope);
+    assert.equal(current.visual_recipe_hash, draftHash);
+    assert.deepEqual(prepared, [saved]);
+  } else {
+    assert.equal(prepared.length, 0);
+    assert.equal(imageEditorModal(host).props.onSaveImage, null);
+    await imageEditorModal(host).props.onReloadSavedAppearance();
+    assert.equal(host.controller.getView().record.visual_recipe_hash, saved.visual_recipe_hash);
+    assert.equal(prepared.length, 0);
+  }
   host.componentWillUnmount();
 });
 

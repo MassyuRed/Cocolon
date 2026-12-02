@@ -276,11 +276,17 @@ export class PieceOwnerHistoryHost extends React.Component {
     const options = { expectedUserId: this.props.owner, signal: editor.abort.signal };
     try {
       const saved = await requestPieceOwner('changeAppearance', { piece_id: record.piece_id,
-        expected_row_version: record.row_version, visual_selection: editor.selection }, options);
+        expected_row_version: record.row_version, visual_selection: editor.selection }, options).catch(error => {
+        if (error?.code !== 'PIECE_TEMPORARILY_UNAVAILABLE') throw error;
+        // The edit may have committed before its response was lost. Verify
+        // the next version of this Piece through the usual owner read.
+        return null;
+      });
       if (!this.imageEditorCurrent(editor)) return false;
       const checked = readPieceOwnerDisplay(await requestPieceOwner('detail', { piece_id: record.piece_id }, options));
       if (!this.imageEditorCurrent(editor)) return false;
-      if (checked.row_version !== saved.row_version || checked.visual_recipe_hash !== saved.visual_recipe_hash ||
+      if (checked.row_version !== (saved?.row_version ?? record.row_version + 1) ||
+          (saved && checked.visual_recipe_hash !== saved.visual_recipe_hash) || checked.visibility_scope !== record.visibility_scope ||
           checked.visual_recipe_hash !== draft.visual_recipe_hash ||
           checked.piece_text_hash !== record.piece_text_hash || checked.content_payload_hash !== record.content_payload_hash ||
           checked.renderer_version !== record.renderer_version) throw new Error('PIECE_CONFLICT');
