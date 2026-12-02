@@ -155,7 +155,7 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
                 </CocolonPressable>
               </> : null}
           </View>
-          <Text style={styles.detail}>受診時にも共有できるように、感情の強さの推移、週ごとの集計、日ごとの記録を1つのPDFにまとめます。</Text>
+          <Text style={styles.detail}>選んだ期間の感情の強さの推移、週ごとの集計、日ごとの記録を1つのPDFにまとめます。</Text>
           {saved ? <Text accessibilityLiveRegion="polite" style={styles.detail}>PDFを保存しました。</Text> : null}
           {saveError ? <Text accessibilityLiveRegion="polite" style={styles.detail}>PDFを保存できませんでした。もう一度お試しください。</Text> : null}
           <CocolonPressable style={[styles.save, (!report || saving) && styles.disabled]} accessibilityRole="button"

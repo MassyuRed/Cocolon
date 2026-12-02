@@ -140,7 +140,7 @@ export function buildKokoroGraphReport(data, range) {
 }
 
 const REPORT_STYLE = `
-  @page { margin: 11mm 13mm; }
+  @page { margin: 13mm; }
   body { padding: 0; font-size: 12px; line-height: 1.45; }
   .pdf-header { padding-bottom: 9px; margin-bottom: 12px; }
   .pdf-brand { font-size: 12px; }
@@ -148,9 +148,6 @@ const REPORT_STYLE = `
   .pdf-subtitle { font-size: 12px; }
   .kokoro-report h2 { font-size: 17px; margin-bottom: 6px; }
   .kokoro-report .totals { color: #173b33; font-weight: bold; margin: 0 0 9px; }
-  .kokoro-report .paper-fields { display: grid; grid-template-columns: 1fr 2fr; gap: 10mm; margin: 0 0 9px; }
-  .kokoro-report .paper-fields p { display: flex; align-items: baseline; margin: 0; }
-  .kokoro-report .paper-fields span { flex: 1; margin-left: 6px; border-bottom: 1px solid #626966; }
   .kokoro-report .trend { margin-bottom: 13px; }
   .kokoro-report .trend svg { display: block; width: 100%; height: auto; }
   .kokoro-report .trend-grid { stroke: #a8afab; stroke-width: 0.6; }
@@ -171,12 +168,16 @@ const REPORT_STYLE = `
   .kokoro-report .weekly td { text-align: right; font-variant-numeric: tabular-nums; }
   .kokoro-report .weekly th:first-child { width: 20%; }
   .kokoro-report .weekly th { padding: 4px; }
-  .kokoro-report .chronology { margin-top: 14px; }
-  .kokoro-report h2, .kokoro-report .day-header { break-after: avoid; page-break-after: avoid; }
-  .kokoro-report .day-header { border-bottom: 1px solid #d7e2dd; margin: 12px 0 0; padding: 3px 0; font-size: 12px; }
-  .kokoro-report table.day-entries { margin: 0 0 6px; }
-  .kokoro-report .day-entries td { border: 0; border-bottom: 1px solid #edf1ef; padding: 4px 0; }
-  .kokoro-report .day-entries td:first-child { width: 50px; font-weight: bold; }
+  .kokoro-report .detail-page { page-break-before: always; break-before: page; }
+  .kokoro-report .detail-header { padding-bottom: 7px; border-bottom: 1px solid #a8afab; margin-bottom: 11px; }
+  .kokoro-report .detail-title { font-size: 17px; font-weight: bold; margin: 0 0 2px; }
+  .kokoro-report .detail-header p:last-child { margin: 0; }
+  .kokoro-report .chronology { margin-top: 12px; }
+  .kokoro-report .day-entries { margin-top: 5px; font-size: 12px; }
+  .kokoro-report .day-entries thead { display: table-header-group; }
+  .kokoro-report .day-entries th:first-child { width: 23%; }
+  .kokoro-report .day-entries th:nth-child(2) { width: 11%; }
+  .kokoro-report .day-entries td { border-left: 0; border-right: 0; }
   .kokoro-report .choice { white-space: nowrap; padding-right: 10px; font-size: 11px; }
   .kokoro-report .dot { padding-right: 3px; font-size: 8px; }
 `;
@@ -238,9 +239,32 @@ const monthCells = days => days.map(day => {
     + (emotions.length ? `<div class="calendar-emotions">${emotions.map(emotion => emotion.label).join("・")}</div>` : "") + "</td>";
 }).join("");
 
+function renderDailyEntries(entries, continued) {
+  const heading = `日ごとの記録${continued ? "（続き）" : ""}`;
+  if (!entries.length) return `<div class="chronology"><h2>${heading}</h2><p>集計範囲内に感情の記録はありません。</p></div>`;
+  const firstDate = entries[0].day.date;
+  const lastDate = entries[entries.length - 1].day.date;
+  const range = firstDate === lastDate ? formatKokoroReportDate(firstDate)
+    : `${formatKokoroReportDate(firstDate)} - ${formatKokoroReportDate(lastDate)}`;
+  const rows = entries.map(({ day, record }) => {
+    const selections = EMOTION_COLORS.map((emotion, index) => {
+      const value = record.selections[index];
+      return value === null ? "" : `<span class="choice">${emotionStyle(emotion)}${emotion.label}・${STRENGTHS[value].label}</span>`;
+    }).join("");
+    return `<tr><td>${formatKokoroReportDate(day.date)}${day.partial ? "（一部）" : ""}</td>
+      <td><time>${jstTime(record.instant)}</time></td><td>${selections}</td></tr>`;
+  }).join("");
+  return `<div class="chronology">
+    <h2>${heading}</h2><p class="subtitle">このページの記録 ${range}（日本時間）</p>
+    <table class="day-entries"><thead><tr>
+      <th scope="col">日付</th><th scope="col">時刻</th><th scope="col">感情と強さ</th>
+    </tr></thead><tbody>${rows}</tbody></table>
+  </div>`;
+}
+
 export function buildKokoroGraphReportHtml(report) {
   const { range, coverage, weeks } = report;
-  const title = "こころグラフ｜受診時の感情記録";
+  const title = "感情記録";
   const names = EMOTION_COLORS.map(emotion => `<th scope="col">${emotionStyle(emotion)}${emotion.label}</th>`).join("");
   const calendar = weeks.map((week, index) => {
     const prefix = index === 0 ? Array(report.startWeekday).fill(null) : [];
@@ -253,34 +277,46 @@ export function buildKokoroGraphReportHtml(report) {
     const available = week.days.some(day => day.status === "ok" || day.status === "no_observation");
     return `<tr><th scope="row">${range}</th>${week.counts.map(count => `<td>${available ? count.join(" / ") : "—"}</td>`).join("")}</tr>`;
   }).join("");
-  const chronology = report.days.filter(day => day.records.length).map(day => {
-    const events = day.records.map(record => {
-      const selections = EMOTION_COLORS.map((emotion, index) => {
-        const value = record.selections[index];
-        return value === null ? "" : `<span class="choice">${emotionStyle(emotion)}${emotion.label}・${STRENGTHS[value].label}</span>`;
-      }).join("");
-      return `<tr><td><time>${jstTime(record.instant)}</time></td><td>${selections}</td></tr>`;
-    }).join("");
-    return `<h3 class="day-header">${shortDate(day.date)} · ${day.records.length}件${day.partial ? "（閲覧範囲内）" : ""}</h3><table class="day-entries"><tbody>${events}</tbody></table>`;
-  }).join("");
+  const weeklyDetails = `<section class="pdf-block">
+    <h2>週ごとの感情と強さ</h2>
+    <p class="subtitle">各欄の順番は「弱 / 中 / 強」です。1件で複数選んだ感情は、それぞれ1回と数えています。</p>
+    <table class="weekly"><thead><tr><th scope="col">期間（月曜始まり）</th>${names}</tr></thead><tbody>${weekly}</tbody></table>
+    <p class="subtitle">記録なしは閲覧できる範囲で対象の記録がなかった日です。閲覧範囲外とこれからの日は集計していません。</p>
+  </section>`;
   const totals = report.counts.map(count => `<td>${count.join(" / ")}</td>`).join("");
+  const totalsTable = `<table class="weekly"><thead><tr><th scope="col">期間の合計</th>${names}</tr></thead>
+    <tbody><tr><th scope="row">感情を選んだ回数<br><span class="subtitle">弱 / 中 / 強</span></th>${totals}</tr></tbody></table>`;
+  const totalsOnDetailPage = weeks.length === 6 && report.inputCount > 0;
+  const entries = report.days.flatMap(day => day.records.map(record => ({ day, record })));
+  // Reserve room for the six-row calendar on the overview, and for any tables
+  // preceding the first set of individual records. Continuations use the rest.
+  const firstDetailPageSize = totalsOnDetailPage ? 19 : 22;
+  const continuationPageSize = 32;
+  const pages = [entries.slice(0, firstDetailPageSize)];
+  for (let offset = firstDetailPageSize; offset < entries.length; offset += continuationPageSize) {
+    pages.push(entries.slice(offset, offset + continuationPageSize));
+  }
+  const compact = entries.length === 0 || (report.days.length === 1 && entries.length <= 4);
+  const details = pages.map((page, index) => {
+    const weeklySection = index === 0 ? (totalsOnDetailPage ? totalsTable : "") + weeklyDetails : "";
+    const chronology = renderDailyEntries(page, index !== 0);
+    if (compact) return weeklySection + chronology;
+    return `<section class="detail-page">
+      <header class="detail-header"><p class="detail-title">${title}</p>
+        <p class="subtitle">対象期間 ${range}（日本時間）</p></header>
+      ${weeklySection}${chronology}
+    </section>`;
+  }).join("");
   return buildAnalysisPdfDocument({ title, subtitle: `${range}（日本時間）`, contentStyles: REPORT_STYLE, contentHtml: `
     <div class="kokoro-report">
-      <div class="paper-fields"><p>氏名 <span></span></p><p>診察で相談したいこと <span></span></p></div>
       <h2>期間の全体像</h2>
       <p class="totals">対象${report.days.length}日間・記録あり${report.recordedDays}日・${report.inputCount}件</p>
       <p class="subtitle">集計対象 ${escapePdfText(coverage)}（日本時間）</p>
-      <p class="subtitle">本人がEmlisに記録した感情と強さです。診断尺度ではありません。</p>
+      <p class="subtitle">Emlisのこころグラフに本人が記録した感情と強さをまとめています。</p>
       ${report.inputCount ? renderEmotionTrend(report.days) : ""}
-      <table class="calendar"><thead><tr>${WEEKDAYS.map(value => `<th scope="col">${value}</th>`).join("")}</tr></thead><tbody>${calendar}</tbody></table>
-      <table class="weekly"><thead><tr><th scope="col">期間の合計</th>${names}</tr></thead>
-        <tbody><tr><th scope="row">感情を選んだ回数<br><span class="subtitle">弱 / 中 / 強</span></th>${totals}</tr></tbody></table>
-      <section class="pdf-block">
-        <h2>週ごとの感情と強さ</h2>
-        <p class="subtitle">各欄の順番は「弱 / 中 / 強」です。1件で複数選んだ感情は、それぞれ1回と数えています。</p>
-        <table class="weekly"><thead><tr><th scope="col">期間（月曜始まり）</th>${names}</tr></thead><tbody>${weekly}</tbody></table>
-        <p class="subtitle">記録なしは閲覧できる範囲で対象の記録がなかった日です。閲覧範囲外とこれからの日は集計していません。</p>
-      </section>
-      <div class="chronology"><h2>日ごとの記録</h2>${chronology || "<p>集計範囲内に感情の記録はありません。</p>"}</div>
+      ${report.days.length > 1 ? `<table class="calendar"><thead><tr>${WEEKDAYS.map(value =>
+        `<th scope="col">${value}</th>`).join("")}</tr></thead><tbody>${calendar}</tbody></table>` : ""}
+      ${totalsOnDetailPage ? "" : totalsTable}
+      ${details}
     </div>` });
 }

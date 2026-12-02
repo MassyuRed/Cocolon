@@ -244,9 +244,9 @@ test('report confirms an exact range before saving one PDF without private text'
   const [pdf] = h.pdfSaves;
   assert.equal(h.pdfSaves.length, 1);
   assert.equal(pdf.fileName, 'kokoro-graph-2026-11-03-to-2026-11-08');
-  assert.match(pdf.html, /こころグラフ｜受診時の感情記録/);
+  assert.match(pdf.html, /<h1>感情記録<\/h1>/);
   assert.match(pdf.html, /対象6日間・記録あり2日・3件/);
-  assert.match(pdf.html, /本人がEmlisに記録した感情と強さです。診断尺度ではありません。/);
+  assert.match(pdf.html, /Emlisのこころグラフに本人が記録した感情と強さをまとめています。/);
   assert.match(pdf.html, /期間の全体像/);
   assert.match(pdf.html, /一部/);
   assert.match(pdf.html, /記録なし/);
@@ -259,7 +259,8 @@ test('report confirms an exact range before saving one PDF without private text'
   assert.match(pdf.html, /2026-11-08 喜び・強<\/title>/);
   assert.doesNotMatch(pdf.html, /2026-11-08 喜び・中<\/title>/);
   assert.match(pdf.html, /● 記録あり　○ 記録なし　× 閲覧範囲外/);
-  assert.doesNotMatch(pdf.html, /強さ未記録|自己理解|試験メモ|試験説明|<script>/);
+  assert.doesNotMatch(pdf.html, /受診|診察|強さ未記録|自己理解|試験メモ|試験説明|<script>/);
+  assert.doesNotMatch(h.text(), /受診|診察/);
   assert.match(h.text(), /PDFを保存しました/);
 });
 
@@ -282,6 +283,57 @@ test('clinical trend joins consecutive daily maxima and leaves unrecorded or uns
   assert.doesNotMatch(joy, /2026-11-0[567]/);
   assert.match(html, /2026-11-05 不安・弱<\/title>/);
   assert.match(html, /●の日に点がない感情は、その日の記録で選ばれていません。/);
+});
+
+test('dense single-date PDF records continue on labeled pages without losing entries', async t => {
+  const h = await mount(t);
+  const { buildKokoroGraphReport, buildKokoroGraphReportHtml } = h.load('features/analysis/kokoroGraphPdf.js');
+  const range = { startDate: '2026-11-08', endDate: '2026-11-08' };
+  const records = Array.from({ length: 70 }, (_, index) => ({
+    created_at: new Date(Date.UTC(2026, 10, 7, 23, index)).toISOString(),
+    emotions: EMOTION_KEYS.map(key => ({ key, weight: 3, strength: 'strong' })),
+  }));
+  const small = buildKokoroGraphReport(monthReportPayload({ ...range, partial: false,
+    extraRows: { '2026-11-08': records.slice(0, 4) },
+  }), range);
+  const compact = buildKokoroGraphReportHtml(small);
+  assert.doesNotMatch(compact, /<section class="detail-page">|class="calendar"/);
+  assert.equal((compact.match(/<time>/g) || []).length, 4);
+  const report = buildKokoroGraphReport(monthReportPayload({ ...range, partial: false,
+    extraRows: { '2026-11-08': records },
+  }), range);
+  const html = buildKokoroGraphReportHtml(report);
+  const [overview, ...detailPages] = html.split('<section class="detail-page">');
+  assert.match(overview, /感情ごとの強さの推移/);
+  assert.doesNotMatch(overview, /<time>/);
+  assert.equal(detailPages.length, 3);
+  for (const [index, page] of detailPages.entries()) {
+    assert.match(page, /対象期間 2026年11月8日 - 2026年11月8日（日本時間）/);
+    assert.match(page, /このページの記録 2026年11月8日（日本時間）/);
+    assert.equal(page.includes('日ごとの記録（続き）'), index > 0);
+    assert.match(page, /<th scope="col">日付<\/th><th scope="col">時刻<\/th>/);
+  }
+  const times = [...html.matchAll(/<time>([^<]+)<\/time>/g)].map(match => match[1]);
+  assert.deepEqual(times, records.map(({ created_at }) => new Date(Date.parse(created_at) + 9 * 3600000).toISOString().slice(11, 16)));
+});
+
+test('a six-week calendar leaves the period totals with the weekly detail on the same next page', async t => {
+  const h = await mount(t);
+  const { buildKokoroGraphReport, buildKokoroGraphReportHtml } = h.load('features/analysis/kokoroGraphPdf.js');
+  const range = { startDate: '2026-10-04', endDate: '2026-11-03' };
+  const extraRows = Object.fromEntries(Array.from({ length: 31 }, (_, index) => {
+    const day = new Date(Date.UTC(2026, 9, index + 4)).toISOString().slice(0, 10);
+    return [day, [{ created_at: `${day}T09:00:00+09:00`,
+      emotions: EMOTION_KEYS.map(key => ({ key, weight: 2, strength: 'medium' })),
+    }]];
+  }));
+  const report = buildKokoroGraphReport(monthReportPayload({ ...range, partial: false, extraRows }), range);
+  const [overview, firstDetail, continuation] = buildKokoroGraphReportHtml(report).split('<section class="detail-page">');
+  assert.match(overview, /class="calendar"/);
+  assert.doesNotMatch(overview, /期間の合計/);
+  assert.match(firstDetail, /期間の合計.*週ごとの感情と強さ/s);
+  assert.doesNotMatch(continuation, /期間の合計|週ごとの感情と強さ/);
+  assert.deepEqual([firstDetail, continuation].map(page => (page.match(/<time>/g) || []).length), [19, 12]);
 });
 
 test('missing monthly detail prevents the PDF save instead of treating days as empty', async t => {
