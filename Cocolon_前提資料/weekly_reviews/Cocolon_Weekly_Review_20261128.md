@@ -1961,6 +1961,22 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [実9Bの単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7rfk6k1f9s73b21f00) · [通常版コード](https://github.com/MassyuRed/mashos-api/commit/80939e0f350b96001a3a30d7b3154cde66d88fbe) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7rl1h5efls739hg47g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7rl2dg1s2s73fu9p30) · [アプリのソース](https://github.com/MassyuRed/Cocolon/commit/a5d69c87a7de80a21315c5682b0cff5575790093)
 
 
+<a id="cmee-emotion-evidence-and-deliberate-pdf-pages-20261202"></a>
+
+### 12/2 JST・CMEEの接続確定と2種類のPDFのページ構成
+
+- **参照した範囲。** Cocolonの前提資料、華恋の作業姿勢とルール、現行構造、最新議事録、補助経路活用の詳細設計、観測と構造分析の理論、Pro華恋の指摘を、稼働中のAPI・ワーカーとアプリのコードに照らした。現行の入口・保存・再読・公開の担当を機能別に記録した。 [CMEEの機能一覧](../current_structure/04_cmee_current_structure.md#cmee-active-feature-connections-20261202)
+- **感情記録の共通処理。** CMEEの `emotion_observation.py` で、本人・記録ID・日時にひも付く、保存済みの選択と強さを受け取る。こころグラフの集計・版の照合・PDF明細はその同じ事実を読む。Plus以降のEmlisAIも、同じ本人に結び付いた先行記録を現在の参照条件で照合する。本人メモはこの集計に使わず、自己理解だけの記録は集計に入らない。非公開になった参照はグラフと先行比較から外れ、強さを直すと両方に反映される。1,101件の架空記録で枠・明細・版のJSONは修正前後で一致し、各記録の正規化は19回から1回になった。関連188件を確認した。
+- **交流機能との接続。** Pieceは根拠の照合から本文・同じ保存版の提示までをCMEEの経路とする。投稿と取り下げ、共鳴、感情通知、フォローは既存の公開・配信・閲覧権限を適用する。初版PlusのDeepInsightテーマの本人回答はわたしマップへ渡る。記録をふりかえるPremium経路、もしもルート、本人訂正は既存の将来範囲を使う。フォロー関係、他者の記録、通知の到着、共鳴は本人の内面の根拠に使わない。
+- **Pro華恋の指摘に関連するPiece。** Homeで保存された自己理解と回答をPieceに引き継ぐ際、文間の半角・全角の空白でも同じ本人原文として照合できるようにした。保存した作品には本人の空白と回答の条件を残す。確認された問いと回答から普通にプレビューを作成し、編集・保存・所有者による再読まで確認した。
+- **こころグラフの感情記録PDF。** 見出しは「感情記録」。使い道を受診に限定する文を画面とPDFから外した。表紙は独立させず、先頭に期間・記録状況・推移図を置く。明細は日付の範囲を見出しにしてまとめ、同じ日の記録が多数なら、日付を明示した続きへ分ける。短い範囲で紙面にまとまるときは概要と明細を同じページで読める。日ごとの感情別最高強度は5感情ごとの点で示し、同じ感情の選択が隣接した日にある場合だけ線で結ぶ。明細は各回の時刻、実際に選んだ感情、強さを保持する。
+- **グラフの判断。** [国分寺イーストクリニックの感情記録表](https://www.kokubunji-east-clinic.com/wp-content/uploads/2026/11/emotion_swing_record_sheet.pdf)では日別・出来事別の欄があり、[Hull University Teaching Hospitals NHS Trustの記録票](https://www.hey.nhs.uk/wp/wp-content/uploads/2023/12/Mood-log.pdf)は同じ日を朝・昼・夜に分ける。[うおざき駅前心療クリニックの週間活動記録](https://uozaki-mental.com/wp-content/uploads/2024/07/2e6a88d27ca4092b467f228e6e8a10b0.pdf)は全体の気分を一軸に記す。[NIMHのライフチャート](https://shc.uci.edu/sites/default/files/docs/NIMH.Mood_.Diary_.Pt_.Instructions.pdf)は本人が感じる気分と、躁・抑うつ症状による生活機能への影響を分ける。Cocolonでは別の感情を同じ日に複数選べるため、感情ごとの順序のある三段階を残す。点を主に使うことで、記録の間が空いたとき、値が続いたと誤読しにくい。 [前回照合した資料一覧](#cmee-kokoro-clinical-pdf-and-functional-boundaries-20261202)
+- **わたしマップPDF。** 主要構造は一つごとにページを始める。1ページに収まる構造は見出し・分析の範囲・本文・図を揃える。長い構造は文やつながりの区切りを使い、続きにも見出しと分析範囲を載せる。大きい旧版はつながりを保持して分けて表示する。A4の7条件で、短い1構造は1ページ、短い3構造は各1ページ、長文は見出し付きで継続し、旧版の24項目・23関係が欠けないことを確認した。
+- **通常反映。** APIとワーカーは `d6babc4`。iOS・Androidの次回ビルド用ソースは `12db5f5`。PDFはChromiumでA4出力を確認した。こころグラフの架空1日、6日、31日の出力と、同日70件および31日62件の出力を照合した。両PDFの関連109件と統合サーバー220件が通過した。両OS実機の保存・共有の確認はビルド指示後に行う。新たな9B推論、DB移行・本番試験書き込み、GPU設定変更は今回の作業に含まない。
+
+[アプリの修正](https://github.com/MassyuRed/Cocolon/commit/12db5f50da82b618cb1c9fbb255f4abec9ee6eb3) · [サーバーの修正](https://github.com/MassyuRed/mashos-api/commit/d6babc40e122e69f33fb2355ff328661fb9f2f52) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7sa6flk1mc73fmqpe0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7sa5p5efls739j7kr0)
+
+
 <a id="cmee-kokoro-clinical-pdf-and-functional-boundaries-20261202"></a>
 
 ### 12/2 JST・こころグラフの受診用PDF、わたしマップPDF、CMEEの接続範囲
