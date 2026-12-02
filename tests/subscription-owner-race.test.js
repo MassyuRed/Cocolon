@@ -53,6 +53,36 @@ test('initial session discovery permits the authenticated paid owner', async () 
   assert.equal(await premium, true);
 });
 
+test('a temporary status refresh failure preserves the same owner’s confirmed Plus details', async () => {
+  const p = provider('A');
+  await flush();
+  p.requests[0].resolve({ ...paid, subscription_tier: 'plus', plan_code: 'plus',
+    product_id: 'test-plus', modes: ['standard'] });
+  await flush();
+
+  const unavailable = p.render().refreshTier({ force: true });
+  await flush();
+  p.requests[1].reject(Error('temporary connection loss'));
+  assert.equal(await unavailable, 'plus');
+  const state = p.render();
+  assert.equal(state.loading, false);
+  assert.equal(state.planCode, 'plus');
+  assert.equal(state.entitlementStatus, 'active');
+  assert.equal(state.expiresAt, paid.expires_at);
+  assert.equal(state.autoRenew, true);
+  assert.equal(state.store, 'ios');
+  assert.equal(state.productId, 'test-plus');
+  assert.deepEqual(state.allowedSelfStructureModes, ['standard']);
+
+  const recovered = p.render().refreshTier({ force: true });
+  await flush();
+  p.requests[2].resolve({ subscription_tier: 'free', entitlement_status: 'expired', auto_renew: false });
+  assert.equal(await recovered, 'free');
+  assert.equal(p.render().entitlementStatus, 'expired');
+  assert.equal(p.render().expiresAt, null);
+  assert.equal(p.render().autoRenew, false);
+});
+
 for (const lateFailure of [false, true]) {
   test(`old owner ${lateFailure ? 'failure' : 'success'} cannot affect new owner`, async () => {
     const p = provider(); await flush(); p.switchTo('A'); await p.drain();

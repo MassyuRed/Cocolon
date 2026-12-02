@@ -115,6 +115,17 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   const pdfRequest = useRef(null);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const newerComparisonStatus = reportId && compare && currentMapStatus?.checkedAt > state.comparisonCheckedAt
+    ? currentMapStatus : null;
+  const comparisonTierChanged = newerComparisonStatus?.tier && newerComparisonStatus.tier !== state.mapSubscriptionTier;
+  const comparisonAccessChanged = newerComparisonStatus?.accessDenied || comparisonTierChanged;
+  const comparisonMapChanged = newerComparisonStatus && (
+    (state.now?.content_json?.watashiMap?.projection_of || null) !== (newerComparisonStatus.versionKey || null)
+    || !!state.now !== newerComparisonStatus.hasContent
+    || !!state.now?.retained_previous !== (newerComparisonStatus.skipReason === 'analysis_previous_map_retained')
+    || (!state.now && emptyAnalysisReason({ skip_reason: newerComparisonStatus.skipReason }) !== state.emptyReason)
+  );
+  const currentComparison = comparisonAccessChanged || comparisonMapChanged ? null : state.now;
   const displayedMapScope = mapScope(state.row);
   const compareRef = useRef(compare);
   compareRef.current = compare;
@@ -305,31 +316,26 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
 
   useEffect(() => {
     if (!reportId || !compare || !focused || !appActive || planLoading || state.key !== key || state.loading
-        || !state.row || mapLoad.current || !currentMapStatus
-        || !(currentMapStatus.checkedAt > state.comparisonCheckedAt)) return;
-    if (currentMapStatus.accessDenied) {
+        || !state.row || mapLoad.current || !newerComparisonStatus) return;
+    if (newerComparisonStatus.accessDenied) {
       setState({ key, error: 'マップを取得できませんでした。通信状況や現在の閲覧範囲を確認して、再取得してください。' });
       return;
     }
-    const displayedVersion = state.now?.content_json?.watashiMap?.projection_of || null;
-    const tierChanged = currentMapStatus.tier && currentMapStatus.tier !== state.mapSubscriptionTier;
-    if (tierChanged || displayedVersion !== (currentMapStatus.versionKey || null)
-        || !!state.now !== currentMapStatus.hasContent
-        || !!state.now?.retained_previous !== (currentMapStatus.skipReason === 'analysis_previous_map_retained')
-        || (!state.now && emptyAnalysisReason({ skip_reason: currentMapStatus.skipReason }) !== state.emptyReason)) {
-      load(true, false, true, tierChanged ? null : state.row);
+    if (comparisonTierChanged || comparisonMapChanged) {
+      load(true, false, true, comparisonTierChanged ? null : state.row);
       return;
     }
     const refreshStatus = readRefreshStatus({
-      refresh_status: currentMapStatus.refreshStatus, skip_reason: currentMapStatus.skipReason,
-      refresh_failure_reason: currentMapStatus.refreshFailureReason,
+      refresh_status: newerComparisonStatus.refreshStatus, skip_reason: newerComparisonStatus.skipReason,
+      refresh_failure_reason: newerComparisonStatus.refreshFailureReason,
     });
     if (refreshStatus !== state.refreshStatus || state.refreshError) {
       setState(previous => previous === state ? {
-        ...previous, refreshStatus, refreshError: false, comparisonCheckedAt: currentMapStatus.checkedAt,
+        ...previous, refreshStatus, refreshError: false, comparisonCheckedAt: newerComparisonStatus.checkedAt,
       } : previous);
     }
-  }, [reportId, compare, focused, appActive, planLoading, state, key, currentMapStatus, load]);
+  }, [reportId, compare, focused, appActive, planLoading, state, key, newerComparisonStatus, comparisonTierChanged,
+    comparisonMapChanged, load]);
 
   useEffect(() => {
     if ((!focused && reportId) || !appActive) setState(previous => (previous.row?.map_plan_scoped || previous.now?.map_plan_scoped)
@@ -409,7 +415,8 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   }, [focused, appActive, planLoading, state.key, state.loading, state.refreshStatus, key, owner, reportId, compare, load, snapshot]);
 
   useEffect(() => {
-    if (state.key !== key || state.semanticRestorePending || !state.row || planLoading || !focused || !appActive) return;
+    if (state.key !== key || state.semanticRestorePending || !state.row || planLoading || !focused || !appActive
+        || comparisonAccessChanged) return;
     if (reportId) {
       if (lastReportSeen.current !== key) {
         lastReportSeen.current = key;
@@ -419,7 +426,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
           if (lastReportSeen.current === key) lastReportSeen.current = null;
         });
       }
-      const currentVersion = compare ? state.now?.content_json?.watashiMap?.projection_of : null;
+      const currentVersion = compare ? currentComparison?.content_json?.watashiMap?.projection_of : null;
       if (currentVersion && lastComparisonSeen.current !== currentVersion && typeof seenCallback.current === 'function') {
         lastComparisonSeen.current = currentVersion;
         try { Promise.resolve(seenCallback.current(currentVersion)).catch(() => {}); } catch {}
@@ -435,7 +442,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
       try { Promise.resolve(seenCallback.current(version)).catch(() => {}); } catch {}
     }
   }, [state.key, state.semanticRestorePending, state.row, state.recordRevision, key, reportId, owner, planLoading,
-    focused, appActive, snapshot, recordRevision, onReportSeen, compare, state.now]);
+    focused, appActive, snapshot, recordRevision, onReportSeen, compare, currentComparison, comparisonAccessChanged]);
 
   const coverage = (value, isSemantic = false) => value ? <View style={styles.notice}>
     <Text style={[styles.bodyText, { color: ink }]}>{isSemantic
@@ -481,10 +488,10 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   const savedCurrent = !reportId && snapshot.current;
   const superseded = savedCurrent && savedCurrent.state === state &&
     !canReuseCurrentMap(savedCurrent, key, recordRevision, currentMapStatus);
-  const visible = state.key === key && !planLoading && appActive && !superseded &&
+  const visible = state.key === key && !planLoading && appActive && !superseded && !comparisonAccessChanged &&
     (Boolean(reportId) || !state.row || state.recordRevision === recordRevision);
   const showCurrentStatus = !reportId || compare;
-  const displayedCurrent = reportId ? state.now : state.row;
+  const displayedCurrent = reportId ? currentComparison : state.row;
   const refreshing = showCurrentStatus && pendingRefresh(state.refreshStatus);
   const capacityExceeded = showCurrentStatus && state.refreshStatus === HISTORY_CAPACITY_EXCEEDED;
   const noAnalysis = showCurrentStatus && !displayedCurrent && state.emptyReason && !state.loading && !refreshing && !capacityExceeded;
@@ -494,7 +501,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   const canRetry = retryUpdate || refreshFailed || state.refreshError || state.error || state.comparisonFailed;
   const canExport = visible && focused && !state.loading && !state.semanticRestorePending
     && !state.subscriptionRequired && canExportWatashiMapPdf(viewerTier);
-  pdfScope.current = canExport ? { key, compare, row: state.row, comparison: compare ? state.now : null } : null;
+  pdfScope.current = canExport ? { key, compare, row: state.row, comparison: compare ? currentComparison : null } : null;
   const exportPdf = async (initial, row, subtitle, save) => {
     const pending = { row };
     const canShare = () => {
@@ -560,12 +567,12 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
           reportLabel={compare ? '当時のマップを通報' : 'マップを通報'} />
         {renderPdfAction(state.row, compare ? '当時のマップのPDF' : 'マップのPDF',
           reportId ? `${monthLabel(month)}に保存したマップ` : state.row.retained_previous ? '前回保存したマップ' : '')}
-        {compare && state.now ? <>
+        {compare && currentComparison ? <>
           <Text style={[styles.sectionTitle, { color: ink }]} accessibilityRole="header">現在</Text>
-          {renderMap(state.now)}
-          <ModerationActions ownerId={owner} targetType="watashi_map" targetId={state.now.id} reportLabel="現在のマップを通報" />
-          {renderPdfAction(state.now, '現在のマップのPDF',
-            state.now.retained_previous ? '前回保存したマップ' : '現在のマップ')}
+          {renderMap(currentComparison)}
+          <ModerationActions ownerId={owner} targetType="watashi_map" targetId={currentComparison.id} reportLabel="現在のマップを通報" />
+          {renderPdfAction(currentComparison, '現在のマップのPDF',
+            currentComparison.retained_previous ? '前回保存したマップ' : '現在のマップ')}
         </> : null}
         {reportId && !compare ? <Text style={[styles.meta, { color: ink }]}>{monthLabel(month)}に保存した当時のマップ</Text> : null}
         {reportId ? <CocolonButton variant="secondary" onPress={() => { setCompare(!compare); load(!compare); }}
@@ -573,9 +580,9 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
         {about ? <>
           {compare ? <Text style={[styles.sectionTitle, { color: ink }]} accessibilityRole="header">当時の分析について</Text> : null}
           {renderMapDetails(state.row)}
-          {compare && state.now ? <>
+          {compare && currentComparison ? <>
             <Text style={[styles.sectionTitle, { color: ink }]} accessibilityRole="header">現在の分析について</Text>
-            {renderMapDetails(state.now)}
+            {renderMapDetails(currentComparison)}
           </> : null}
         </> : null}
       </> : null}

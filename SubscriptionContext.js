@@ -268,7 +268,6 @@ export function SubscriptionProvider({ children }) {
           return resultFor(nextTier);
         } catch {
           if (!isCurrent()) return stale();
-          resetSubscriptionState();
           const prev = tierRef.current;
           if (!prev || prev === "unknown") {
             setTier(DEFAULT_TIER);
@@ -276,7 +275,7 @@ export function SubscriptionProvider({ children }) {
             lastFetchedAtRef.current = Date.now();
             return resultFor(DEFAULT_TIER);
           }
-          lastFetchedAtRef.current = Date.now();
+          // Keep the current owner's last confirmed tier and its details together.
           return resultFor(prev);
         } finally {
           if (isCurrent()) setLoading(false);

@@ -727,6 +727,62 @@ test('a newer confirmed current Map updates a monthly comparison without reading
   await act(async () => view.unmount());
 });
 
+test('a monthly comparison does not acknowledge an older read after the current Map changes', async t => {
+  const past = planMap('plus');
+  const older = planMap('plus');
+  const next = planMap('plus');
+  past.overview.primary_structures[0].description = '月次に保存した本文';
+  older.overview.primary_structures[0].description = '前回の現在版の本文';
+  next.overview.primary_structures[0].description = '更新された現在版の本文';
+  past.nodes[0].title = '月次に保存した選択';
+  older.nodes[0].title = '前回の現在版の選択';
+  next.nodes[0].title = '更新された現在版の選択';
+  older.projection_of = 'artifact:00000000000000000000000000000066@1';
+  next.projection_of = 'artifact:00000000000000000000000000000067@1';
+  const stored = row('2026-10-01', past);
+  const initial = deferred(), confirmed = deferred();
+  const seen = [], exports = [];
+  const h = harness(async url => {
+    if (url.includes('/reports/')) return { item: stored, ...scopedPlan('plus') };
+    if (url.includes('ensure=false')) return confirmed.promise;
+    return initial.promise;
+  }, false, {
+    saveAnalysisPdf: async ({ html, canShare }) => {
+      if (!canShare()) return false;
+      exports.push(html);
+      return true;
+    },
+  });
+  const Screen = h.load('screens/SelfStructureReportViewerScreen.js').default;
+  const props = { report: stored, onLatestSeenVersion: version => seen.push(version) };
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen, props)); });
+  t.after(async () => act(async () => view.unmount()));
+  await act(async () => button(view, '現在のマップと見比べる').props.onPress());
+
+  const status = { checkedAt: Date.now() + 1, hasContent: true, versionKey: next.projection_of, tier: 'plus' };
+  await act(async () => view.update(React.createElement(Screen, { ...props, currentMapStatus: status })));
+  await act(async () => initial.resolve({ ...latest(older), ...scopedPlan('plus') }));
+  assert.deepEqual(seen, []);
+  assert.match(JSON.stringify(view.toJSON()), /月次に保存した本文/);
+  assert.doesNotMatch(JSON.stringify(view.toJSON()), /前回の現在版の本文/);
+  assert.equal(button(view, '現在のマップのPDF'), undefined);
+
+  await act(async () => confirmed.resolve({ ...latest(next), ...scopedPlan('plus') }));
+  assert.deepEqual(seen, [next.projection_of]);
+  const accepted = JSON.stringify(view.toJSON());
+  assert.match(accepted, /月次に保存した本文/);
+  assert.match(accepted, /更新された現在版の本文/);
+  assert.doesNotMatch(accepted, /前回の現在版の本文/);
+  assert.equal(h.calls.filter(([, url]) => url.includes('ensure=false')).length, 1);
+  await act(async () => button(view, '現在のマップのPDF').props.onPress());
+  await act(async () => h.alerts.at(-1)[2].find(option => option.text === 'PDFを保存').onPress());
+  assert.equal(exports.length, 1);
+  assert.match(exports[0], /更新された現在版の本文/);
+  assert.match(exports[0], /更新された現在版の選択/);
+  assert.doesNotMatch(exports[0], /月次に保存した|前回の現在版の/);
+});
+
 test('a monthly comparison follows refresh status changes for the same saved map', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const past = copy(projection);
