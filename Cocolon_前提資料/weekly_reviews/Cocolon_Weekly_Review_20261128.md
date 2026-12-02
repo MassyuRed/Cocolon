@@ -1859,6 +1859,21 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [通常版コード](https://github.com/MassyuRed/mashos-api/commit/716ab6b66d31d75e0b359b8f88421c1fd484bc36) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7pdhh7lnhs73ftk6h0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7pdi59el5s738qpu6g)
 
 
+<a id="cmee-new-real9b-direct-map-home-piece-20261202"></a>
+
+### 12/2 JST・実9Bの新題材でFree・Plus、本人回答付きPiece、わたしマップを確認
+
+- **実行範囲。** 稼働版 `716ab6b` の通常コードと既存9Bを、Renderの単発ジョブ1回で使用した。13:07:05〜13:09:07 JST、推論8回はすべてHTTP 200。架空の入力と試験プロセス内の保存を使用。新規実生成のマップは4件を直接処理した。過去に503になった長履歴の最終統合は、今回の実生成の対象外。 [単発試験](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7pipu7bikc73eju380)
+- **Free・Plus。** 同じ「うれしいです。発表会の会場を予約できたからです。」を比較した。Freeは会場を予約できた喜びを当回の本文に返した。Plusは先行の不安を踏まえて喜びの理由を受け取った。どちらも問い0件、同じ版で再読。Plusで先行記録を非公開にした後の本文に、本人が書いていない「知らせを聞いて」が残った。
+- **Plusの自己理解とPiece。** 庭の花の記録で正式な問い1件と本人回答を保存した。問い前は別欄の窓を閉めた行動を「静かな時間だった」と解釈した箇所があった。回答後の本文は「描く花を先に決められたら」という条件を保持した。Pieceではこの回答を元の迷いにつなげ、窓を閉じた行動を別段落に保った。同じ実応答を隔離PostgreSQLに再生し、保存と再送、作品の同じ版・本文ハッシュによる再読、アプリソースの詳細と画像化入力の一致を確認した。
+- **わたしマップ。** 直接生成の計画・項目・関係の3段階から、「合唱の録音係を引き受ける条件」と「鍵盤用の小型ケースを買う条件」の二つを保存。音響室の使用・閉鎖と、ケースに収まる寸法の有無を、別々の二場面と比較線として示した。4件使用・除外0、現在版と詳細を同じ保存IDで再読した。三つの実応答を隔離PostgreSQLに再生し、隔離資料の検証用ハッシュだけを結び直して同じ本文と図を保存した。アプリ表示とPDF用HTMLでも比較線を照合した。
+- **問い前の修正。** 取得済みの返事を通常経路の隔離PostgreSQLで再生し、以前は庭の花を描くのが好きだと思っていたことと、いつ友人へ下書きを頼みたくなるかはまだ分からないことを保った。窓を閉めたことから静かな時間だったと補う文を外し、正式な一問と同じ版を再読した。
+- **非公開化後の修正。** 同じ実9B本文を再生し、本人が会場を予約できた喜びを、知らせを聞いた喜びに置き換えていた箇所を修正した。先行する不安を非公開にした後も会場を予約したことと喜びを保ち、同じ版を再読した。実際に知らせを聞いたと本人が書いた場合は保持した。
+- **通常反映。** API・ワーカーは `4bdecc1` で稼働し、ワーカーのSupabaseキュー照会はHTTP 200。改善後の本文は、今回取得した同じ実9B応答を再生して確認した。長い履歴の最終統合で出た503の発生元、全履歴の検証原本、両OS実機のPDF・画像出力は継続。本番Supabaseへの試験書き込み・移行、両OSのアプリビルド・配布は各0件。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/65e52f4c848c48fe4244bf0c2bb6243591ec4473)
+
+[通常版コード](https://github.com/MassyuRed/mashos-api/commit/4bdecc1cf909629a62ab033eb6d89beab8d50bc7) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7pnk6k1f9s73asjmug) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7pnjrm8hqs73d82r7g)
+
+
 <a id="subscription-ui-color-themes-20261201"></a>
 
 ### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
