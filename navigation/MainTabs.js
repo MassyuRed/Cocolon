@@ -1013,13 +1013,14 @@ export default function MainTabs() {
           [null, undefined, "queued", "running", "failed"].includes(json.refresh_status)) {
         const serverTier = json.map_subscription_tier || null;
         const refreshStatus = json.refresh_status || null;
+        const refreshFailureReason = refreshStatus === 'failed' ? json.refresh_failure_reason || null : null;
         const skipReason = json.skip_reason || null;
         setSelfStructureStatus(previous => previous?.mapPollScope === mapPollScope && !previous.accessDenied &&
           previous.versionKey === nextVersionKey && previous.hasContent === hasVisibleContent &&
           previous.tier === serverTier && previous.refreshStatus === refreshStatus &&
-          previous.skipReason === skipReason ? previous : {
+          previous.refreshFailureReason === refreshFailureReason && previous.skipReason === skipReason ? previous : {
             mapPollScope, checkedAt, versionKey: nextVersionKey, hasContent: hasVisibleContent,
-            tier: serverTier, refreshStatus, skipReason,
+            tier: serverTier, refreshStatus, refreshFailureReason, skipReason,
           });
       }
       const reportMode = String(json?.saved_report_mode || "").trim().toLowerCase() === "deep" ? "deep" : "standard";

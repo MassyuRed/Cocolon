@@ -31,6 +31,7 @@ const pendingRefresh = value => value === 'queued' || value === 'running';
 const mapScope = row => row ? `${row.id}:${row.map_subscription_tier || ''}:${!!row.map_plan_scoped}:${!!row.retained_previous}` : null;
 const NO_ACCEPTED_STRUCTURE = 'analysis_primary_structure_unavailable';
 const INSUFFICIENT_INPUT = 'analysis_insufficient_input';
+const HISTORY_CAPACITY_EXCEEDED = 'analysis_semantic_history_capacity_exceeded';
 function emptyAnalysisReason(data) {
   if (data.skip_reason === NO_ACCEPTED_STRUCTURE || data.reason === NO_ACCEPTED_STRUCTURE) return NO_ACCEPTED_STRUCTURE;
   if (data.skip_reason === INSUFFICIENT_INPUT || data.reason === 'insufficient_input') return INSUFFICIENT_INPUT;
@@ -38,6 +39,7 @@ function emptyAnalysisReason(data) {
 }
 function readRefreshStatus(data) {
   const value = data?.refresh_status;
+  if (value === 'failed' && data?.refresh_failure_reason === HISTORY_CAPACITY_EXCEEDED) return HISTORY_CAPACITY_EXCEEDED;
   if (value == null || ['queued', 'running', 'failed'].includes(value)) {
     return value === 'failed' && emptyAnalysisReason(data) ? null : value || null;
   }
@@ -54,7 +56,8 @@ function canReuseCurrentMap(saved, key, recordRevision, status) {
   if (!status || status.checkedAt <= saved.startedAt) return true;
   if (status.accessDenied) return false;
   const { state } = saved;
-  const refreshStatus = readRefreshStatus({ refresh_status: status.refreshStatus, skip_reason: status.skipReason });
+  const refreshStatus = readRefreshStatus({ refresh_status: status.refreshStatus, skip_reason: status.skipReason,
+    refresh_failure_reason: status.refreshFailureReason });
   return status.hasContent === Boolean(state.row) &&
     status.versionKey === (state.row?.content_json?.watashiMap?.projection_of || null) &&
     (!!state.row?.retained_previous === (status.skipReason === 'analysis_previous_map_retained')) &&
@@ -319,6 +322,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
     }
     const refreshStatus = readRefreshStatus({
       refresh_status: currentMapStatus.refreshStatus, skip_reason: currentMapStatus.skipReason,
+      refresh_failure_reason: currentMapStatus.refreshFailureReason,
     });
     if (refreshStatus !== state.refreshStatus || state.refreshError) {
       setState(previous => previous === state ? {
@@ -482,7 +486,8 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   const showCurrentStatus = !reportId || compare;
   const displayedCurrent = reportId ? state.now : state.row;
   const refreshing = showCurrentStatus && pendingRefresh(state.refreshStatus);
-  const noAnalysis = showCurrentStatus && !displayedCurrent && state.emptyReason && !state.loading && !refreshing;
+  const capacityExceeded = showCurrentStatus && state.refreshStatus === HISTORY_CAPACITY_EXCEEDED;
+  const noAnalysis = showCurrentStatus && !displayedCurrent && state.emptyReason && !state.loading && !refreshing && !capacityExceeded;
   const emptyCurrentAnalysis = noAnalysis && !reportId;
   const refreshFailed = showCurrentStatus && state.refreshStatus === 'failed';
   const retryUpdate = !reportId && (refreshFailed || (noAnalysis && state.emptyReason === NO_ACCEPTED_STRUCTURE));
@@ -581,6 +586,10 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
       {visible && refreshing ? <Text style={[styles.meta, { color: ink }]} accessibilityLiveRegion="polite">
         {reportId ? '現在の' : ''}わたしマップを更新中です。{displayedCurrent ? '保存したマップを先に表示しています。' : '更新が終わると表示されます。'}
       </Text> : null}
+      {visible && capacityExceeded ? <Text style={[styles.bodyText, { color: ink }]} accessibilityLiveRegion="polite">
+        {displayedCurrent ? '記録量が多いため、わたしマップを更新できませんでした。'
+          : '記録量が多いため、わたしマップを作成できませんでした。'}
+      </Text> : null}
       {visible && (refreshFailed || state.refreshError) ? <Text style={styles.error} accessibilityRole="alert">
         {retryUpdate ? '更新結果を取得できませんでした。更新を再試行できます。'
           : refreshing ? '更新状況を取得できませんでした。引き続き確認します。'
@@ -595,8 +604,8 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
           ? '表示できる分析結果をまとめられませんでした。'
           : '分析に必要な情報が足りていません。'}
       </Text> : null}
-      {visible && state.empty && !state.loading && !refreshing && !emptyCurrentAnalysis ? <><Text style={[styles.bodyText, { color: ink }]}>現在表示できるわたしマップはありません。</Text>{about ? coverage(state.coverage) : null}</> : null}
-      {visible && compare && state.comparisonUnavailable && !refreshing && !noAnalysis ? <Text style={[styles.bodyText, { color: ink }]} accessibilityRole={state.comparisonFailed ? 'alert' : undefined}>
+      {visible && state.empty && !state.loading && !refreshing && !emptyCurrentAnalysis && !capacityExceeded ? <><Text style={[styles.bodyText, { color: ink }]}>現在表示できるわたしマップはありません。</Text>{about ? coverage(state.coverage) : null}</> : null}
+      {visible && compare && state.comparisonUnavailable && !refreshing && !noAnalysis && !capacityExceeded ? <Text style={[styles.bodyText, { color: ink }]} accessibilityRole={state.comparisonFailed ? 'alert' : undefined}>
         {state.comparisonFailed
           ? '現在のマップを取得できませんでした。当時のマップは保存されています。再取得で確認できます。'
           : '現在のマップはまだ表示できません。当時のマップは保存されています。'}

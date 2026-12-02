@@ -1325,6 +1325,32 @@ test('a failed update can be retried while a previously saved map remains visibl
   await act(async()=>view.unmount());
 });
 
+test('history capacity keeps a saved map readable and record changes resume ordinary refresh', async () => {
+  for (const hasVisible of [false, true]) {
+    const saved = hasVisible ? { ...latest(), reason: 'analysis_previous_map_retained',
+      skip_reason: 'analysis_previous_map_retained' }
+      : { ...latest(), report_id: null, has_visible_content: false, meta: null, content_text: null, map_context: null };
+    let response = { ...saved, refresh_status: 'failed',
+      refresh_failure_reason: 'analysis_semantic_history_capacity_exceeded' };
+    const h = harness(async () => response);
+    const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(Screen)); });
+    const texts = () => JSON.stringify(view.toJSON());
+    assert(texts().includes('記録量が多いため、'));
+    assert.equal(texts().includes(projection.nodes[0].visible_label), hasVisible);
+    assert(!button(view, '更新を再試行'));
+    assert.equal(h.calls.length, 1);
+
+    response = { ...saved, refresh_status: 'queued' };
+    await act(async () => h.load('lib/emotionRecordChanges.js').notifyEmotionRecordsChanged(owner));
+    assert(texts().includes('わたしマップを更新中です。'));
+    assert(!texts().includes('記録量が多いため、'));
+    assert(h.calls.at(-1)[1].endsWith('?ensure=true&background=true'));
+    await act(async () => view.unmount());
+  }
+});
+
 test('a transport error can be retried without forcing an update',async()=>{
   let currentCalls=0;
   const h=harness(async()=>{
