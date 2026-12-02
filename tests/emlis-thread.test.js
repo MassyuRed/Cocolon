@@ -691,12 +691,12 @@ test('real input sections expose all nine scenes, fifteen emotion strengths and 
     lastFocusTargetRef: { current: null }, memoFocusedRef: { current: false }, focusedFieldRef: { current: null },
     setActiveField() {}, scheduleScrollToFocusedInput() {}, updateMemoInputVisibleHeight() {}, styles: {}, colors: {} };
   await act(async () => root.update(React.createElement(Memo, { ...memoProps, activeField: 'memo' })));
-  const thoughtInput = root.root.findByProps({ accessibilityLabel: '考えたこと・感じたこと' });
+  const thoughtInput = root.root.findByProps({ accessibilityLabel: '考えたこと・感じたこと（必須）' });
   assert.equal(thoughtInput.type, 'TextInput'); assert.equal(thoughtInput.props.defaultValue, thought);
   await act(async () => thoughtInput.props.onChangeText(thought));
-  assert.equal(root.root.findByProps({ accessibilityLabel: '出来事・行動を入力する' }).type, 'Pressable');
+  assert.equal(root.root.findByProps({ accessibilityLabel: '出来事・行動（任意）を入力する' }).type, 'Pressable');
   await act(async () => root.update(React.createElement(Memo, { ...memoProps, activeField: 'memoAction' })));
-  const actionInput = root.root.findByProps({ accessibilityLabel: '出来事・行動' });
+  const actionInput = root.root.findByProps({ accessibilityLabel: '出来事・行動（任意）' });
   assert.equal(actionInput.type, 'TextInput'); assert.equal(actionInput.props.defaultValue, action);
   await act(async () => actionInput.props.onChangeText(action));
   assert.deepEqual(writes, [['memo', thought], ['memo_action', action]]);
@@ -716,7 +716,7 @@ test('both memo fields keep paragraphs and spaces after leaving edit mode', asyn
   });
   const thought = '　考えたこと  一つ目。\n\n  次に考えたこと。\n最後の段落です。　';
   const action = '  最初の出来事です。\n　\n\t次にしたこと。\n';
-  const fieldLabels = { memo: '考えたこと・感じたこと', memoAction: '出来事・行動' };
+  const fieldLabels = { memo: '考えたこと・感じたこと（必須）', memoAction: '出来事・行動（任意）' };
   const inputRef = { current: null };
   const memoFieldProps = { inputMaxHeight: 520, memoInputRef: inputRef, memoActionInputRef: inputRef,
     lastFocusTargetRef: { current: null }, memoFocusedRef: { current: false }, focusedFieldRef: { current: null },

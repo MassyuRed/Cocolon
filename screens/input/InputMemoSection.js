@@ -152,7 +152,7 @@ export default function InputMemoSection({
       <InputMemoField
         field="memo"
         iconName="create-outline"
-        label="考えたこと・感じたこと"
+        label="考えたこと・感じたこと（必須）"
         value={memo}
         setValue={setMemo}
         inputRef={memoInputRef}
@@ -173,7 +173,7 @@ export default function InputMemoSection({
       <InputMemoField
         field="memoAction"
         iconName="walk-outline"
-        label="出来事・行動"
+        label="出来事・行動（任意）"
         isLast
         value={memoAction}
         setValue={setMemoAction}

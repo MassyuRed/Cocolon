@@ -557,12 +557,12 @@ const safeInsets = useSafeAreaInsets();
   const isSelfInsightSelected = selectedEmotions.some(
     (e) => e.type === SELF_INSIGHT
   );
-  const hasMemoInput =
-    memo.trim().length > 0 || memoAction.trim().length > 0;
+  const hasThoughtInput = memo.trim().length > 0;
+  const hasMemoInput = hasThoughtInput || memoAction.trim().length > 0;
   const hasSelectedCategories = selectedCategories.length > 0;
   const canSubmit =
     !submitting &&
-    hasMemoInput &&
+    hasThoughtInput &&
     selectedEmotions.length > 0 &&
     hasSelectedCategories;
   // The old preview is a local tutorial demonstration only. Real Piece uses

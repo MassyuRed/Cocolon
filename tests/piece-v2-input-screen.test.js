@@ -402,8 +402,8 @@ test('self insight replaces ordinary emotions, remains exclusive and submits the
 
 for (const [memo, action] of [
   ['考えだけを残します。\nまだ行動していません。', ''],
-  ['', '窓を開けました。\nその後は何もしませんでした。'],
-]) test(`normal input permits the ${memo ? 'thought' : 'action'} field alone without moving it to the other field`, async () => {
+  ['窓を開けられてほっとしました。', '窓を開けました。\nその後は何もしませんでした。'],
+]) test(`normal input saves a thought ${action ? 'with' : 'without'} an action in its own field`, async () => {
   const h = harness({ enabled: false });
   h.find('InputMemoSection').props.setMemo(memo);
   h.find('InputMemoSection').props.setMemoAction(action); h.render();
@@ -415,6 +415,23 @@ for (const [memo, action] of [
   assert.equal(h.submits[0].payload.memo, memo);
   assert.equal(h.submits[0].payload.memo_action, action || undefined);
   assert.equal(Object.hasOwn(h.submits[0].payload, 'memoAction'), false);
+  h.dispose();
+});
+
+for (const memo of ['', ' 　\n\t']) test(`normal input rejects an action when the thought is ${memo ? 'only whitespace' : 'empty'}`, async () => {
+  const h = harness({ enabled: false });
+  h.find('InputMemoSection').props.setMemo(memo);
+  h.find('InputMemoSection').props.setMemoAction('窓を開けました。'); h.render();
+  h.find('InputEmotionSection').props.toggleEmotion('平穏'); h.render();
+  h.find('InputCategorySection').props.toggleCategory('生活'); h.render();
+  assert.equal(h.find('InputActionArea').props.canSubmit, false);
+  await h.submit();
+  assert.equal(h.submits.length, 0);
+
+  h.find('InputMemoSection').props.setMemo('外の空気が入ってほっとしました。'); h.render();
+  assert.equal(h.find('InputActionArea').props.canSubmit, true);
+  await h.submit();
+  assert.equal(h.submits[0].payload.memo_action, '窓を開けました。');
   h.dispose();
 });
 
@@ -430,12 +447,15 @@ test('empty input cannot select categories or submit and clearing both fields re
   h.find('InputCategorySection').props.toggleCategory('健康'); h.render();
   assert.deepEqual(clone(h.find('InputCategorySection').props.selectedCategories), []);
   h.find('InputMemoSection').props.setMemoAction('散歩しました。'); h.render();
-  assert.equal(h.find('InputActionArea').props.canSubmit, false, 'a category is still required');
+  assert.equal(h.find('InputActionArea').props.canSubmit, false);
   h.find('InputCategorySection').props.toggleCategory('健康'); h.render();
+  assert.equal(h.find('InputActionArea').props.canSubmit, false, 'a thought is still required');
+  h.find('InputMemoSection').props.setMemo('少し気が晴れました。'); h.render();
   assert.equal(h.find('InputActionArea').props.canSubmit, true);
   h.find('InputEmotionSection').props.toggleEmotion('平穏'); h.render();
   assert.equal(h.find('InputActionArea').props.canSubmit, false, 'an emotion is still required');
   h.find('InputEmotionSection').props.toggleEmotion('平穏'); h.render();
+  h.find('InputMemoSection').props.setMemo(''); h.render();
   h.find('InputMemoSection').props.setMemoAction(''); h.render();
   assert.deepEqual(clone(h.find('InputCategorySection').props.selectedCategories), []);
   assert.equal(h.find('InputActionArea').props.canSubmit, false);
@@ -459,7 +479,7 @@ test('the replacement sample sheet covers all categories, strengths, self insigh
   assert.ok(completeSamples.cases.some(item => item.memo && item.memo_action));
   assert.ok(completeSamples.cases.some(item => item.category.length > 1));
 });
-for (const sample of completeSamples.cases) test(`replacement sample ${sample.case_id} matches the actual screen submit payload`, async () => {
+for (const sample of completeSamples.cases) test(`replacement sample ${sample.case_id} follows the current screen submit rules`, async () => {
   const h = harness({ enabled: false });
   h.find('InputMemoSection').props.setMemo(sample.memo);
   h.find('InputMemoSection').props.setMemoAction(sample.memo_action); h.render();
@@ -477,6 +497,13 @@ for (const sample of completeSamples.cases) test(`replacement sample ${sample.ca
     h.find('InputCategorySection').props.toggleCategory(category); h.render();
   }
   h.find('InputActionArea').props.setSendEmotionNotification(sample.send_emotion_notification); h.render();
+  if (!sample.memo.trim()) {
+    assert.equal(h.find('InputActionArea').props.canSubmit, false);
+    await h.submit();
+    assert.equal(h.submits.length, 0);
+    h.dispose();
+    return;
+  }
   assert.equal(h.find('InputActionArea').props.canSubmit, true);
   await h.submit();
   assert.equal(h.submits.length, 1);
