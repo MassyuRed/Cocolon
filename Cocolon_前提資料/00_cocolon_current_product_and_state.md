@@ -6,7 +6,7 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
-**12/2 JST・CMEEの現在稼働はAPI・ワーカーとも `023db25`。** Plus自己理解の正式な問いの前は今回の記録から短く返し、過去の見方と現在の未確定を分ける。本人が答えた条件を心理変化の理由にした実出力は、取得本文の再生で条件付きの希望に戻した。実9Bでは正式な回答から同じ本人のPieceを新規生成し、試験保存先で同版を再読した。DeepInsightは同じ本人の別テーマとの既出文の衝突時に別候補を1件だけ試す。わたしマップは長期履歴の生成材料から外れた原文も反例として照合し、こころグラフは前日の同じ感情を比較に使う。最終版の新規実9B、役割を含む新規マップと両OS実機は継続。 [実出力・保存・通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-plus-question-opening-piece-deep-insight-20261202) · [マップとこころグラフの修正](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-bounded-map-and-plus-grounding-20261202)
+**12/2 JST・CMEEの現在稼働はAPI・ワーカーとも `4bdaf3e`。** Plus自己理解では問いの前・回答後に本人の時点や条件を保ち、見送り時は本人の見方と未確定だけを受け取る。Pieceは本人回答と独立した別欄の行動をそれぞれ作品へ引き継ぐ。DeepInsightは同じ本人が別テーマで回答済みの同じ条件の問いを繰り返さず、別候補へ進める。わたしマップは反例を実際に比較した範囲で採用し、こころグラフは前日と当日の強さをそれぞれの記録から伝える。実9Bの文章・図で確認した範囲と残件は議事録に記録した。 [今回の検証・通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-skip-map-answered-conditions-20261202) · [問いと回答付きPieceの実9B](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-plus-question-opening-piece-deep-insight-20261202)
 
 **12/1 JST・PlusのPiece画像編集を通常反映。** この変更を含むアプリのコミットは `ae816a4`、本番API・ワーカーは `bd19f47`。Freeは従来の設定を使う。Plusはゴシック・明朝、13配色、単色・小さな水玉・細い斜めストライプ・自前の小花、左・中央・右揃えを選べる。文字サイズは標準との差を広げる。旧配色・旧サイズは保存済み作品の値を保持する。アプリビルドは次回指示時。 [画像編集の仕様と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-plus-image-editor-and-right-align-20261201)
 

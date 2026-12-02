@@ -1682,6 +1682,20 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [通常版コード](https://github.com/MassyuRed/mashos-api/commit/023db25e52ba283978219c968e5be5c1bccaee26) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7m52favr4c73d7f1c0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7m5afavr4c73d7g1a0)
 
 
+<a id="cmee-skip-map-answered-conditions-20261202"></a>
+
+### 12/2 JST・見送りの返事、わたしマップの反例、本人回答の引き継ぎ
+
+- **Plus自己理解。** Pro華恋が指摘した初回の問いを見送った後の実9B本文を隔離PostgreSQLで再生した。「温かい」「純粋」という人物への評価が入っていたため、本人が手伝うのは好きだと思っていたことと、どんなときに手伝いたくなるかは未確定であることを受け取る文章に修正した。見送りで回答を作らず、今回の原文で返し、同じ本文・版を再読した。既に意味を保っている返事も対照にした。 [指摘の元になった実9Bジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc786t3rjlhs7396mga0)
+- **こころグラフ。** 同日の先行記録と前日に共通する感情が異なる場合、前日の記録と比較できる感情についても、当回の選択強度が強いか弱いかを伝える。前日と当日の比較を混同せず、比較に使った記録の編集・非公開化や過去の保存版の再読を確認した。当回にかけるEmlisの言葉自体をどう変えるかは継続。
+- **わたしマップ。** 追加されたDeepInsightの回答を根拠として列挙しても、本文が旧来の二場面しか比べていなければ、反例で失効した説明と線を現在版に戻さない。隔離PostgreSQLで独立した構造・関係線・旧月次版を保ち、新しい現在版の詳細を同版再読した。反映前の稼働版 `023db25` で承認済みの単発ジョブを1回実行し、前後の3段階ずつ計6応答を実9Bで取得した。受付当番の回答後は台車だけの説明が現在版から外れ、折り畳み傘立ての構造・比較線と旧月次版を保持し、新しい現在版を同じIDで再読した。9Bは受付当番を単独場面に分け、他者の役割との衝突を加えたため、台車と役割の両条件に裏づけられた本文・図は未成立。試験の新規保存先はジョブ内。 [承認済み単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7m8hu1egvs7392bttg)
+- **Piece。** 正式な自己理解の問いに本人が答え、別欄に独立した実行済み行動がある場合、元の迷い・独立した行動・回答の条件付きの希望を分けて渡す。本人の条件を落とす、迷いを確信へ置き換える、別欄から因果を足す候補を隔離試験で拒否し、採用した本文を同版再読した。この新しい条件の実9Bは未実施。
+- **DeepInsight。** 同じ本人が別テーマで回答済みの問いで、条件や対象を保ったまま「どのくらい」「どの程度」など一か所だけを言い換えた候補は、保存前に同じ問いとして照合する。既存の一回分の別候補を同じテーマ・同じ制限時間内で使い、他テーマの問い本文は生成に渡さない。隔離PostgreSQLで旧挙動の保存と参照資格を確認し、再現試験と引用・条件違いの対照を通した。
+- **通常反映。** API・ワーカーとも `4bdaf3e`。APIヘルスとワーカーのキュー照会を確認した。今回の変更にはSupabase移行、本番DBへの試験書き込み、GPU設定変更、iOS・Androidのビルド・配布を含まない。EmlisAI・グラフの回帰773件、DeepInsightとPieceの結合276件、わたしマップの今回の対象14件が通過。わたしマップの広い回帰は96件通過し、旧プランと保存状態に関する9件は前版 `023db25` でも同じ箇所で失敗した。全履歴の原本と両OS実機の照合は継続。
+
+[通常版コード](https://github.com/MassyuRed/mashos-api/commit/4bdaf3eea2e99fe42fbbb2619d1d77f5cf51cfcf) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7maue1egvs7392l41g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7mb06tlv9c739n6d0g)
+
+
 <a id="subscription-ui-color-themes-20261201"></a>
 
 ### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
