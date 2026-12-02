@@ -6,9 +6,9 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
-**12/3 JST・Mashの決定で、新規Piece画像は9:16。** 画像比率の選択を外す。文字サイズはFreeでは標準、Plus以降では「標準」「小さい」。長い記録から作品の軸を見つけ、本人の条件や言い方を残した本文案を作る。対応端末で収まらない場合は短い案を作って測り直し、本人が確認した本文で投稿・画像化する。公開前の旧作品には既存の削除操作を使う。次回ビルド用アプリは `90c977e`、本番APIとワーカーは `48da76d`。 [Pieceの仕様と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-tall-and-long-drafts-20261203)
+**12/3 JST・新規Piece画像は9:16。** 画像比率の選択を外す。文字サイズはFreeでは標準、Plus以降では「標準」「小さい」。長い記録で本人が残したい点を一つに明記した場合は、その段落を使える。対応端末で収まらないときは短い案を作って再計測し、本人が確認した本文で投稿・画像化する。調整要求を開き直したときも本文と画像設定を照合する。公開前の旧作品には既存の削除操作を使う。次回ビルド用アプリは `2be2282`、本番APIとワーカーは `a708924`。 [PieceとCMEEの検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-long-notes-evidence-followup-20261203)
 
-**12/3 JST・ホームの思考欄を必須に。** 「考えたこと・感じたこと」は必須、「出来事・行動」は任意。長文を含む架空6件の実9B応答を再生し、4件から2組の本文と図を採用し、同じ版を保存・再読した。先頭の長文と自己理解は採用されず、修正版での新規実9Bは未確認。蓄積で大きくなる図の表示案を議事録に記載した。 [ホームとわたしマップ](weekly_reviews/Cocolon_Weekly_Review_20261128.md#thought-required-and-large-map-display-20261203)
+**12/3 JST・ホームの思考欄は必須、行動欄は任意。** EmlisAIの通常Plus初回でも、返事と正式な問いの重複を避ける。わたしマップは修正版の新規実9Bで、先頭の長文を加えた6件中5件から主要構造2組の本文と図を隔離保存し、現在版と詳細で同じ版を再読した。自己理解の採用は継続する。蓄積で大きくなる図の表示案は議事録に記載した。 [長文とPlus初回の検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-long-notes-evidence-followup-20261203) · [大きくなる図の案](weekly_reviews/Cocolon_Weekly_Review_20261128.md#thought-required-and-large-map-display-20261203)
 
 **12/2 JST・通報と利用者ブロックを通常導線に追加。** 投稿と他者プロフィールから通報・ブロック、設定の「その他」から解除できる。生成内容はEmlisの返事・問い、DeepInsightの問い、Piece、わたしマップから通報できる。ブロックで双方のフォローと保留中の申請を解除し、投稿・感情通知・アプリ内検索に反映する。Supabase移行は `20261202083058`。次回ビルド後の実機操作、運営による通報確認・対応、両OSのPlus購入・復元・失効の受入れは残る。 [通常導線と保存範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-replies-map-and-moderation-20261202)
 
