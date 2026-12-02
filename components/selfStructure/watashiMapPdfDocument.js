@@ -10,7 +10,7 @@ const MAX_GRAPH_HEIGHT = 612;
 const WATASHI_MAP_STYLES = `
   .map-structure { margin: 0 0 24px; }
   .map-structure + .map-structure { border-top: 1px solid #ddd4df; padding-top: 18px; }
-  .map-copy, .map-node, .map-edge, .map-pair span { white-space: pre-wrap; }
+  .map-copy, .map-node, .map-edge, .map-pair span, .map-legacy-node { white-space: pre-wrap; }
   .map-scope { margin-bottom: 10px; color: #5e4866; font-size: 13px; }
   .map-graph { position: relative; margin: 8px auto 10px; }
   .map-canvas, .map-lines, .map-node, .map-edge { position: absolute; }
@@ -23,8 +23,9 @@ const WATASHI_MAP_STYLES = `
     color: #483650; font-size: 13px; line-height: 18px; }
   .map-pair { display: grid; grid-template-columns: 1fr 0.95fr 1fr; align-items: center;
     text-align: center; gap: 8px; margin: 10px 0; }
-  .map-pair span:first-child, .map-pair span:last-child { padding: 8px; border: 1px solid #c0b2c5;
+  .map-pair span:first-child, .map-pair span:last-child, .map-legacy-node { padding: 8px; border: 1px solid #c0b2c5;
     border-radius: 9px; background: #f5f0f7; font-weight: 600; }
+  .map-legacy-connection { text-align: center; margin-top: 8px; }
   .map-connector { font-size: 13px; line-height: 1.5; }
   .map-connector strong { display: block; color: #624570; font-size: 20px; }
   .map-relation { padding: 12px 14px; margin: 8px 0; background: #f5f0f7; border-radius: 9px; }
@@ -53,6 +54,15 @@ function relationPairs(nodes, edges) {
   const isolated = nodes.filter(node => !linked.has(node.node_ref))
     .map(node => `<p class="map-relation pdf-block">${escapePdfText(node.title)}</p>`).join('');
   return pairs + isolated;
+}
+
+function renderLegacyRelations(edges) {
+  return edges.map(edge => {
+    const connector = `<div aria-hidden="true">${edge.ordered ? '↓' : '│'}</div>`;
+    const nodes = edge.labels.map(label => `<div class="map-legacy-node">${escapePdfText(label)}</div>`);
+    return `<figure class="map-relation pdf-block"><figcaption>${escapePdfText(edge.visible_label)}</figcaption>
+      <div class="map-legacy-connection">${nodes.join(connector)}</div></figure>`;
+  }).join('');
 }
 
 function renderMapFigure(projection, refs) {
@@ -96,7 +106,7 @@ export function buildWatashiMapPdfDocument(row, subtitle) {
     if (!legacy || isLegacySemanticDowngrade(row)) return null;
     return buildAnalysisPdfDocument({ title: 'わたしマップ', subtitle, contentStyles: WATASHI_MAP_STYLES,
       contentHtml: `<h2>記録から見えるわたし</h2><p class="map-copy">${escapePdfText(legacy.text)}</p>
-        <p class="map-scope">${escapePdfText(legacy.periodLabel)}</p>` });
+        <p class="map-scope">${escapePdfText(legacy.periodLabel)}</p>${renderLegacyRelations(legacy.edges)}` });
   }
   const structures = projection.overview.primary_structures || [];
   const sections = structures.map(structure => {

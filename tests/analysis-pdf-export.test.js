@@ -73,16 +73,31 @@ test('PDF saved to iOS Files is a copied PDF and cancelled picker does not repor
   }
 });
 
-test('the legacy Watashi Map saved view exports its own visible summary without mixing a newer report', () => {
+test('the legacy Watashi Map exports the visible summary and relationship figures from its own saved view', () => {
   const { buildWatashiMapPdfDocument, hasWatashiMapPdfContent } = loadModule('components/selfStructure/watashiMapPdfDocument.js');
-  const legacy = require('./fixtures/analysis-watashi-map-v2-synthetic.json').cases.find(c => c.projection.edges.length).projection;
+  const legacy = structuredClone(require('./fixtures/analysis-watashi-map-v2-synthetic.json').cases.find(c => c.projection.edges.length).projection);
+  const [first, second] = legacy.nodes.map(node => node.node_ref);
+  legacy.edges = [
+    { edge_ref: 'e1', edge_kind: 'OBSERVED_ORDER', from_ref: first, to_ref: second, visible_label: '<記入と確認の順序>' },
+    { edge_ref: 'e2', edge_kind: 'REPEATED_COOCCURRENCE', endpoint_refs: [first, second], visible_label: '別の記録にも現れた項目' },
+  ];
   const row = { content_json: { watashiMap: legacy, map_context: { extra: '非表示の集計' } } };
   assert.equal(hasWatashiMapPdfContent(row), true);
   const html = buildWatashiMapPdfDocument(row, '2026年10月に保存したマップ');
   assert(html.includes('記録から見えるわたし'));
   assert(html.includes(legacy.nodes[0].visible_label));
   assert(html.includes(legacy.period_label));
-  assert.doesNotMatch(html, /非表示の集計|artifact:|<svg/);
+  const figures = html.split('<figure').slice(1);
+  assert.equal(figures.length, 2);
+  assert.match(figures[0], /&lt;記入と確認の順序&gt;/);
+  assert.match(figures[0], /↓/);
+  assert.match(figures[1], /別の記録にも現れた項目/);
+  assert.doesNotMatch(figures[1], /↓|→/);
+  for (const figure of figures) {
+    assert(figure.includes(legacy.nodes[0].visible_label));
+    assert(figure.includes(legacy.nodes[1].visible_label));
+  }
+  assert.doesNotMatch(html, /非表示の集計|artifact:|<記入と確認の順序>/);
 });
 
 test('Android save writes a PDF into Downloads and share keeps the handed off cache file', async () => {
