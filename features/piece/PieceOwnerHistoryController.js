@@ -23,8 +23,7 @@ export function createPieceOwnerHistoryController(configuration = {}) {
     else if (retry) state = { ...empty(), phase: 'unavailable',
       code: 'PIECE_TEMPORARILY_UNAVAILABLE',
       message: retry.message || 'Pieceを読み込めませんでした。もう一度読み込んでください。',
-      detailRetry: { pieceId: retry.pieceId, notice: retry.notice, message: retry.message, visibilityReceipt: retry.visibilityReceipt,
-        token: Object.freeze({}) } };
+      detailRetry: { ...retry, token: Object.freeze({}) } };
     // Abort listeners can synchronously change the owner/context. Finish all
     // state writes first so that a nested clear cannot be overwritten.
     previous?.abort.abort();
@@ -43,7 +42,7 @@ export function createPieceOwnerHistoryController(configuration = {}) {
     const keepDeletion = !!deletion && context?.expectedUserId === snapshot.expectedUserId &&
       context?.savedPieceId === snapshot.savedPieceId && (snapshot.flags.delete || snapshot.suspended);
     // A paused detail read or uncertain visibility mutation retains only its
-    // selected ID/read notice. Neither an old body nor a PATCH is replayed.
+    // selected ID and body-free visibility context. No PATCH is replayed.
     const keepDetail = !blocked && context?.expectedUserId === snapshot.expectedUserId &&
       context?.savedPieceId === snapshot.savedPieceId && (context?.suspended || snapshot.suspended) &&
       (snapshot.enabled || snapshot.suspended) &&
@@ -73,19 +72,20 @@ export function createPieceOwnerHistoryController(configuration = {}) {
     globalThis.crypto.getRandomValues(bytes);
     return 'piece-delete-' + Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
   }
-  async function run(action, value, key = null, notice = '', visibilityReceipt = null) {
+  async function run(action, value, { key = null, notice = '', visibilityReceipt = null, previousVisibilityScope = null } = {}) {
     if (!enabled() || active) return;
     let abort;
     try { abort = new AbortController(); } catch { return; }
+    const previousRecord = action === 'visibility' ? state.record : null;
+    const retryVisibilityScope = previousRecord?.visibility_scope ?? previousVisibilityScope;
     const ticket = { abort, context,
       ...(action === 'detail' || action === 'visibility' ? {
         detailRetry: { pieceId: value.piece_id, notice: action === 'detail' ? notice : '',
-          visibilityReceipt,
-          ...(action === 'visibility' ? { message: visibilityUncertainMessage } : {}) },
+          visibilityReceipt, previousVisibilityScope: retryVisibilityScope,
+          ...(retryVisibilityScope ? { message: visibilityUncertainMessage } : {}) },
       } : {}) };
     active = ticket;
     const previousPage = action === 'history' && value.cursor !== null ? state : null;
-    const previousRecord = action === 'visibility' ? state.record : null;
     // Hide stale data while reading/mutating; never display a write as done
     // until the closed server acknowledgement has passed validation.
     state = { ...empty(), phase: 'loading' }; emit();
@@ -103,14 +103,20 @@ export function createPieceOwnerHistoryController(configuration = {}) {
         }
         const items = priorItems ? [...priorItems, ...incoming] : incoming;
         if (new Set(items.map(item => item.piece_id)).size !== items.length) throw new PieceApiError('PIECE_TEMPORARILY_UNAVAILABLE');
-        state = { ...empty(), phase: 'history', items, nextCursor: result.next_cursor };
+        state = { ...empty(), phase: 'history', items, nextCursor: result.next_cursor, message: notice };
       } else if (action === 'detail') {
         const record = readPieceOwnerDisplay(result);
         const confirmed = visibilityReceipt && record.piece_id === visibilityReceipt.piece_id &&
           record.visibility_scope === visibilityReceipt.visibility_scope && record.row_version === visibilityReceipt.row_version;
-        state = { ...empty(), phase: 'detail', record,
-          message: visibilityReceipt && !confirmed ? '状態が変わったため、最新のPieceを取得しました。' : notice,
-          visibilityConfirmation: confirmed ? visibilityReceipt : null };
+        let message = visibilityReceipt && !confirmed ? '状態が変わったため、最新のPieceを取得しました。' : notice;
+        if (previousVisibilityScope) {
+          message = record.visibility_scope === 'public' ? '現在、このピースは投稿されています。' : '現在、このピースは非公開です。';
+          if (record.visibility_scope !== previousVisibilityScope) {
+            notifyNexusFeedChange(ticket.context.expectedUserId, ['piece']);
+            if (!current(ticket)) return;
+          }
+        }
+        state = { ...empty(), phase: 'detail', record, message, visibilityConfirmation: confirmed ? visibilityReceipt : null };
       } else if (action === 'delete') {
         const wasPublic = deletion?.wasPublic;
         deletion = null;
@@ -122,7 +128,7 @@ export function createPieceOwnerHistoryController(configuration = {}) {
         notifyNexusFeedChange(ticket.context.expectedUserId, ['piece']);
         if (!current(ticket)) return;
         active = null;
-        await run('detail', { piece_id: value.piece_id }, null, '公開範囲を変更しました。', result);
+        await run('detail', { piece_id: value.piece_id }, { notice: '公開範囲を変更しました。', visibilityReceipt: result });
         return;
       }
     } catch (error) {
@@ -144,13 +150,13 @@ export function createPieceOwnerHistoryController(configuration = {}) {
       }
       if (code === 'PIECE_TEMPORARILY_UNAVAILABLE') state.message = action === 'delete'
         ? deleteUncertainMessage
-        : action === 'visibility'
-          ? visibilityUncertainMessage
-          : 'Pieceを読み込めませんでした。もう一度読み込んでください。';
+        : ticket.detailRetry?.message || 'Pieceを読み込めませんでした。もう一度読み込んでください。';
       if (code !== 'PIECE_TEMPORARILY_UNAVAILABLE') deletion = null;
       if (code === 'PIECE_CONFLICT' && (action === 'visibility' || action === 'delete')) {
         active = null;
-        await run('detail', { piece_id: value.piece_id }, null, '状態が変わっていたため、最新のPieceを取得しました。内容を確認してから操作してください。');
+        await run('detail', { piece_id: value.piece_id }, {
+          notice: '状態が変わっていたため、最新のPieceを取得しました。内容を確認してから操作してください。',
+        });
         return;
       }
       if (code === 'PIECE_FEATURE_DISABLED' || code === 'PIECE_AUTH_REQUIRED') {
@@ -164,7 +170,9 @@ export function createPieceOwnerHistoryController(configuration = {}) {
   }
   function loadHistory() {
     if (!enabled() || active || deletion) return;
-    return run('history', { cursor: null });
+    // Posted history replaces private detail. Keep its visibility notice on return.
+    const notice = configuration.postedOnly === true && state.record?.visibility_scope === 'private' ? state.message : '';
+    return run('history', { cursor: null }, { notice });
   }
   function loadMore(cursor = state.nextCursor) {
     if (state.phase === 'history' && cursor && cursor === state.nextCursor) return run('history', { cursor });
@@ -186,8 +194,8 @@ export function createPieceOwnerHistoryController(configuration = {}) {
   }
   function retryDetail(token) {
     if (!getView().canRetryDetail || token !== state.detailRetry.token) return;
-    const { pieceId, notice, visibilityReceipt } = state.detailRetry;
-    return run('detail', { piece_id: pieceId }, null, notice, visibilityReceipt);
+    const retry = state.detailRetry;
+    return run('detail', { piece_id: retry.pieceId }, retry);
   }
   // The UI must pass the exact record the user confirmed, not a later record.
   function deleteConfirmed(record) {
@@ -198,10 +206,10 @@ export function createPieceOwnerHistoryController(configuration = {}) {
     } catch {
       state = { ...empty(), phase: 'unavailable', message: '削除を開始できませんでした。履歴からもう一度確認してください。' }; emit(); return;
     }
-    return run('delete', deletion.value, deletion.key);
+    return run('delete', deletion.value, { key: deletion.key });
   }
   function retryDelete(token = deletion?.token) {
-    if (getView().canRetryDelete && token === deletion.token) return run('delete', deletion.value, deletion.key);
+    if (getView().canRetryDelete && token === deletion.token) return run('delete', deletion.value, { key: deletion.key });
   }
   function close() { clear(); emit(); }
   function dispose() { disposed = true; clear(); listeners.clear(); context = null; }

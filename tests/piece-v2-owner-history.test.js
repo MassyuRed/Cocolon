@@ -483,12 +483,41 @@ for (const direct of [false, true]) for (const scenario of ['lost active', 'lost
     assert.equal(h.calls.length, calls + 1); assert.equal(h.calls.at(-1)[0], '/emotion/piece/' + PID);
     assert.equal(h.calls.at(-1)[1].method, 'GET'); assert.equal(h.calls.at(-1)[1].body, undefined);
     assert.equal(h.calls.filter(([, init]) => init.method === 'PATCH').length, 1);
-    assert.equal(host.controller.getView().record.visibility_scope, committed ? 'public' : 'private');
-    assert.equal(host.controller.getView().message, '');
+    const recovered = host.controller.getView();
+    const status = committed ? '現在、このピースは投稿されています。' : '現在、このピースは非公開です。';
+    assert.equal(recovered.record.visibility_scope, committed ? 'public' : 'private');
+    assert.equal(recovered.record.piece_text_hash, record().piece_text_hash);
+    assert.equal(recovered.visibilityConfirmation, null);
+    assert.equal(recovered.message, status);
+    assert.ok(texts(host.render()).includes(status));
+    assert.ok(!h.alerts.some(([title]) => title === '投稿完了'));
+    assert.deepEqual(h.feedChanges, committed ? [[OWNER, ['piece']]] : []);
     await retry.props.onPress(); assert.equal(h.calls.length, calls + 1);
     host.componentWillUnmount();
   });
 }
+
+test('visibility uncertainty does not restore a record if the feed refresh changes the owner', async () => {
+  let saved = record();
+  const h = harness({ send: (url, init) => {
+    if (url.includes('/history')) return packet(page([saved]));
+    if (init.method === 'PATCH') {
+      saved = { ...saved, visibility_scope: 'public', row_version: 3 };
+      throw Error('visibility response lost');
+    }
+    return packet(saved);
+  } });
+  await open(h);
+  await h.controller.setVisibility('public');
+  const unsubscribe = h.subscribeNexusFeedChanges(() => {
+    h.controller.setContext({ enabled: true, expectedUserId: RID, flags });
+  });
+  await h.controller.retryDetail(h.controller.getView().detailRetryToken);
+  assert.deepEqual(h.feedChanges, [[OWNER, ['piece']]]);
+  assert.equal(h.controller.getView().record, null);
+  assert.equal(h.controller.getView().message, '');
+  unsubscribe(); h.controller.dispose();
+});
 
 test('public-write flag and visibility-toggle flag independently prevent writes', async () => {
   const h = harness({ send: ownerSend });
@@ -1551,6 +1580,36 @@ test('posted history rejects a private row and withdrawal refreshes the same fil
   const invalid = harness({ send: () => packet(page([record({ visibility_scope: 'private' })])) });
   await assert.rejects(invalid.requestPieceOwner('history', { cursor: null }, { ...options, postedOnly: true }),
     err('PIECE_TEMPORARILY_UNAVAILABLE'));
+});
+
+test('lost withdrawal confirmation reconciles the posted history after an explicit reread', async () => {
+  let saved = record({ visibility_scope: 'public' });
+  const h = harness({ send: (url, init) => {
+    if (url.includes('/history')) return packet(page(saved.visibility_scope === 'public' ? [saved] : []));
+    if (init.method === 'PATCH') {
+      saved = { ...saved, visibility_scope: 'private', row_version: 3 };
+      throw Error('withdrawal response lost');
+    }
+    return packet(saved);
+  } });
+  const host = ownerHost(h, null, { postedOnly: true, flags });
+  host.componentDidMount(); await tick();
+  await host.act('openDetail', PID);
+  button(host, '投稿を取り下げる').props.onPress();
+  h.alerts[0][2][1].onPress(); await tick();
+  assert.deepEqual(h.feedChanges, []);
+  await button(host, '同じPieceを読み込み直す').props.onPress(); await tick();
+  assert.deepEqual(h.calls.slice(-3).map(([url, { method }]) => [method, url]), [
+    ['PATCH', '/emotion/piece/' + PID + '/visibility'], ['GET', '/emotion/piece/' + PID],
+    ['GET', '/emotion/piece/history?limit=20&posted_only=1'],
+  ]);
+  assert.deepEqual(h.feedChanges, [[OWNER, ['piece']]]);
+  assert.equal(host.controller.getView().phase, 'history');
+  assert.equal(host.controller.getView().items.length, 0);
+  const contents = texts(host.render());
+  assert.ok(contents.includes('現在、このピースは非公開です。'));
+  assert.ok(!contents.includes(saved.piece_text));
+  host.componentWillUnmount();
 });
 for (const unavailable of [{ enabled: false }, { enabled: 'true' }, { enabled: undefined },
   { owner: null }, { initializing: true }, { tutorial: true }]) {
