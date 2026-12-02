@@ -184,7 +184,7 @@ test('even short Watashi Map structures start separate pages from the same first
     assert.match(page, new RegExp(`<h2>${titles[i]}</h2>`));
     assert.equal((page.match(/class="pdf-brand"/g) || []).length, i === 0 ? 0 : 1);
     assert(page.includes(map.overview.primary_structures[i].description));
-    assert.doesNotMatch(page, /続き/);
+    assert.doesNotMatch(page, /続き|class="map-page-navigation"/);
   }
 });
 
@@ -198,21 +198,66 @@ test('a long Watashi Map repeats the heading and keeps its entire reading and di
   map.accessibility_linear_order = refs;
   const description = Array.from({ length: 54 }, (_, i) =>
     `${i + 1}件目は、どこまで引き受けられるかを本人が伝えてから返事をした記録です。`).join('\n');
-  map.overview.primary_structures = [{ title: '返事の前に確かめること', description,
-    scope: 'across_records', node_refs: refs }];
+  map.overview.primary_structures = [
+    { title: '返事の前に確かめること', description, scope: 'across_records', node_refs: refs },
+    { title: '選ぶ前に残した余白', description: 'いったん保留しました。', scope: 'self_report', node_refs: [] },
+  ];
   const html = buildWatashiMapPdfDocument({ content_json: { watashiMap: map },
     map_plan_scoped: true, map_subscription_tier: 'plus' });
-  const pages = html.split('<section class="map-page">').slice(1);
+  const pages = [...html.matchAll(/<section class="map-page" id="map-section-1-page-(\d+)">([\s\S]*?)<\/section>/g)];
   assert(pages.length > 1);
-  assert(pages[0].startsWith('<h2>返事の前に確かめること</h2>'));
-  for (const page of pages.slice(1)) {
-    assert.match(page, /<h2>返事の前に確かめること（続き）<\/h2>/);
-    assert.equal((page.match(/class="pdf-brand"/g) || []).length, 1);
+  assert(pages[0][2].startsWith('<h2>返事の前に確かめること</h2>'));
+  for (const [index, [, id, page]] of pages.entries()) {
+    const number = index + 1;
+    assert.equal(id, String(number));
+    assert(page.includes(`この構造の ${number} / ${pages.length} ページ`));
     assert(page.includes('いくつかの場面に共通すること'));
+    const targets = [...page.matchAll(/href="#map-section-(\d+)-page-(\d+)"/g)].map(([, section, target]) =>
+      [Number(section), Number(target)]);
+    assert.deepEqual(targets, [number - 1, number + 1].filter(target => target > 0 && target <= pages.length)
+      .map(target => [1, target]));
+    if (index) {
+      assert.match(page, /<h2>返事の前に確かめること（続き）<\/h2>/);
+      assert.equal((page.match(/class="pdf-brand"/g) || []).length, 1);
+    }
   }
-  const copies = [...html.matchAll(/<p class="map-copy">([\s\S]*?)<\/p>/g)].map(([, copy]) => copy);
+  const lastSection = html.split('<section class="map-page">')[1];
+  assert.match(lastSection, /<h2>選ぶ前に残した余白<\/h2>/);
+  assert.doesNotMatch(lastSection, /class="map-page-navigation"/);
+  const copies = pages.flatMap(([, , page]) => [...page.matchAll(/<p class="map-copy">([\s\S]*?)<\/p>/g)]
+    .map(([, copy]) => copy));
   assert.equal(copies.join(''), description);
-  const graph = pages.filter(page => page.includes('class="map-graph pdf-block"'));
+  const graph = pages.map(([, , page]) => page).filter(page => page.includes('class="map-graph pdf-block"'));
   assert.equal(graph.length, 1);
   assert(graph[0].includes(edge.label));
+});
+
+test('an oversized saved Watashi Map keeps all 24 nodes and 48 directed relationships across pages', () => {
+  const { buildWatashiMapPdfDocument } = loadModule('components/selfStructure/watashiMapPdfDocument.js');
+  const map = structuredClone(fixture);
+  const number = i => String(i + 1).padStart(2, '0');
+  map.nodes = Array.from({ length: 24 }, (_, i) => ({
+    ...fixture.nodes[0], node_ref: `n${i + 1}`, title: `本人が場面ごとに確かめたこと【項目${number(i)}】`,
+    node_kind: i % 2 ? 'CHOICE_OUTPUT' : 'SELF_POSITION',
+  }));
+  map.accessibility_linear_order = map.nodes.map(node => node.node_ref);
+  const pairs = Array.from({ length: 23 }, (_, i) => i % 2 ? [i + 1, i] : [i, i + 1]);
+  for (let i = 0; i < 24 && pairs.length < 48; i += 2) {
+    for (let j = 1; j < 24 && pairs.length < 48; j += 2) {
+      if (Math.abs(i - j) !== 1) pairs.push([i, j]);
+    }
+  }
+  map.edges = pairs.map(([from, to], i) => ({
+    ...fixture.edges[0], edge_ref: `e${i + 1}`, from_ref: map.nodes[from].node_ref, to_ref: map.nodes[to].node_ref,
+    relation_kind: 'CRITERION_EXPRESSION', label: `その場で選んだ理由【関係${number(i)}】`,
+  }));
+  const html = buildWatashiMapPdfDocument({ content_json: { watashiMap: map } }, '2026年11月');
+  const pages = [...html.matchAll(/<section class="map-page" id="map-section-1-page-(\d+)">/g)];
+  assert(pages.length > 2);
+  const relationships = [...html.matchAll(/<div class="map-pair pdf-block"><span>(.*?)<\/span>\s*<div class="map-connector">(.*?)<strong>(.*?)<\/strong><\/div>\s*<span>(.*?)<\/span><\/div>/g)]
+    .map(([, from, label, arrow, to]) => ({ from, label, arrow, to }));
+  assert.equal(relationships.length, 48);
+  assert.deepEqual(relationships, pairs.map(([from, to], i) => ({
+    from: map.nodes[from].title, label: map.edges[i].label, arrow: '→', to: map.nodes[to].title,
+  })));
 });

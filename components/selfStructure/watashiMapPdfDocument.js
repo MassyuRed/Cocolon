@@ -14,6 +14,7 @@ const PAGE_CONTENT_HEIGHT = Math.floor((297 - 2 * PAGE_MARGIN_MM) * 96 / 25.4) -
 const MAX_GRAPH_HEIGHT = PAGE_CONTENT_HEIGHT - 96;
 const COPY_COLUMNS = 38;
 const COPY_LINE_HEIGHT = 28;
+const PAGE_NAVIGATION_HEIGHT = 28;
 const WATASHI_MAP_STYLES = `
   @page { size: A4; margin: ${PAGE_MARGIN_MM}mm; }
   @media print {
@@ -26,6 +27,13 @@ const WATASHI_MAP_STYLES = `
   .map-copy { margin-bottom: 8px; }
   .map-scope { margin-bottom: 6px; color: #5e4866; font-size: 13px;
     break-after: avoid; page-break-after: avoid; }
+  .map-page-navigation { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    margin-bottom: 8px; color: #5e4866; font-size: 13px; line-height: 20px;
+    break-inside: avoid; page-break-inside: avoid; break-after: avoid; page-break-after: avoid; }
+  .map-page-navigation a { color: #5e4866; text-decoration: underline; }
+  .map-page-previous { grid-area: 1 / 1; justify-self: start; }
+  .map-page-position { grid-area: 1 / 2; }
+  .map-page-next { grid-area: 1 / 3; justify-self: end; }
   .map-graph { position: relative; margin: 6px auto 8px; }
   .map-lines, .map-node, .map-edge { position: absolute; }
   .map-lines { top: 0; left: 0; }
@@ -63,7 +71,7 @@ function takePageText(text, maxLines) {
   return fitting || Array.from(text).slice(0, maxLines * COPY_COLUMNS).join('');
 }
 
-function composeSection({ title, scope = '', description = '', blocks = [] }, documentHeaderHeight) {
+function paginateSection({ title, scope = '', description = '', blocks = [] }, documentHeaderHeight, navigationHeight = 0) {
   const pages = [];
   let content = [], remaining;
   const pageTitle = () => pages.length
@@ -72,15 +80,12 @@ function composeSection({ title, scope = '', description = '', blocks = [] }, do
     const heading = pageTitle();
     const headingHeight = heading ? 31 * linesNeeded(heading, 28) + 8 : 0;
     const scopeHeight = scope ? 23 * linesNeeded(scope, 46) + 6 : 0;
-    remaining = PAGE_CONTENT_HEIGHT - headingHeight - scopeHeight - (pages.length ? 0 : documentHeaderHeight);
+    remaining = PAGE_CONTENT_HEIGHT - headingHeight - scopeHeight - navigationHeight
+      - (pages.length ? 0 : documentHeaderHeight);
   };
   const finishPage = () => {
     if (!content.length) return;
-    const heading = pageTitle();
-    const labels = `${heading ? `<h2>${escapePdfText(heading)}</h2>` : ''}
-      ${scope ? `<p class="map-scope">${escapePdfText(scope)}</p>` : ''}`;
-    const header = !pages.length && documentHeaderHeight ? labels : renderAnalysisPdfPageHeader(labels);
-    pages.push(`<section class="map-page">${header}${content.join('')}</section>`);
+    pages.push({ heading: pageTitle(), contentHtml: content.join('') });
     content = [];
     startPage();
   };
@@ -110,7 +115,31 @@ function composeSection({ title, scope = '', description = '', blocks = [] }, do
   }
   blocks.forEach(append);
   finishPage();
-  return pages.join('');
+  return pages;
+}
+
+function composeSection(section, sectionNumber, documentHeaderHeight) {
+  let pages = paginateSection(section, documentHeaderHeight);
+  if (pages.length > 1) {
+    // Reserve space only when the structure actually continues onto another page.
+    pages = paginateSection(section, documentHeaderHeight, PAGE_NAVIGATION_HEIGHT);
+  }
+  const pageId = number => `map-section-${sectionNumber}-page-${number}`;
+  return pages.map(({ heading, contentHtml }, index) => {
+    const number = index + 1;
+    const labels = `${heading ? `<h2>${escapePdfText(heading)}</h2>` : ''}
+      ${section.scope ? `<p class="map-scope">${escapePdfText(section.scope)}</p>` : ''}`;
+    const header = !index && documentHeaderHeight ? labels : renderAnalysisPdfPageHeader(labels);
+    if (pages.length === 1) return `<section class="map-page">${header}${contentHtml}</section>`;
+
+    const previous = number > 1
+      ? `<a class="map-page-previous" href="#${pageId(number - 1)}">前のページ（${number - 1}）</a>` : '';
+    const next = number < pages.length
+      ? `<a class="map-page-next" href="#${pageId(number + 1)}">次のページ（${number + 1}）</a>` : '';
+    const navigation = `<nav class="map-page-navigation" aria-label="この構造のページ">${previous}
+      <span class="map-page-position">この構造の ${number} / ${pages.length} ページ</span>${next}</nav>`;
+    return `<section class="map-page" id="${pageId(number)}">${header}${navigation}${contentHtml}</section>`;
+  }).join('');
 }
 
 function boxCss({ x, y, width, height }) {
@@ -260,5 +289,5 @@ export function buildWatashiMapPdfDocument(row, subtitle) {
   }
   const headerHeight = 98 + (subtitle ? 6 + 26 * linesNeeded(subtitle, 42) : 0);
   return buildAnalysisPdfDocument({ title: 'わたしマップ', subtitle, contentStyles: WATASHI_MAP_STYLES,
-    contentHtml: sections.map((section, i) => composeSection(section, i === 0 ? headerHeight : 0)).join('') });
+    contentHtml: sections.map((section, i) => composeSection(section, i + 1, i === 0 ? headerHeight : 0)).join('') });
 }
