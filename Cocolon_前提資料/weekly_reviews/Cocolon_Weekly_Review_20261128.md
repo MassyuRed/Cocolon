@@ -1708,6 +1708,19 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 [通常版コード](https://github.com/MassyuRed/mashos-api/commit/b88308ac551fe93b0745420a5b17a28867fe6746) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7mjuc0916s73evak1g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7mk02vcj2c73fqf880)
 
 
+<a id="cmee-response-graph-piece-map-20261202"></a>
+
+### 12/2 JST・EmlisAIの受け止め、本人回答付きPiece、複数の反例を通常反映
+
+- **EmlisAI。** 新しい架空入力で、Freeの初回、Plusの問い前・回答後・初回の見送り後を確認した。Plusの回答後は「書くところを先に自分で選べる日なら、案内を書きたい」という本人の条件に言葉を返し、正式な問いへの回答と同じ版を再読した。実9BのFree初回は選んだ平穏を一日全体へ広げ、Plusの問い前は別欄の行動から静けさを補った。見送り後は再度尋ねる一文を加え、応答を表示できなかった。取得済みの本文を最終版の隔離PostgreSQLで再生した。Freeはその場で失敗とは思わなかったことと独立した行動を保持し、Plusは以前の見方と今の未確定を保つ。見送り後は当回の言葉だけを使い、再出題・回答の作成は各0件。同じ本文と版を再読した。最終版での新しい9B呼び出しは継続。
+- **こころグラフ。** 同じ「今日はうれしいです。」に対して、前日の強い悲しみがある場合は以前と今回の記録を比べ、今日の喜びを聞いたEmlisの言葉を返した。前日の記録がない場合と、今回に用いない怒りの記録だけがある場合の返事は一致した。正式な問いを保ち、比較元の非公開化で比較を表示から外した。最終版では通常の返事に戻る際も、取得済みの本文から書かれていない一日の描写と強度の読み上げを除き、現在の言葉を保つ。今回の実出力は一つの感情を短く書いた限定経路。出来事を含む記録で、関係する過去と今回の言葉を自然につなぐ確認は継続。
+- **Piece。** 正式なホームの問いへの本人回答を照合し、「たとえば」で元の迷いと案内を書きたい条件を一つの段落につなげた。玄関の窓を閉めた行動は独立した段落。EmlisAIとPieceは既存9Bで生成し、試験用保存先で同じ本文と版を再読した。端末での作品表示・PNGは継続。
+- **DeepInsightとわたしマップ。** 架空の本人のDeepInsight回答を保存し、直接生成を実9BのPLAN・NODES・RELATIONSで1回確認した。椅子の状況だけでは講習会の設営を引き受けるかを説明しきれないと結論づけ、鍵の引き渡しと来客対応の二つの断りを含む四場面を同じ構造で表示した。「使えても」を維持し、断った原因や優先を補わない。設営の比較線3本と独立した裁縫箱の比較線1本を含む本文と図を同じ保存IDから再読した。実出力を前版にも再生すると、二つの断りを一組に保てなかった。旧月次版の保持は隔離PostgreSQLで確認した。長い履歴で生成材料から外れた原文を容量内で戻す候補は隔離試験まで。実出力を再生して保存した版を現行のアプリソースへ渡し、同じ本文と設営の比較線3本をPDFの描画素材で照合した。両OS実機の表示とPDF保存・共有は継続。 [長い履歴の候補](https://github.com/MassyuRed/mashos-api/commit/6e4a10b45e330ffd48d557277ab2d1f80c09138c)
+- **実9Bと通常反映。** 単発ジョブ1回で計11応答。ジョブはPlusの見送り後の失敗を検出して終了し、上記のPiece・こころグラフ・直接マップの実出力を取得した。最終版 `c07c648` をRenderのAPIとワーカーに配備し、APIヘルスとワーカーのキュー照会を確認した。Supabase移行、本番DBへの試験書き込み、GPU設定変更、iOS・Androidのビルドと配布は行っていない。全履歴の検証原本の照合は継続。 [実9Bの単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc7n51ijnfac7386ps40)
+
+[通常版コード](https://github.com/MassyuRed/mashos-api/commit/c07c6489f3925d6827375131a3e15d0a718c244d) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc7n87rrjlhs73d5te70) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc7n87e8bjmc7385pttg)
+
+
 <a id="subscription-ui-color-themes-20261201"></a>
 
 ### 12/1 JST・サブスクプラン専用のカラーテーマ5種類を追加
