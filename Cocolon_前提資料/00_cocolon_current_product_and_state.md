@@ -6,7 +6,7 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
-**12/3 JST・本番APIとワーカーは `285ed8f`。** 次回ビルド用のアプリソースは `40a8417`。EmlisAIのPlus観測応答は、こころグラフの参照対象がない場合にも、待っていた返事が届いたという本人の喜びを語気を強めずに受け止める。ピースは、画像設定の保存結果が通信切断で不明な場合、本人の同じ作品を読み直して保存が一致すれば共有準備へ進む。長文わたしマップの既存の形式と推論サービスでの上限は維持し、実9Bによる複数区間の統合・保存・再読は継続。 [今回の通常反映と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-authored-joy-piece-recovery-long-map-20261203) · [前回の実9Bと項目生成の修正](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-native-map-node-capacity-and-guide-20261202)
+**12/3 JST・本番APIとワーカーは `a30a198`。** 次回ビルド用のアプリソースは `e366026`。わたしマップは429からの待機時刻と処理済み区間を、別の場所からの手動再試行でも保つ。記録変更後の通信失敗は再取得へ戻る。PlusのEmlisAIは、散歩に出たいと書いた条件に応じる。DeepInsightの保存を再訪で確認したらマップを再確認し、ピースの取り下げ結果は履歴の通信失敗中も確認できる。見本PDFの全5ページを確認。実9Bの長文2区間と実機PDF共有は継続。 [今回の通常反映と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-map-cooldown-and-answer-recovery-20261203) · [先行の長文検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-authored-joy-piece-recovery-long-map-20261203)
 
 **12/2 JST・通報と利用者ブロックを通常導線に追加。** 投稿と他者プロフィールから通報・ブロック、設定の「その他」から解除できる。生成内容はEmlisの返事・問い、DeepInsightの問い、Piece、わたしマップから通報できる。ブロックで双方のフォローと保留中の申請を解除し、投稿・感情通知・アプリ内検索に反映する。Supabase移行は `20261202083058`。次回ビルド後の実機操作、運営による通報確認・対応、両OSのPlus購入・復元・失効の受入れは残る。 [通常導線と保存範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-replies-map-and-moderation-20261202)
 
