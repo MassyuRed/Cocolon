@@ -55,7 +55,14 @@ export default class PieceVisualCard extends React.Component {
   }
 
   componentDidMount() { this.active = true; this.syncDeadline(); this.syncSaveFit(); this.syncCaptureTarget(); }
-  componentDidUpdate() { this.syncBitmapArtifact(); this.syncDeadline(); this.syncSaveFit(); this.inspectDrawing(); this.syncCaptureTarget(); }
+  componentDidUpdate() {
+    this.syncBitmapArtifact();
+    this.syncDeadline();
+    this.syncSaveFit();
+    this.inspectDrawing();
+    this.syncCaptureTarget();
+    this.syncTextOverflow();
+  }
   componentWillUnmount() { this.active = false; this.syncCaptureTarget(); this.clearBitmapArtifact(); this.clearSaveFit(); this.clearDeadline(); this.inspection = null; this.planning = null; this.textNodes.clear(); this.probeReady.clear(); this.placementLayouts.clear(); this.textRefs.clear(); }
 
   bitmapBindingFor = generation => {
@@ -102,6 +109,28 @@ export default class PieceVisualCard extends React.Component {
 
   bindingCurrent = binding => this.active && this.state.binding === binding &&
     this.state.visualToken === this.props.display?.visualToken;
+
+  syncTextOverflow = () => {
+    const { display, onTextOverflow } = this.props;
+    const { binding, measurement } = this.state;
+    const preview = display?.preview, token = display?.visualToken;
+    if (!this.bindingCurrent(binding) || this.textOverflowBinding === binding ||
+        typeof onTextOverflow !== 'function' || !token || preview?.layout_fit_supported !== true ||
+        measurement.phase !== 'unavailable') return;
+    const input = preparePieceNativeCard(this.props);
+    if (!fixedRaster(input?.candidateProfile) || input.key !== measurement.key ||
+        measurement.sizeIndex + 1 !== input.sizes.length) return;
+    const measuredScale = measurement.fitScale ??
+      (measurement.reason === 'native_ink_overflow' ? 0.75 : null);
+    if (measuredScale === null) return;
+    const count = [...preview.piece_text].length;
+    const maxCharacters = Math.max(1, Math.min(1024, Math.floor(count * Math.min(0.85, measuredScale * 0.92))));
+    if (maxCharacters >= count) return;
+    this.textOverflowBinding = binding;
+    const identity = Object.freeze({ preview_id: preview.preview_id, preview_revision: preview.preview_revision,
+      visual_recipe_hash: preview.visual_recipe_hash });
+    try { onTextOverflow(identity, token, maxCharacters); } catch { /* Save fit remains closed. */ }
+  };
 
   clearSaveFit = () => {
     const previous = this.saveFit;
@@ -409,12 +438,13 @@ export default class PieceVisualCard extends React.Component {
       if (!current()) return;
       if (failed) throw new Error('PIECE_NATIVE_MEASUREMENT_UNAVAILABLE');
       batch.entries.delete(snapshot.sizeIndex);
-      const plan = planPieceMeasuredRows(input, snapshot.sizeIndex, measurements);
+      let fitScale;
+      const plan = planPieceMeasuredRows(input, snapshot.sizeIndex, measurements, scale => { fitScale = scale; });
       if (!current()) return;
       this.setState(previous => current() && previous.measurement === snapshot ? {
         measurement: plan ? { ...snapshot, phase: 'measuring', plan, generation: Object.freeze({}), blocks: {} }
           : snapshot.sizeIndex + 1 < input.sizes.length ? { ...createPieceNativeMeasurement(input), sizeIndex: snapshot.sizeIndex + 1 }
-          : { ...snapshot, phase: 'unavailable', reason: [PIECE_BITMAP_PREVIEW_VERSION, PIECE_NATIVE_PREVIEW_V5_VERSION, PIECE_NATIVE_PREVIEW_V6_VERSION, PIECE_NATIVE_PREVIEW_V7_VERSION, PIECE_NATIVE_PREVIEW_V8_VERSION, PIECE_NATIVE_PREVIEW_V9_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V1_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION].includes(input.candidateProfile)
+          : { ...snapshot, phase: 'unavailable', fitScale, reason: [PIECE_BITMAP_PREVIEW_VERSION, PIECE_NATIVE_PREVIEW_V5_VERSION, PIECE_NATIVE_PREVIEW_V6_VERSION, PIECE_NATIVE_PREVIEW_V7_VERSION, PIECE_NATIVE_PREVIEW_V8_VERSION, PIECE_NATIVE_PREVIEW_V9_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V1_VERSION, PIECE_NATIVE_PREVIEW_CONTAINMENT_V2_VERSION].includes(input.candidateProfile)
             ? 'layout_search_unavailable' : 'font_floor_overflow' },
       } : null);
     } catch {

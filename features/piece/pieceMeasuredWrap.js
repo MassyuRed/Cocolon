@@ -383,7 +383,7 @@ function fitGroups(contexts, lineHeight, gap, availableHeight) {
  * Bounded tables additionally bind contentWidth and may have tagged
  * [start,end,advance,'width_overflow'] rows; those contain no measured ink.
  */
-export function planPieceMeasuredRows(input, sizeIndex, measurements) {
+export function planPieceMeasuredRows(input, sizeIndex, measurements, onHeightOverflow) {
   if (!input || !Array.isArray(input.blocks) || !input.blocks.length || !Array.isArray(input.sizes) ||
       !Number.isInteger(sizeIndex) || sizeIndex < 0 || sizeIndex >= input.sizes.length ||
       !finite(input.sizes[sizeIndex]) || input.sizes[sizeIndex] <= 0 ||
@@ -394,7 +394,11 @@ export function planPieceMeasuredRows(input, sizeIndex, measurements) {
   if (!finite(lineHeight) || lineHeight <= 0 || !finite(gap)) unavailable();
   const contexts = input.blocks.map((text, index) => blockContext(text, measurements[index], input.contentWidth, input.candidateProfile));
   const minimumLines = contexts.reduce((sum, context) => sum + minimumMeasuredLineCount(context, lineHeight), 0);
-  if (minimumLines * lineHeight + (contexts.length - 1) * gap > input.contentHeight) return null;
+  const minimumHeight = minimumLines * lineHeight + (contexts.length - 1) * gap;
+  if (minimumHeight > input.contentHeight) {
+    if (finite(minimumHeight)) onHeightOverflow?.(input.contentHeight / minimumHeight);
+    return null;
+  }
   for (const context of contexts) context.hints = prepareHints(context);
   let groups = [];
   for (const context of contexts) {

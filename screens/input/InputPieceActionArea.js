@@ -118,6 +118,7 @@ export default class InputPieceActionArea extends React.Component {
     this.refreshSavedInput = this.refreshSavedInput.bind(this);
     this.createFromSavedInput = this.createFromSavedInput.bind(this);
     this.receiveSaveFit = this.receiveSaveFit.bind(this);
+    this.receiveTextOverflow = this.receiveTextOverflow.bind(this);
     this.previewDismissed = this.previewDismissed.bind(this);
   }
 
@@ -557,6 +558,17 @@ export default class InputPieceActionArea extends React.Component {
     this.changed();
   }
 
+  receiveTextOverflow(identity, token, maxCharacters) {
+    if (!this.isCurrent() || !this.state.open || this.savedMode && this.sourcePhase !== 'ready') return;
+    let key;
+    try { key = pieceActionKey('piece-fit-'); } catch { return; }
+    void this.controller.fitPreview(identity, token, maxCharacters, key);
+  }
+
+  needsLayoutFit(preview) {
+    return preview?.layout_fit_supported === true && canRenderPieceSavedImage(preview.renderer_version);
+  }
+
   // The predicate belongs to the future admitted renderer owner. Neither this
   // host nor the display reader turns a flag/quota/native_checked into admission.
   // Recheck the live selection and exact candidate on both sides of the call.
@@ -584,10 +596,15 @@ export default class InputPieceActionArea extends React.Component {
         !this.saveEnabled() || this.savedMode && this.sourcePhase !== 'ready' ||
         this.controller.getVisualEdit?.()) return false;
     const display = readPiecePreviewDisplay(this.controller.getView());
-    return display.phase === 'received' && display.hashVerified === true &&
-      display.visualToken === displayToken && !!preview && !!display.preview &&
-      ['preview_id', 'preview_revision', 'piece_text_hash', 'content_payload_hash',
-        'visual_recipe_hash', 'renderer_version', 'expires_at'].every(key => display.preview[key] === preview[key]);
+    if (display.phase !== 'received' || display.hashVerified !== true || display.visualToken !== displayToken ||
+        !preview || !display.preview || !['preview_id', 'preview_revision', 'piece_text_hash', 'content_payload_hash',
+          'visual_recipe_hash', 'renderer_version', 'expires_at'].every(key => display.preview[key] === preview[key])) return false;
+    if (!this.needsLayoutFit(display.preview)) return true;
+    const handle = this.saveFitHandle;
+    try {
+      return handle?.isCurrent(preview, displayToken) === true && this.saveFitHandle === handle &&
+        this.isCurrent() && this.state.open && this.controller.getView().visualToken === displayToken;
+    } catch { return false; }
   }
 
   openAfterTextSave(pending) {
@@ -840,7 +857,8 @@ export default class InputPieceActionArea extends React.Component {
           ownerId: this.savedMode ? JSON.parse(this.boundSavedInputStamp).expectedUserId : this.props.context.expectedUserId,
           targetType: 'piece_preview', targetId: previewId, reportLabel: 'ピースの文章を通報',
         }),
-        onSaveFitChange: this.receiveSaveFit }),
+        onSaveFitChange: this.receiveSaveFit,
+        onTextOverflow: this.needsLayoutFit(checked.preview) ? this.receiveTextOverflow : null }),
     );
   }
 }

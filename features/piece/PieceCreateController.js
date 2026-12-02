@@ -61,6 +61,10 @@ export function createPieceCreateController(configuration = {}) {
   let lastDisplaySettings = null;
   let formatIntent = null;
   let formatNotice = null;
+  let fitIntent = null;
+  let fitNotice = null;
+  let fitAttempts = 0;
+  let fitFailureToken = null;
   let cancelIntent = null;
   let cancelPhase = null;
   let cancelCode = null;
@@ -110,6 +114,10 @@ export function createPieceCreateController(configuration = {}) {
     if (!keepPreviewRequest) lastDisplaySettings = null;
     formatIntent = keepPreviewRequest && formatIntent ? { ...formatIntent, previous: null } : null;
     formatNotice = null;
+    fitIntent = null;
+    fitNotice = null;
+    fitAttempts = 0;
+    fitFailureToken = null;
     if (!keepSave) {
       saveIntent = null;
       saveRecoveryEntry = null;
@@ -189,7 +197,10 @@ export function createPieceCreateController(configuration = {}) {
         formatRecoveryExpiresAtMs: fallback.expiresAtMs } : {}),
       visualToken: view.phase === 'received' ? state.ticket : null,
       formatNotice: view.phase === 'received' ? formatNotice : null,
-      loadingKind: view.phase === 'loading' && formatIntent ? 'format' :
+      fitNotice: view.phase === 'received' ? fitNotice : null,
+      ...(fitIntent && view.phase === 'unavailable' && view.canRetry ? { retryKind: 'fit' } : {}),
+      loadingKind: view.phase === 'loading' && fitIntent ? 'fit' :
+        view.phase === 'loading' && formatIntent ? 'format' :
         visualRecovery && view.phase === 'loading' ? active?.mutation ? 'visual' : 'recover' : 'preview' });
   }
 
@@ -420,6 +431,19 @@ export function createPieceCreateController(configuration = {}) {
       });
       if (!current(attempt)) return;
       checkVisualResult(result, mutation);
+      if (!mutation && captured.request.fit && !visualRecovery) {
+        const fit = captured.request.fit, before = fitIntent?.previous.preview;
+        if (result.layout_fit_supported !== true || result.preview_id === fit.preview_id ||
+            [...result.piece_text].length > fit.max_characters ||
+            before && (result.preview_revision !== 1 || result.row_version !== 1 ||
+              result.renderer_version !== before.renderer_version || result.format_type !== before.format_type ||
+              result.piece_text_hash === before.piece_text_hash ||
+              result.visual_recipe_hash !== before.visual_recipe_hash)) {
+          throw new PieceApiError('PIECE_TEMPORARILY_UNAVAILABLE');
+        }
+        try { verifyPieceArtifactHashes(result); }
+        catch { throw new PieceApiError('PIECE_TEMPORARILY_UNAVAILABLE'); }
+      }
       if (formatIntent) {
         const recipe = result.visual_recipe;
         const selection = captured.request.visual_selection;
@@ -436,6 +460,10 @@ export function createPieceCreateController(configuration = {}) {
         expectedUserId: operation?.expectedUserId, nowMs: clock(),
       });
       rememberDisplaySettings();
+      if (state.phase === 'received' && fitIntent) {
+        fitIntent = null;
+        fitNotice = '画像に収まるよう文章を整えました。内容をご確認ください。';
+      }
       if (state.phase === 'received' && formatIntent) {
         formatIntent = null;
         formatNotice = '文章の形式を変更しました。';
@@ -456,6 +484,14 @@ export function createPieceCreateController(configuration = {}) {
       if (state.phase !== 'received' || !visualDraft ||
           matchesVisualSelection(state.preview.visual_recipe, visualDraft.selection)) clearVisualDraft();
     }
+    if (fitIntent && state.code === 'PIECE_FORMAT_NOT_ELIGIBLE') {
+      state = fitIntent.previous;
+      operation = state.operation;
+      fitFailureToken = state.ticket;
+      fitNotice = '意味を保って画像に収まる文章を用意できませんでした。';
+      rememberDisplaySettings();
+    }
+    if (fitIntent && state.code !== 'PIECE_TEMPORARILY_UNAVAILABLE') fitIntent = null;
     if (state.code === 'PIECE_FORMAT_NOT_ELIGIBLE') {
       restorePreviousFormat(new PieceApiError('PIECE_FORMAT_NOT_ELIGIBLE').message);
     }
@@ -524,7 +560,8 @@ export function createPieceCreateController(configuration = {}) {
       const request = operation.request;
       const visual_selection = lastDisplaySettings?.operation === operation
         ? lastDisplaySettings.selection : request.visual_selection;
-      next = preparePiecePreviewRequest({ ...request, visual_selection }, {
+      next = preparePiecePreviewRequest({ source_ref: request.source_ref,
+        requested_format: request.requested_format, visual_selection }, {
         expectedUserId: operation.expectedUserId, idempotencyKey,
       });
     } catch { return; }
@@ -532,6 +569,10 @@ export function createPieceCreateController(configuration = {}) {
     operation = next;
     formatIntent = null;
     formatNotice = null;
+    fitIntent = null;
+    fitNotice = null;
+    fitAttempts = 0;
+    fitFailureToken = null;
     visualRecovery = null;
     visualUpdated = false;
     await run(begun);
@@ -551,6 +592,37 @@ export function createPieceCreateController(configuration = {}) {
         identity.preview_revision !== preview.preview_revision ||
         identity.visual_recipe_hash !== preview.visual_recipe_hash) return null;
     return preview;
+  }
+
+  async function fitPreview(identity, displayToken, maxCharacters, idempotencyKey) {
+    if (disposed || !enabled || !operation || boundaryCode || active || visualRecovery || visualDraft ||
+        formatIntent || fitIntent || cancelIntent || saveIntent || fitFailureToken === displayToken ||
+        idempotencyKey === operation.idempotencyKey || idempotencyKey === contextOperation?.idempotencyKey) return;
+    const preview = selectedPreview(identity, displayToken);
+    if (preview?.layout_fit_supported !== true || !Number.isSafeInteger(maxCharacters) ||
+        maxCharacters < 1 || maxCharacters > 1024 || maxCharacters >= [...preview.piece_text].length) return;
+    if (fitAttempts >= 2) {
+      fitFailureToken = displayToken;
+      fitNotice = '画像に収まる文章を確認できませんでした。';
+      notify();
+      return;
+    }
+    let next;
+    try {
+      const { source_ref, requested_format } = operation.request;
+      next = preparePiecePreviewRequest({ source_ref, requested_format,
+        visual_selection: selectedVisual(preview.visual_recipe, preview.plan_capabilities),
+        fit: { preview_id: preview.preview_id, expected_preview_revision: preview.preview_revision,
+          expected_visual_recipe_hash: preview.visual_recipe_hash, max_characters: maxCharacters },
+      }, { expectedUserId: operation.expectedUserId, idempotencyKey });
+    } catch { return; }
+    const begun = beginPiecePreview(state, next.request, { ...next, enabled: true });
+    fitIntent = { previous: state };
+    fitAttempts++;
+    fitNotice = null;
+    visualUpdated = false;
+    operation = next;
+    await run(begun);
   }
 
   function previousFormatDisplay() {
@@ -598,7 +670,12 @@ export function createPieceCreateController(configuration = {}) {
         preview.plan_capabilities.format_selection !== 'eligible_choice' ||
         format === preview.format_type || !preview.eligible_formats.includes(format)) return;
     const recipe = preview.visual_recipe;
-    const selection = selectedVisual(recipe, preview.plan_capabilities);
+    const caps = preview.plan_capabilities;
+    const selection = selectedVisual(recipe, caps);
+    if (caps.aspect_ratios.length === 1 && caps.aspect_ratios[0] === '9:16') {
+      selection.aspect_ratio = '9:16';
+      if (!caps.text_sizes?.includes(selection.text_size)) delete selection.text_size;
+    }
     if (format !== 'short_essay') delete selection.paragraph_spacing;
     let next;
     try {
@@ -612,6 +689,9 @@ export function createPieceCreateController(configuration = {}) {
     const begun = beginPiecePreview(state, next.request, { ...next, enabled: true });
     formatIntent = { previousId: preview.preview_id, renderer: preview.renderer_version, previous: state };
     formatNotice = null;
+    fitNotice = null;
+    fitAttempts = 0;
+    fitFailureToken = null;
     visualUpdated = false;
     operation = next;
     await run(begun);
@@ -628,9 +708,15 @@ export function createPieceCreateController(configuration = {}) {
 
   function allowedVisualMutation(selection, preview) {
     try {
+      const caps = preview.plan_capabilities;
+      const fixedTallCanvas = caps.aspect_ratios.length === 1 && caps.aspect_ratios[0] === '9:16';
+      if (fixedTallCanvas) {
+        selection = { ...selection, aspect_ratio: '9:16' };
+        if (caps.text_sizes?.length && !caps.text_sizes.includes(selection.text_size)) selection.text_size = null;
+      }
       const mutation = preparePieceVisualChange({ preview_id: preview.preview_id,
         expected_preview_revision: preview.preview_revision, visual_selection: selection });
-      const choice = mutation.visual_selection, caps = preview.plan_capabilities;
+      const choice = mutation.visual_selection;
       const keepLegacy = hasPiecePlusEditorOptions(caps);
       const themeAllowed = caps.theme_ids.includes(choice.theme_id) || keepLegacy && choice.theme_id === preview.visual_recipe.theme.theme_id;
       const textSizeAllowed = choice.text_size === undefined || caps.text_sizes?.includes(choice.text_size ?? 'standard') ||
@@ -682,6 +768,9 @@ export function createPieceCreateController(configuration = {}) {
     visualRecovery = preview;
     visualPreviousState = state;
     formatNotice = null;
+    fitNotice = null;
+    fitAttempts = 0;
+    fitFailureToken = null;
     visualUpdated = false;
     await run(beginPiecePreview(state, operation.request, { ...operation, enabled: true }), mutation);
   }
@@ -1050,6 +1139,6 @@ export function createPieceCreateController(configuration = {}) {
     clearAttempt();
   }
 
-  return Object.freeze({ setContext, getView, getVisualEdit, start, retry, restartExpired, changeVisual, stageVisual, changeFormat, returnToFormat, cancelPreview, savePreview, saveTextPreview, restoreSaveRecovery, setCancellationEnabled, setSaveAvailability, close, subscribe, refresh, dispose });
+  return Object.freeze({ setContext, getView, getVisualEdit, start, retry, restartExpired, changeVisual, stageVisual, changeFormat, returnToFormat, fitPreview, cancelPreview, savePreview, saveTextPreview, restoreSaveRecovery, setCancellationEnabled, setSaveAvailability, close, subscribe, refresh, dispose });
 }
 

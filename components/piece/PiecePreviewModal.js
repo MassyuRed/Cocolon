@@ -24,8 +24,7 @@ const themes = PIECE_THEME_LABELS;
 const fontStyles = { system_readable: 'ゴシック', serif_readable: '明朝' };
 const textColors = { null: 'テーマに合わせる', neutral_ink: 'ニュートラル' };
 const alignments = { left: '左揃え', center: '中央揃え', right: '右揃え' };
-const textSizes = { small: '小さめ', standard: '標準', large: '大きめ', small_expanded: '小さめ', large_expanded: '大きめ' };
-const retainedTextSizes = { ...textSizes, small: '従来の小さめ', large: '従来の大きめ' };
+const textSizes = { standard: '標準', small: '小さい', small_expanded: '小さい' };
 const spacingLabels = { compact: '狭め', default: '標準', relaxed: '広め' };
 const marginLabels = { narrow: '狭め', default: '標準', wide: '広め' };
 const positionLabels = { top: '上寄せ', center: '中央', bottom: '下寄せ' };
@@ -39,7 +38,7 @@ const textSwatches = { '#111827': '墨色', '#FFFFFF': '白', '#334155': 'スレ
 const backgroundSwatches = { '#FFFFFF': '白', '#FAF1DF': 'アイボリー', '#F8E4E8': 'ローズ',
   '#EFE6FF': 'ラベンダー', '#E3F0FA': 'ミストブルー', '#E6F1E2': 'セージ', '#182745': 'ネイビー', '#102821': '深緑' };
 
-export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, renderReport }) {
+export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, onTextOverflow, renderReport }) {
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
   const window = useWindowDimensions();
@@ -96,7 +95,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   } : null;
   const freePlan = savedAppearance ? caps?.format_selection === 'fixed' : preview?.quota.subscription_tier === 'free';
   const showLockedSetting = () => Alert.alert(freePlan ? 'サブスク加入者限定です' : '画像設定を選択できません',
-    freePlan ? 'サブスクに加入すると、すべてのカラー・画像の比率・Emlisロゴの有無を選べます。'
+    freePlan ? 'サブスクに加入すると、すべてのカラーやEmlisロゴの有無を選べます。'
       : '現在、この画像設定は利用できません。時間をおいて、もう一度お試しください。');
   const changeVisual = (field, value) => {
     if (typeof onVisualChange === 'function') {
@@ -172,8 +171,6 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
               style: { position: 'absolute', top: 2, right: 2, fontSize: 12, lineHeight: 20,
                 paddingHorizontal: 3, borderRadius: 10, backgroundColor: colors.FIELD_BG } }, '🔒') : null);
         })) : null;
-  const aspectPicker = preview ? choices('画像の比率', 'aspect_ratio', ['4:5', '9:16'],
-    caps.aspect_ratios) : null;
   const brandingPicker = preview ? choices('Emlisロゴ', 'branding_mode',
     [selection.branding_mode === 'required_small' ? 'required_small' : 'required_subtle', 'off'],
     caps.branding_modes, branding) : null;
@@ -223,10 +220,9 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   };
   const alignmentPicker = caps?.text_alignments?.length ? choices('文字の配置', 'text_alignment',
     caps.text_alignments, caps.text_alignments, alignments) : null;
-  const retainedSize = plusEditor && !caps.text_sizes.includes(selection.text_size) ? selection.text_size : null;
-  const sizeOptions = retainedSize ? [...caps.text_sizes, retainedSize] : caps?.text_sizes;
-  const textSizePicker = sizeOptions?.length ? choices('文字サイズ', 'text_size', sizeOptions, sizeOptions,
-    plusEditor ? retainedTextSizes : textSizes, '本文が収まるように文字サイズを調整します。') : null;
+  const sizeOptions = Object.keys(textSizes).filter(size => caps?.text_sizes?.includes(size));
+  const textSizePicker = sizeOptions.length > 1 ? choices('文字サイズ', 'text_size', sizeOptions, sizeOptions,
+    textSizes, '本文が収まるように文字サイズを調整します。') : null;
   const layoutPicker = (label, field, names) => {
     const allowed = caps?.[`${field}_ids`];
     return [field, label, allowed?.length ? choices(label, field, allowed, allowed, names) : null];
@@ -254,11 +250,13 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     display.loadingKind === 'cancel' ? '候補を取り消しています。' :
     display.loadingKind === 'visual' ? '画像設定を更新しています。' :
     display.loadingKind === 'format' ? '選んだ形式でPieceを作成しています。' :
+    display.loadingKind === 'fit' ? '画像に収まるよう文章を整えています。' :
     display.loadingKind === 'recover' ? '最新のプレビューを取得しています。' : 'ピースの文章を準備しています。';
   const retryLabel = display.retryKind === 'save'
     ? textFirst ? '操作の結果を確認' : display.saveQuotaRejected === true ? '保存枠を確認して再試行' : '同じ保存要求で結果を確認'
     : display.retryKind === 'cancel' ? '同じ候補の取消を再試行' :
-    display.retryKind === 'recover' ? '最新のプレビューを取得' : '同じ要求で再試行';
+    display.retryKind === 'recover' ? '最新のプレビューを取得' :
+    display.retryKind === 'fit' ? '文章の調整を再試行' : '同じ要求で再試行';
   const openPieceLabel = textFirst ? 'ピースの文章を開く' : '保存したPieceを確認';
   const recoveryActions = [
     display.phase === 'saved' && typeof onOpenSaved === 'function' ? element(Button, { variant: 'secondary', style: { marginTop: 8, minHeight: 44, paddingVertical: 10 },
@@ -284,7 +282,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         preview_revision: preview.preview_revision, visual_recipe_hash: preview.visual_recipe_hash }, display.visualToken),
     }) : null,
   ].filter(Boolean);
-  const status = display.phase === 'loading' || display.visualUpdated === true || display.formatNotice ||
+  const status = display.phase === 'loading' || display.visualUpdated === true || display.formatNotice || display.fitNotice ||
     display.phase === 'saved' || ['unavailable', 'cancelled'].includes(display.phase)
     ? element(View, { style: { padding: 12, borderRadius: 16, backgroundColor: colors.SURFACE_TONAL,
       gap: 4 } },
@@ -294,6 +292,8 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         style: { ...ui.typography.description, color: colors.ON_SURFACE_TONAL } }, '画像設定を更新しました。') : null,
       display.formatNotice ? element(Text, { accessibilityLiveRegion: 'polite',
         style: { ...ui.typography.description, color: colors.ON_SURFACE_TONAL } }, display.formatNotice) : null,
+      display.fitNotice ? element(Text, { accessibilityLiveRegion: 'polite',
+        style: { ...ui.typography.description, color: colors.ON_SURFACE_TONAL } }, display.fitNotice) : null,
       display.phase === 'saved' && !textFirst ? element(Text, { accessibilityLiveRegion: 'polite',
         style: { ...ui.typography.sectionTitle, color: colors.ON_SURFACE_TONAL } }, 'Pieceを保存しました。') : null,
       ['unavailable', 'cancelled'].includes(display.phase) ? element(Text, { accessibilityRole: 'alert',
@@ -356,7 +356,6 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
       ] : []),
     ] },
     { id: 'image', label: '画像', items: [
-      ['aspect_ratio', '比率', aspectPicker],
       ['branding_mode', 'ロゴ', brandingPicker],
       ...(PREMIUM_UI_ENABLED ? [
         layoutPicker('余白', 'content_margin', marginLabels),
@@ -402,10 +401,15 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
       element(SafeAreaView, { edges: ['top', 'right', 'bottom', 'left'], style: { flex: 1 } },
         element(View, { style: { flex: 1, padding: 20, width: '100%', maxWidth: 680, alignSelf: 'center', gap: 16 } },
           element(Text, { accessibilityRole: 'header', style: { ...ui.typography.sectionTitle, color: colors.TITLE_GOLD } }, 'ピースの文章'),
-          element(ScrollView, { style: { flex: 1 }, keyboardShouldPersistTaps: 'handled', contentContainerStyle: { gap: 16, paddingBottom: 16 } },
+          element(ScrollView, { style: { flex: 1 }, keyboardShouldPersistTaps: 'handled', removeClippedSubviews: false,
+            contentContainerStyle: { gap: 16, paddingBottom: 16 } },
             status,
             received ? element(Text, { testID: 'piece-canonical-text', selectable: true,
               style: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT } }, preview.piece_text) : null,
+            received && typeof onTextOverflow === 'function' ? element(View, { testID: 'piece-text-image-preview',
+              style: { width: '100%', maxWidth: 264, alignSelf: 'center' } },
+              element(PieceVisualCard, { display: baseDisplay, onSaveFitChange, onTextOverflow,
+                colors, ui, showInspectionLabels: false })) : null,
             received && preview.preview_id ? renderReport?.(preview.preview_id) : null,
             recovery),
           received ? element(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } },
@@ -448,6 +452,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
               onCaptureTargetChange: savedAppearance.onFit, onCaptureUnavailable: savedAppearance.onUnfitted,
               colors, ui, showInspectionLabels: false }) :
               element(PieceVisualCard, { display: picture, onSaveFitChange: picture === baseDisplay ? onSaveFitChange : null,
+                onTextOverflow: picture === baseDisplay ? onTextOverflow : null,
                 colors, ui, showInspectionLabels: false })) : null),
         element(View, { testID: 'piece-editor-panel-slot',
           style: { minWidth: 0, minHeight: 0, maxHeight: '100%', gap: 6,

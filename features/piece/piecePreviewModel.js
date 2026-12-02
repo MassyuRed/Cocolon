@@ -199,8 +199,8 @@ export function readPiecePreviewDisplay(view, nowMs = Date.now()) {
     ...(view.phase === 'unavailable' && view.formatRecoveryToken &&
       Number.isFinite(view.formatRecoveryExpiresAtMs) && view.formatRecoveryExpiresAtMs > nowMs
       ? { formatRecoveryToken: view.formatRecoveryToken, expiresAtMs: view.formatRecoveryExpiresAtMs } : {}),
-    retryKind: ['recover', 'cancel', 'save'].includes(view.retryKind) ? view.retryKind : 'preview',
-    loadingKind: ['visual', 'format', 'recover', 'cancel', 'save'].includes(view.loadingKind) ? view.loadingKind : 'preview' });
+    retryKind: ['recover', 'cancel', 'save', 'fit'].includes(view.retryKind) ? view.retryKind : 'preview',
+    loadingKind: ['visual', 'format', 'recover', 'cancel', 'save', 'fit'].includes(view.loadingKind) ? view.loadingKind : 'preview' });
   try {
     const preview = readPiecePreviewSnapshot(view.preview);
     const expiresAtMs = expiryMilliseconds(preview.expires_at);
@@ -209,6 +209,7 @@ export function readPiecePreviewDisplay(view, nowMs = Date.now()) {
     verifyPieceArtifactHashes(preview);
     return frozen({ ...base, phase: 'received', preview, hashVerified: true, expiresAtMs,
       visualUpdated: view.visualUpdated === true, visualToken: view.visualToken || null,
+      ...(typeof view.fitNotice === 'string' ? { fitNotice: view.fitNotice } : {}),
       ...(typeof view.formatNotice === 'string' ? { formatNotice: view.formatNotice } : {}) });
   } catch (error) {
     const code = error instanceof PieceApiError ? error.code : 'PIECE_TEMPORARILY_UNAVAILABLE';

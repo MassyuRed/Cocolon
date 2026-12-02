@@ -445,13 +445,19 @@ for (const tier of ['free', 'plus', 'premium']) {
 }
 test('a Free second-color PATCH keeps the fixed ratio and logo and receives the next revision', async () => {
   const raw = subscriberVisualPreview('free');
+  raw.plan_capabilities.aspect_ratios = ['9:16'];
+  raw.visual_recipe.aspect_ratio = '9:16';
+  raw.visual_recipe_hash = digest(JSON.stringify(canonical(raw.visual_recipe)));
   raw.preview_revision = 2; raw.row_version = 2;
   const input = { preview_id: raw.preview_id, expected_preview_revision: 1,
-    visual_selection: { theme_id: 'quiet_night', aspect_ratio: '4:5', branding_mode: 'required_small' } };
-  const api = load({ send: async () => ({ status: 200, json: async () => raw }) });
+    visual_selection: { theme_id: 'quiet_night', aspect_ratio: '9:16', branding_mode: 'required_small' } };
+  const api = load({ native: { Platform: { OS: 'ios' }, NativeModules: { PieceTextMetrics: {
+    bitmapRendererVersion: raw.renderer_version,
+  } } }, send: async () => ({ status: 200, json: async () => raw }) });
   const received = await api.requestPiecePreviewVisualChange(input, { expectedUserId: OWNER });
   assert.deepEqual(copy(received), raw);
   assert.deepEqual(JSON.parse(api.calls[0][1].body).visual_selection, input.visual_selection);
+  assert.equal(api.calls[0][1].headers['X-Piece-Image-Policy'], '2');
 });
 for (const [name, tier, mutate] of [
   ['third Free color', 'free', raw => raw.plan_capabilities.theme_ids.push('rose_paper')],
@@ -1043,6 +1049,12 @@ test('negotiates the Plus editor only with a matching native bridge and reads pr
 
   data.visual_recipe.theme = { theme_id: 'rose_berry', theme_version: 1 };
   data.visual_recipe.font_style = { font_style_id: 'system_readable', font_style_version: 1, text_size: 'small' };
+  data.visual_recipe_hash = digest(JSON.stringify(canonical(data.visual_recipe)));
+  assert.deepEqual(copy(await h.requestPiecePreview(request(), options())), data);
+  data.plan_capabilities.aspect_ratios = ['9:16'];
+  data.plan_capabilities.text_sizes = ['small_expanded', 'standard'];
+  data.visual_recipe.aspect_ratio = '9:16';
+  data.visual_recipe.font_style.text_size = 'small_expanded';
   data.visual_recipe_hash = digest(JSON.stringify(canonical(data.visual_recipe)));
   assert.deepEqual(copy(await h.requestPiecePreview(request(), options())), data);
   data.plan_capabilities.theme_ids.push('rose_berry');

@@ -254,6 +254,8 @@ export class PieceOwnerHistoryHost extends React.Component {
       const keepTheme = field === 'theme_id' && hasPiecePlusEditorOptions(caps) && selection.theme_id === record.visual_recipe.theme.theme_id;
       if (!allowed.includes(selection[field]) && !keepTheme) selection[field] = allowed[0];
     }
+    if (caps.aspect_ratios.length === 1 && caps.aspect_ratios[0] === '9:16' &&
+        !caps.text_sizes?.includes(selection.text_size)) delete selection.text_size;
     const recipe = pieceRecipeWithSelection(record.visual_recipe, {
       font_style_id: null, text_color_id: null, text_color: null, background_color: null,
       text_alignment: null, text_size: null, ...PIECE_THEME_APPEARANCE_DEFAULTS,

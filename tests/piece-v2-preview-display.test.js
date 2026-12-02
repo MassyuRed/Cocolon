@@ -158,7 +158,7 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
     if (all.some(node => node.props.testID === `piece-editor-panel-${key}`)) return all;
     const section = key === 'details' ? 'details' :
       ['theme_id', 'background_color', 'background_style', 'text_color', 'text_color_id'].includes(key) ? 'colors' :
-        ['aspect_ratio', 'branding_mode', 'content_margin', 'frame_style', 'accent_style'].includes(key) ? 'image' : 'text';
+        ['branding_mode', 'content_margin', 'frame_style', 'accent_style'].includes(key) ? 'image' : 'text';
     all.find(node => node.props.testID === `piece-editor-section-${section}`)?.props.onPress();
     all = nodes(tree());
     all.find(node => node.props.testID === `piece-editor-tab-${key}`)?.props.onPress();
@@ -417,8 +417,9 @@ for (const tier of ['free', 'plus', 'premium']) {
     assert.ok(swatches.every(n => n.props.accessibilityElementsHidden && n.props.importantForAccessibility === 'no-hide-descendants'));
     assert.equal(nodes.filter(n => n.props.testID?.startsWith('piece-theme-lock-')).length,
       12 - raw.plan_capabilities.theme_ids.length);
-    assert.ok(u.openPicker('aspect_ratio').some(n => n.props.testID === 'piece-option-aspect_ratio-9:16'));
-    assert.ok(u.openPicker('branding_mode').some(n => n.props.testID === 'piece-option-branding_mode-off'));
+    const imageControls = u.openPicker('branding_mode');
+    assert.equal(imageControls.some(n => n.props.testID?.includes('aspect_ratio')), false);
+    assert.ok(imageControls.some(n => n.props.testID === 'piece-option-branding_mode-off'));
     assert.equal(nodes.some(n => n.type === 'Button' && /保存|書き出し|共有/.test(n.props.title)), false);
     const display = u.read(receivedView(raw), NOW);
     assert.equal(display.canSave, false); assert.equal(display.canExport, false);
@@ -443,7 +444,7 @@ function changedVisual(p, choice = { theme_id: 'quiet_night' }, delta = 1) {
   return next;
 }
 function uiButton(u, name) {
-  const picker = { 'テーマ': 'theme_id', '画像の比率': 'aspect_ratio', 'Emlisロゴ': 'branding_mode',
+  const picker = { 'テーマ': 'theme_id', 'Emlisロゴ': 'branding_mode',
     '背景の表現': 'background_style', '飾り枠': 'frame_style', 'ワンポイント': 'accent_style',
     '形式': 'format', 'このPiece候補を取り消す': 'details' }[name.split('：')[0]];
   const isButton = node => ['Button', 'Pressable'].includes(node.type) && node.props.accessibilityLabel === name;
@@ -483,6 +484,9 @@ test('an expanded paid preview exposes all twelve themes and a selection changes
 
 test('visual controls send current values, replace only recipe/revisions, and announce the update', async () => {
   const original = response('quote'); let current = original;
+  original.plan_capabilities.aspect_ratios = ['9:16'];
+  original.visual_recipe.aspect_ratio = '9:16';
+  original.visual_recipe_hash = hash(JSON.stringify(canonical(original.visual_recipe)));
   const u = previewUiHarness({ send: async (url, opt) => {
     if (opt.method === 'PATCH') current = changedVisual(current, JSON.parse(opt.body).visual_selection);
     return pieceHttp(current);
@@ -500,23 +504,25 @@ test('visual controls send current values, replace only recipe/revisions, and an
   assert.equal(url, '/emotion/piece/preview/' + original.preview_id); assert.equal(sent.method, 'PATCH');
   assert.equal(sent.headers['Idempotency-Key'], undefined);
   assert.deepEqual(JSON.parse(sent.body), { expected_preview_revision: 1,
-    visual_selection: { theme_id: 'quiet_night', aspect_ratio: '4:5', branding_mode: 'required_subtle' } });
+    visual_selection: { theme_id: 'quiet_night', aspect_ratio: '9:16', branding_mode: 'required_subtle' } });
   const view = u.read(u.host.controller.getView(), NOW);
   assert.equal(view.preview.piece_text, original.piece_text); assert.equal(view.preview.expires_at, original.expires_at);
   assert.equal(view.preview.preview_revision, 2); assert.equal(view.hashVerified, true);
   assert.equal(view.canSave, false); assert.equal(view.canExport, false);
   assert.ok(u.openPicker('details').some(n => n.children.includes('画像設定を更新しました。')));
   staleControl.props.onPress(); await pieceTick(); assert.equal(u.calls.length, 2, 'obsolete controls cannot mutate a new revision');
-  uiButton(u, '画像の比率：9:16').props.onPress(); await u.settleVisual();
-  assert.deepEqual(JSON.parse(u.calls[2][1].body), { expected_preview_revision: 2,
-    visual_selection: { theme_id: 'quiet_night', aspect_ratio: '9:16', branding_mode: 'required_subtle' } });
   uiButton(u, 'Emlisロゴ：なし').props.onPress(); await u.settleVisual();
+  assert.deepEqual(JSON.parse(u.calls[2][1].body), { expected_preview_revision: 2,
+    visual_selection: { theme_id: 'quiet_night', aspect_ratio: '9:16', branding_mode: 'off' } });
   assert.equal(u.read(u.host.controller.getView(), NOW).preview.visual_recipe.branding.branding_mode, 'off');
   u.host.componentWillUnmount();
 });
 
 test('visual edits stay interactive and reconcile only the newest pending selection', async () => {
   const initial = response('quote');
+  initial.plan_capabilities.aspect_ratios = ['9:16'];
+  initial.visual_recipe.aspect_ratio = '9:16';
+  initial.visual_recipe_hash = hash(JSON.stringify(canonical(initial.visual_recipe)));
   initial.expires_at = '2026-10-08T10:00:10Z';
   const first = deferredPieceResponse(), second = deferredPieceResponse();
   let patches = 0, current = initial;
@@ -529,13 +535,14 @@ test('visual edits stay interactive and reconcile only the newest pending select
   u.host.start();
   await pieceTick();
   const night = uiButton(u, 'テーマ：静かな夜');
-  const tall = uiButton(u, '画像の比率：9:16');
+  const logoOff = uiButton(u, 'Emlisロゴ：なし');
   night.props.onPress();
-  tall.props.onPress();
+  logoOff.props.onPress();
   const controller = u.host.controller, verified = controller.getView();
   const staged = controller.getVisualEdit().draftDisplay;
   assert.equal(staged.preview.visual_recipe.theme.theme_id, 'quiet_night');
   assert.equal(staged.preview.visual_recipe.aspect_ratio, '9:16');
+  assert.equal(staged.preview.visual_recipe.branding.branding_mode, 'off');
   assert.notEqual(staged.visualToken, verified.visualToken);
   await controller.savePreview(visualIdentity(verified.preview), verified.visualToken, 'cannot-save-draft');
   await controller.savePreview(visualIdentity(staged.preview), staged.visualToken, 'cannot-save-local-render');
@@ -546,25 +553,25 @@ test('visual edits stay interactive and reconcile only the newest pending select
   await pieceTick();
   assert.equal(u.calls.length, 2);
   assert.deepEqual(JSON.parse(u.calls[1][1].body), { expected_preview_revision: 1,
-    visual_selection: { theme_id: 'quiet_night', aspect_ratio: '9:16', branding_mode: 'required_subtle' } });
+    visual_selection: { theme_id: 'quiet_night', aspect_ratio: '9:16', branding_mode: 'off' } });
   assert.equal(controller.getVisualEdit().draftDisplay, staged, 'retain the mounted draft while applying it');
-  uiButton(u, 'Emlisロゴ：なし').props.onPress();
-  assert.equal(controller.getVisualEdit().draftDisplay.preview.visual_recipe.branding.branding_mode, 'off');
+  uiButton(u, 'Emlisロゴ：あり').props.onPress();
+  assert.equal(controller.getVisualEdit().draftDisplay.preview.visual_recipe.branding.branding_mode, 'required_subtle');
   assert.equal(u.calls.length, 2);
   first.resolve(pieceHttp(current));
   await pieceTick();
   assert.equal(controller.getView().preview.preview_revision, 2);
-  assert.equal(controller.getVisualEdit().draftDisplay.preview.visual_recipe.branding.branding_mode, 'off');
+  assert.equal(controller.getVisualEdit().draftDisplay.preview.visual_recipe.branding.branding_mode, 'required_subtle');
   u.advance(750);
   await pieceTick();
   assert.equal(u.calls.length, 3);
   assert.deepEqual(JSON.parse(u.calls[2][1].body), { expected_preview_revision: 2,
-    visual_selection: { theme_id: 'quiet_night', aspect_ratio: '9:16', branding_mode: 'off' } });
+    visual_selection: { theme_id: 'quiet_night', aspect_ratio: '9:16', branding_mode: 'required_subtle' } });
   second.resolve(pieceHttp(current));
   await pieceTick();
   assert.equal(controller.getVisualEdit(), null);
   assert.equal(controller.getView().preview.preview_revision, 3);
-  assert.equal(controller.getView().preview.visual_recipe.branding.branding_mode, 'off');
+  assert.equal(controller.getView().preview.visual_recipe.branding.branding_mode, 'required_subtle');
   u.host.componentWillUnmount();
 });
 
@@ -575,8 +582,8 @@ test('closing and reopening the input host starts in colors, with stable artwork
   const width = byId('piece-artwork-stage').props.style.width;
   assert.ok(byId('piece-editor-panel-theme_id'));
   assert.equal(byId('piece-artwork-stage').props.style.width, width);
-  u.openPicker('aspect_ratio');
-  assert.ok(byId('piece-editor-panel-aspect_ratio'));
+  u.openPicker('branding_mode');
+  assert.ok(byId('piece-editor-panel-branding_mode'));
   assert.equal(byId('piece-artwork-stage').props.style.width, width);
   assert.equal(u.calls.length, 1, 'switching tabs does not make a request');
   uiButton(u, 'Pieceの画面を閉じる').props.onPress();
@@ -1280,6 +1287,79 @@ for (const initialAction of ['post', 'image']) {
     u.host.componentWillUnmount();
   });
 }
+test('measured overflow obtains a shorter draft and waits for its own native fit before confirmation', async () => {
+  const source = request().source_ref, navigations = [];
+  const candidate = changedVisual(response('quote'), { aspect_ratio: '9:16' }, 0);
+  candidate.renderer_version = 'piece.rn_bitmap_renderer.ios.v2';
+  candidate.layout_fit_supported = true;
+  const fitted = { ...clone(candidate), preview_id: '30000000-0000-4000-8000-000000000013' };
+  fitted.piece_text = '静かに考える時間を大切にしています。';
+  fitted.content_payload.body_blocks = [fitted.piece_text];
+  fitted.piece_text_hash = hash(fitted.piece_text);
+  fitted.content_payload_hash = hash(JSON.stringify(canonical(fitted.content_payload)));
+  let fitRequests = 0;
+  const u = previewUiHarness({ pieceTextMetrics: iosBitmapMethods, bitmapCanvasAvailable: true, send: async (url, init) => {
+    if (init.method === 'GET') return pieceHttp(source);
+    if (url.endsWith('/save')) return pieceHttp(uiSaveReceipt({ piece_id: fitted.preview_id, consumption_id: null }));
+    if (!JSON.parse(init.body).fit) return pieceHttp(candidate);
+    if (++fitRequests === 1) throw Error('unknown transport outcome');
+    return pieceHttp(fitted);
+  } });
+  u.host.props = { textFirst: true, savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
+    idempotencyKey: 'text-first-native-fit-preview' }, navigation: { getParent: () => ({ navigate: (...args) => navigations.push(args) }) } };
+  u.host.context = { runtime: {}, isFeatureEnabled: name => ['piece_v2_preview_enabled', 'piece_v2_save_enabled',
+    'piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled', 'piece_v2_public_write_enabled',
+    'piece_v2_export_enabled'].includes(name) };
+  u.mount();
+  try {
+    await u.host.createFromSavedInput();
+    await pieceTick();
+    const before = u.host.controller.getView().visualToken;
+    const maxCharacters = [...fitted.piece_text].length;
+    assert.ok(u.nodes(u.tree()).some(node => node.props.testID === 'piece-text-image-preview'));
+    assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, true);
+    assert.equal(uiButton(u, '画像化して共有する').props.disabled, true);
+    const overflow = u.host.render().children.find(child => child?.props?.onTextOverflow)?.props.onTextOverflow;
+    assert.equal(typeof overflow, 'function');
+    overflow(visualIdentity(candidate), before, maxCharacters);
+    overflow(visualIdentity(candidate), before, maxCharacters);
+    await pieceTick();
+    assert.equal(fitRequests, 1);
+    const firstAttempt = u.calls[2][1];
+    assert.equal(firstAttempt.headers['X-Piece-Layout-Fit'], '1');
+    assert.notEqual(firstAttempt.headers['Idempotency-Key'], u.calls[1][1].headers['Idempotency-Key']);
+    assert.deepEqual(JSON.parse(firstAttempt.body), {
+      source_ref: source, requested_format: null, visual_selection: visualSelection(candidate),
+      fit: { preview_id: candidate.preview_id, expected_preview_revision: candidate.preview_revision,
+        expected_visual_recipe_hash: candidate.visual_recipe_hash, max_characters: maxCharacters },
+    });
+    uiButton(u, '文章の調整を再試行').props.onPress();
+    await pieceTick();
+    assert.equal(fitRequests, 2);
+    assert.equal(u.calls[3][1].body, firstAttempt.body);
+    assert.equal(u.calls[3][1].headers['Idempotency-Key'], firstAttempt.headers['Idempotency-Key']);
+    assert.equal(u.nodes(u.tree()).find(node => node.props.testID === 'piece-canonical-text').children[0], fitted.piece_text);
+    assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, true);
+    u.host.receiveSaveFit({ isCurrent: (_preview, token) => token === before }, null);
+    assert.equal(uiButton(u, '画像化して共有する').props.disabled, true);
+    overflow(visualIdentity(candidate), before, maxCharacters);
+    assert.equal(fitRequests, 2);
+    const newToken = u.host.controller.getView().visualToken;
+    u.host.receiveSaveFit({ isCurrent: (preview, token) => preview.preview_id === fitted.preview_id && token === newToken }, null);
+    assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, false);
+    uiButton(u, '画像化して共有する').props.onPress();
+    await pieceTick();
+    const saved = JSON.parse(u.calls[4][1].body);
+    assert.equal(saved.preview_id, fitted.preview_id);
+    assert.equal(saved.piece_text_hash, fitted.piece_text_hash);
+    assert.equal(saved.content_payload_hash, fitted.content_payload_hash);
+    assert.equal(saved.visual_recipe_hash, fitted.visual_recipe_hash);
+    assert.equal(saved.defer_image_quota, true);
+    dismissPiecePreview(u);
+    assert.equal(navigations[0][1].params.savedPiece.pieceId, fitted.preview_id);
+  } finally { u.host.componentWillUnmount(); }
+});
+
 test('saved confirmation opens the existing owner screen with only piece ID and expected owner, including after close', async () => {
   const u = await savedNavigationFixture();
   const first = uiButton(u, '保存したPieceを確認'); assert.ok(first);
@@ -2430,7 +2510,7 @@ for (const closeFirst of [false, true]) {
       return pieceHttp(previews === 1 ? original : response());
     } });
     bindSourceRefreshHost(u); await u.host.createFromSavedInput(); await pieceTick();
-    const oldVisual = uiButton(u, '画像の比率：9:16');
+    const oldVisual = uiButton(u, 'テーマ：静かな夜');
     oldVisual.props.onPress(); await u.settleVisual();
     assert.equal(uiButton(u, '保存入力を確認し直す'), undefined);
     uiButton(u, '最新のプレビューを取得').props.onPress(); await pieceTick();
@@ -2526,7 +2606,7 @@ async function closedRejectedPostHost(kind) {
     u.host.props = { ...u.host.props, active: true }; u.host.componentDidUpdate();
     uiButton(u, 'ピースを作成').props.onPress(); await pieceTick();
   } else {
-    uiButton(u, '画像の比率：9:16').props.onPress(); await u.settleVisual();
+    uiButton(u, 'テーマ：静かな夜').props.onPress(); await u.settleVisual();
     uiButton(u, '最新のプレビューを取得').props.onPress(); await pieceTick();
   }
   const beforeClose = uiButton(u, '保存入力を確認し直す'); assert.ok(beforeClose);

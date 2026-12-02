@@ -44,7 +44,7 @@ export function hasPiecePlusEditorOptions(capabilities) {
 
 function paletteHeaders() {
   const version = supportsPieceGradientBackdrop() ? '7' : supportsPieceVisualStyle() ? '6' : '3';
-  return { 'X-Piece-Palette': version,
+  return { 'X-Piece-Palette': version, 'X-Piece-Image-Policy': '2',
     ...(supportsPieceAppearanceBackdrop() ? { 'X-Piece-Decoration-Palette': '8', 'X-Piece-Color-Palette': '9' } : {}),
     ...(supportsPieceLayoutEdit() ? { 'X-Piece-Layout-Edit': '10' } : {}),
     ...(supportsPiecePlusEditor() ? { 'X-Piece-Plus-Editor': '11' } : {}) };
@@ -79,6 +79,8 @@ const PREVIEW_FIELDS = [
   'content_payload_hash', 'piece_text', 'piece_text_hash', 'visual_recipe',
   'visual_recipe_hash', 'renderer_version', 'quota', 'plan_capabilities',
 ];
+const PREVIEW_REQUEST_FIELDS = ['source_ref', 'requested_format', 'visual_selection'];
+const FIT_FIELDS = ['preview_id', 'expected_preview_revision', 'expected_visual_recipe_hash', 'max_characters'];
 const STATUS = Object.freeze({
   PIECE_REQUEST_INVALID: 400, PIECE_AUTH_REQUIRED: 401,
   PIECE_SOURCE_NOT_FOUND: 404, PIECE_NOT_FOUND: 404,
@@ -144,7 +146,7 @@ const positive = value => Number.isSafeInteger(value) && value > 0;
 const reject = code => { throw new PieceApiError(code); };
 
 function requestBody(value) {
-  if (!exact(value, ['source_ref', 'requested_format', 'visual_selection']) ||
+  if (!optionalExact(value, PREVIEW_REQUEST_FIELDS, ['fit']) ||
       !(exact(value.source_ref, SOURCE_FIELDS) || exact(value.source_ref, DEEP_INSIGHT_SOURCE_FIELDS)) ||
       !visualSelectionShape(value.visual_selection)) {
     reject('PIECE_REQUEST_INVALID');
@@ -153,10 +155,14 @@ function requestBody(value) {
   let snapshot;
   try { snapshot = JSON.parse(JSON.stringify(value)); }
   catch { reject('PIECE_REQUEST_INVALID'); }
-  if (!exact(snapshot, ['source_ref', 'requested_format', 'visual_selection']) ||
+  if (!optionalExact(snapshot, PREVIEW_REQUEST_FIELDS, ['fit']) ||
       !visualSelectionShape(snapshot.visual_selection)) {
     reject('PIECE_REQUEST_INVALID');
   }
+  if (Object.prototype.hasOwnProperty.call(snapshot, 'fit') &&
+      (!exact(snapshot.fit, FIT_FIELDS) || !pieceUuid(snapshot.fit.preview_id) ||
+        !positive(snapshot.fit.expected_preview_revision) || !hash(snapshot.fit.expected_visual_recipe_hash) ||
+        !positive(snapshot.fit.max_characters) || snapshot.fit.max_characters > 1024)) reject('PIECE_REQUEST_INVALID');
   const source = snapshot.source_ref;
   if (exact(source, DEEP_INSIGHT_SOURCE_FIELDS)) {
     if (source.source_kind !== DEEP_INSIGHT_SOURCE_KIND || !pieceUuid(source.source_input_id) ||
@@ -249,7 +255,12 @@ function allowedPlanCapabilities(tier, caps, format) {
       }
     }
   }
-  return policies.find(policy => exact(caps, Object.keys(policy)) &&
+  const currentImagePolicies = policies.map(policy => ({
+    ...policy, aspect_ratios: ['9:16'],
+    ...(policy.text_sizes ? { text_sizes: policy.text_sizes.filter(size => size === 'standard' ||
+      size === 'small' || size === 'small_expanded') } : {}),
+  }));
+  return [...policies, ...currentImagePolicies].find(policy => exact(caps, Object.keys(policy)) &&
     Object.entries(policy).every(([key, expected]) => Array.isArray(expected)
       ? Array.isArray(caps[key]) && caps[key].length === expected.length && caps[key].every((item, i) => item === expected[i])
       : caps[key] === expected));
@@ -271,20 +282,22 @@ function validatePreviewPlan(value) {
   // limit. Keep reading that snapshot during rollout; enforcement is server-side.
   const supportedLimit = tier === 'free' ? limit === 5 : limit === null || tier === 'plus' && limit === 30;
   const allowed = allowedPlanCapabilities(tier, caps, value.format_type);
-  // An open preview can carry one earlier color and size when the picker changes.
+  // An open preview can retain a ratio, color or size from its earlier policy.
   const plusEditor = hasPiecePlusEditorOptions(allowed);
+  const fixedTallCanvas = allowed?.aspect_ratios.length === 1 && allowed.aspect_ratios[0] === '9:16';
   const themeAllowed = allowed?.theme_ids.includes(recipe.theme.theme_id) ||
     plusEditor && PIECE_STYLE_THEME_IDS.includes(recipe.theme.theme_id);
   const textSizeAllowed = recipe.font_style.text_size === undefined ||
     allowed?.text_sizes?.includes(recipe.font_style.text_size) ||
-    plusEditor && PIECE_TEXT_SIZES.includes(recipe.font_style.text_size);
+    (plusEditor || fixedTallCanvas && allowed?.text_sizes?.length) &&
+      (plusEditor ? recipeTextSizes : PIECE_TEXT_SIZES).includes(recipe.font_style.text_size);
   if (!supportedLimit ||
       quota.remaining_count !== (limit === null ? null : Math.max(0, limit - quota.saved_count)) ||
       quota.can_save !== (limit === null || quota.saved_count < limit) ||
       !allowed ||
       (tier === 'free' && value.format_type !== 'short_essay') ||
       !themeAllowed ||
-      !allowed.aspect_ratios.includes(recipe.aspect_ratio) ||
+      !fixedTallCanvas && !allowed.aspect_ratios.includes(recipe.aspect_ratio) ||
       !allowed.branding_modes.includes(recipe.branding.branding_mode) ||
       Object.keys(appearanceFields).some(key => recipe.theme[key] !== undefined &&
         !allowed[`${key}s`]?.includes(recipe.theme[key])) ||
@@ -314,7 +327,7 @@ function recipeHasPlusEditorFields(recipe) {
 }
 
 function previewSnapshot(raw) {
-  if (!exact(raw, PREVIEW_FIELDS)) reject('PIECE_TEMPORARILY_UNAVAILABLE');
+  if (!optionalExact(raw, PREVIEW_FIELDS, ['layout_fit_supported'])) reject('PIECE_TEMPORARILY_UNAVAILABLE');
   const value = JSON.parse(JSON.stringify(raw));
   const formats = value.eligible_formats;
   if (value.api_contract_version !== 'piece.api.v2' ||
@@ -334,6 +347,10 @@ function previewSnapshot(raw) {
     reject('PIECE_TEMPORARILY_UNAVAILABLE');
   }
   validatePieceArtifact(value);
+  if (Object.prototype.hasOwnProperty.call(value, 'layout_fit_supported') &&
+      (value.layout_fit_supported !== true || value.visual_recipe.aspect_ratio !== '9:16')) {
+    reject('PIECE_TEMPORARILY_UNAVAILABLE');
+  }
   validatePreviewPlan(value);
   // Only the supported v1 representation is read here. Entitlement decisions,
   // SHA recomputation, layout fit and native rendering remain separate.
@@ -390,7 +407,7 @@ function validatePieceArtifact(value) {
       !['required_small', 'required_subtle', 'off'].includes(recipe.branding.branding_mode) ||
       recipe.branding.branding_mark_id !== 'cocolon_text_mark' || recipe.branding.branding_mark_version !== 1 ||
       (recipe.branding.branding_mode === 'required_small' &&
-        (recipe.aspect_ratio !== '4:5' || !PIECE_LEGACY_THEME_IDS.includes(recipe.theme.theme_id) ||
+        (!PIECE_LEGACY_THEME_IDS.includes(recipe.theme.theme_id) ||
           recipe.font_style.font_style_id !== 'system_readable' || recipe.font_style.text_color_id !== undefined ||
           recipe.font_style.text_alignment !== undefined || recipe.font_style.text_size !== undefined ||
           recipeHasCustomColors(recipe) || recipeHasLayoutEdits(recipe) ||
@@ -481,7 +498,8 @@ async function requestPieceData(value, options = {}, savedInputId = null, visual
       mutation ? `${PATH}/${mutation.preview_id}` : PATH;
     const response = await apiFetch(endpoint, {
       method: sourceRead ? 'GET' : mutation ? 'PATCH' : 'POST', auth: true, expectedUserId,
-      headers: { ...rendererHeaders(), ...(!sourceRead ? { 'X-Piece-Image-Quota': '1' } : {}),
+      headers: { ...rendererHeaders(),
+        ...(!sourceRead ? { 'X-Piece-Image-Quota': '1', 'X-Piece-Layout-Fit': '1' } : {}),
         ...(sourceRead || mutation ? { 'Cache-Control': 'no-store' } : { 'Idempotency-Key': idempotencyKey }) },
       body, signal,
       // Shared 4B may wait for the existing GPU lock before generating. Only

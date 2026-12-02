@@ -592,8 +592,10 @@ test('the Premium guide presents entitlement and keeps ordinary descriptions', t
   assert.match(guideText(map), /この分岐を考える/);
   assert.match(guideText(map), /もしもルートはPremiumプラン限定です。/);
   assert.match(guideText(piece), /Freeでは「ソフトペーパー」「静かな夜」の2色/);
-  assert.match(guideText(piece), /文字の配置の変更はPlus・Premiumプランで利用できます。/);
-  assert.match(guideText(piece), /書体・文字色・背景・枠・飾りの変更はPremiumプラン限定です。/);
+  assert.match(guideText(piece), /新しく作る画像は縦長の9:16です。/);
+  assert.match(guideText(piece), /文字サイズは「標準」「小さい」から選べます。/);
+  assert.match(guideText(piece), /Plus・Premiumプランでは[^。]*書体と文字の配置、ロゴの表示を変更できます。/);
+  assert.match(guideText(piece), /Premiumでは文字色や、グラデーションなどの背景表現、枠、飾りも変更できます。/);
 });
 
 test('manual shortcuts select the requested chapter and the original inline definitions still open', t => {

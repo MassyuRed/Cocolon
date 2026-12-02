@@ -106,7 +106,7 @@ async function editor(display, props = {}, viewport = { width: 366, height: 420 
   function panel(key) {
     const section = key === 'details' ? 'details' :
       ['theme_id', 'background_color', 'background_style', 'text_color', 'text_color_id'].includes(key) ? 'colors' :
-        ['aspect_ratio', 'branding_mode', 'content_margin', 'frame_style', 'accent_style'].includes(key) ? 'image' : 'text';
+        ['branding_mode', 'content_margin', 'frame_style', 'accent_style'].includes(key) ? 'image' : 'text';
     const previous = draw();
     if (lookup(previous, `piece-editor-panel-${key}`)) return previous;
     lookup(previous, `piece-editor-section-${section}`)?.props.onPress();
@@ -309,7 +309,7 @@ test('visual setting changes preserve the existing callback', async () => {
   assert.equal(calls[0][0].aspect_ratio, '4:5');
   assert.equal(calls[0][2], display.visualToken);
 });
-test('Free shows all twelve colors and locked controls explain access without changing the candidate', async () => {
+test('Free shows all twelve colors and locked controls without offering canvas or text size changes', async () => {
   const display = fixture(), original = JSON.stringify(display.preview), changes = [];
   const surface = await editor(display, { onVisualChange: (...args) => changes.push(args) });
   const all = nodes(surface.panel('theme_id'));
@@ -318,41 +318,46 @@ test('Free shows all twelve colors and locked controls explain access without ch
   const night = all.find(node => node.props.testID === 'piece-theme-option-quiet_night');
   assert.equal(night.props.disabled, false);
   alerts.length = 0;
-  const locked = ['piece-theme-option-rose_paper', 'piece-option-aspect_ratio-4:5',
-    'piece-option-aspect_ratio-9:16', 'piece-option-branding_mode-required_small', 'piece-option-branding_mode-off'];
+  const locked = ['piece-theme-option-rose_paper', 'piece-option-branding_mode-required_small', 'piece-option-branding_mode-off'];
   for (const id of locked) {
-    const panel = id.includes('aspect_ratio') ? 'aspect_ratio' : id.includes('branding_mode') ? 'branding_mode' : 'theme_id';
+    const panel = id.includes('branding_mode') ? 'branding_mode' : 'theme_id';
     const option = nodes(surface.panel(panel)).find(node => node.props.testID === id);
     assert.equal(option.props.disabled, false, 'locked settings remain tappable for an explanation');
     option.props.onPress();
   }
   assert.equal(alerts.length, locked.length);
   assert.ok(alerts.every(args => args[0] === 'サブスク加入者限定です'));
+  assert.ok(alerts.every(args => !args[1].includes('比率')));
+  const imageOptions = nodes(surface.panel('branding_mode'));
+  assert.equal(imageOptions.some(node => node.props.testID?.includes('aspect_ratio')), false);
+  assert.equal(imageOptions.some(node => node.props.testID === 'piece-editor-tab-text_size'), false);
   assert.equal(changes.length, 0);
   assert.equal(JSON.stringify(display.preview), original);
 });
-for (const tier of ['plus', 'premium']) test(`${tier} can select paid colors, aspect and logo without changing source or text`, async () => {
+for (const tier of ['plus', 'premium']) test(`${tier} can select paid colors and logo while keeping the tall canvas and source`, async () => {
   const display = fixture(), calls = [];
   display.preview.quota.subscription_tier = tier;
+  display.preview.visual_recipe.aspect_ratio = '9:16';
   display.preview.visual_recipe.branding.branding_mode = 'required_subtle';
   display.preview.plan_capabilities = {
     format_selection: tier === 'plus' ? 'automatic' : 'eligible_choice',
     theme_ids: ['soft_paper', 'quiet_night', 'rose_paper', 'rose_berry', 'sand_umber', 'sand_olive',
       'mist_slate', 'mist_teal', 'lavender_ink', 'lavender_plum', 'forest_mint', 'ocean_ice'],
-    aspect_ratios: ['4:5', '9:16'], branding_modes: ['required_subtle', 'off'],
+    aspect_ratios: ['9:16'], branding_modes: ['required_subtle', 'off'],
   };
   const original = JSON.stringify(display.preview);
   const surface = await editor(display, { onVisualChange: (...args) => calls.push(args) });
   assert.equal(nodes(surface.panel('theme_id')).filter(node => node.props.testID?.startsWith('piece-theme-lock-')).length, 0);
   alerts.length = 0;
-  for (const id of ['piece-theme-option-ocean_ice', 'piece-option-aspect_ratio-9:16', 'piece-option-branding_mode-off']) {
-    const panel = id.includes('aspect_ratio') ? 'aspect_ratio' : id.includes('branding_mode') ? 'branding_mode' : 'theme_id';
+  for (const id of ['piece-theme-option-ocean_ice', 'piece-option-branding_mode-off']) {
+    const panel = id.includes('branding_mode') ? 'branding_mode' : 'theme_id';
     nodes(surface.panel(panel)).find(node => node.props.testID === id).props.onPress();
   }
   assert.equal(alerts.length, 0);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 2);
   assert.deepEqual(calls.map(args => [args[0].theme_id, args[0].aspect_ratio, args[0].branding_mode]),
-    [['ocean_ice', '4:5', 'required_subtle'], ['soft_paper', '9:16', 'required_subtle'], ['soft_paper', '4:5', 'off']]);
+    [['ocean_ice', '9:16', 'required_subtle'], ['soft_paper', '9:16', 'off']]);
+  assert.equal(nodes(surface.panel('branding_mode')).some(node => node.props.testID?.includes('aspect_ratio')), false);
   assert.ok(calls.every(args => args[2] === display.visualToken));
   assert.equal(JSON.stringify(display.preview), original);
 });
@@ -382,8 +387,9 @@ test('negotiated Piece options keep Plus on background colors and bind Premium s
   has(surface.panel('text_alignment'), 'piece-option-text_alignment-center').props.onPress();
   assert.equal(calls[1][0].text_alignment, 'center');
   assert.equal(has(surface.panel('text_size'), 'piece-option-text_size-standard').props.accessibilityState.selected, true);
-  has(surface.panel('text_size'), 'piece-option-text_size-large').props.onPress();
-  assert.equal(calls[2][0].text_size, 'large');
+  assert.equal(has(surface.panel('text_size'), 'piece-option-text_size-large'), undefined);
+  has(surface.panel('text_size'), 'piece-option-text_size-small').props.onPress();
+  assert.equal(calls[2][0].text_size, 'small');
   preview.quota.subscription_tier = 'premium';
   preview.plan_capabilities.font_style_ids = ['system_readable', 'serif_readable'];
   preview.plan_capabilities.text_color_ids = ['neutral_ink'];
@@ -396,12 +402,12 @@ test('negotiated Piece options keep Plus on background colors and bind Premium s
   assert.equal(calls.at(-1)[0].background_style, 'gradient');
   assert.ok(calls.every(args => args[1].visual_recipe_hash === preview.visual_recipe_hash && args[2] === display.visualToken));
 });
-test('Plus exposes the curated palette, four backgrounds, fonts and wider sizes with Premium UI hidden', async () => {
+test('Plus shows the curated palette, backgrounds and two sizes with Premium UI hidden', async () => {
   const display = fixture(), calls = [];
   const preview = display.preview;
   preview.quota.subscription_tier = 'plus';
   preview.visual_recipe.theme.theme_id = 'rose_berry';
-  preview.visual_recipe.font_style = { font_style_id: 'system_readable', text_size: 'small' };
+  preview.visual_recipe.font_style = { font_style_id: 'system_readable' };
   preview.visual_recipe.branding.branding_mode = 'required_subtle';
   Object.assign(preview.plan_capabilities, {
     format_selection: 'automatic', theme_ids: ['soft_paper', 'deep_teal', 'warm_coral'],
@@ -420,13 +426,14 @@ test('Plus exposes the curated palette, four backgrounds, fonts and wider sizes 
   find(pattern, 'piece-option-background_style-floral_pattern').props.onPress();
   assert.equal(calls[0][0].background_style, 'floral_pattern');
   assert.equal(calls[0][0].theme_id, 'rose_berry');
-  assert.equal(calls[0][0].text_size, 'small');
+  assert.equal(calls[0][0].text_size, 'standard');
   find(surface.panel('font_style_id'), 'piece-option-font_style_id-serif_readable').props.onPress();
   assert.equal(calls[1][0].font_style_id, 'serif_readable');
   const sizes = surface.panel('text_size');
-  assert.equal(find(sizes, 'piece-option-text_size-small').props.accessibilityState.selected, true);
-  find(sizes, 'piece-option-text_size-large_expanded').props.onPress();
-  assert.equal(calls[2][0].text_size, 'large_expanded');
+  assert.deepEqual(nodes(sizes).filter(node => node.props.testID?.startsWith('piece-option-text_size-'))
+    .map(node => node.props.accessibilityLabel), ['文字サイズ：標準', '文字サイズ：小さい']);
+  find(sizes, 'piece-option-text_size-small_expanded').props.onPress();
+  assert.equal(calls[2][0].text_size, 'small_expanded');
   const right = find(surface.panel('text_alignment'), 'piece-option-text_alignment-right');
   assert.equal(right.props.accessibilityLabel, '文字の配置：右揃え');
   right.props.onPress();
@@ -531,14 +538,14 @@ test('visible color choices and persistent tabs keep the artwork and fit input s
   lookup(before, 'piece-theme-option-quiet_night').props.onPress();
   assert.ok(lookup(surface.draw(), 'piece-visual-theme_id'), 'the palette stays open while trying colors');
 
-  const open = surface.panel('aspect_ratio');
+  const open = surface.panel('branding_mode');
   assert.equal(artwork(open).props.style.width, canvasWidth);
   assert.equal(artwork(open).children[0].props.display, display);
   assert.equal(artwork(open).children[0].props.onSaveFitChange, onSaveFitChange);
   assert.equal(lookup(open, 'piece-editor-panel-slot').props.style.height,
     lookup(before, 'piece-editor-panel-slot').props.style.height);
   assert.equal(lookup(open, 'piece-editor-section-image').props.accessibilityState.selected, true);
-  assert.equal(lookup(open, 'piece-editor-tab-aspect_ratio').props.accessibilityState.selected, true);
+  assert.ok(lookup(open, 'piece-editor-panel-branding_mode'));
   assert.equal(lookup(open, 'piece-visual-theme_id'), undefined);
   const backToColors = surface.panel('theme_id');
   assert.ok(lookup(backToColors, 'piece-editor-panel-theme_id'));
@@ -573,13 +580,13 @@ test('the small editor fits tall artwork and a new preview starts on the color p
   display.preview.visual_recipe.aspect_ratio = '9:16';
   const surface = await editor(display, {}, compact, { width: 320, height: 568, fontScale: 2.4 });
   const lookup = (tree, id) => nodes(tree).find(node => node.props.testID === id);
-  const width = lookup(surface.panel('aspect_ratio'), 'piece-artwork-stage').props.style.width;
+  const width = lookup(surface.panel('branding_mode'), 'piece-artwork-stage').props.style.width;
   assert.ok(width > 40 && width / (9 / 16) < compact.height);
   const next = fixture();
   next.preview.preview_id = '22222222-2222-4222-8222-222222222222';
   surface.update({ display: next });
   const replaced = surface.draw();
-  assert.equal(lookup(replaced, 'piece-editor-panel-aspect_ratio'), undefined);
+  assert.equal(lookup(replaced, 'piece-editor-panel-branding_mode'), undefined);
   assert.ok(lookup(replaced, 'piece-editor-panel-theme_id'));
   lookup(replaced, 'piece-artwork-viewport').props.onLayout({ nativeEvent: { layout: { width: 510, height: 342 } } });
   assert.ok(lookup(surface.draw(), 'piece-artwork-stage').props.style.width > width);
@@ -593,8 +600,8 @@ test('accessible tabs stay available while a setting is selected', async () => {
     assert.equal(lookup(opened, `piece-editor-section-${id}`).props.accessibilityRole, 'tab');
   }
   assert.equal(lookup(opened, 'piece-editor-section-image').props.accessibilityState.selected, true);
-  assert.equal(lookup(opened, 'piece-editor-tab-branding_mode').props.accessibilityState.selected, true);
-  assert.equal(lookup(opened, 'piece-editor-tab-aspect_ratio').props.accessibilityState.selected, false);
+  assert.ok(lookup(opened, 'piece-editor-panel-branding_mode'));
+  assert.equal(lookup(opened, 'piece-editor-tab-aspect_ratio'), undefined);
 });
 
 test('close remains independent of save and retry', async () => {

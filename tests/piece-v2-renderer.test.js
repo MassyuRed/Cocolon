@@ -1745,6 +1745,39 @@ test('v5 rejects nonfinite or reversed metrics even in an unselected range; sear
   assert.deepEqual([...new Set(h.candidateCalls.map(call => call.fontSize))], [48, 44, 40, 36]);
 });
 
+test('a current draft requests a smaller text budget for measured height overflow at the font floor', async () => {
+  const packet = sample('quote', '9:16');
+  packet.renderer_version = 'piece.rn_bitmap_renderer.ios.v2';
+  packet.layout_fit_supported = true;
+  packet.piece_text = 'あ'.repeat(60);
+  packet.content_payload.body_blocks = [packet.piece_text];
+  packet.piece_text_hash = hash(packet.piece_text);
+  packet.content_payload_hash = hash(JSON.stringify(canonical(packet.content_payload)));
+  for (const unit of [700, 9999]) {
+    const token = Object.freeze({}), requests = [];
+    const h = rawHarness(packet, undefined, false, wire =>
+      explorationCandidates(candidateTable(packet.piece_text, wire.font_size, unit)),
+    NOW, false, 'ios', { display: { ...display(packet), visualToken: token }, onTextOverflow: (...args) => requests.push(args) });
+    try {
+      for (const _font of h.input().sizes) await prepare(h);
+      assert.equal(h.card.state.measurement.phase, 'unavailable');
+      assert.equal(h.card.state.measurement.reason, 'layout_search_unavailable');
+      h.card.componentDidUpdate();
+      if (unit > 700) {
+        assert.deepEqual(requests, [], 'no request when the native table did not produce a finite height');
+      } else {
+        assert.equal(requests.length, 1, 'only one request can be issued for a mounted draft');
+        const [identity, selected, maxCharacters] = requests[0];
+        assert.equal(identity.preview_id, packet.preview_id);
+        assert.equal(identity.preview_revision, packet.preview_revision);
+        assert.equal(identity.visual_recipe_hash, packet.visual_recipe_hash);
+        assert.equal(selected, token);
+        assert.ok(maxCharacters > 0 && maxCharacters < [...packet.piece_text].length);
+      }
+    } finally { h.card.componentWillUnmount(); }
+  }
+});
+
 test('v5 selected-line reader preserves independent bits and TextKit coordinates separately', () => {
   const h = rawHarness(), expected = selectedExpected();
   const metrics = [Math.PI, -0, -Number.MIN_VALUE, Math.PI, Number.MIN_VALUE];
