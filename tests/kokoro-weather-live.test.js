@@ -30,7 +30,7 @@ function anchoredToday(date) {
 }
 
 const EMOTION_KEYS = ['joy', 'sadness', 'anger', 'anxiety', 'calm'];
-function monthReportPayload({ startDate = '2026-11-03', endDate = '2026-11-08', partial = true } = {}) {
+function monthReportPayload({ startDate = '2026-11-03', endDate = '2026-11-08', partial = true, extraRows = {} } = {}) {
   const data = clone(fixtures.month);
   const partialDay = partial && startDate === '2026-11-03';
   data.start_date = startDate;
@@ -52,6 +52,7 @@ function monthReportPayload({ startDate = '2026-11-03', endDate = '2026-11-08', 
       { created_at: '2026-11-08T08:02:00Z', emotions: emotions[1] },
       { created_at: '2026-11-08T06:01:00Z', emotions: emotions[2] },
     ],
+    ...extraRows,
   };
   const aggregate = records => {
     const weights = Object.fromEntries(EMOTION_KEYS.map(key => [key, 0]));
@@ -243,15 +244,44 @@ test('report confirms an exact range before saving one PDF without private text'
   const [pdf] = h.pdfSaves;
   assert.equal(h.pdfSaves.length, 1);
   assert.equal(pdf.fileName, 'kokoro-graph-2026-11-03-to-2026-11-08');
+  assert.match(pdf.html, /こころグラフ｜受診時の感情記録/);
+  assert.match(pdf.html, /対象6日間・記録あり2日・3件/);
+  assert.match(pdf.html, /本人がEmlisに記録した感情と強さです。診断尺度ではありません。/);
   assert.match(pdf.html, /期間の全体像/);
   assert.match(pdf.html, /一部/);
   assert.match(pdf.html, /記録なし/);
+  assert.match(pdf.html, /感情を選んだ回数<br><span class="subtitle">弱 \/ 中 \/ 強<\/span>/);
+  assert.match(pdf.html, /class="calendar-emotions">喜び・不安<\/div>/);
   assert.match(pdf.html, /<td>1 \/ 1 \/ 1<\/td>/);
   assert.match(pdf.html, /<time>15:01<\/time>.*<time>17:02<\/time>/s);
   assert.match(pdf.html, /「弱 \/ 中 \/ 強」/);
   assert.match(pdf.html, /喜び・弱.*喜び・中.*喜び・強/s);
+  assert.match(pdf.html, /2026-11-08 喜び・強<\/title>/);
+  assert.doesNotMatch(pdf.html, /2026-11-08 喜び・中<\/title>/);
+  assert.match(pdf.html, /● 記録あり　○ 記録なし　× 閲覧範囲外/);
   assert.doesNotMatch(pdf.html, /強さ未記録|自己理解|試験メモ|試験説明|<script>/);
   assert.match(h.text(), /PDFを保存しました/);
+});
+
+test('clinical trend joins consecutive daily maxima and leaves unrecorded or unselected days open', async t => {
+  const h = await mount(t);
+  const { buildKokoroGraphReport, buildKokoroGraphReportHtml } = h.load('features/analysis/kokoroGraphPdf.js');
+  const range = { startDate: '2026-11-03', endDate: '2026-11-08' };
+  const report = buildKokoroGraphReport(monthReportPayload({ ...range, extraRows: {
+    '2026-11-04': [{ created_at: '2026-11-04T10:00:00+09:00',
+      emotions: [{ key: 'joy', weight: 2, strength: 'medium' }] }],
+    '2026-11-05': [{ created_at: '2026-11-05T10:00:00+09:00',
+      emotions: [{ key: 'anxiety', weight: 1, strength: 'weak' }] }],
+  } }), range);
+  const html = buildKokoroGraphReportHtml(report);
+  const joy = html.match(/<g><text class="trend-emotion"[^>]*>喜び<\/text>(.+?)<\/g>/s)[1];
+  assert.match(joy, /class="trend-line" d="M[\d.,]+ L[\d.,]+ +M[\d.,]+"/);
+  assert.match(joy, /2026-11-03 喜び・弱/);
+  assert.match(joy, /2026-11-04 喜び・中/);
+  assert.match(joy, /2026-11-08 喜び・強/);
+  assert.doesNotMatch(joy, /2026-11-0[567]/);
+  assert.match(html, /2026-11-05 不安・弱<\/title>/);
+  assert.match(html, /●の日に点がない感情は、その日の記録で選ばれていません。/);
 });
 
 test('missing monthly detail prevents the PDF save instead of treating days as empty', async t => {
