@@ -2672,8 +2672,12 @@ test('DeepInsight refreshes the first history page without losing loaded older a
   assert.match(display(), /以前に保存した本人の回答/);
 });
 
-for (const failedSave of [false, true]) test(
-    `DeepInsight refreshes an older unanswered theme from the same cursor after ${failedSave ? 'a lost save reply' : 'another device answers it'}`, async t => {
+for (const { failedSave, event } of [
+  { failedSave: false, event: 'foreground' },
+  { failedSave: true, event: 'foreground' },
+  { failedSave: false, event: 'focus' },
+  { failedSave: false, event: 'reopen' },
+]) test(`DeepInsight refreshes an older unanswered theme on ${event} after ${failedSave ? 'a lost save reply' : 'another device answers it'}`, async t => {
   const cursor = 'first-page';
   const cache = { snapshot: null, foregroundRevision: 0 };
   const confirmedOwners = [];
@@ -2702,9 +2706,14 @@ for (const failedSave of [false, true]) test(
     assert.match(display(), /回答を保存できませんでした/);
   }
 
+  if (event === 'focus') await h.navigationEvent('blur');
   h.control.deepInsightHistory = { items: [saved], next_cursor: null };
-  cache.foregroundRevision += 1; // InputStackNavigator advances the shared cache on foreground return.
-  await h.backgroundCycle();
+  if (event === 'focus') await h.navigationEvent('focus');
+  else if (event === 'reopen') await h.reopen();
+  else {
+    cache.foregroundRevision += 1; // InputStackNavigator advances the shared cache on foreground return.
+    await h.backgroundCycle();
+  }
   assert.equal(h.root.root.findAllByType('TextInput').length, 0);
   assert.match(display(), /最近の本人の回答/);
   assert.equal(cache.snapshot.data.theme_next_available_at, next);

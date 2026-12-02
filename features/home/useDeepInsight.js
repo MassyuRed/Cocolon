@@ -371,8 +371,11 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     const refresh = (onFocus = false) => {
       if (!request.focused || !isCurrent(request)) return;
       if (pastExpiry(request.view, expiresAt)) publish(request, null);
-      // A still-open theme may have been answered from another device while away.
-      if (request.view?.stamp !== readStamp(request) || (onFocus && isUnanswered(request.view?.data?.theme))) void load(request);
+      // An open theme in the current slot or history may have been answered on another device.
+      const data = request.view?.data;
+      const hasOpenTheme = onFocus && (isUnanswered(data?.theme)
+        || data?.history?.some((question) => question.lane === "theme" && isUnanswered(question)));
+      if (request.view?.stamp !== readStamp(request) || hasOpenTheme) void load(request);
       else if (themeUnlockDue(request.view)) void load(request, true);
       else issueIfAvailable(request);
     };
