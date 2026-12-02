@@ -1641,7 +1641,7 @@ test('posted history rejects a private row and withdrawal refreshes the same fil
     err('PIECE_TEMPORARILY_UNAVAILABLE'));
 });
 
-test('lost withdrawal confirmation reconciles the posted history after an explicit reread', async () => {
+for (const pause of ['active', 'background', 'runtime']) test(`lost withdrawal confirmation reconciles the posted history after an explicit reread (${pause})`, async () => {
   let saved = record({ visibility_scope: 'public' });
   const h = harness({ send: (url, init) => {
     if (url.includes('/history')) return packet(page(saved.visibility_scope === 'public' ? [saved] : []));
@@ -1651,12 +1651,25 @@ test('lost withdrawal confirmation reconciles the posted history after an explic
     }
     return packet(saved);
   } });
-  const host = ownerHost(h, null, { postedOnly: true, flags });
+  const host = ownerHost(h, null, { postedOnly: true, presentationActive: true, flags });
   host.componentDidMount(); await tick();
   await host.act('openDetail', PID);
   button(host, '投稿を取り下げる').props.onPress();
   h.alerts[0][2][1].onPress(); await tick();
+  const beforeResume = h.calls.length;
+  if (pause === 'background') {
+    h.background('inactive'); h.background('active');
+  } else if (pause === 'runtime') {
+    const previous = host.props;
+    host.props = { ...previous, enabled: false, flags: {}, runtimePending: true };
+    host.componentDidUpdate();
+    host.props = previous;
+    host.componentDidUpdate();
+  }
+  await tick();
+  assert.equal(h.calls.length, beforeResume, 'a pending detail reread takes precedence over automatic history refresh');
   assert.deepEqual(h.feedChanges, []);
+  assert.match(texts(host.render()).join(' '), /公開範囲の変更結果を確認できませんでした/);
   await button(host, '同じPieceを読み込み直す').props.onPress(); await tick();
   assert.deepEqual(h.calls.slice(-3).map(([url, { method }]) => [method, url]), [
     ['PATCH', '/emotion/piece/' + PID + '/visibility'], ['GET', '/emotion/piece/' + PID],

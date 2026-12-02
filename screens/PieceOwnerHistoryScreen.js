@@ -113,7 +113,8 @@ export class PieceOwnerHistoryHost extends React.Component {
       this.requestedSavedTarget = targetKey;
       if (target.initialAction) this.pendingSavedAction = target;
       void this.controller.openDetail(target.pieceId);
-    } else if (targetKey === null && this.current() && this.props.postedOnly) void this.controller.loadHistory();
+    } else if (targetKey === null && this.current() && this.props.postedOnly &&
+        !this.controller.getView().canRetryDetail) void this.controller.loadHistory();
     this.setState(s => ({ revision: s.revision + 1 }));
   }
   openSavedDetail(targetKey, pieceId) {

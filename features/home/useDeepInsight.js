@@ -406,13 +406,13 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
           return result;
         },
         async (error) => {
-          const alreadySaved = answerAlreadySaved(error);
-          if ((!alreadySaved && !saveMayHaveCompleted(error)) || !isCurrent(request) || request.view?.accessDenied) throw error;
-          // A lost response or an answer saved on another device can leave this form out of date.
+          if ((!answerAlreadySaved(error) && !saveMayHaveCompleted(error))
+              || !isCurrent(request) || request.view?.accessDenied) throw error;
+          // The saved answer settles the form even if this submission failed.
           const confirmed = await getDeepInsightQuestion(question.id, request.options).catch((readError) => {
             throw paidPlanRequired(readError) ? readError : error;
           });
-          if (!isSavedAnswer(confirmed, question) || (!alreadySaved && confirmed.answer_text !== text)) throw error;
+          if (!isSavedAnswer(confirmed, question)) throw error;
           return confirmed;
         },
       );

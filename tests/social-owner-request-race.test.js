@@ -2589,7 +2589,7 @@ test('DeepInsight immediately confirms a theme answer after losing the response 
   assert(h.calls.every(call => call.owner === 'A'));
 });
 
-test('DeepInsight keeps the draft and does not notify the map for a different saved question', async t => {
+for (const status of [200, 503]) test(`DeepInsight keeps the draft and does not notify the map for a different saved question after ${status}`, async t => {
   const pending = { id: 'pending-theme', lane: 'theme', theme: 'これからのこと',
     question_text: '何から始めますか？', answered_at: null };
   const saved = { ...pending, id: 'another-question', answer_text: '道具を用意します。', answered_at: '2026-11-30T01:00:00Z' };
@@ -2597,6 +2597,8 @@ test('DeepInsight keeps the draft and does not notify the map for a different sa
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
     deepInsightState: { ...deepInsightReturnData('以前の回答'), theme: pending, theme_available_today: false },
     screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
+    notifiedQuestion: saved,
+    writeStatus: call => call.path === '/deep-insight/answers' ? status : undefined,
     writeResponse: path => path === '/deep-insight/answers' ? { question: saved } : null,
   });
   await act(async () => { h.find('TextInput').props.onChangeText(saved.answer_text); });
@@ -2605,9 +2607,11 @@ test('DeepInsight keeps the draft and does not notify the map for a different sa
   assert.deepEqual(confirmedOwners, []);
   assert.equal(h.find('TextInput').props.value, saved.answer_text);
   assert.equal(h.control.storage[`cocolon.deepInsightDraft.v1:A:${pending.id}`], saved.answer_text);
+  assert.equal(h.calls.filter(call => call.path === '/deep-insight/questions/pending-theme').length, status === 503 ? 1 : 0);
 });
 
-test('DeepInsight reads the answer already saved for the same question and keeps different local text as a draft', async t => {
+for (const [status, detail] of [[409, 'deep_insight_answer_conflict'], [503, 'deep_insight_storage_unavailable']]) test(
+    `DeepInsight reads the answer already saved for the same question after ${status} and keeps different local text as a draft`, async t => {
   const question = { id: 'pending-theme', lane: 'theme', theme: '日々の過ごし方',
     question_text: 'いつ落ち着けますか？', answered_at: null };
   const starting = { ...deepInsightReturnData('以前の回答'), theme: question, theme_available_today: false };
@@ -2618,8 +2622,8 @@ test('DeepInsight reads the answer already saved for the same question and keeps
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
     returnCache: cache, deepInsightState: starting, notifiedQuestion: saved,
     screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
-    writeStatus: call => call.path === '/deep-insight/answers' ? 409 : undefined,
-    writeResponse: path => path === '/deep-insight/answers' ? { detail: 'deep_insight_answer_conflict' } : null,
+    writeStatus: call => call.path === '/deep-insight/answers' ? status : undefined,
+    writeResponse: path => path === '/deep-insight/answers' ? { detail } : null,
   });
   await act(async () => { h.find('TextInput').props.onChangeText(draft); });
   const save = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '回答を保存する');
