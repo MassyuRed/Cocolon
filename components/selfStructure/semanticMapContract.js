@@ -148,9 +148,9 @@ function buildSemanticMapLayout(p, availableWidth = 340, textHeights = {}) {
     const centered = upper.x + upper.width / 2 === width / 2;
     const leftTarget = targetCenter < width / 2;
     const upperRef = upper === from ? edge.from_ref : edge.to_ref;
-    // When the centered item connects to both sides of the same row, each
-    // branch needs room for its own label and a path around its neighbor's.
-    const split = centered && adjacency.get(upperRef).some(ref => {
+    // A single item can leave its row on either side. Split branches going
+    // left and right so their paths can avoid each other’s labels.
+    const split = layers[upper.row].length === 1 && adjacency.get(upperRef).some(ref => {
       const neighbor = positions.get(ref);
       return neighbor.row === lower.row && (neighbor.x + neighbor.width / 2 < width / 2) !== leftTarget;
     });

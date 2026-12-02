@@ -81,24 +81,56 @@ test('narrow graph keeps distinct node and relationship targets inside the canva
   }
 });
 
+const pathPoints = path => path.match(/-?[\d.]+ -?[\d.]+/g).map(point => point.split(' ').map(Number));
+function crossesLabel(start, end, box) {
+  const [x, y] = start, [nextX, nextY] = end;
+  if (x === nextX) return x > box.x && x < box.x + box.width
+    && Math.max(y, nextY) > box.y && Math.min(y, nextY) < box.y + box.height;
+  return y > box.y && y < box.y + box.height
+    && Math.max(x, nextX) > box.x && Math.min(x, nextX) < box.x + box.width;
+}
+
 test('the two branches in the saved garden map avoid each other’s labels', () => {
   const garden = require('../Cocolon_前提資料/observation_learning/trials/2026-11-01-analysis-model-fields/semantic_map_budget512-H04_garden.projection.json');
   assert(readSemanticMapProjection(garden));
-  const crossesLabel = (start, end, box) => {
-    const [x, y] = start, [nextX, nextY] = end;
-    if (x === nextX) return x > box.x && x < box.x + box.width
-      && Math.max(y, nextY) > box.y && Math.min(y, nextY) < box.y + box.height;
-    return y > box.y && y < box.y + box.height
-      && Math.max(x, nextX) > box.x && Math.min(x, nextX) < box.x + box.width;
-  };
   for (const width of [136, 240, 280, 320, 440]) for (const textHeights of [{}, { n1: 144, e1: 84, e2: 100 }]) {
     const layout = buildSemanticMapLayout(garden, width, textHeights);
     for (const edge of layout.edges) {
       const other = layout.edges.find(candidate => candidate !== edge);
-      const points = edge.path.match(/-?[\d.]+ -?[\d.]+/g).map(point => point.split(' ').map(Number));
+      const points = pathPoints(edge.path);
       assert(!points.slice(1).some((point, index) => crossesLabel(points[index], point, other.labelBox)),
         `${edge.edge_ref} crosses ${other.edge_ref} at width ${width}`);
       assert.equal(edge.arrowPath, '');
+    }
+  }
+});
+
+test('a later single-item row splits both ways without taking a neighboring item’s lane', () => {
+  const map = copy(fixture);
+  map.nodes = map.nodes.slice(0, 4);
+  map.accessibility_linear_order = map.nodes.map(node => node.node_ref);
+  map.overview.primary_structures = [{ title: '判断の分かれ目', description: '条件の違いを比べた同じ保存版。',
+    scope: 'across_records', node_refs: map.accessibility_linear_order }];
+  const layoutFor = (pairs, width, textHeights) => {
+    map.edges = pairs.map(([from_ref, to_ref], i) => ({ ...fixture.edges[i], from_ref, to_ref,
+      relation_kind: 'CONTEXT_CONTRAST' }));
+    const projected = readSemanticMapProjection(map, 'plus');
+    assert(projected);
+    return buildSemanticMapLayout(projected, width, textHeights);
+  };
+  for (const width of [136, 240, 340, 440, 482]) for (const textHeights of [{}, { n2: 144, e2: 84, e3: 100 }]) {
+    for (const [left, right] of [['n3', 'n4'], ['n4', 'n3']]) {
+      const layout = layoutFor([['n1', 'n2'], ['n2', left], ['n2', right]], width, textHeights);
+      const [, leftEdge, rightEdge] = layout.edges;
+      for (const [edge, neighbor] of [[leftEdge, rightEdge], [rightEdge, leftEdge]]) {
+        const points = pathPoints(edge.path);
+        assert(!points.slice(1).some((point, index) => crossesLabel(points[index], point, neighbor.labelBox)),
+          `${edge.edge_ref} crosses ${neighbor.edge_ref} at width ${width}`);
+      }
+    }
+    for (const [branch, lane] of [['n2', 6], ['n3', width - 6]]) {
+      const layout = layoutFor([['n1', 'n2'], ['n1', 'n3'], [branch, 'n4']], width, textHeights);
+      assert.equal(pathPoints(layout.edges[2].path)[1][0], lane);
     }
   }
 });
