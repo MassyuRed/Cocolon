@@ -134,6 +134,50 @@ test('map comparison exports only the explicitly chosen saved version and stops 
   await act(async () => view.unmount());
 });
 
+test('the monthly viewer exports the overview and saved relationships from an unscoped semantic map', async () => {
+  const archived = copy(semantic);
+  const stored = row('2026-10-01', archived);
+  const exported = [];
+  const h = harness(async (url, options) => {
+    assert.equal(url, `/self-structure/reports/${stored.id}?month=${stored.snapshot_month}`);
+    assert.equal(options.expectedUserId, owner);
+    assert.equal(requestedRenderer(options), 'semantic.v3');
+    return { item: stored, map_subscription_tier: 'plus', map_plan_scoped: false };
+  }, false, {
+    saveAnalysisPdf: async ({ html }) => { exported.push(html); return true; },
+    shareAnalysisPdf: async ({ html }) => { exported.push(html); return true; },
+  });
+  const Viewer = h.load('screens/SelfStructureReportViewerScreen.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Viewer, { report: stored })); });
+  await act(async () => view.root.findByProps({ testID: 'semantic-items-toggle' }).props.onPress());
+  const shown = JSON.stringify(view.toJSON());
+  for (const edge of archived.edges) assert(shown.includes(edge.label));
+  for (const action of ['PDFを保存', 'PDFで共有']) {
+    await act(async () => button(view, 'マップのPDF').props.onPress());
+    await act(async () => h.alerts.at(-1)[2].find(option => option.text === action).onPress());
+  }
+  assert.equal(exported.length, 2);
+  for (const html of exported) {
+    assert(html.includes(archived.overview.summary));
+    assert.match(html, /class="map-(graph|pair) pdf-block"/);
+    for (const node of archived.nodes) assert(html.includes(node.title));
+    for (const edge of archived.edges) assert(html.includes(edge.label));
+  }
+  assert.equal(h.calls.filter(([method]) => method === 'GET').length, 1);
+  await act(async () => view.unmount());
+});
+
+test('unscoped PDF preserves isolated saved items without shrinking a tall diagram', () => {
+  const archived = { ...copy(semantic), edges: [] };
+  const h = harness(() => ({}));
+  const { buildWatashiMapPdfDocument } = h.load('components/selfStructure/watashiMapPdfDocument.js');
+  const html = buildWatashiMapPdfDocument(row('2026-10-01', archived));
+  assert.doesNotMatch(html, /class="map-graph pdf-block"/);
+  assert.equal((html.match(/class="map-relation pdf-block"/g) || []).length, archived.nodes.length);
+  for (const node of archived.nodes) assert(html.includes(node.title));
+});
+
 test('dense saved maps keep unbroken relation labels inside printable columns', () => {
   const map = planMap('plus');
   map.nodes.forEach((node, i) => { node.title = String(i + 1) + 'W'.repeat(79); });

@@ -79,7 +79,7 @@ function renderMapFigure(projection, refs) {
     projection.accessibility_linear_order.filter(ref => refs.includes(ref)) }, GRAPH_WIDTH, textHeights);
   // A dense graph remains legible as individual connections if sizing it to one page would shrink the labels too far.
   const scale = Math.min(1, MAX_GRAPH_HEIGHT / layout.height);
-  if (scale < 0.75 && edges.length > 0) return relationPairs(nodes, edges);
+  if (scale < 0.75) return relationPairs(nodes, edges);
   const paths = layout.edges.map(edge => `<path d="${edge.path} ${edge.arrowPath}"
     fill="none" stroke="#74637b" stroke-width="2"${
       ['SELF_OUTSIDE_GAP', 'CONTEXT_CONTRAST'].includes(edge.relation_kind) ? ' stroke-dasharray="5 5"' : ''}/>`).join('');
@@ -121,7 +121,8 @@ export function buildWatashiMapPdfDocument(row, subtitle) {
     </section>`;
   }).join('');
   const overview = `${tier ? '' : `<h2>${escapePdfText(projection.overview.title)}</h2>`}
-    <p class="map-copy">${escapePdfText(projection.overview.summary)}</p>`;
+    <p class="map-copy">${escapePdfText(projection.overview.summary)}</p>
+    ${tier || structures.length ? '' : renderMapFigure(projection, projection.accessibility_linear_order)}`;
   const structureRelations = PREMIUM_UI_ENABLED && projection.overview.structure_relations?.length
     ? `<section class="map-structure"><h2>選び方のつながり</h2>${projection.overview.structure_relations
       .map(({ kind, first_index, second_index, description }) => `<div class="map-relation pdf-block">
