@@ -473,8 +473,10 @@ export class PieceOwnerHistoryHost extends React.Component {
     } catch (error) {
       if (error?.code === 'PIECE_FEATURE_DISABLED' && this.stopExport(attempt)) return;
       this.syncExportOperation();
+      const nativeStatus = attempt.asset?.nativeStatus;
+      const photoUnconfirmed = action === 'saveToPhotos' && nativeStatus === 'unknown';
       if (operation && this.exportOperation === operation) {
-        if (operation.suspended && ['started', 'unknown'].includes(attempt.asset?.nativeStatus)) {
+        if (photoUnconfirmed || (operation.suspended && ['started', 'unknown'].includes(nativeStatus))) {
           operation.phase = 'complete'; operation.outcome = 'unconfirmed';
         } else this.exportOperation = null;
         if (this.mounted) this.setState(s => ({ revision: s.revision + 1 }));
@@ -498,7 +500,10 @@ export class PieceOwnerHistoryHost extends React.Component {
           this.setState(s => ({ revision: s.revision + 1 }));
           return;
         }
-        this.cancelExport(); this.exportMessage = {text:'画像を保存・共有できませんでした。権限や接続を確認して、もう一度お試しください。',displayed:attempt.displayed,stamp:attempt.stamp};
+        this.cancelExport(); this.exportMessage = { text: photoUnconfirmed
+          ? this.exportOutcomeMessage('unconfirmed', action)
+          : '画像を保存・共有できませんでした。権限や接続を確認して、もう一度お試しください。',
+        displayed: attempt.displayed, stamp: attempt.stamp };
         this.setState(s => ({ revision: s.revision + 1 }));
       }
     }

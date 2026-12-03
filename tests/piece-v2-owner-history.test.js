@@ -2162,12 +2162,12 @@ for(const boundary of ['history','owner','target','flag'])test(`terminal export 
 
 
 
-function exportAssetHarness(saved, confirmImageUse = false) {
+function exportAssetHarness(saved, confirmImageUse = false, os = 'ios', version = 35) {
   const prefix = fs.readFileSync(path.join(__dirname, 'piece-v2-export.test.js'), 'utf8')
     .split('for (const version of')[0];
   const context = vm.createContext({ require, __dirname, queueMicrotask, Buffer });
   vm.runInContext(prefix + '\nglobalThis.makeExport = harness;', context);
-  return context.makeExport({ os: 'ios', record: saved, confirmImageUse });
+  return context.makeExport({ os, version, record: saved, confirmImageUse });
 }
 
 async function nativeExportHost(action, ordinary = false, send = ownerSend, beforeNative = false) {
@@ -2335,6 +2335,53 @@ test('on-time native rejection keeps its existing failure', async () => {
   assert.ok(texts(u.host.render()).includes('画像を保存・共有できませんでした。権限や接続を確認して、もう一度お試しください。'));
   u.host.componentWillUnmount();
 });
+
+for (const [label, code, granted, written] of [
+  ['metadata failure after write', 'E_UNABLE_TO_SAVE', true, true],
+  ['storage unavailable before write', 'E_UNABLE_TO_LOAD', true, false],
+  ['permission denied before dispatch', null, false, false],
+]) {
+  test(`ordinary Android Photos action handles ${label} and keeps the Piece body`, async () => {
+    const saved = record({ visibility_scope: 'public' });
+    const gallery = new Set();
+    const caps = { format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
+      aspect_ratios: ['4:5'], branding_modes: ['required_subtle'] };
+    const native = exportAssetHarness(saved, true, 'android', 28);
+    native.state.granted = granted;
+    native.state.photoError = code && Object.assign(new Error('PRIVATE_PHOTO'), { code });
+    native.state.afterPhotoWrite = uri => gallery.add(uri);
+    const h = harness({ os: 'android', send: url => {
+      if (url.endsWith('/appearance')) return packet({ piece_id: PID, row_version: saved.row_version, plan_capabilities: caps });
+      if (url.includes('/history')) return packet(page([saved]));
+      return packet(saved);
+    }, exportPrepare: async options => {
+      assert.equal(options.confirmImageUse, true);
+      return native.prepare();
+    } });
+    const host = ownerHost(h, null, { postedOnly: true, flags: { ...flags, piece_v2_export_enabled: true } });
+    host.componentDidMount(); await tick();
+    await button(host, '詳細を開く').props.onPress();
+    await prepareImageFromEditor(host);
+    host.exportAttempt.onTarget(native.target(), null);
+    await selectImageDestination(h, host, '写真に保存');
+    const unconfirmed = '写真への保存結果を確認できませんでした。写真アプリで保存済みか確認できます。';
+    const messages = texts(host.render());
+    assert.ok(messages.includes(saved.piece_text));
+    assert.equal(gallery.size, written ? 1 : 0);
+    assert.equal(messages.includes(unconfirmed), written);
+    assert.equal(messages.some(value => value.includes('画像を保存・共有できませんでした')), !written);
+    assert.equal(messages.includes('写真に保存しました。'), false);
+    assert.equal(host.exportOperation?.outcome, written ? 'unconfirmed' : undefined);
+    assert.deepEqual(Array.from(native.calls, call => call[0]).filter(kind => ['permission', 'image-use', 'photo'].includes(kind)),
+      granted ? ['permission', 'image-use', 'photo'] : ['permission']);
+    if (written) {
+      await rereadOperatedPiece({ host }, true);
+      assert.ok(texts(host.render()).includes(unconfirmed));
+      assert.equal(native.calls.filter(call => call[0] === 'photo').length, 1);
+    }
+    host.componentWillUnmount();
+  });
+}
 
 for (const ordinary of [false, true]) for (const reply of [undefined, null]) {
   test(`active ${ordinary ? 'history' : 'direct'} missing raw native share result ${reply} keeps wrapper failure`, async () => {

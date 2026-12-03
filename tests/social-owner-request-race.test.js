@@ -2733,6 +2733,44 @@ for (const { failedSave, event } of [
   assert.deepEqual(h.mutations().map(call => call.path), failedSave ? ['/deep-insight/answers'] : []);
 });
 
+test('DeepInsight confirms a locally submitted older answer by ID when reopening', async t => {
+  const returnCache = { snapshot: null, foregroundRevision: 0 };
+  const confirmedOwners = [];
+  const next = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const recent = { ...deepInsightReturnData('最近の本人の回答'), theme_available_today: false,
+    theme_next_available_at: next, history_next_cursor: 'first-page' };
+  const question = { ...recent.history[0], id: 'older-question', question_text: '片付ける前に何を確かめますか？',
+    issued_on: '2026-10-26', answer_text: null, answered_at: null };
+  const saved = { ...question, answer_text: '一緒に使う人に、次に必要なものを聞きます。', answered_at: new Date().toISOString() };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    returnCache, deepInsightState: recent, deepInsightHistory: { items: [question], next_cursor: null },
+    screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
+  });
+  const button = label => h.root.root.findAllByType('CocolonButton').find(node => node.props.children === label);
+  await act(async () => { await button('さらに読み込む').props.onPress(); });
+  await act(async () => { h.find('TextInput').props.onChangeText(saved.answer_text); });
+  h.control.failWrite = true;
+  h.control.failRead = call => call.path.endsWith('/older-question');
+  await act(async () => { await button('回答を保存する').props.onPress(); });
+  assert.match(JSON.stringify(h.root.toJSON()), /回答を保存できませんでした/);
+  assert.deepEqual(confirmedOwners, []);
+
+  h.control.failRead = null;
+  h.control.notifiedQuestion = saved;
+  await h.reopen();
+  assert.equal(h.root.root.findAllByType('TextInput').length, 0);
+  assert.equal(h.root.root.findAllByType('Text').filter(node => node.props.children === saved.answer_text).length, 1);
+  assert.equal(h.control.storage['cocolon.deepInsightDraft.v1:A:older-question'], undefined);
+  assert.equal(returnCache.snapshot.data.theme_next_available_at, next);
+  assert.equal(button('さらに読み込む'), undefined);
+  assert.deepEqual(confirmedOwners, ['A']);
+  assert.deepEqual(h.calls.map(call => [call.options.method, call.path, call.owner]), [
+    ['GET', '/deep-insight', 'A'], ['GET', '/deep-insight/history', 'A'], ['POST', '/deep-insight/answers', 'A'],
+    ['GET', '/deep-insight/questions/older-question', 'A'], ['GET', '/deep-insight', 'A'],
+    ['GET', '/deep-insight/questions/older-question', 'A'],
+  ]);
+});
+
 test('DeepInsight discards a history page resolved after changing accounts', async t => {
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
     deepInsightState: { ...deepInsightReturnData('最初の利用者の回答'), history_next_cursor: 'older-page' },

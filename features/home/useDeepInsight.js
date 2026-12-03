@@ -226,6 +226,26 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
           notificationReadFailed = true;
         }
       }
+      const historyFirstCursor = result.history_next_cursor;
+      const freshHistory = result.history || [];
+      const freshIds = new Set(freshHistory.map(question => question.id));
+      const cached = request.view;
+      const recoveredOlderAnswers = new Map();
+      if (historyFirstCursor && cached?.historyFirstCursor === historyFirstCursor
+          && cached.continuedHistoryIds && request.pendingAnswers.size) {
+        // A locally submitted answer may be older than the first history page.
+        const pending = cached.data.history.filter(question => isUnanswered(question) && !freshIds.has(question.id)
+          && cached.continuedHistoryIds.has(question.id) && request.pendingAnswers.has(question.id));
+        await Promise.all(pending.map(async (question) => {
+          try {
+            const confirmed = await getDeepInsightQuestion(question.id, request.options);
+            if (isSavedAnswer(confirmed, question)) recoveredOlderAnswers.set(question.id, confirmed);
+          } catch (error) {
+            if (paidPlanRequired(error) || error?.name === "AccountChangedError") throw error;
+          }
+        }));
+        if (!isCurrent(request) || request.view?.accessDenied) return;
+      }
       // A concurrent successful mutation is newer than this read, so refresh
       // from the server again without replacing the saved local result.
       if (writes !== request.writes) {
@@ -238,16 +258,15 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         setNotificationError(false);
       }
       const previous = request.view;
-      const historyFirstCursor = result.history_next_cursor;
-      let history = result.history || [];
+      let history = freshHistory;
       let historyNextCursor = historyFirstCursor;
       let continuedHistoryIds;
       // The cursor fixes the history position. An older unanswered question may
       // have been answered on another device while that position stayed the same.
       if (historyFirstCursor && previous?.historyFirstCursor === historyFirstCursor && previous.continuedHistoryIds) {
-        const freshIds = new Set(history.map(question => question.id));
         const older = previous.data.history.filter(question =>
-          previous.continuedHistoryIds.has(question.id) && !freshIds.has(question.id));
+          previous.continuedHistoryIds.has(question.id) && !freshIds.has(question.id))
+          .map(question => recoveredOlderAnswers.get(question.id) ?? question);
         if (!older.some(isUnanswered)) {
           history = [...history, ...older];
           historyNextCursor = previous.data.history_next_cursor;
@@ -255,7 +274,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         }
       }
       if (request.pendingAnswers.size) {
-        confirmSavedAnswers(request, [result.theme, result.records, notifiedQuestion, ...history]);
+        confirmSavedAnswers(request, [result.theme, result.records, notifiedQuestion, ...history, ...recoveredOlderAnswers.values()]);
       }
       if (themeOnly && previous?.data) {
         const refreshedNotification = history.find((question) =>

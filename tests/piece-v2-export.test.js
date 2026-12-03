@@ -80,7 +80,9 @@ function harness({os='ios', version=35, record=fixture(), confirmImageUse=false}
       const result=await openNativeShare(options);
       return !result.success ? {dismissedAction:true,success:result.success,message:result.message} : result;}},
     CameraRoll:{saveAsset:async(...args)=>{calls.push(['photo',...args]); if(state.photoWait) await state.photoWait.promise;
-      if(state.photoError) throw Error('PRIVATE_PHOTO');}},
+      if(state.photoError?.code === 'E_UNABLE_TO_LOAD') throw state.photoError;
+      state.afterPhotoWrite?.(args[0]);
+      if(state.photoError) throw Object.assign(Error('PRIVATE_PHOTO'), state.photoError);}},
     NativeModules:{RNShare:{open:openNativeShare},RNCCameraRoll:{saveToCameraRoll:async(...args)=>{calls.push(['photo',...args]);
       if(state.photoWait) await state.photoWait.promise; if(state.photoError) throw Error('PRIVATE_PHOTO');
       return Object.hasOwn(state,'photoResult') ? state.photoResult : {saved:true};}}},

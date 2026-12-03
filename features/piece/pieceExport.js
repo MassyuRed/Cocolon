@@ -180,7 +180,14 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
             } else {
               const saving = CameraRoll.saveAsset(`file://${path}`, { type: 'photo' });
               nativeStatus = 'started';
-              await saving;
+              try {
+                await saving;
+              } catch (error) {
+                // CameraRoll can reject while scanning or reading metadata
+                // after the write. Its load error is reported before writing.
+                if (Platform.OS === 'android') nativeStatus = error?.code === 'E_UNABLE_TO_LOAD' ? 'not_started' : 'unknown';
+                throw error;
+              }
             }
             // The native operation has committed. Later owner/runtime loss or
             // local copy cleanup cannot undo that photo or make it retryable.
