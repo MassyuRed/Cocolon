@@ -2537,3 +2537,13 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 - **EmlisAI Free。** 「今日はうれしいです。」の記録で、取得済み9Bの応答をFree初回に再生すると、書いていない「温かい一日」と選択強度の読み上げが保存された。既存の短い喜びの受け止めをFree初回にも使い、本人が書いた時点と程度を保つ。架空入力を使った隔離PostgreSQLで0問・保存・再読を確認した。再生元はPlusで取得した応答。Plusの既存11応答に、本文・問い・再読の差はなかった。観測・問いの940検査が通過した。
 - **DeepInsightのアプリ。** アプリ復帰で同じ問いを読み、先に回答を保存した後、遅れて届く発行の応答で未回答フォームが再び開いていた。保存済み回答を同じ問いIDで照合し、本人の答えを一度だけ表示する。画面と通信をつないだ検査で、回答の再送とわたしマップの二重更新がないことを確認し、関連196検査が通過した。 [次回ビルド用アプリソース](https://github.com/MassyuRed/Cocolon/commit/f631859ba523c457adcddd4bad2b66f7e6f65308) · [GitHubの契約検査](https://github.com/MassyuRed/Cocolon/actions/runs/47050139029)
 - **通常反映。** 本番APIとワーカーは `b5aff25`。APIのヘルスチェックと稼働後のワーカーのジョブ照会を確認した。両OSのアプリビルド、新規9B推論、Supabase移行とRunpodの変更は行っていない。PDF保存とPieceの実PNG・OS共有は両OSの実機受入れに残る。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/b5aff25e3d24a3a2f4898cfce70d19c0f4d078aa) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8gno67bikc738g67a0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8gno7avr4c73bmtqm0)
+
+<a id="cmee-wish-choice-and-save-confirmation-20261203"></a>
+
+### 12/3 JST・Plusの条件付きの意向、マップの比較、回答と写真保存の確認
+
+- **EmlisAI Plus。** 自己理解の問いに「大きさを先に決められる日なら、友人に配色を相談したいと思いました」と答えたとき、「相談した」「相談できた」として保存された例を模擬推論と隔離PostgreSQLで再現した。関連履歴の入らない今回の回答で、本文にない完了を加えた場合は既存の受け取りを使い、本人の条件と意向を保持する。実際に相談したと併記した対照と、原文に沿う応答は保持した。保存と同じ問いからの再読を確認した。観測・問いの944検査が通過し、取得済み9Bの11応答の本文・問い・再読も前版と一致した。
+- **わたしマップ。** 見学券を同じ条件で買った記録を「私は」と「わたしは、」で書くと、入口の時刻に加えて渡し船の運航による比較も成立する原文があっても、後者が図と本文から落ちていた。同じ条件での同じ選択をまとめ、すでに使った根拠を優先する。二つの条件と4場面を同じ構造に残し、別の布地の比較も保存・再読した。隔離PostgreSQLと関連67検査で確認した。取得済み9Bの案内札・丸い鉢の保存再読も維持した。
+- **DeepInsight。** 読み込み済みの古い問いで、回答送信の応答と直後の確認が途切れた場合、画面を開き直して履歴の続きが同じであれば、本人が送った回答を同じ問いIDで読み直す。保存済みの回答を一度だけ表示し、下書きを消し、わたしマップの状態を再確認する。画面と通信の検査で、再度のページ送りや回答の再送なしで反映されることを確認した。
+- **AndroidのPiece。** 投稿履歴から写真へ保存する経路で、書き込みが始まった後に結果が不明になった場合は、本文を保持して写真アプリで確認できると案内する。権限拒否や書き込み前の読込エラーでは従来の失敗表示を出す。実機に代わる端末応答を使った試験で、保存した可能性がある状態を失敗として再送・再実行しないことを確認した。DeepInsightと合わせ、アプリの関連1,936検査が通過した。 [次回ビルド用アプリソース](https://github.com/MassyuRed/Cocolon/commit/b7dcb2da3377ec2d8bfd6b2816bdae8948c7fcb5) · [GitHubの契約検査](https://github.com/MassyuRed/Cocolon/actions/runs/47051287706)
+- **通常反映。** 本番APIとワーカーは `0d3fd2d`。APIのヘルスチェックと稼働後のワーカーのジョブ照会を確認した。両OSのアプリビルド、新規9B推論、Supabase移行、Runpodの設定変更は行っていない。Androidで写真への保存応答が返らない場合の動作、両OSでのPDF保存とPieceの実PNG・OS共有は実機での確認に残る。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/0d3fd2dd9b2c45c774cd7276f26e9f047adbe33c) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8gru6i0phs73clbk3g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8grti9lscs73882ek0)
