@@ -2547,3 +2547,13 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 - **DeepInsight。** 読み込み済みの古い問いで、回答送信の応答と直後の確認が途切れた場合、画面を開き直して履歴の続きが同じであれば、本人が送った回答を同じ問いIDで読み直す。保存済みの回答を一度だけ表示し、下書きを消し、わたしマップの状態を再確認する。画面と通信の検査で、再度のページ送りや回答の再送なしで反映されることを確認した。
 - **AndroidのPiece。** 投稿履歴から写真へ保存する経路で、書き込みが始まった後に結果が不明になった場合は、本文を保持して写真アプリで確認できると案内する。権限拒否や書き込み前の読込エラーでは従来の失敗表示を出す。実機に代わる端末応答を使った試験で、保存した可能性がある状態を失敗として再送・再実行しないことを確認した。DeepInsightと合わせ、アプリの関連1,936検査が通過した。 [次回ビルド用アプリソース](https://github.com/MassyuRed/Cocolon/commit/b7dcb2da3377ec2d8bfd6b2816bdae8948c7fcb5) · [GitHubの契約検査](https://github.com/MassyuRed/Cocolon/actions/runs/47051287706)
 - **通常反映。** 本番APIとワーカーは `0d3fd2d`。APIのヘルスチェックと稼働後のワーカーのジョブ照会を確認した。両OSのアプリビルド、新規9B推論、Supabase移行、Runpodの設定変更は行っていない。Androidで写真への保存応答が返らない場合の動作、両OSでのPDF保存とPieceの実PNG・OS共有は実機での確認に残る。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/0d3fd2dd9b2c45c774cd7276f26e9f047adbe33c) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8gru6i0phs73clbk3g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8grti9lscs73882ek0)
+
+<a id="cmee-single-answer-skip-and-pdf-focus-20261203"></a>
+
+### 12/3 JST・見送り後の返事、一問の答え方、マップの比較とPDF
+
+- **EmlisAI Plus。** 感情についての最初の問いを見送った後、「今日はちょっと寂しかったです」の記録への返事に「弱々しい悲しみ」や、本人の言葉でEmlisが寂しくなったという表現が残る例を再現した。問いの前に取得した9Bの原応答をスキップ経路へ再生して確認した。修正版は、問いの前と同じ受け取り方を使い、本人が書いた寂しさの程度と、聞いた気持ちを受け止める返事を保存する。問いは発行済みの1問、回答0件のままで、同じスキップを再送しても再生成せず、保存した返事を同じスレッドで再読できた。観測とホームの問いの947検査が通過し、従来のPlusの取得済み9B応答11件の本文と問いは一致した。
+- **DeepInsight。** 「どこを先に直すかと、その理由も聞かせてもらえますか？」がそのまま発行されていた。既存の書き直しで、判断基準だけを聞く「先に直す箇所は、何を手がかりに選びますか？」へ直す。模擬推論での発行・再読、隔離PostgreSQLでの回答と同じIDの再読、本人が書いた回答をわたしマップの材料へ渡すところを確認した。すでに判断基準だけを聞く問いはそのまま使えることを含め、関連428検査が通過した。
+- **わたしマップ。** 同じ理由・行動を「ので」と「から」で書き分けると、別の理由による対比が採用されない例を修正した。見学券の入口時刻と渡し船の2条件・4場面を同じ構造に収め、別の布地の比較も含む本文と図を隔離PostgreSQLで保存・再読した。関連79検査が通過した。取得済み9Bの6件・102日分を再生した対照でも、案内札と丸い鉢の比較と同じIDの保存・再読が成立した。
+- **わたしマップのPDF。** PDFを作成中に画面を離れて戻ると、古い操作でiOSの共有画面が開き、Androidではダウンロードへ保存される例を再現した。離れた時点でその操作を取り消し、後から結果が返っても一時ファイルの削除までで終える。再度選ぶと同じ保存版を共有・保存できることを、両OSの応答を模擬した画面検査で確認した。関連100検査とGitHubの契約検査が通過した。 [次回ビルド用アプリソース](https://github.com/MassyuRed/Cocolon/commit/4c4381bc32d4abdd9741cb426850e716ca0624e7) · [GitHubの契約検査](https://github.com/MassyuRed/Cocolon/actions/runs/47052385866)
+- **通常反映。** 本番APIとワーカーは `b33d5f9`。APIのヘルスチェックと、配備後のワーカーの直近10件のジョブ照会がHTTP 200だった。両OSのアプリビルド、新規9B推論、Supabase移行、Runpodの設定変更は実施していない。新規9Bでの再現性、両OSでのPDF保存・共有とPieceの実PNG・OS共有は受入れに残る。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/b33d5f9937540995c97e4bb8a7170148950aee82) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8h0lrrjlhs73fas540) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8h0lvavr4c73bnlvt0)
