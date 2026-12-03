@@ -160,7 +160,8 @@ async function harness(t, file, initialTab = 'following', options = {}) {
         tutorialFlagsLoaded: true, tutorialCompleted: true, ensureTutorialPiecesSeed: noop, setTutorialStep: noop }) };
       if (target === 'AppRuntimeContext.js') return { useAppRuntime: () => ({
         isFeatureEnabled: name => (name === 'follower_sharing_enabled' && !!control.followerSharingEnabled) ||
-          (name === 'piece_v2_preview_enabled' && !!control.piecePreviewEnabled),
+          (name === 'piece_v2_preview_enabled' && !!control.piecePreviewEnabled) ||
+          (name === 'piece_v2_owner_read_enabled' && !!control.pieceOwnerHistoryEnabled),
       }) };
       if (target === 'tutorial/tutorialScenarioData.js') return { TUTORIAL_TOTAL_STEPS: 16, TUTORIAL_PIECES: [] };
       if (target === 'theme/ThemeContext.js') return { useTheme: () => ({ colors: options.colors ?? {}, themeName: options.themeName ?? 'light' }) };
@@ -186,7 +187,9 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       if (control.realNexusTabs && target === 'screens/nexus/NexusTabBar.js') return load(target);
       if (target === 'components/selfStructure/watashiMapAccessPolicy.js') return load(target);
       if (target.startsWith('components/') || target.startsWith('runtime/') || /navigation\/.*StackNavigator\.js$/.test(target) ||
-          /screens\/nexus\/Nexus/.test(target)) return { __esModule: true, default: path.basename(target, '.js'), BottomTabUnreadBadge: 'UnreadBadge' };
+          /screens\/nexus\/Nexus/.test(target) || target === 'screens/PieceOwnerHistoryScreen.js') {
+        return { __esModule: true, default: path.basename(target, '.js'), BottomTabUnreadBadge: 'UnreadBadge' };
+      }
       if (name.startsWith('.')) return load(target);
       return require(name);
     };
@@ -1202,18 +1205,19 @@ test('Nexus tab group uses a full frame in each theme', async t => {
   }
 });
 
-test('all three Nexus tab selections paint the same rounded native control', async t => {
+test('all four Nexus tab selections paint the same rounded native control', async t => {
   const h = await harness(t, 'screens/NexusScreen.js', undefined, {
-    realNexusTabs: true, colors: { GOLD_BUTTON: '#521425' },
+    realNexusTabs: true, pieceOwnerHistoryEnabled: true, colors: { GOLD_BUTTON: '#521425' },
   });
   const tabs = () => h.root.root.findAllByType('CocolonPressable')
     .filter(element => element.props.accessibilityRole === 'tab');
-  assert.equal(tabs().length, 3);
-  for (let index = 0; index < 3; index += 1) {
+  assert.ok(h.root.root.findAllByType('ScrollView').some(element => element.props.horizontal));
+  assert.equal(tabs().length, 4);
+  for (let index = 0; index < 4; index += 1) {
     await act(async () => { tabs()[index].props.onPress(); await tick(); });
     const selected = tabs()[index];
     assert.deepEqual(tabs().map(tab => tab.props.accessibilityState.selected),
-      Array.from({ length: 3 }, (_, i) => i === index));
+      Array.from({ length: 4 }, (_, i) => i === index));
     assert.equal(selected.parent.props.collapsable, false);
     assert.equal(selected.props.style[0].borderRadius, 20);
     assert.equal(selected.props.style[0].overflow, 'hidden');

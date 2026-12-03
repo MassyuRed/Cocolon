@@ -371,9 +371,9 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
         <Text accessibilityRole="header" style={styles.title}>投稿したピース</Text>
         {historyScreen === "entry" ? (
           <>
-            <Text style={styles.instruction}>練習の投稿ができました。ピース画面の「投稿履歴」で、投稿したピースを読み返せます。</Text>
+            <Text style={styles.instruction}>練習の投稿ができました。ピース画面のタブを横にスライドし、右端の「履歴」を選ぶと投稿を読み返せます。</Text>
             <CocolonButton testID="emlis-tutorial-open-post-history" onPress={() => setHistoryScreen("list")}>
-              投稿履歴
+              履歴
             </CocolonButton>
           </>
         ) : historyScreen === "list" ? (

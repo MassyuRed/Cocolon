@@ -45,6 +45,7 @@ import {
 } from "../lib/nexusApi";
 import NexusHeader from "./nexus/NexusHeader";
 import NexusTabBar from "./nexus/NexusTabBar";
+import PieceOwnerHistoryScreen from "./PieceOwnerHistoryScreen";
 import NexusPieceFeedSection from "./nexus/NexusPieceFeedSection";
 import NexusEmotionLogSection from "./nexus/NexusEmotionLogSection";
 import NexusHistorySection from "./nexus/NexusHistorySection";
@@ -141,10 +142,11 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
   const { scope: ownerRequest, isCurrent: isOwnerCurrent } = useOwnerRequestScope(viewerUserId, authOwnerGeneration);
   const canReadOwnPieces = !authInitializing && !!viewerUserId && !isTutorialMode &&
     isFeatureEnabled("piece_v2_owner_read_enabled", false) === true;
+  const ownerHistoryScope = useMemo(() => ({}), [viewerUserId, authOwnerGeneration, authInitializing, isTutorialMode]);
   const ownerHistoryEntry = useRef(null);
-  if (!ownerHistoryEntry.current || ownerHistoryEntry.current.owner !== viewerUserId ||
+  if (ownerHistoryEntry.current?.scope !== ownerHistoryScope ||
       ownerHistoryEntry.current.enabled !== canReadOwnPieces) {
-    ownerHistoryEntry.current = { owner: viewerUserId, enabled: canReadOwnPieces };
+    ownerHistoryEntry.current = { scope: ownerHistoryScope, enabled: canReadOwnPieces };
   }
   const renderedOwnerHistoryEntry = ownerHistoryEntry.current;
   const ownerHistoryMounted = useRef(false);
@@ -152,12 +154,6 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
     ownerHistoryMounted.current = true;
     return () => { ownerHistoryMounted.current = false; };
   }, []);
-  const handleOpenOwnerHistory = useCallback(() => {
-    if (!ownerHistoryMounted.current || navigation?.isFocused?.() === false ||
-        ownerHistoryEntry.current !== renderedOwnerHistoryEntry ||
-        !renderedOwnerHistoryEntry.enabled) return;
-    navigation.navigate("PieceOwnerHistory", { savedPiece: null });
-  }, [navigation, renderedOwnerHistoryEntry]);
   const viewerDisplayName = useMemo(() => {
     const metadata = user?.user_metadata || {};
     return (
@@ -179,7 +175,22 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
   const [tutorialTargetRect, setTutorialTargetRect] = useState(null);
   const [tutorialOverlayMetrics, setTutorialOverlayMetrics] = useState(null);
 
-  const [activeTab, setActiveTab] = useState("piece");
+  const [selectedTab, setActiveTab] = useState("piece");
+  const [openedOwnerHistoryScope, setOpenedOwnerHistoryScope] = useState(null);
+  const ownerHistoryRef = useRef(null);
+  const hasOpenedOwnerHistory = openedOwnerHistoryScope === ownerHistoryScope;
+  const activeTab = selectedTab === "posted_history" && !hasOpenedOwnerHistory ? "piece" : selectedTab;
+  const handleSelectTab = useCallback((tab) => {
+    if (tab === "posted_history") {
+      if (!ownerHistoryMounted.current || navigation?.isFocused?.() === false ||
+          ownerHistoryEntry.current !== renderedOwnerHistoryEntry ||
+          (!renderedOwnerHistoryEntry.enabled && !hasOpenedOwnerHistory) ||
+          !isOwnerCurrent(ownerRequest)) return;
+      setOpenedOwnerHistoryScope(ownerHistoryScope);
+    }
+    setActiveTab(tab);
+  }, [hasOpenedOwnerHistory, isOwnerCurrent, navigation, ownerHistoryScope, ownerRequest, renderedOwnerHistoryEntry]);
+  const scrollToHistoryTop = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
   const [ownerFilterMode, setOwnerFilterMode] = useState(OWNER_FILTER_ALL);
   const [ownerFilterUserId, setOwnerFilterUserId] = useState(null);
   const [ownerPickerVisible, setOwnerPickerVisible] = useState(false);
@@ -510,7 +521,7 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
   visibleReadsAllowedRef.current = canReadVisibleRows;
   const checkVisibleRows = useCallback(() => {
     pieceVisibilityTimerRef.current = null;
-    if (!visibleReadsAllowedRef.current || (AppState.currentState || "active") !== "active" ||
+    if (activeTab === "posted_history" || !visibleReadsAllowedRef.current || (AppState.currentState || "active") !== "active" ||
         !isOwnerCurrent(ownerRequest) || navigation?.isFocused?.() === false ||
         rowLayoutsRef.current !== rowLayouts) return;
     const { height, sectionTop } = pieceViewportRef.current;
@@ -537,7 +548,7 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
     unreadEmotionRows, unreadResonanceRows, onEmotionLogDisplayed, onResonanceHistoryRead]);
 
   const activeUnreadCount = activeTab === "piece" ? unreadPieceIds.length :
-    activeTab === "emotion_log" ? unreadEmotionRows.size : unreadResonanceRows.size;
+    activeTab === "emotion_log" ? unreadEmotionRows.size : activeTab === "history" ? unreadResonanceRows.size : 0;
   const scheduleVisibleRowCheck = useCallback(() => {
     if (rowLayoutsRef.current !== rowLayouts) return;
     clearTimeout(pieceVisibilityTimerRef.current);
@@ -716,9 +727,9 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
   }, [navigation]);
 
   const loadActiveTab = activeTab === "emotion_log" ? loadEmotionLog
-    : activeTab === "history" ? loadHistory : loadPieces;
+    : activeTab === "history" ? loadHistory : activeTab === "piece" ? loadPieces : null;
   useEffect(() => {
-    if (navigation?.isFocused?.() !== false) void loadActiveTab();
+    if (navigation?.isFocused?.() !== false) void loadActiveTab?.();
   }, [focusRevision, loadActiveTab, navigation]);
 
   useEffect(() => {
@@ -775,7 +786,8 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
     if (refreshing || navigation?.isFocused?.() === false) return;
     setRefreshing(true);
     try {
-      await loadActiveTab(true);
+      if (loadActiveTab) await loadActiveTab(true);
+      else await ownerHistoryRef.current?.act("loadHistory");
     } finally {
       setRefreshing(false);
     }
@@ -1024,6 +1036,8 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
               try {
                 await deleteNexusPiece({ qInstanceId }, ownerRequest.options);
                 if (!isOwnerCurrent(ownerRequest)) return;
+                if (activeTabRef.current === "posted_history") void ownerHistoryRef.current?.act("loadHistory");
+                else setOpenedOwnerHistoryScope(null);
                 invalidateReads(["piece"]);
               } catch (e) {
                 if (!isOwnerCurrent(ownerRequest)) return;
@@ -1187,6 +1201,8 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
 
   const renderActiveTab = () => {
     switch (activeTab) {
+      case "posted_history":
+        return null;
       case "emotion_log":
         return (
           <NexusEmotionLogSection
@@ -1273,29 +1289,35 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
           scheduleVisibleRowCheck();
         }}
       >
-        <NexusHeader
-          titleRef={titleRef}
-          styles={styles}
-          colors={colors}
-          ui={ui}
-          canReadOwnPieces={canReadOwnPieces}
-          handleOpenOwnerHistory={handleOpenOwnerHistory}
-        />
+        <NexusHeader titleRef={titleRef} colors={colors} ui={ui} />
 
         <NexusTabBar
           activeTab={activeTab}
-          setActiveTab={setActiveTab}
+          setActiveTab={handleSelectTab}
           pieceTabRef={pieceTabRef}
           pieceTabUnread={pieceTabUnread}
           emotionLogTabUnread={emotionLogTabUnread}
           resonanceTabUnread={resonanceTabUnread}
+          showPostedHistory={canReadOwnPieces || hasOpenedOwnerHistory}
           styles={styles}
         />
 
         <View style={styles.tabContent} onLayout={(event) => {
           pieceViewportRef.current.sectionTop = event.nativeEvent.layout.y;
           scheduleVisibleRowCheck();
-        }}>{renderActiveTab()}</View>
+        }}>
+          {renderActiveTab()}
+          {hasOpenedOwnerHistory ? (
+            <PieceOwnerHistoryScreen
+              key={`${viewerUserId}:${authOwnerGeneration}`}
+              inline
+              visible={activeTab === "posted_history"}
+              expectedUserId={viewerUserId}
+              historyRef={ownerHistoryRef}
+              scrollToHistoryTop={scrollToHistoryTop}
+            />
+          ) : null}
+        </View>
         <CocolonButton variant="secondary" style={styles.guideFooter} title="ピースについて" onPress={handlePressGuide} />
       </ScrollView>
 
@@ -1353,35 +1375,18 @@ function createStyles(COLORS, ui) {
       alignSelf: 'center',
     },
         guideFooter: { marginTop: 16 },
-        ownerHistoryButton: {
-      minHeight: 48,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      marginBottom: 16,
-      borderRadius: 24,
-      borderWidth: 1,
-      borderColor: COLORS.GOLD_BUTTON_BORDER,
-      backgroundColor: COLORS.GOLD_BUTTON,
-      justifyContent: 'center',
-    },
-        ownerHistoryButtonText: {
-      color: COLORS.ACCENT_TEXT,
-    },
         tabBar: {
-      flexDirection: "row",
-      alignItems: 'stretch',
-      justifyContent: "space-between",
       marginBottom: 16,
       backgroundColor: COLORS.FIELD_BG,
       borderRadius: 24,
-      padding: 4,
-      gap: 4,
       borderWidth: 1,
       borderColor: ui.sectionFrame.borderColor,
     },
+        tabBarContent: {
+      padding: 4,
+    },
         tabItemWrap: {
-      flex: 1,
-      minWidth: 0,
+      minWidth: 98,
     },
         tabItem: {
       alignItems: "center",
@@ -1390,15 +1395,12 @@ function createStyles(COLORS, ui) {
       paddingHorizontal: 0,
       minHeight: 48,
       paddingVertical: 0,
-      width: '100%',
       borderRadius: 20,
       overflow: "hidden",
     },
         tabLabelWrap: {
       alignItems: "center",
       justifyContent: "center",
-      paddingBottom: 10,
-      width: "100%",
       minHeight: 48,
       paddingVertical: 10,
       paddingHorizontal: 8,
@@ -1407,7 +1409,6 @@ function createStyles(COLORS, ui) {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      flexWrap: 'wrap',
       gap: 4,
     },
         tabItemActive: {
@@ -1715,7 +1716,7 @@ function createStyles(COLORS, ui) {
       width: "100%",
     },
       },
-      ui, {"ownerHistoryButtonText":"button","tabLabelText":"button","ownerFilterButtonText":"button","pieceSortButtonText":"button","emptyText":"description","errorText":"description","subsectionTitle":"sectionTitle","emotionLogName":"body","emotionLogNoEmotion":"description","emotionLogBadgeText":"description","emotionLogTime":"meta","simpleCardTitle":"body","simpleCardMeta":"meta","historySortButtonText":"button","pickerTitle":"modalTitle","pickerOptionText":"body","pickerOptionMeta":"meta"}
+      ui, {"tabLabelText":"button","ownerFilterButtonText":"button","pieceSortButtonText":"button","emptyText":"description","errorText":"description","subsectionTitle":"sectionTitle","emotionLogName":"body","emotionLogNoEmotion":"description","emotionLogBadgeText":"description","emotionLogTime":"meta","simpleCardTitle":"body","simpleCardMeta":"meta","historySortButtonText":"button","pickerTitle":"modalTitle","pickerOptionText":"body","pickerOptionMeta":"meta"}
     )
   );
 }

@@ -1520,7 +1520,7 @@ function nexusEntryHarness(options = {}) {
         ScrollView: 'ScrollView', StatusBar: 'StatusBar', Alert: { alert: noop },
         StyleSheet: { create: x => x }, useWindowDimensions: () => ({ height: 800 }) };
       if (name.endsWith('/AuthContext')) return { useAuth: () => ({ user: control.owner ? { id: control.owner } : null,
-        initializing: control.initializing }) };
+        initializing: control.initializing, authOwnerGeneration: control.generation }) };
       if (name.endsWith('/SubscriptionContext')) return { useSubscription: () => ({
         tier: 'free', entitlementStatus: 'active',
       }) };
@@ -1568,12 +1568,16 @@ function nexusEntryHarness(options = {}) {
     return tree;
   }
   const find = type => nodes(tree).find(n => n.type === type);
+  const tabBar = () => {
+    const row = TabBar(find(TabBar).props);
+    return { ...row, children: row.props.tabs.map(row.props.renderTab) };
+  };
   render();
   return { control, routes, legacyCalls, render, find, colors,
-    styles: () => find(Header).props.styles,
+    styles: () => find(TabBar).props.styles,
     header: () => Header(find(Header).props),
-    entry: () => nodes(Header(find(Header).props)).find(n => n.props.accessibilityLabel === '投稿履歴'),
-    tabBar: () => TabBar(find(TabBar).props),
+    entry: () => nodes(tabBar()).find(n => n.props.accessibilityRole === 'tab' && texts(n)[0] === '履歴'),
+    tabBar,
     tab: value => { find(TabBar).props.setActiveTab(value); render(); },
     dispose: () => { for (const hook of hooks) hook?.cleanup?.(); },
   };
@@ -1582,26 +1586,25 @@ function nexusEntryHarness(options = {}) {
 test('the ordinary Piece screen opens its guide chapter from the end of every tab', () => {
   const n = nexusEntryHarness();
   assert.ok(!nodes(n.header()).some(node => node.props.accessibilityLabel === 'ピースのガイドを開く'));
-  for (const tab of ['piece', 'emotion_log', 'history']) {
+  for (const tab of ['piece', 'emotion_log', 'history', 'posted_history']) {
     n.tab(tab);
     const guide = n.find('ScrollView').children.at(-1);
     assert.equal(guide.props.title, 'ピースについて');
     guide.props.onPress();
   }
-  assert.deepEqual(n.routes, Array.from({ length: 3 }, () => ['CocolonGuide', { screenId: 'piece' }]));
+  assert.deepEqual(n.routes, Array.from({ length: 4 }, () => ['CocolonGuide', { screenId: 'piece' }]));
   n.dispose();
 });
 
-test('Piece displays only the three available tabs in one equally spaced row', () => {
+test('Piece displays four tabs in order with room to scroll horizontally', () => {
   const n = nexusEntryHarness();
   const bar = n.tabBar();
   const items = bar.children.flat();
-  assert.equal(bar.props.style.flexDirection, 'row');
-  assert.notEqual(bar.props.style.flexWrap, 'wrap');
-  assert.deepEqual(Array.from(items, item => item.props.style.flex), [1, 1, 1]);
+  assert.equal(bar.type, 'ScrollableTabRow');
+  assert.ok(items.every(item => item.props.style.minWidth >= 96 && !item.props.style.flex));
   const tabButtons = nodes(bar).filter(node => node.props.accessibilityRole === 'tab');
-  assert.deepEqual(tabButtons.map(button => texts(button)[0]), ['投稿', '感情通知', '共鳴']);
-  for (const [index, section] of ['NexusPieceFeedSection', 'NexusEmotionLogSection', 'NexusHistorySection'].entries()) {
+  assert.deepEqual(tabButtons.map(button => texts(button)[0]), ['投稿', '感情通知', '共鳴', '履歴']);
+  for (const [index, section] of ['NexusPieceFeedSection', 'NexusEmotionLogSection', 'NexusHistorySection', 'PieceOwnerHistoryScreen'].entries()) {
     tabButtons[index].props.onPress();
     n.render();
     assert.ok(n.find(section));
@@ -1626,20 +1629,38 @@ test('Piece displays only the three available tabs in one equally spaced row', (
   n.dispose();
 });
 
-test('ordinary Piece header opens the current published history with its dedicated read', async () => {
+test('Piece history tab lists current posts inline with its dedicated read and reuses the list on tab changes', async () => {
   const n = nexusEntryHarness();
-  const entry = n.entry();
-  assert.ok(entry); assert.ok(texts({ children: [entry] }).includes('投稿履歴'));
-  assert.equal(entry.props.style.backgroundColor, n.colors.GOLD_BUTTON);
-  assert.equal(nodes(entry).find(node => node.type === 'Text').props.style.color, n.colors.ACCENT_TEXT);
-  n.entry().props.onPress();
-  assert.deepEqual(n.routes, [['PieceOwnerHistory', { savedPiece: null }]]);
-  const h = harness({ send: () => packet(page([record({ visibility_scope: 'public' })])) });
-  const host = ownerHost(h, n.routes[0][1].savedPiece, { postedOnly: true });
+  assert.ok(!nodes(n.header()).some(node => node.props.accessibilityLabel === '投稿履歴'));
+  assert.equal(n.find('PieceOwnerHistoryScreen'), undefined);
+  n.entry().props.onPress(); n.render();
+  const history = n.find('PieceOwnerHistoryScreen');
+  assert.equal(history.props.inline, true);
+  assert.equal(history.props.visible, true);
+  assert.equal(history.props.expectedUserId, OWNER);
+  assert.deepEqual(n.routes, []);
+  const posted = record({ visibility_scope: 'public' });
+  const h = harness({ send: url => packet(url.includes('/history') ? page([posted]) : posted) });
+  const host = ownerHost(h, null, { postedOnly: true, ...history.props });
   host.componentDidMount(); await tick();
   assert.equal(h.calls.length, 1); assert.equal(h.calls[0][0], '/emotion/piece/history?limit=20&posted_only=1');
   assert.equal(h.calls[0][1].expectedUserId, OWNER);
   assert.equal(host.controller.getView().items.length, 1);
+  assert.ok(!nodes(host.render()).some(node => node.type === 'ScrollView' || node.type === 'SafeAreaView'));
+  n.tab('piece');
+  host.props = { ...host.props, ...n.find('PieceOwnerHistoryScreen').props };
+  host.componentDidUpdate();
+  assert.equal(host.render(), null);
+  n.tab('posted_history');
+  host.props = { ...host.props, ...n.find('PieceOwnerHistoryScreen').props };
+  host.componentDidUpdate();
+  assert.equal(host.controller.getView().items.length, 1);
+  assert.equal(h.calls.length, 1);
+  await button(host, '詳細を開く').props.onPress();
+  assert.equal(host.controller.getView().record.piece_id, posted.piece_id);
+  await button(host, '投稿履歴に戻る').props.onPress();
+  assert.equal(host.controller.getView().items.length, 1);
+  assert.equal(h.calls.at(-1)[0], '/emotion/piece/history?limit=20&posted_only=1');
   host.componentWillUnmount(); n.dispose();
 });
 
@@ -1657,7 +1678,7 @@ test('posted history rejects a private row and withdrawal refreshes the same fil
   host.componentDidMount(); await tick();
   await host.act('openDetail', PID);
   button(host, '投稿を取り下げる').props.onPress();
-  assert.match(h.alerts[0][1], /投稿履歴/);
+  assert.match(h.alerts[0][1], /「投稿」と「履歴」/);
   await h.alerts[0][2][1].onPress(); await tick();
   assert.equal(h.calls.at(-1)[0], '/emotion/piece/history?limit=20&posted_only=1');
   assert.equal(host.controller.getView().phase, 'history');
@@ -1804,18 +1825,22 @@ for (const unavailable of [{ enabled: false }, { enabled: 'true' }, { enabled: u
     const n = nexusEntryHarness(unavailable); assert.equal(n.entry(), undefined); assert.equal(n.routes.length, 0); n.dispose();
   });
 }
-for (const [key, changed] of [['owner', RID], ['enabled', false], ['tutorial', true], ['initializing', true]]) {
+for (const [key, changed] of [['owner', RID], ['generation', 1], ['enabled', false], ['tutorial', true], ['initializing', true]]) {
   test(`old owner entry cannot revive after ${key} changes away and back`, () => {
     const n = nexusEntryHarness(), stale = n.entry().props.onPress, previous = n.control[key];
-    n.control[key] = changed; n.render(); stale(); assert.equal(n.routes.length, 0);
-    n.control[key] = previous; n.render(); stale(); assert.equal(n.routes.length, 0);
-    n.entry().props.onPress(); assert.equal(n.routes.length, 1); n.dispose();
+    n.control[key] = changed; n.render(); stale(); n.render(); assert.equal(n.find('PieceOwnerHistoryScreen'), undefined);
+    n.control[key] = previous; n.render(); stale(); n.render(); assert.equal(n.find('PieceOwnerHistoryScreen'), undefined);
+    n.entry().props.onPress(); n.render(); assert.equal(n.find('PieceOwnerHistoryScreen').props.visible, true);
+    n.control[key] = changed; n.render();
+    if (key === 'enabled') assert.equal(n.find('PieceOwnerHistoryScreen').props.visible, true);
+    else assert.equal(n.find('PieceOwnerHistoryScreen'), undefined);
+    n.dispose();
   });
 }
 test('owner entry ignores a press after blur or unmount', () => {
   const n = nexusEntryHarness(), stale = n.entry().props.onPress;
-  n.control.focused = false; stale(); assert.equal(n.routes.length, 0);
-  n.control.focused = true; n.dispose(); stale(); assert.equal(n.routes.length, 0);
+  n.control.focused = false; stale(); n.render(); assert.equal(n.find('PieceOwnerHistoryScreen'), undefined);
+  n.control.focused = true; n.dispose(); stale(); n.render(); assert.equal(n.find('PieceOwnerHistoryScreen'), undefined);
 });
 test('owner entry remains available independently of public and resonance loading, errors and selected tab', async () => {
   const n = nexusEntryHarness({ feedFailure: true });
@@ -1825,7 +1850,7 @@ test('owner entry remains available independently of public and resonance loadin
     n.tab(tab); assert.ok(n.entry()); await tick(); n.render(); assert.ok(n.entry());
     if (tab === 'history') assert.equal(n.find('NexusHistorySection').props.historyState.error, 'feed unavailable');
   }
-  n.entry().props.onPress(); assert.equal(n.routes.length, 1);
+  n.entry().props.onPress(); n.render(); assert.equal(n.find('PieceOwnerHistoryScreen').props.visible, true);
   assert.ok(!n.legacyCalls.some(([, args]) => args.some(arg => arg?.user_id === OWNER)));
   n.dispose();
 });

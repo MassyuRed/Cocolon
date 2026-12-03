@@ -2,6 +2,7 @@ export const TABS = [
   { key: "piece", label: "投稿" },
   { key: "emotion_log", label: "感情通知" },
   { key: "history", label: "共鳴" },
+  { key: "posted_history", label: "履歴" },
 ];
 
 export const PIECE_TUTORIAL_STEP_START = 13;

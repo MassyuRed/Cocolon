@@ -3,7 +3,10 @@ import { Text, View } from "react-native";
 
 import CocolonPressable from "../../components/CocolonPressable";
 import { ScreenUnreadBadge } from "../../components/UnreadBadge";
+import ScrollableTabRow from "../../ui/ScrollableTabRow";
 import { TABS } from "./nexusRouteModel";
+
+const FEED_TABS = TABS.filter(tab => tab.key !== "posted_history");
 
 export default function NexusTabBar({
   activeTab,
@@ -12,11 +15,16 @@ export default function NexusTabBar({
   pieceTabUnread,
   emotionLogTabUnread,
   resonanceTabUnread,
+  showPostedHistory,
   styles,
 }) {
   return (
-    <View style={styles.tabBar}>
-      {TABS.map((tab) => {
+    <ScrollableTabRow
+      selectedKey={activeTab}
+      tabs={showPostedHistory ? TABS : FEED_TABS}
+      style={styles.tabBar}
+      contentContainerStyle={styles.tabBarContent}
+      renderTab={(tab) => {
         const isActive = activeTab === tab.key;
         return (
           <View
@@ -49,7 +57,7 @@ export default function NexusTabBar({
             </CocolonPressable>
           </View>
         );
-      })}
-    </View>
+      }}
+    />
   );
 }

@@ -58,28 +58,26 @@ const SUBSCRIPTION_NOTICE_LINES = Object.freeze([
   "解約後も、有効期間が終了するまでは対象プランの機能をご利用いただけます。",
 ]);
 
-const PLAN_DETAILS = [
+const PLUS_PLAN_DETAILS = [
   {
     title: "Emlisからの返事",
-    free: "Freeでは今回の記録をもとに返事が届きます。",
-    plus: "Plusでは関係する過去の記録も踏まえ、必要に応じて確認の問いが届きます。確認の問いは記録1件につき最大1問で、答えずに進むこともできます。",
+    description: "今回の記録と、それに関係する過去の記録を踏まえて返事が届きます。確認したいことがあるときは、記録1件につき最大1問が届きます。答えずに進むこともできます。",
   },
   {
     title: "わたしを知る問い",
-    plus: "Plusでは、自分で選んだテーマから振り返りの問いを受け取り、回答をあとから見返せます。",
+    description: "気になるテーマを選んで問いを受け取り、回答をあとから見返せます。",
   },
   {
     title: "わたしマップ",
-    plus: "Plusでは、複数の記録から自分の選び方を振り返り、現在のマップと保存済みの月次マップを全期間見比べられます。",
+    description: "記録をもとに自分の選び方を振り返り、現在のマップと保存済みの月次マップを全期間見比べられます。マップの本文と図をPDFに保存できます。",
   },
   {
     title: "ピース",
-    free: "ピースはEmlisに投稿したり、画像にして保存・共有したりできます。Freeの画像化の利用枠は日本時間の毎月1日に戻ります。",
-    plus: "Plusでは、配色・背景の柄・書体・文字の大きさや揃え方も選べます。",
+    description: "ピースの画像化は無制限です。配色や背景の柄、書体、文字の大きさや揃え方、ロゴの表示を選び、画像を保存・共有できます。",
   },
   {
     title: "アプリのカラーテーマ",
-    plus: "Plusでは、標準の3種類に加え、アプリ全体に使える専用の5種類のカラーテーマを選べます。",
+    description: "アプリ全体に使える専用のカラーテーマ5種類を選べます。",
   },
 ];
 
@@ -273,7 +271,8 @@ function PlanCard({
   price,
   heading,
   subtitle,
-  features,
+  details,
+  features = [],
   noteLines = [],
   isCurrent,
   recommended,
@@ -302,6 +301,8 @@ function PlanCard({
           {subtitle ? <Text style={styles.planSubtitle}>{subtitle}</Text> : null}
         </View>
 
+        {details}
+
         {isCurrent ? (
           <View style={styles.currentBadge}>
             <Ionicons
@@ -314,13 +315,15 @@ function PlanCard({
         ) : null}
       </View>
 
-      <View style={{ marginTop: 10 }}>
-        {features.map((t, idx) => (
-          <Text key={String(idx)} style={styles.planFeature}>
-            ・{t}
-          </Text>
-        ))}
-      </View>
+      {features.length > 0 ? (
+        <View style={{ marginTop: 10 }}>
+          {features.map((t, idx) => (
+            <Text key={String(idx)} style={styles.planFeature}>
+              ・{t}
+            </Text>
+          ))}
+        </View>
+      ) : null}
 
       {Array.isArray(noteLines) && noteLines.length > 0 ? (
         <View style={{ marginTop: 8 }}>
@@ -377,10 +380,10 @@ function PlanCard({
   );
 }
 
-function PlanDetails({ showPlus, styles, colors }) {
+function PlusPlanDetails({ styles, colors }) {
   const [expanded, setExpanded] = useState(false);
   return (
-    <View style={styles.planCard}>
+    <View>
       <TouchableOpacity
         style={[styles.linkButton, styles.linkButtonFirst]}
         accessibilityRole="button"
@@ -393,10 +396,10 @@ function PlanDetails({ showPlus, styles, colors }) {
       </TouchableOpacity>
       {expanded ? (
         <View style={styles.planDetailsBody}>
-          {PLAN_DETAILS.filter(({ free }) => free || showPlus).map(({ title, free, plus }) => (
+          {PLUS_PLAN_DETAILS.map(({ title, description }) => (
             <View key={title}>
               <Text accessibilityRole="header" style={styles.planDetailTitle}>{title}</Text>
-              <Text style={styles.planSubtitle}>{free}{showPlus ? plus : null}</Text>
+              <Text style={styles.planSubtitle}>{description}</Text>
             </View>
           ))}
         </View>
@@ -1003,7 +1006,6 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
               price="無料"
               heading="日々の気持ちを、残して振り返る。"
               subtitle="気持ちを記録すると、Emlisから返事が届きます。こころグラフで振り返ったり、残したい言葉をピースにしたりできます。"
-              features={["ピースの画像化は月5件まで"]}
               isCurrent={!loading && tier === "free"}
               onPress={onSelectFree}
               ctaDisabled={loading || restoreLoading || (purchaseBusyPlan !== "" && purchaseBusyPlan !== "free")}
@@ -1019,7 +1021,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
                 price={plusPriceLabel}
                 heading="重ねた記録から、自分の選び方を知る。"
                 subtitle="関係する過去の記録も踏まえたEmlisの返事が届きます。わたしを知る問いやわたしマップで振り返り、ピースは書体や背景の柄まで選べます。"
-                features={["ピースの画像化は無制限"]}
+                details={<PlusPlanDetails styles={styles} colors={colors} />}
                 noteLines={resolvedPlusNoteLines}
                 isCurrent={tier === "plus"}
                 recommended={plusPlan?.recommended !== false && tier !== "premium"}
@@ -1060,8 +1062,6 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
                 colors={colors}
               />
             ) : null}
-
-            <PlanDetails showPlus={plusPlan?.visible !== false} styles={styles} colors={colors} />
 
             <View style={styles.noticeBox}>
               <Text style={styles.noticeTitle}>注意事項</Text>

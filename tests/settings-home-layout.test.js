@@ -70,6 +70,7 @@ test('Plus purchase waits for a current sales decision while restore stays avail
     if (name.endsWith('/SubscriptionContext')) return { useSubscription: () => subscription };
     if (name.endsWith('/AuthContext')) return { useAuth: () => ({ user: { id: 'A' } }) };
     if (name.endsWith('/AppRuntimeContext')) return { useAppRuntime: () => ({ isFeatureEnabled: () => true }) };
+    if (name === '../hooks/useOwnerRequestScope') return loadSource('hooks/useOwnerRequestScope.js', dependencies);
     if (name.endsWith('/subscriptionUiAvailability')) return { PREMIUM_UI_ENABLED: false };
     if (name.endsWith('/uiTokens')) return { makeUiTokens: () => ui };
     if (name.endsWith('/applyTypographyTokens')) return { applyTypographyTokens: styles => styles };
@@ -99,40 +100,52 @@ test('Plus purchase waits for a current sales decision while restore stays avail
   const buttonByText = title => root.root.findAllByType('TouchableOpacity').find(button =>
     button.findAllByType('Text').some(label => label.props.children === title));
 
-  await t.test('short plan cards show prices and image limits, with expandable details', async () => {
+  await t.test('only the Plus card has expandable details between its summary and current badge', async () => {
     const visibleText = () => JSON.stringify(root.toJSON());
+    const textLabels = () => root.root.findAllByType('Text').map(node => node.props.children);
+    const plusSummary = '関係する過去の記録も踏まえたEmlisの返事が届きます。わたしを知る問いやわたしマップで振り返り、ピースは書体や背景の柄まで選べます。';
+    subscription.tier = 'plus';
+    Renderer.act(() => root.update(render()));
     const initialText = visibleText();
     for (const label of [
       '日々の気持ちを、残して振り返る。',
       '気持ちを記録すると、Emlisから返事が届きます。こころグラフで振り返ったり、残したい言葉をピースにしたりできます。',
       '重ねた記録から、自分の選び方を知る。',
-      '関係する過去の記録も踏まえたEmlisの返事が届きます。わたしを知る問いやわたしマップで振り返り、ピースは書体や背景の柄まで選べます。',
-      '無料', '月額680円', 'ピースの画像化は月5件まで', 'ピースの画像化は無制限',
+      plusSummary, '無料', '月額680円',
     ]) assert.ok(initialText.includes(label), label);
-    assert.doesNotMatch(initialText, /確認の問いは記録1件につき最大1問|Premiumプラン|旧機能説明/);
+    assert.doesNotMatch(initialText, /記録1件につき最大1問|ピースの画像化は|Premiumプラン|旧機能説明/);
+    const initialLabels = textLabels();
+    const summaryIndex = initialLabels.indexOf(plusSummary);
+    assert.equal(initialLabels[summaryIndex + 1], '詳しく見る');
+    assert.equal(initialLabels[summaryIndex + 2], '現在');
 
     const expand = buttonByText('詳しく見る');
     assert.equal(expand.props.accessibilityRole, 'button');
     assert.deepEqual(expand.props.accessibilityState, { expanded: false });
     await Renderer.act(async () => expand.props.onPress());
     assert.deepEqual(buttonByText('詳細を閉じる').props.accessibilityState, { expanded: true });
-    const detailedText = visibleText();
-    assert.match(detailedText, /確認の問いは記録1件につき最大1問で、答えずに進むこともできます/);
-    assert.match(detailedText, /自分で選んだテーマから振り返りの問いを受け取り/);
+    const expandedLabels = textLabels();
+    const detailedText = expandedLabels.slice(expandedLabels.indexOf('詳細を閉じる') + 1, expandedLabels.indexOf('現在')).join('\n');
+    assert.match(detailedText, /記録1件につき最大1問が届きます。答えずに進むこともできます/);
+    assert.match(detailedText, /気になるテーマを選んで問いを受け取り/);
     assert.match(detailedText, /保存済みの月次マップを全期間/);
-    assert.match(detailedText, /日本時間の毎月1日/);
-    assert.match(detailedText, /専用の5種類のカラーテーマ/);
+    assert.match(detailedText, /ピースの画像化は無制限/);
+    assert.match(detailedText, /専用のカラーテーマ5種類/);
+    assert.doesNotMatch(detailedText, /Free|Plus|Premium|日本時間の毎月1日/);
+    await Renderer.act(async () => buttonByText('詳細を閉じる').props.onPress());
+    assert.equal(visibleText(), initialText);
+
+    subscription.tier = 'free';
+    Renderer.act(() => root.update(render()));
+    assert.ok(buttonByText('詳しく見る'));
 
     subscription.subscriptionBootstrap = { ...open, plans: { ...open.plans, plus: { visible: false } } };
     Renderer.act(() => root.update(render()));
-    const freeOnly = visibleText();
-    assert.match(freeOnly, /日本時間の毎月1日/);
-    assert.doesNotMatch(freeOnly, /重ねた記録から|確認の問い|専用の5種類|Premiumプラン/);
+    assert.equal(buttonByText('詳しく見る'), undefined);
+    assert.doesNotMatch(visibleText(), /重ねた記録から|ピースの画像化は|Premiumプラン/);
 
     subscription.subscriptionBootstrap = open;
     Renderer.act(() => root.update(render()));
-    await Renderer.act(async () => buttonByText('詳細を閉じる').props.onPress());
-    assert.doesNotMatch(visibleText(), /日本時間の毎月1日/);
   });
 
   const restoreButton = root.root.findByProps({ accessibilityLabel: '購入内容を復元' });
@@ -199,13 +212,11 @@ test('Home shows the Japanese weekday and refreshes the date at local midnight a
   assertIntroText(root, ['11月10日 火曜日', ...textBelowDate]);
 });
 
-test('the Piece heading comes before the owner history without header shortcuts', t => {
-  const actions = [];
+test('the Piece heading renders the introduction without header shortcuts', t => {
   const native = { Text: 'Text', View: 'View', StyleSheet: { create: value => value } };
   const dependencies = name => {
     if (name === 'react') return React;
     if (name === 'react-native') return native;
-    if (name.endsWith('/CocolonPressable')) return 'Pressable';
     if (name.endsWith('/CocolonScreenIntro')) return loadSource('components/CocolonScreenIntro.js', dependencies);
     if (name.endsWith('/PieceScreenIntro')) return loadSource('screens/piece/PieceScreenIntro.js', dependencies);
     assert.fail(`Unexpected Piece header import ${name}`);
@@ -214,17 +225,13 @@ test('the Piece heading comes before the owner history without header shortcuts'
   let root;
   Renderer.act(() => {
     root = Renderer.create(React.createElement(NexusHeader, {
-      styles: {}, colors, ui, canReadOwnPieces: true, titleRef: React.createRef(),
-      handleOpenOwnerHistory: () => actions.push('history'),
+      colors, ui, titleRef: React.createRef(),
     }));
   });
   t.after(() => Renderer.act(() => root.unmount()));
   assertIntroText(root, ['ひとりひとりの記録から', 'ことばを、分け合う。', '言葉や気持ちにふれて、共鳴を届ける。']);
-  const buttons = root.root.findAllByType('Pressable');
-  assert.deepEqual(buttons.map(button => button.props.accessibilityLabel), ['投稿履歴']);
-  assert.equal(root.toJSON().children[0].children[1].children[0], 'ことばを、分け合う。');
-  buttons[0].props.onPress();
-  assert.deepEqual(actions, ['history']);
+  assert.equal(root.root.findAllByType('Pressable').length, 0);
+  assert.equal(root.toJSON().children[1].children[0], 'ことばを、分け合う。');
 });
 
 function mount(t, changes = {}, initialUnreadCount = 0, theme = { colors, ui }) {
