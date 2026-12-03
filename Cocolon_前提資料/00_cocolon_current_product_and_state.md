@@ -1,10 +1,14 @@
 <a id="first-release-free-plus-premium-deferred-20261130"></a>
 
-# **初版の作業はFree・Plus。Premium関連と訂正機能は将来実装。**
+# **初版公開はFree・Plus。PremiumのCMEE実装は並行。**
 
 **2026-11-30 JST・Mashの決定。** 初版の販売、画面、実機・ストア受入れはFreeとPlusを対象とする。Premium専用機能は後日に回し、初版の完成条件から外す。EmlisAIの第2・第3問とマップ・フレーム参照、DeepInsightの記録由来の問いと通知、わたしマップの構造間の両立・優先、もしもルート全体、Pieceの専用装飾・形式選択、一般履歴の無期限閲覧、Premiumの販売準備が対象。Free・Plusに影響する共通処理、権限と既存データの保全は初版側で対応する。 [初版の作業と後日に回す全項目](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
+
+**12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
+
+**12/3 JST・CMEEの通常反映。** API・ワーカーの `f168d1c` で、EmlisAIは本人が過去として書いた感情を今も続くと補わずに受け取る。DeepInsightの「テーマから考える」は、話し出す言葉と伝える内容など答えが二つに分かれる文を一問に整えてから出題を判断する。Premiumのもしもルートは、選択した分岐と根拠が一致する「記録をふりかえる」の本人回答を比較に生かし、一手順の行動と必要条件が一致する案が重なった場合は別の進め方を尋ねる。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
 **12/3 JST・CMEEの通常反映。** APIとワーカー `7f2bd73` は、わたしマップで「届いた／届きました」「届かなかった／届きませんでした」を同じ条件として照合する。届いたかどうかや、遅れて届いたという実際の違いは本文と図に残す。Emlisは、記録に書かれた他者の喜びと、本人が選んだ気持ちを分けて伝える。本人の原文に一日の過ごし方がない場合、その一日への評価は加えない。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-arrival-condition-and-joy-owner-20261203)
 
