@@ -533,7 +533,9 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   const canRetry = retryUpdate || refreshFailed || state.refreshError || state.error || state.comparisonFailed;
   const canExport = visible && focused && !state.loading && !state.semanticRestorePending
     && !state.subscriptionRequired && canExportWatashiMapPdf(viewerTier);
-  pdfScope.current = canExport ? { key, compare, row: state.row, comparison: compare ? currentComparison : null } : null;
+  const currentPdfSubtitle = displayedCurrent?.retained_previous ? '前回保存したマップ'
+    : refreshing ? '更新前に保存したマップ' : reportId ? '現在のマップ' : '';
+  pdfScope.current = canExport ? { key, compare, refreshing, row: state.row, comparison: compare ? currentComparison : null } : null;
   useEffect(() => {
     const pending = pdfRequest.current;
     if (!pending || pending.canShare()) return;
@@ -545,13 +547,15 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
       pending.controller.abort();
       setExportingMap(null);
     }
-  }, [canExport, key, compare, state.row, currentComparison]);
+  }, [canExport, key, compare, refreshing, state.row, currentComparison]);
   const exportPdf = async (initial, row, subtitle, save) => {
     let readingContinuation = row.map_has_overflow || row.map_continuation_unconfirmed;
     const controller = readingContinuation && typeof AbortController === 'function' ? new AbortController() : null;
+    const isCurrentReport = !reportId || row === initial?.comparison;
     const canShare = () => {
       const current = pdfScope.current;
       return !pending.revoked && pdfRequest.current === pending && current?.key === initial?.key && current?.compare === initial?.compare
+        && (!isCurrentReport || current?.refreshing === initial?.refreshing)
         && (current?.row === row || current?.comparison === row) && AppState.currentState === 'active';
     };
     const pending = { canShare, controller, revoked: false };
@@ -636,13 +640,12 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
         <ModerationActions ownerId={owner} targetType="watashi_map" targetId={state.row.id}
           reportLabel={compare ? '当時のマップを通報' : 'マップを通報'} />
         {renderPdfAction(state.row, compare ? '当時のマップのPDF' : 'わたしマップをPDF保存',
-          reportId ? `${monthLabel(month)}に保存したマップ` : state.row.retained_previous ? '前回保存したマップ' : '')}
+          reportId ? `${monthLabel(month)}に保存したマップ` : currentPdfSubtitle)}
         {compare && currentComparison ? <>
           <Text style={[styles.sectionTitle, { color: ink }]} accessibilityRole="header">現在</Text>
           {renderMap(currentComparison)}
           <ModerationActions ownerId={owner} targetType="watashi_map" targetId={currentComparison.id} reportLabel="現在のマップを通報" />
-          {renderPdfAction(currentComparison, '現在のマップのPDF',
-            currentComparison.retained_previous ? '前回保存したマップ' : '現在のマップ')}
+          {renderPdfAction(currentComparison, '現在のマップのPDF', currentPdfSubtitle)}
         </> : null}
         {reportId && !compare ? <Text style={[styles.meta, { color: ink }]}>{monthLabel(month)}に保存した当時のマップ</Text> : null}
         {reportId ? <CocolonButton variant="secondary" onPress={() => { setCompare(!compare); load(!compare); }}

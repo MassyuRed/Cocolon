@@ -881,13 +881,14 @@ test('a monthly comparison follows refresh status changes for the same saved map
   current.projection_of = 'artifact:00000000000000000000000000000066@1';
   current.nodes[0].visible_label = '現在の保存済みの分析';
   const stored = row('2026-10-01', past);
+  let exported = '';
   const h = harness(async url => {
     if (url.includes('/reports/')) return { item: stored };
     if (url.endsWith('/latest/status')) return {
       status: 'ok', has_visible_content: true, version_key: current.projection_of,
     };
     return latest(current);
-  });
+  }, false, { saveAnalysisPdf: async ({ html }) => { exported = html; return true; } });
   const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
   const month = { reportId: stored.id, month: stored.snapshot_month };
   const status = refreshStatus => ({ checkedAt: Date.now() + 1, hasContent: true,
@@ -897,6 +898,8 @@ test('a monthly comparison follows refresh status changes for the same saved map
   t.after(async () => act(async () => view.unmount()));
   await act(async () => button(view, '現在のマップと見比べる').props.onPress());
   const before = h.calls.length;
+  await act(async () => button(view, '現在のマップのPDF').props.onPress());
+  const saveBeforeRefresh = h.alerts.at(-1)[2].find(option => option.text === 'PDFを保存').onPress;
 
   await act(async () => view.update(React.createElement(Screen, { ...month, currentMapStatus: status('queued') })));
   const notices = () => view.root.findAllByType('Text').map(node => [node.props.children].flat().join(''));
@@ -904,6 +907,14 @@ test('a monthly comparison follows refresh status changes for the same saved map
   assert(notices().includes('現在のわたしマップを更新中です。保存したマップを先に表示しています。'));
   assert(visible.includes('月次の確定した分析') && visible.includes('現在の保存済みの分析'));
   assert.equal(h.calls.length, before);
+  await act(async () => saveBeforeRefresh());
+  assert.equal(exported, '');
+  await act(async () => button(view, '現在のマップのPDF').props.onPress());
+  assert.equal(h.alerts.at(-1)[1], '更新前に保存したマップ');
+  await act(async () => h.alerts.at(-1)[2].find(option => option.text === 'PDFを保存').onPress());
+  assert.match(exported, /更新前に保存したマップ/);
+  assert.match(exported, /現在の保存済みの分析/);
+  assert.doesNotMatch(exported, /月次の確定した分析/);
 
   await act(async () => { t.mock.timers.tick(3000); });
   visible = JSON.stringify(view.toJSON());
