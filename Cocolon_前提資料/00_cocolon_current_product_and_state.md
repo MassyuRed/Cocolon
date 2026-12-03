@@ -6,6 +6,8 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
+**12/3 JST・CMEEの通常反映。** API・ワーカー `1cda7ad` は、EmlisAI Freeで原文の時点を保った受け止めと、別欄に書かれた本人の行動を別に返す。わたしマップでは、DeepInsightの回答全文が以前の比較の根拠と一致し、同じ条件で異なる選択が今回の記録に確認できたときに、現在版の比較を見直す。過去に保存した月次版は当時の内容で読める。次回ビルド用アプリ `ded1252` は、こころグラフのPDF作成を画面で確認した集計版に結び付け、更新直後に旧記録での作成が始まらないようにする。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-retained-answer-and-kokoro-pdf-revision-20261203)
+
 **12/3 JST・CMEEの通常反映。** API・ワーカー `3422521` は、わたしマップで「交換部品があった／ありました」のような同じ条件を照合し、条件と選択を結び付けられる範囲で本文と図を返す。DeepInsightの本人回答に、完了した選択とその理由が続く二文で書かれている場合も、確認できた回答全文を根拠として扱える。EmlisAI Freeでは原文にない一日の評価を除いた後も、風鈴の音について本人が書いた気づきへの言葉を返す。次回ビルド用アプリ `c0b8753` は、わたしマップのPDFで関係の線と別のラベルが重なる場合、関係ごとに両端の項目とラベルを行で表示する。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-equivalent-conditions-and-pdf-relations-20261203)
 
 **12/3 JST・CMEEの通常反映。** API・ワーカー `7299330` では、EmlisAI Freeが行動欄の確かめられた行動を保存通知のような文から本人への返事に直して伝える。わたしマップでは「〜たため」と本人が記した過去の理由も、条件と実際の選択を結ぶ根拠に使う。DeepInsightは空白と書式文字だけの回答を保存前に拒否する。次回ビルド用アプリ `582230c` では、DeepInsightで不可視文字だけの送信を抑え、保存済みPieceで画像機能の停止が返った場合も本文と投稿の操作を保つ。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-past-reason-free-reception-and-saved-piece-20261203)
