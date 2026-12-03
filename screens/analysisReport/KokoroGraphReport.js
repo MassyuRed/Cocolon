@@ -33,11 +33,11 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
   const focused = useIsFocused();
   const { startDate, endDate } = range;
   const validRange = isKokoroReportRange(range, availability);
-  const { data, loading, error, retry } = useKokoroWeather("month", null, refreshRevision, validRange, focused, null,
+  const { data, loading, error, retry, recordsRevision } = useKokoroWeather("month", null, refreshRevision, validRange, focused, null,
     { includeRecords: true, startDate, endDate });
   const report = useMemo(() => buildKokoroGraphReport(data, range), [data, range]);
-  const exportTarget = useMemo(() => ({ scope, report, tier, planCode, entitlementStatus, expiresAt }),
-    [scope, report, tier, planCode, entitlementStatus, expiresAt]);
+  const exportTarget = useMemo(() => ({ scope, report, recordsRevision, tier, planCode, entitlementStatus, expiresAt }),
+    [scope, report, recordsRevision, tier, planCode, entitlementStatus, expiresAt]);
   const styles = useMemo(() => makeStyles(colors, ui), [colors, ui]);
 
   useLayoutEffect(() => {
@@ -85,9 +85,8 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
   const save = async () => {
     const selected = latest.current;
     if (!selected?.report || !isCurrent(selected.scope) || savingRef.current) return;
-    const recordsRevision = getEmotionRecordRevision(selected.scope.owner);
     const canShare = () => latest.current === selected && isCurrent(selected.scope) &&
-      getEmotionRecordRevision(selected.scope.owner) === recordsRevision;
+      getEmotionRecordRevision(selected.scope.owner) === selected.recordsRevision;
     if (!canShare()) return;
     savingRef.current = true;
     setSaving(true);
@@ -99,7 +98,7 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
         fileName: `kokoro-graph-${selected.report.startDate}-to-${selected.report.endDate}`,
         canShare,
       });
-      if (mounted.current && stored) setSavedRecordsRevision(recordsRevision);
+      if (mounted.current && stored) setSavedRecordsRevision(selected.recordsRevision);
     } catch {
       if (canShare()) setSaveError(true);
     } finally {

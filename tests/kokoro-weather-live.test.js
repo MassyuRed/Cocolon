@@ -429,6 +429,29 @@ test('a record change or owner switch prevents an in-progress PDF from being sav
   await Renderer.act(async () => h.pdfSaves[1].resolve(false));
 });
 
+test('a save event following a record change waits for the refreshed PDF data', async t => {
+  const h = await mount(t);
+  await h.press('こころグラフをPDF保存');
+  const priorSave = h.root.root.findAllByType('Pressable')
+    .find(node => node.props.accessibilityLabel === 'この期間をPDFで保存').props.onPress;
+  assert.match(h.text(), /2日・3件の記録/);
+  h.control.hold = true;
+
+  await Renderer.act(async () => {
+    h.load('lib/emotionRecordChanges.js').notifyEmotionRecordsChanged('A');
+    priorSave();
+    await tick();
+  });
+  assert.equal(h.pdfSaves.length, 0);
+  const nextRead = h.calls.findLastIndex(call => periodQuery(call).get('include_records') === 'true');
+  await h.answer(nextRead, monthReportPayload({ extraRows: { '2026-11-06': [
+    { created_at: '2026-11-06T14:15:00+09:00', emotions: [{ key: 'joy', weight: 1, strength: 'weak' }] },
+  ] } }));
+  await h.press('この期間をPDFで保存');
+  assert.equal(h.pdfSaves.length, 1);
+  assert.match(h.pdfSaves[0].html, /記録あり3日・4件/);
+});
+
 test('a completed native PDF save identifies an earlier report after the saved record changes', async t => {
   const h = await mount(t);
   await h.update({ holdSave: true });

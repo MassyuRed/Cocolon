@@ -88,6 +88,7 @@ export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = 
   return {
     data: visible ? cachedData : null,
     cachedData,
+    recordsRevision,
     loading: enabled && active && focused && !!user?.id && !cachedData && (!status || status.loading),
     error: !!status?.error,
     retry: useCallback(() => {
