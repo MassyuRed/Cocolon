@@ -1757,23 +1757,20 @@ test('a current draft requests a smaller text budget for measured height overflo
     const token = Object.freeze({}), requests = [];
     const h = rawHarness(packet, undefined, false, wire =>
       explorationCandidates(candidateTable(packet.piece_text, wire.font_size, unit)),
-    NOW, false, 'ios', { display: { ...display(packet), visualToken: token }, onTextOverflow: (...args) => requests.push(args) });
+    NOW, false, 'ios', { display: { ...display(packet), visualToken: token }, onLayoutFitResult: (...args) => requests.push(args) });
     try {
       for (const _font of h.input().sizes) await prepare(h);
       assert.equal(h.card.state.measurement.phase, 'unavailable');
       assert.equal(h.card.state.measurement.reason, 'layout_search_unavailable');
       h.card.componentDidUpdate();
-      if (unit > 700) {
-        assert.deepEqual(requests, [], 'no request when the native table did not produce a finite height');
-      } else {
-        assert.equal(requests.length, 1, 'only one request can be issued for a mounted draft');
-        const [identity, selected, maxCharacters] = requests[0];
-        assert.equal(identity.preview_id, packet.preview_id);
-        assert.equal(identity.preview_revision, packet.preview_revision);
-        assert.equal(identity.visual_recipe_hash, packet.visual_recipe_hash);
-        assert.equal(selected, token);
-        assert.ok(maxCharacters > 0 && maxCharacters < [...packet.piece_text].length);
-      }
+      assert.equal(requests.length, 1, 'only one terminal result per mounted draft');
+      const [identity, selected, maxCharacters] = requests[0];
+      assert.equal(identity.preview_id, packet.preview_id);
+      assert.equal(identity.preview_revision, packet.preview_revision);
+      assert.equal(identity.visual_recipe_hash, packet.visual_recipe_hash);
+      assert.equal(selected, token);
+      if (unit > 700) assert.equal(maxCharacters, null);
+      else assert.ok(maxCharacters > 0 && maxCharacters < [...packet.piece_text].length);
     } finally { h.card.componentWillUnmount(); }
   }
 });

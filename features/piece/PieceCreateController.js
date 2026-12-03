@@ -628,14 +628,15 @@ export function createPieceCreateController(configuration = {}) {
 
   async function fitPreview(identity, displayToken, maxCharacters, idempotencyKey) {
     if (disposed || !enabled || !operation || boundaryCode || active || visualRecovery || visualDraft ||
-        formatIntent || fitIntent || cancelIntent || saveIntent || fitFailureToken === displayToken ||
-        idempotencyKey === operation.idempotencyKey || idempotencyKey === contextOperation?.idempotencyKey) return;
+        formatIntent || fitIntent || cancelIntent || saveIntent || fitFailureToken === displayToken) return;
     const preview = selectedPreview(identity, displayToken);
-    if (preview?.layout_fit_supported !== true || !Number.isSafeInteger(maxCharacters) ||
-        maxCharacters < 1 || maxCharacters > 1024 || maxCharacters >= [...preview.piece_text].length) return;
-    if (fitAttempts >= 2) {
+    if (preview?.layout_fit_supported !== true) return;
+    if (maxCharacters !== null && (!Number.isSafeInteger(maxCharacters) || maxCharacters < 1 ||
+        maxCharacters > 1024 || maxCharacters >= [...preview.piece_text].length ||
+        idempotencyKey === operation.idempotencyKey || idempotencyKey === contextOperation?.idempotencyKey)) return;
+    if (maxCharacters === null || fitAttempts >= 2) {
       fitFailureToken = displayToken;
-      fitNotice = '画像に収まる文章を確認できませんでした。';
+      fitNotice = maxCharacters === null ? '確認済みの文章は投稿できます。' : '画像に収まる文章を確認できませんでした。';
       notify();
       return;
     }

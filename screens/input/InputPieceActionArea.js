@@ -118,7 +118,7 @@ export default class InputPieceActionArea extends React.Component {
     this.refreshSavedInput = this.refreshSavedInput.bind(this);
     this.createFromSavedInput = this.createFromSavedInput.bind(this);
     this.receiveSaveFit = this.receiveSaveFit.bind(this);
-    this.receiveTextOverflow = this.receiveTextOverflow.bind(this);
+    this.receiveLayoutFitResult = this.receiveLayoutFitResult.bind(this);
     this.previewDismissed = this.previewDismissed.bind(this);
   }
 
@@ -558,10 +558,11 @@ export default class InputPieceActionArea extends React.Component {
     this.changed();
   }
 
-  receiveTextOverflow(identity, token, maxCharacters) {
+  receiveLayoutFitResult(identity, token, maxCharacters) {
     if (!this.isCurrent() || !this.state.open || this.savedMode && this.sourcePhase !== 'ready') return;
+    if (maxCharacters === null && this.props.textFirst !== true) return;
     let key;
-    try { key = pieceActionKey('piece-fit-'); } catch { return; }
+    try { if (maxCharacters !== null) key = pieceActionKey('piece-fit-'); } catch { return; }
     void this.controller.fitPreview(identity, token, maxCharacters, key);
   }
 
@@ -866,7 +867,7 @@ export default class InputPieceActionArea extends React.Component {
           targetType: 'piece_preview', targetId: previewId, reportLabel: 'ピースの文章を通報',
         }),
         onSaveFitChange: this.receiveSaveFit,
-        onTextOverflow: this.needsLayoutFit(checked.preview) ? this.receiveTextOverflow : null }),
+        onLayoutFitResult: this.needsLayoutFit(checked.preview) ? this.receiveLayoutFitResult : null }),
     );
   }
 }

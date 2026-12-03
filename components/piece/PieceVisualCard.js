@@ -54,14 +54,20 @@ export default class PieceVisualCard extends React.Component {
       binding: Object.freeze({}), bindingSerial: state.bindingSerial + 1 };
   }
 
-  componentDidMount() { this.active = true; this.syncDeadline(); this.syncSaveFit(); this.syncCaptureTarget(); }
+  componentDidMount() {
+    this.active = true;
+    this.syncDeadline();
+    this.syncSaveFit();
+    this.syncCaptureTarget();
+    this.syncLayoutFitResult();
+  }
   componentDidUpdate() {
     this.syncBitmapArtifact();
     this.syncDeadline();
     this.syncSaveFit();
     this.inspectDrawing();
     this.syncCaptureTarget();
-    this.syncTextOverflow();
+    this.syncLayoutFitResult();
   }
   componentWillUnmount() { this.active = false; this.syncCaptureTarget(); this.clearBitmapArtifact(); this.clearSaveFit(); this.clearDeadline(); this.inspection = null; this.planning = null; this.textNodes.clear(); this.probeReady.clear(); this.placementLayouts.clear(); this.textRefs.clear(); }
 
@@ -110,26 +116,29 @@ export default class PieceVisualCard extends React.Component {
   bindingCurrent = binding => this.active && this.state.binding === binding &&
     this.state.visualToken === this.props.display?.visualToken;
 
-  syncTextOverflow = () => {
-    const { display, onTextOverflow } = this.props;
+  syncLayoutFitResult = () => {
+    const { display, onLayoutFitResult } = this.props;
     const { binding, measurement } = this.state;
     const preview = display?.preview, token = display?.visualToken;
-    if (!this.bindingCurrent(binding) || this.textOverflowBinding === binding ||
-        typeof onTextOverflow !== 'function' || !token || preview?.layout_fit_supported !== true ||
+    if (!this.bindingCurrent(binding) || this.layoutFitResultBinding === binding ||
+        typeof onLayoutFitResult !== 'function' || !token || preview?.layout_fit_supported !== true ||
         measurement.phase !== 'unavailable') return;
     const input = preparePieceNativeCard(this.props);
-    if (!fixedRaster(input?.candidateProfile) || input.key !== measurement.key ||
-        measurement.sizeIndex + 1 !== input.sizes.length) return;
-    const measuredScale = measurement.fitScale ??
-      (measurement.reason === 'native_ink_overflow' ? 0.75 : null);
-    if (measuredScale === null) return;
-    const count = [...preview.piece_text].length;
-    const maxCharacters = Math.max(1, Math.min(1024, Math.floor(count * Math.min(0.85, measuredScale * 0.92))));
-    if (maxCharacters >= count) return;
-    this.textOverflowBinding = binding;
+    if (!fixedRaster(input?.candidateProfile) || input.key !== measurement.key) return;
+    let shorterBudget = null;
+    if (measurement.sizeIndex + 1 === input.sizes.length) {
+      const scale = measurement.fitScale ?? (measurement.reason === 'native_ink_overflow' ? 0.75 : null);
+      if (scale !== null) {
+        const count = [...preview.piece_text].length;
+        const budget = Math.max(1, Math.min(1024, Math.floor(count * Math.min(0.85, scale * 0.92))));
+        if (budget < count) shorterBudget = budget;
+      }
+    }
+    this.layoutFitResultBinding = binding;
     const identity = Object.freeze({ preview_id: preview.preview_id, preview_revision: preview.preview_revision,
       visual_recipe_hash: preview.visual_recipe_hash });
-    try { onTextOverflow(identity, token, maxCharacters); } catch { /* Save fit remains closed. */ }
+    // A terminal measurement can leave no safe budget for a shorter text.
+    try { onLayoutFitResult(identity, token, shorterBudget); } catch { /* Save fit remains closed. */ }
   };
 
   clearSaveFit = () => {
@@ -840,7 +849,8 @@ export default class PieceVisualCard extends React.Component {
         } }, input.brandingText)) : null),
       this.props.showInspectionLabels !== false || !ready ? element(Text, { testID: 'piece-visual-status', accessibilityLiveRegion: 'polite',
         style: { fontSize: 14, lineHeight: 22, fontWeight: '400', color: this.props.colors?.TEXT_SUBTLE, marginTop: 8 } },
-        measurement.phase === 'unavailable' ? '画像レイアウトを確認できませんでした。本文は下で確認できます。' :
+        measurement.phase === 'unavailable' ? (this.props.onLayoutFitResult
+          ? '画像レイアウトを確認できませんでした。' : '画像レイアウトを確認できませんでした。本文は下で確認できます。') :
           ready ? Object.prototype.hasOwnProperty.call(this.props, 'savedRecord')
             ? '保存済みPieceの画像レイアウトの確認用表示です。'
             : '画像レイアウトの確認用表示です。'

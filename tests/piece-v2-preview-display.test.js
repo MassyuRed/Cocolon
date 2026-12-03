@@ -69,7 +69,7 @@ const hostPath = path.join(__dirname, '../screens/input/InputPieceActionArea.js'
 const iosBitmapMethods = Object.fromEntries(['measureExplorationCandidates', 'renderBitmapCanvas', 'releaseBitmapCanvas']
   .map(name => [name, () => assert.fail(`capability check cannot call ${name}`)]));
 function previewUiHarness({ send, currentState = 'active', admitSave = false, platform = 'ios', pieceTextMetrics, bitmapCanvasAvailable = false } = {}) {
-  let now = NOW, serial = 0, keySerial = 0, modalKey, hookIndex, modalState = [];
+  let now = NOW, serial = 0, keySerial = 0, modalKey, hookIndex, modalState = [], imageCard;
   const calls = [], alerts = [], timers = new Map(), appListeners = new Set();
   const React = {
     Component: class {
@@ -102,6 +102,7 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
     useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1 }),
     useTheme: () => ({ colors: { BG_SILVER: '#F7F1F8', TEXT_ON_LIGHT: '#312436', TEXT_SUBTLE: '#6B5D6E' } }),
     Date: class extends Date { static now() { return now; } },
+    performance: { now: () => now - NOW },
     KeyboardAvoidingView: 'KeyboardAvoidingView', Modal: 'Modal', View: 'View', Text: 'Text', TextInput: 'TextInput',
     ScrollView: 'ScrollView', Button: 'Button', Pressable: 'Pressable', ModerationActions: 'ModerationActions',
     ActivityIndicator: 'ActivityIndicator', SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView',
@@ -143,6 +144,10 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
       }
       return expand(modal);
     }
+    if (node.type === context.PieceVisualCard) {
+      imageCard = new node.type(node.props);
+      return expand(imageCard.render());
+    }
     if (typeof node.type === 'function') return expand(node.type.prototype?.render
       ? new node.type(node.props).render() : node.type(node.props));
     return { ...node, children: node.children.flat(Infinity).map(expand).filter(x => x !== null) };
@@ -165,7 +170,7 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
     return nodes(tree());
   }
   return { host, calls, alerts, timers, appListeners, read: context.displayReader, digest: context.digestUnderTest,
-    mount: () => host.componentDidMount(), tree, nodes, openPicker,
+    mount: () => host.componentDidMount(), tree, nodes, openPicker, imageCard: () => imageCard,
     renderModal: props => expand(React.createElement(context.PiecePreviewModal, props)),
     background: state => { AppState.currentState = state; [...appListeners].forEach(fn => fn(state)); },
     settleVisual: async () => {
@@ -1325,7 +1330,7 @@ for (const reopen of [false, true]) test(`measured overflow binds the shorter dr
     assert.ok(u.nodes(u.tree()).some(node => node.props.testID === 'piece-text-image-preview'));
     assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, true);
     assert.equal(uiButton(u, '画像化して共有する').props.disabled, true);
-    const overflow = u.host.render().children.find(child => child?.props?.onTextOverflow)?.props.onTextOverflow;
+    const overflow = u.host.render().children.find(child => child?.props?.onLayoutFitResult)?.props.onLayoutFitResult;
     assert.equal(typeof overflow, 'function');
     overflow(visualIdentity(candidate), before, maxCharacters);
     overflow(visualIdentity(candidate), before, maxCharacters);
@@ -1375,6 +1380,66 @@ for (const reopen of [false, true]) test(`measured overflow binds the shorter dr
     dismissPiecePreview(u);
     assert.equal(navigations[0][1].params.savedPiece.pieceId, fitted.preview_id);
   } finally { u.host.componentWillUnmount(); }
+});
+
+test('terminal native measurement keeps the checked body available for posting', async () => {
+  const source = request().source_ref, navigations = [];
+  const candidate = changedVisual(response('short_essay'), { aspect_ratio: '9:16' }, 0);
+  candidate.plan_capabilities.aspect_ratios = ['9:16'];
+  candidate.renderer_version = 'piece.rn_bitmap_renderer.ios.v2';
+  candidate.layout_fit_supported = true;
+  candidate.expires_at = new Date(NOW + 60_000).toISOString();
+  const u = previewUiHarness({ pieceTextMetrics: iosBitmapMethods, bitmapCanvasAvailable: true,
+    send: async (url, init) => {
+      if (init.method === 'GET') return pieceHttp(source);
+      if (url.endsWith('/save')) return pieceHttp(uiSaveReceipt({ piece_id: candidate.preview_id, consumption_id: null }));
+      return pieceHttp(candidate);
+    } });
+  u.host.props = { textFirst: true, savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
+    idempotencyKey: 'text-first-native-terminal-measurement' },
+    navigation: { getParent: () => ({ navigate: (...args) => navigations.push(args) }) } };
+  u.host.context = { runtime: {}, isFeatureEnabled: name => ['piece_v2_preview_enabled', 'piece_v2_save_enabled',
+    'piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled', 'piece_v2_public_write_enabled',
+    'piece_v2_export_enabled'].includes(name) };
+  u.mount();
+  let card;
+  try {
+    await u.host.createFromSavedInput();
+    await pieceTick();
+    assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, true);
+    card = u.imageCard();
+    assert.ok(card);
+    const initial = u.host.controller.getView();
+    card.componentDidMount();
+    assert.equal(card.state.measurement.phase, 'planning');
+    u.host.receiveLayoutFitResult({ ...visualIdentity(candidate), preview_revision: -1 }, initial.visualToken, null);
+    assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, true);
+    assert.ok([...u.timers.values()].some(timer => timer.delay === 8000));
+    u.advance(8000);
+    card.componentDidUpdate();
+    assert.equal(card.state.measurement.phase, 'unavailable');
+    assert.equal(card.state.measurement.reason, 'measurement_timeout');
+    assert.equal(u.host.controller.getView().visualToken, initial.visualToken);
+    assert.equal(u.nodes(u.tree()).find(node => node.props.testID === 'piece-canonical-text').children[0], candidate.piece_text);
+    assert.equal(u.calls.length, 2, 'with no measurable budget, just the source read and the original preview POST');
+    assert.equal(uiButton(u, '画像化して共有する').props.disabled, true);
+    assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, false, 'a terminal image measurement may not block checked text publication');
+    uiButton(u, 'Emlisに投稿').props.onPress();
+    assert.equal(u.alerts.length, 1);
+    u.alerts[0][2].find(button => button.text === '投稿する').onPress();
+    await pieceTick();
+    assert.equal(u.calls[2][0].endsWith('/save'), true);
+    assert.deepEqual(JSON.parse(u.calls[2][1].body), {
+      preview_id: candidate.preview_id, expected_preview_revision: candidate.preview_revision,
+      piece_text_hash: candidate.piece_text_hash, content_payload_hash: candidate.content_payload_hash,
+      visual_recipe_hash: candidate.visual_recipe_hash, visibility_scope: 'private', defer_image_quota: true,
+    });
+    dismissPiecePreview(u);
+    assert.equal(navigations[0][1].params.savedPiece.initialAction, 'post');
+  } finally {
+    if (card) card.componentWillUnmount();
+    u.host.componentWillUnmount();
+  }
 });
 
 for (const scenario of ['declines', 'runs out', 'declines after reopening', 'declines after a recovery timeout',
@@ -1431,7 +1496,7 @@ for (const scenario of ['declines', 'runs out', 'declines after reopening', 'dec
     for (const draft of declined ? [original] : drafts) {
       assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, true);
       const token = u.host.controller.getView().visualToken;
-      u.host.receiveTextOverflow(visualIdentity(draft), token, [...draft.piece_text].length - 1);
+      u.host.receiveLayoutFitResult(visualIdentity(draft), token, [...draft.piece_text].length - 1);
       await pieceTick();
     }
     if (reopen) {

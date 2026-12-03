@@ -38,7 +38,7 @@ const textSwatches = { '#111827': '墨色', '#FFFFFF': '白', '#334155': 'スレ
 const backgroundSwatches = { '#FFFFFF': '白', '#FAF1DF': 'アイボリー', '#F8E4E8': 'ローズ',
   '#EFE6FF': 'ラベンダー', '#E3F0FA': 'ミストブルー', '#E6F1E2': 'セージ', '#182745': 'ネイビー', '#102821': '深緑' };
 
-export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, onTextOverflow, renderReport }) {
+export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, onLayoutFitResult, renderReport }) {
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
   const window = useWindowDimensions();
@@ -406,9 +406,9 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
             status,
             received ? element(Text, { testID: 'piece-canonical-text', selectable: true,
               style: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT } }, preview.piece_text) : null,
-            received && typeof onTextOverflow === 'function' ? element(View, { testID: 'piece-text-image-preview',
+            received && typeof onLayoutFitResult === 'function' ? element(View, { testID: 'piece-text-image-preview',
               style: { width: '100%', maxWidth: 264, alignSelf: 'center' } },
-              element(PieceVisualCard, { display: baseDisplay, onSaveFitChange, onTextOverflow,
+              element(PieceVisualCard, { display: baseDisplay, onSaveFitChange, onLayoutFitResult,
                 colors, ui, showInspectionLabels: false })) : null,
             received && preview.preview_id ? renderReport?.(preview.preview_id) : null,
             recovery),
@@ -452,7 +452,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
               onCaptureTargetChange: savedAppearance.onFit, onCaptureUnavailable: savedAppearance.onUnfitted,
               colors, ui, showInspectionLabels: false }) :
               element(PieceVisualCard, { display: picture, onSaveFitChange: picture === baseDisplay ? onSaveFitChange : null,
-                onTextOverflow: picture === baseDisplay ? onTextOverflow : null,
+                onLayoutFitResult: picture === baseDisplay ? onLayoutFitResult : null,
                 colors, ui, showInspectionLabels: false })) : null),
         element(View, { testID: 'piece-editor-panel-slot',
           style: { minWidth: 0, minHeight: 0, maxHeight: '100%', gap: 6,
