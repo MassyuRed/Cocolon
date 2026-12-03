@@ -8,6 +8,10 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
+**12/3 JST・実9B確認後の通常反映。** 配備版 `1e90040` は、Plusで過去の寂しさを現在まで続くと補った文と、本人が答えた欠席の知らせから特別な関係の変化を足した文を修正した。Premiumでは第1回答の場面と気持ちを保ち、「特別な証」という解釈の追加を除いた。実9Bの架空2例はPlusで1問、Premiumで3問に答え、終了後に同じ本文・問い・回答を再読した。Premiumの後続回答の意味の取り違えと、当回・関連履歴・こころグラフ・わたしマップの連携は継続する。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-reported-reasons-piece-focus-and-premium-ending-20261203)
+
+**12/3 JST・CMEEの通常反映。** API・ワーカー `37877fa` を配備。Plusは問いへの本人回答にある会えない事情と気持ちを保って返す。Free・Plusの長文Pieceは、本人が残したいと指定した希望や未決定の段落を使う。わたしマップは「対象だった／対象でした」などを同じ条件として照合し、実際に対象かどうかが異なる場面は本文と図に示す。PremiumのEmlisAIは、当回と同時刻の別記録を過去の出来事から外し、回答後の完結した本文に追加の問いが入り込む場合を修正した。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-reported-reasons-piece-focus-and-premium-ending-20261203)
+
 **12/3 JST・CMEEの通常反映。** API・ワーカーの `f168d1c` で、EmlisAIは本人が過去として書いた感情を今も続くと補わずに受け取る。DeepInsightの「テーマから考える」は、話し出す言葉と伝える内容など答えが二つに分かれる文を一問に整えてから出題を判断する。Premiumのもしもルートは、選択した分岐と根拠が一致する「記録をふりかえる」の本人回答を比較に生かし、一手順の行動と必要条件が一致する案が重なった場合は別の進め方を尋ねる。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
 **12/3 JST・CMEEの通常反映。** APIとワーカー `7f2bd73` は、わたしマップで「届いた／届きました」「届かなかった／届きませんでした」を同じ条件として照合する。届いたかどうかや、遅れて届いたという実際の違いは本文と図に残す。Emlisは、記録に書かれた他者の喜びと、本人が選んだ気持ちを分けて伝える。本人の原文に一日の過ごし方がない場合、その一日への評価は加えない。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-arrival-condition-and-joy-owner-20261203)
