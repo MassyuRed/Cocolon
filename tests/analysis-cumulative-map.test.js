@@ -303,6 +303,46 @@ test('compact saved map PDF graphs wrap unbroken node titles and relation labels
   assert(html.includes(label));
 });
 
+test('the current Plus Map PDF keeps each crowded relation label between its actual endpoints', async () => {
+  const saved = planMap('plus');
+  const names = ['返答前に作業時間を確かめる', '前日に連絡を引き受けた',
+    '当日は連絡を断った', '別の日は資料確認だけにした'];
+  const relationships = [
+    [1, 2, '間に合うと判断した'], [1, 3, '時間を確保できなかった'],
+    [2, 4, '時間が足りなければ役割を絞る'], [3, 4, '連絡をしなくても資料だけは確認する'],
+  ];
+  saved.nodes = names.map((title, i) => ({ ...semantic.nodes[0], node_ref: `n${i + 1}`,
+    title, node_kind: i ? 'CHOICE_OUTPUT' : 'SELF_POSITION', perspective: 'SELF' }));
+  saved.accessibility_linear_order = saved.nodes.map(node => node.node_ref);
+  saved.overview.primary_structures[0] = { title: '引き受ける範囲', scope: 'across_records',
+    description: '返答までに確かめられた時間に応じて、引き受ける範囲を変えていました。',
+    node_refs: saved.accessibility_linear_order };
+  saved.edges = relationships.map(([from, to, label], i) => ({ edge_ref: `e${i + 1}`,
+    from_ref: `n${from}`, to_ref: `n${to}`, label, explanation: label,
+    relation_kind: from === 1 ? 'CRITERION_EXPRESSION' : 'CONTEXT_CONTRAST' }));
+  const exported = [];
+  const h = harness(async () => ({ ...latest(saved), ...scopedPlan('plus') }), false, {
+    saveAnalysisPdf: async ({ html }) => { exported.push(html); return true; },
+  });
+  const Map = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Map, { embedded: true })); });
+  await act(async () => button(view, 'わたしマップをPDF保存').props.onPress());
+  await act(async () => h.alerts.at(-1)[2].find(option => option.text === 'PDFを保存').onPress());
+  assert.equal(exported.length, 1);
+  const [html] = exported;
+  const pairs = [...html.matchAll(/<div class="map-pair pdf-block">([\s\S]*?)<\/div>\s*<span>([^<]*)<\/span><\/div>/g)];
+  assert.equal(pairs.length, relationships.length);
+  for (const [i, [from, to, label]] of relationships.entries()) {
+    const [, start, end] = pairs[i];
+    assert(start.includes(`<span>${names[from - 1]}</span>`));
+    assert(start.includes(`${label}<strong>${from === 1 ? '→' : '―'}</strong>`));
+    assert.equal(end, names[to - 1]);
+    assert.equal(html.split(label).length - 1, 1);
+  }
+  await act(async () => view.unmount());
+});
+
 test('cumulative admission binds profile, counts, artifact id and projection',()=>{
   assert.equal(contract.checkedCurrentResult(latest()).id,id(projection));
   for(const bad of [ {...latest(),source_profile:'period.v1'}, {...latest(),report_id:'bad'},

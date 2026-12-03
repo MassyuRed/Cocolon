@@ -252,6 +252,22 @@ function connectedFigureRefs(order, edges) {
   return { groups, isolated };
 }
 
+function canPrintFigure(layout) {
+  if (layout.height > MAX_GRAPH_HEIGHT) return false;
+  // Lines are drawn behind the labels. A line through another label can
+  // make two distinct relations read as one, so print their pairs instead.
+  return !layout.edges.some(edge => layout.edges.some(other => {
+    if (other === edge) return false;
+    const { x, y, width, height } = other.labelBox;
+    return edge.points.some(([endX, endY], index) => {
+      if (index === 0) return false;
+      const [startX, startY] = edge.points[index - 1];
+      return Math.max(startX, endX) > x && Math.min(startX, endX) < x + width &&
+        Math.max(startY, endY) > y && Math.min(startY, endY) < y + height;
+    });
+  }));
+}
+
 function mapFigureBlocks(projection, refs) {
   if (!refs.length) return [];
   const order = projection.accessibility_linear_order.filter(ref => refs.includes(ref));
@@ -269,7 +285,7 @@ function mapFigureBlocks(projection, refs) {
   const whole = layoutFor(nodes, edges, order);
   const graphBlock = (layout, figureNodes, figureEdges) => ({ height: layout.height + 14, html: renderMapLayout(layout),
     parts: relationPairs(figureNodes, figureEdges) });
-  if (whole.height <= MAX_GRAPH_HEIGHT) return [graphBlock(whole, nodes, edges)];
+  if (canPrintFigure(whole)) return [graphBlock(whole, nodes, edges)];
 
   const { groups, isolated } = connectedFigureRefs(order, edges);
   if (groups.length === 1 && !isolated.size) return relationPairs(nodes, edges);
@@ -277,7 +293,7 @@ function mapFigureBlocks(projection, refs) {
     const figureNodes = nodes.filter(node => group.has(node.node_ref));
     const figureEdges = edges.filter(edge => group.has(edge.from_ref));
     const layout = layoutFor(figureNodes, figureEdges, order.filter(ref => group.has(ref)));
-    return layout.height <= MAX_GRAPH_HEIGHT ? [graphBlock(layout, figureNodes, figureEdges)]
+    return canPrintFigure(layout) ? [graphBlock(layout, figureNodes, figureEdges)]
       : relationPairs(figureNodes, figureEdges);
   });
   return [...diagrams, ...relationPairs(nodes.filter(node => isolated.has(node.node_ref)), [])];
