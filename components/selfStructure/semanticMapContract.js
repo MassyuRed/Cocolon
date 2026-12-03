@@ -14,9 +14,10 @@ function readSemanticMapProjection(content) {
     'overview', 'nodes', 'edges', 'accessibility_linear_order']) || p.schema_version !== SCHEMA
     || p.wire_kind !== 'watashi.map.v3' || p.artifact_version !== 1
     || !/^artifact:[0-9a-f]{32}@1$/.test(p.projection_of) || !text(p.period_label)
-    || !(exact(p.overview, ['title', 'summary']) || exact(p.overview, ['title', 'summary', 'primary_structures']))
+    || !(exact(p.overview, ['title', 'summary']) || exact(p.overview, ['title', 'summary', 'primary_structures'])
+      || exact(p.overview, ['title', 'summary', 'primary_structures', 'structure_relations']))
     || !text(p.overview.title) || !text(p.overview.summary)
-    || !Array.isArray(p.nodes) || !p.nodes.length || p.nodes.length > 24
+    || !Array.isArray(p.nodes) || p.nodes.length > 24 || (!p.nodes.length && !p.overview.primary_structures?.length)
     || !Array.isArray(p.edges) || p.edges.length > 48) return null;
   if (!p.nodes.every(n => exact(n, ['node_ref', 'node_kind', 'title', 'summary', 'explanation',
     'perspective', 'context', 'unknowns', 'evidence_badge_count']) && /^n[1-9]\d*$/.test(n.node_ref)
@@ -32,8 +33,19 @@ function readSemanticMapProjection(content) {
     if (!Array.isArray(structures) || structures.length > 3 || !structures.every(s =>
       exact(s, ['title', 'description', 'scope', 'node_refs']) && text(s.title) && text(s.description)
       && ['across_records', 'self_report', 'in_this_record'].includes(s.scope)
-      && Array.isArray(s.node_refs) && s.node_refs.length > 0 && s.node_refs.length <= 4 && unique(s.node_refs)
+      && Array.isArray(s.node_refs) && s.node_refs.length <= 4 && unique(s.node_refs)
       && s.node_refs.every(ref => refs.includes(ref))) || !unique(structures.map(s => s.title.trim()))) return null;
+  }
+  if ('structure_relations' in p.overview) {
+    const relations = p.overview.structure_relations;
+    const structureCount = p.overview.primary_structures.length;
+    const isStructureIndex = index => Number.isSafeInteger(index) && index >= 0 && index < structureCount;
+    if (!Array.isArray(relations) || !relations.length || relations.length > 12 || !relations.every(relation =>
+      exact(relation, ['kind', 'first_index', 'second_index', 'description'])
+      && ['COEXISTENCE', 'PRIORITY'].includes(relation.kind)
+      && isStructureIndex(relation.first_index) && isStructureIndex(relation.second_index)
+      && relation.first_index !== relation.second_index && text(relation.description)
+      && relation.description.length <= 240)) return null;
   }
   if (!p.edges.every(e => exact(e, ['edge_ref', 'from_ref', 'to_ref', 'relation_kind', 'label', 'explanation'])
     && /^e[1-9]\d*$/.test(e.edge_ref) && refs.includes(e.from_ref) && refs.includes(e.to_ref)

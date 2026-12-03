@@ -52,7 +52,8 @@ function SemanticMapDiagram({ projection, nodeRefs, colors, styles, choose }) {
     </View>;
 }
 
-export default function SemanticWatashiMap({ contentJson, colors, isDark = false, onExploreIf, onCorrectMap }) {
+export default function SemanticWatashiMap({ contentJson, colors, isDark = false, onExploreIf, onCorrectMap,
+  showStructureRelations = false }) {
   const projection = useMemo(() => readSemanticMapProjection(contentJson), [contentJson]);
   const [expandedStructure, setExpandedStructure] = useState(null);
   const [selection, setSelection] = useState(null);
@@ -72,6 +73,7 @@ export default function SemanticWatashiMap({ contentJson, colors, isDark = false
   }, []);
   if (!projection) return null;
   const structures = projection.overview.primary_structures;
+  const structureRelations = showStructureRelations ? projection.overview.structure_relations : null;
   const chosen = selection?.projectionOf === projection.projection_of
     ? (selection.kind === 'overview' ? projection.overview
       : selection.kind === 'node' ? projection.nodes.find(n => n.node_ref === selection.ref)
@@ -106,16 +108,35 @@ export default function SemanticWatashiMap({ contentJson, colors, isDark = false
         <Text style={styles.eyebrow}>{scopeLabels[structure.scope]}</Text>
         <Text accessibilityRole="header" style={styles.sectionTitle}>{structure.title}</Text>
         <Text style={styles.body}>{structure.description}</Text>
-        <TouchableOpacity testID={`semantic-structure-toggle-${index}`} accessibilityRole="button"
+        {structure.node_refs.length ? <TouchableOpacity testID={`semantic-structure-toggle-${index}`} accessibilityRole="button"
           accessibilityLabel={`${structure.title}の図を${expanded ? '閉じる' : '見る'}`}
           accessibilityState={{ expanded }} style={styles.secondaryAction}
           onPress={() => setExpandedStructure(expanded ? null : { projectionOf: projection.projection_of, index })}>
           <Text style={styles.actionLabel}>{expanded ? '図を閉じる' : '関係する部分を図で見る'}</Text>
-        </TouchableOpacity>
-        {expanded ? <SemanticMapDiagram projection={projection} nodeRefs={structure.node_refs}
+        </TouchableOpacity> : null}
+        {expanded && structure.node_refs.length ? <SemanticMapDiagram projection={projection} nodeRefs={structure.node_refs}
           styles={styles} colors={colors} choose={choose} /> : null}
       </View>;
     })}
+    {structureRelations?.length ? <View style={styles.structure}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">大切にすることのつながり</Text>
+      {structureRelations.map((relation, index) => {
+        const first = structures[relation.first_index].title;
+        const second = structures[relation.second_index].title;
+        // A priority relation points from the competing structure toward the one chosen in that scene.
+        const priority = relation.kind === 'PRIORITY';
+        return <View key={index} style={styles.structureRelation}>
+          <View testID={`semantic-structure-relation-diagram-${index}`} style={styles.structureLink} accessible
+            accessibilityLabel={priority ? `「${first}」を「${second}」より優先した場面`
+              : `「${first}」と「${second}」を両立した場面`}>
+            <Text style={styles.structureEndpoint}>{priority ? second : first}</Text>
+            <Text style={styles.relationText}>{priority ? '優先 →' : '─ 両立 ─'}</Text>
+            <Text style={styles.structureEndpoint}>{priority ? first : second}</Text>
+          </View>
+          <Text style={styles.body}>{relation.description}</Text>
+        </View>;
+      })}
+    </View> : null}
     <View style={styles.intro}>
       <Text style={styles.eyebrow}>記録をつないで見えること</Text>
       <Text style={styles.title} accessibilityRole="header">{projection.overview.title}</Text>
@@ -127,11 +148,11 @@ export default function SemanticWatashiMap({ contentJson, colors, isDark = false
     </View>
     {!structures ? <Text style={styles.hint}>気になるところや線のことばをタップすると、詳しく読めます。</Text> : null}
     {!structures ? <SemanticMapDiagram projection={projection} colors={colors} styles={styles} choose={choose} /> : null}
-    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: linear }}
+    {projection.nodes.length ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: linear }}
       style={styles.secondaryAction} onPress={() => setLinear(!linear)}>
       <Text style={styles.actionLabel}>{linear ? '一覧を閉じる' : '項目を一覧で読む'}</Text>
-    </TouchableOpacity>
-    {linear ? <View style={styles.linear}>
+    </TouchableOpacity> : null}
+    {linear && projection.nodes.length ? <View style={styles.linear}>
       {projection.accessibility_linear_order.map(ref => {
         const node = projection.nodes.find(n => n.node_ref === ref);
         return <TouchableOpacity key={ref} accessibilityRole="button" style={styles.linearItem} onPress={() => choose('node', ref)}>
@@ -159,7 +180,7 @@ export default function SemanticWatashiMap({ contentJson, colors, isDark = false
               <Text style={styles.summary}>{chosen.summary}</Text>
             </> : null}
             <Text style={styles.body}>{selection?.kind === 'overview' ? chosen?.summary : chosen?.explanation}</Text>
-            {selection?.kind === 'overview' ? <View style={styles.relatedNodes}>
+            {selection?.kind === 'overview' && projection.nodes.length ? <View style={styles.relatedNodes}>
               <Text style={styles.sectionTitle}>地図の項目</Text>
               {projection.accessibility_linear_order.map(ref => <TouchableOpacity key={ref}
                 testID={`semantic-overview-node-${ref}`} accessibilityRole="button" style={styles.detailAction}
@@ -212,6 +233,10 @@ function makeStyles(colors, dark) {
     linear: { gap: 8 }, linearItem: { minHeight: 44, paddingVertical: 12, borderBottomWidth: 1, borderColor: border, gap: 5 },
     sectionTitle: { color: ink, fontSize: 17, lineHeight: 27, fontWeight: '600' },
     structure: { gap: 7, paddingVertical: 12, borderTopWidth: 1, borderColor: border },
+    structureRelation: { gap: 7, paddingVertical: 8 },
+    structureLink: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    structureEndpoint: { flex: 1, padding: 8, borderRadius: 12, backgroundColor: tonal,
+      color: ink, fontSize: 14, lineHeight: 21, fontWeight: '600', textAlign: 'center' },
     body: { color: ink, fontSize: 16, lineHeight: 28 }, summary: { color: ink, fontSize: 17, lineHeight: 29, fontWeight: '500' },
     context: { color: muted, fontSize: 13, lineHeight: 23 },
     overlay: { flex: 1, backgroundColor: 'rgba(20,12,15,0.48)', justifyContent: 'center', padding: 20 },

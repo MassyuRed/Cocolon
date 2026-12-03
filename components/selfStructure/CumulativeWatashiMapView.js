@@ -69,8 +69,9 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     mapLoad.current = controller;
     const active = () => currentKey.current === key && request.current === seq;
-    const readMap = (path, renderer = 'semantic.v2') => apiGet(path, {
-      expectedUserId: owner, headers: { 'X-Watashi-Map-Renderer': renderer },
+    const readMap = (path, renderer = tier === 'premium' ? 'semantic.v3' : 'semantic.v2') => apiGet(path, {
+      expectedUserId: owner, headers: { 'X-Watashi-Map-Renderer': renderer,
+        ...(tier === 'premium' && renderer === 'semantic.v3' ? { 'X-Watashi-Map-Structure-Relations': 'v1' } : {}) },
       signal: controller?.signal, timeoutMs: 15000,
     });
     const readDetail = async (id, snapshotMonth, renderer) => {
@@ -133,7 +134,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     } finally {
       if (mapLoad.current === controller) mapLoad.current = null;
     }
-  }, [key, owner, reportId, month]);
+  }, [key, owner, reportId, month, tier]);
 
   useEffect(() => {
     const listener = AppState.addEventListener('change', next => setAppActive(next === 'active'));
@@ -227,6 +228,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
   const renderMap = row => <View>
     {row.content_json?.watashiMap?.wire_kind === 'watashi.map.v3'
       ? <SemanticWatashiMap key={`${key}:${row.id}`} contentJson={row.content_json} colors={colors} isDark={themeName === 'dark'}
+          showStructureRelations={tier === 'premium'}
           onExploreIf={!reportId && tier === 'premium' ? branchRef => {
             const map = row.content_json.watashiMap;
             if (currentKey.current !== key || stateRef.current.row?.content_json?.watashiMap?.projection_of !== map.projection_of) return;
