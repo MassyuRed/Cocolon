@@ -2528,3 +2528,12 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 - **DeepInsight。** 「どんな反応をしても」と書かれた前置きがあると、「伝えることはありますか？」が通過していた。判断のきっかけを尋ねる問いに整え、答えを求める部分に「どんなとき」などが残る質問は保持する。模擬推論と隔離PostgreSQLで発行、回答保存、同じ問いIDでの再読、わたしマップへの原文の引き渡しを確認した。関連検査455件が通過し、同一ミリ秒を比較して失敗した既存の移行検査1件は単独再試験で通過した。
 - **保存済みPiece。** 画像の見た目で現在の設定の描画ができないと確定した場合に「共有へ」を無効にする。古い操作から共有準備へ進むことも防ぎ、別設定で同じ本文の描画が確認できれば共有へ進む。画像設定の取得に失敗し、描画結果が未確認の場合は保存済み設定で試せる。アプリの関連1,736検査が通過した。 [次回ビルド用アプリソース](https://github.com/MassyuRed/Cocolon/commit/f5a7a275610c2d541b048208a80ec0292a3d3c88) · [GitHubの契約検査](https://github.com/MassyuRed/Cocolon/actions/runs/47044965068)
 - **通常反映。** 本番APIとワーカーは `57edac4`。APIのヘルスチェックと稼働後のワーカーのジョブ照会を確認した。iOS・Androidのアプリビルド、新規9B推論、Supabase移行、Runpodの設定変更は行っていない。両OSでのPDF保存とPieceの実PNG・OS共有は実機受入れに残る。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/57edac40faa5d211bd2f5fd8627424c2ca68b727) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8g532fngtc738urg9g) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8g52i9lscs73862c2g)
+
+<a id="cmee-action-position-and-saved-answer-display-20261203"></a>
+
+### 12/3 JST・行動欄の途中にある選択、Freeの短い喜び、DeepInsightの回答表示
+
+- **わたしマップ。** 架空6件・102日分の取得済み9B応答を再生し、案内札を引き受けた一文の前に、机を並べた記録を加えた。旧版では丸い鉢の比較だけが残った。修正版では、分割時と統合時の両方で選ばれた、本人の完了した選択の一文を行動欄の途中から採用する。仮定や他者から聞いた話として書き始めた例は除く。案内札と鉢の二つの比較、鉢側の既存の線、案内札の原文位置を隔離PostgreSQLで保存し、同じID・本文・図を再読した。関連62検査が通過した。
+- **EmlisAI Free。** 「今日はうれしいです。」の記録で、取得済み9Bの応答をFree初回に再生すると、書いていない「温かい一日」と選択強度の読み上げが保存された。既存の短い喜びの受け止めをFree初回にも使い、本人が書いた時点と程度を保つ。架空入力を使った隔離PostgreSQLで0問・保存・再読を確認した。再生元はPlusで取得した応答。Plusの既存11応答に、本文・問い・再読の差はなかった。観測・問いの940検査が通過した。
+- **DeepInsightのアプリ。** アプリ復帰で同じ問いを読み、先に回答を保存した後、遅れて届く発行の応答で未回答フォームが再び開いていた。保存済み回答を同じ問いIDで照合し、本人の答えを一度だけ表示する。画面と通信をつないだ検査で、回答の再送とわたしマップの二重更新がないことを確認し、関連196検査が通過した。 [次回ビルド用アプリソース](https://github.com/MassyuRed/Cocolon/commit/f631859ba523c457adcddd4bad2b66f7e6f65308) · [GitHubの契約検査](https://github.com/MassyuRed/Cocolon/actions/runs/47050139029)
+- **通常反映。** 本番APIとワーカーは `b5aff25`。APIのヘルスチェックと稼働後のワーカーのジョブ照会を確認した。両OSのアプリビルド、新規9B推論、Supabase移行とRunpodの変更は行っていない。PDF保存とPieceの実PNG・OS共有は両OSの実機受入れに残る。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/b5aff25e3d24a3a2f4898cfce70d19c0f4d078aa) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8gno67bikc738g67a0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8gno7avr4c73bmtqm0)
