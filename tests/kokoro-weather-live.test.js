@@ -731,10 +731,10 @@ test('selected-day reads reject late date and owner results and show records in 
   assert.doesNotMatch(h.text(), /08:10|08:42/, 'valid data for a different date must not appear');
 });
 
-test('graph cards and unselected time tiles use visible section borders in light and dark', async t => {
+test('graph cards and unselected time tiles use separate surface colors and retain dark section borders', async t => {
   for (const themeName of ['default', 'light', 'dark']) {
     const h = await mount(t, { themeName });
-    const borderWidth = themeName === 'default' ? 0 : 1;
+    const borderWidth = themeName === 'dark' ? 1 : 0;
     const sectionColor = h.colors.SECTION_BORDER;
     const assertCardBorders = () => {
       const cards = h.root.root.findAllByType('View').map(node => node.props.style)
@@ -743,6 +743,7 @@ test('graph cards and unselected time tiles use visible section borders in light
       for (const card of cards) {
         assert.equal(card.borderWidth, borderWidth, themeName);
         assert.equal(card.borderColor, sectionColor, themeName);
+        if (!borderWidth) assert.notEqual(card.backgroundColor, h.colors.BG_SILVER, themeName);
       }
     };
     assertCardBorders();

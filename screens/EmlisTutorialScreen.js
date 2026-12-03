@@ -15,31 +15,31 @@ import { SELF_INSIGHT } from "./input/inputOptions";
 import EmlisTutorialResults from "./tutorial/EmlisTutorialResults";
 
 const STAGES = [
-  "welcome", "record", "reply", "piece", "chart", "follow", "summary",
+  "welcome", "record", "reply", "chart", "replyAfterChart", "pieceImage", "piecePost", "notifications", "summary",
 ];
 const RECORD_FIELDS = [
   { id: "thought", label: "考えたこと・感じたこと", value: "少しほっとした。" },
   { id: "action", label: "出来事・行動", value: "先に約束していた提出に間に合うよう、同僚の資料の確認だけ引き受けた。" },
 ];
 const SUMMARY = [
-  ["感情入力とEmlisの返事", "ホームで気持ちを残すと、Emlisから返事が届きます。記録と返事は「入力履歴」で読み返せます。", "Free・Plus"],
-  ["ピース", "記録から作ったピースをEmlisに投稿したり、画像にして手元に残したりできます。", "Free・Plus"],
-  ["こころグラフ", "分析で気持ちを振り返り、選んだ期間をPDFにまとめられます。", "Free・Plus"],
-  ["フォローと感情通知", "フォローした人の投稿や感情通知を見たり、自分の気持ちを選んだ相手に届けたりできます。", "Free・Plus"],
-  ["Emlisからの確認の問い", "Emlisが記録について尋ねることがあります。答えるか、そのまま進むかを選べます。", "サブスク会員限定"],
-  ["わたしを知る問い", "気になるテーマを選び、自分の言葉で考えを深められます。", "サブスク会員限定"],
-  ["わたしマップ", "複数の記録から、自分が何を大切にして選んでいるかを振り返れます。", "サブスク会員限定"],
+  ["感情入力とEmlisの応答", "ホームで気持ちを残すと、Emlisから応答が届きます。記録と応答は「入力履歴」で読み返せます。", "Freeプラン・Plusプラン"],
+  ["こころグラフ", "分析で気持ちを振り返り、選んだ期間をPDFにまとめられます。", "Freeプラン・Plusプラン"],
+  ["ピース", "記録から作ったピースを画像にして手元に残したり、Emlisに投稿したりできます。", "Freeプラン・Plusプラン"],
+  ["フォローと感情通知", "フォローした人の投稿や感情通知を見たり、自分の気持ちを選んだ相手に届けたりできます。", "Freeプラン・Plusプラン"],
+  ["Emlisからの確認の問い", "Emlisが記録について尋ねることがあります。答えるか、そのまま進むかを選べます。", "Plusプラン"],
+  ["わたしを知る問い", "気になるテーマを選び、自分の言葉で考えを深められます。", "Plusプラン"],
+  ["わたしマップ", "複数の記録から、自分が何を大切にして選んでいるかを振り返れます。", "Plusプラン"],
 ];
 
 function TutorialRecord({ visible, onSave, colors, styles }) {
   const [field, setField] = useState(null);
-  const [opened, setOpened] = useState(false);
+  const [thoughtOpened, setThoughtOpened] = useState(false);
   const [emotions, setEmotions] = useState([]);
   const [categories, setCategories] = useState([]);
   const strengthRowRefs = useRef({});
   const selectedCalm = emotions.length === 1 && emotions[0].type === "平穏";
   const calmWeak = selectedCalm && emotions[0].strength === "weak";
-  const ready = opened && calmWeak && categories.length === 1 && categories.includes("仕事");
+  const ready = thoughtOpened && calmWeak && categories.length === 1 && categories.includes("仕事");
 
   if (!visible) return null;
 
@@ -58,9 +58,10 @@ function TutorialRecord({ visible, onSave, colors, styles }) {
   return (
     <>
       <Text accessibilityRole="header" style={styles.title}>ホームで記録する</Text>
-      {!opened && (
-        <Text style={styles.instruction}>「考えたこと・感じたこと」か「出来事・行動」を開いて、どんなことを残せるか見てみましょう。ここに書いた文章は、自分だけが読み返せます。</Text>
-      )}
+      <Text style={styles.instruction}>
+        ホームは、そのときの気持ちを言葉にして残す場所です。
+        {!thoughtOpened && "今回は、同僚の資料の確認を引き受けて、少しほっとした場面です。「考えたこと・感じたこと」を開くと、書き方の見本が表示されます。"}
+      </Text>
       <View style={styles.card}>
         <Text style={styles.label}>言葉にしてみる</Text>
         {RECORD_FIELDS.map(({ id, label, value }) => (
@@ -72,7 +73,7 @@ function TutorialRecord({ visible, onSave, colors, styles }) {
               accessibilityState={{ expanded: field === id }}
               onPress={() => {
                 setField((current) => current === id ? null : id);
-                setOpened(true);
+                if (id === "thought") setThoughtOpened(true);
               }}
             >
               <Text style={[styles.body, styles.fieldLabel]}>{label}</Text>
@@ -81,13 +82,14 @@ function TutorialRecord({ visible, onSave, colors, styles }) {
             {field === id && <Text style={styles.example} accessibilityLiveRegion="polite">{value}</Text>}
           </View>
         ))}
+        <Text style={styles.body}>「出来事・行動」には、きっかけや自分がしたことも添えられます。書いた文章は、自分だけが読み返せます。</Text>
       </View>
-      {opened && (
+      {thoughtOpened && (
         <>
           <Text accessibilityLiveRegion="polite" style={styles.instruction}>
             {selectedCalm
-              ? (calmWeak ? "「平穏」の強さが「弱」になりました。" : "少しほっとした記録なので、「平穏の強さ」で「弱」をタップしましょう。")
-              : "「今の気持ち」で「平穏」だけを選びましょう。選んだ感情は、もう一度押すと外せます。"}
+              ? (calmWeak ? "「平穏・弱」を選べました。" : "少しほっとした場面なので、平穏の強さを「弱」にしましょう。")
+              : "次に「今の気持ち」で、ほっとした気持ちに近い「平穏」を選びましょう。選んだ感情は、もう一度押すと外せます。"}
           </Text>
           <InputEmotionSection
             selectedEmotions={emotions}
@@ -100,10 +102,12 @@ function TutorialRecord({ visible, onSave, colors, styles }) {
           />
         </>
       )}
-      {opened && calmWeak && (
+      {thoughtOpened && calmWeak && (
         <>
           <Text accessibilityLiveRegion="polite" style={styles.instruction}>
-            {ready ? "「この内容でOK」を押して、Emlisからの返事を読みましょう。" : "「どんな場面？」で「仕事」だけを選びましょう。普段は近い場面を複数選べます。"}
+            {ready
+              ? "場面に「仕事」が入りました。「この内容でOK」を押して、Emlisからの応答を読みましょう。"
+              : "「どんな場面？」では気持ちを記録した場面を残せます。同僚の資料の話なので「仕事」を選びましょう。"}
           </Text>
           <InputCategorySection
             hasMemoInput
@@ -260,8 +264,8 @@ export default function EmlisTutorialScreen({ navigation, route }) {
           {stage === "welcome" && (
             <>
               <Text accessibilityRole="header" style={styles.title}>はじめに</Text>
-              <Text style={styles.body}>Emlis（エムリス）では、日々の気持ちを残し、あとから振り返れます。残した言葉をピースにしたり、気持ちを通じて人とつながったりすることもできます。</Text>
-              <Text style={styles.body}>ひとつの記録から、使い方を試してみましょう。練習で記録や投稿が保存されたり、相手に通知が届いたりすることはありません。</Text>
+              <Text style={styles.body}>Emlis（エムリス）では、日々の気持ちを言葉にして残し、あとから振り返れます。</Text>
+              <Text style={styles.body}>仕事で少しほっとした日を例に、気持ちを残すところから試してみましょう。練習には架空の記録を使います。</Text>
               <CocolonButton title="はじめる" onPress={advance} disabled={closing} />
               <CocolonButton
                 title={firstVisit ? "あとで" : "閉じる"}
@@ -274,14 +278,26 @@ export default function EmlisTutorialScreen({ navigation, route }) {
 
           <TutorialRecord visible={stage === "record"} onSave={advance} colors={colors} styles={styles} />
 
-          {stage === "reply" && (
+          {(stage === "reply" || stage === "replyAfterChart") && (
             <>
-              <Text accessibilityRole="header" style={styles.title}>Emlisからの返事</Text>
+              <Text accessibilityRole="header" style={styles.title}>Emlisからの応答</Text>
+              {stage === "reply" && (
+                <Text style={styles.instruction}>気持ちを記録できました。ホームで記録を保存すると、内容に沿った応答がEmlisAIから届きます。</Text>
+              )}
               <View style={styles.card}>
                 <Text style={styles.body}>先に約束していた提出も、同僚の手伝いも大事にして、資料の確認だけ引き受けたんですね。少しほっとしたその気持ちも、今日の記録に残りました。</Text>
               </View>
-              <Text style={styles.instruction}>残しておきたい記録は、ピースにできます。いまの記録から作ってみましょう。</Text>
-              <CocolonButton title="ピースを作る" onPress={advance} />
+              {stage === "reply" ? (
+                <>
+                  <Text style={styles.instruction}>記録を重ねると、こころグラフで感情の移り変わりを振り返れます。分析の画面を見てみましょう。</Text>
+                  <CocolonButton title="こころグラフを見る" onPress={advance} />
+                </>
+              ) : (
+                <>
+                  <Text style={styles.instruction}>記録を残したあとの応答画面に戻りました。残しておきたい言葉は「ピース」という作品にまとめられます。ピースは画像にして手元に残したり、Emlisに投稿したりできます。「ピースの作成」で、今の記録から作ってみましょう。</Text>
+                  <CocolonButton title="ピースの作成" onPress={advance} />
+                </>
+              )}
             </>
           )}
 
