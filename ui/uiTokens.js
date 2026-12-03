@@ -38,7 +38,7 @@ export function makeUiTokens(colors, themeName) {
     },
 
     sectionFrame: {
-      borderWidth: theme === "light" || isDark ? 1 : 0,
+      borderWidth: isDark ? 1 : 0,
       borderColor: colors.SECTION_BORDER ?? colors.CARD_BORDER,
     },
 

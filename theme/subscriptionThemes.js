@@ -26,6 +26,13 @@ function tintedPalette({ background, panel, field, accent, accentBorder, ink, mu
 }
 
 const themes = {
+  light: {
+    ja: "トープ＆ゴールド", en: "Taupe & Gold",
+    background: "#DBCDC3", panel: "#FAF4EC", field: "#F6EBDB",
+    accent: "#79570D", accentBorder: "#694B0B", ink: "#2C241D", muted: "#594C41",
+    border: "#C1AE9B", tonal: "#D6C297", tonalInk: "#684A0B",
+    highlight: "#F0DEC1", highlightInk: "#654614",
+  },
   blue_mist: {
     ja: "ミストブルー＆インディゴ", en: "Mist Blue & Indigo",
     background: "#EDF4FC", panel: "#F9FCFF", field: "#F5FAFF",

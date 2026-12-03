@@ -74,11 +74,10 @@ test('contrast arithmetic: black/white, equal colors, and old low-contrast pairs
 
 test('theme IDs, storage key, labels, and palette shape stay compatible', () => {
   assert.deepEqual(variants, { DEFAULT: 'default', LIGHT: 'light', DARK: 'dark' });
-  const legacyIds = Object.values(variants);
   assert.match(themeSource, /const THEME_STORAGE_KEY = "cocolon\.themeName";/);
-  assert.deepEqual(legacyIds.map(id => labelsJa[id]), ['デフォルト', 'ホワイト＆ゴールド', 'ブラック＆ネイビー']);
-  assert.deepEqual(legacyIds.map(id => labelsEn[id]), ['Default', 'White & Gold', 'Black & Navy']);
-  const themeIds = [...legacyIds, ...subscriptionIds].sort();
+  assert.deepEqual(Object.values(labelsJa).slice(0, 3), ['デフォルト', 'ブラック＆ネイビー', 'トープ＆ゴールド']);
+  assert.deepEqual(Object.values(labelsEn).slice(0, 3), ['Default', 'Black & Navy', 'Taupe & Gold']);
+  const themeIds = [variants.DEFAULT, variants.DARK, ...subscriptionIds].sort();
   assert.deepEqual(Object.keys(palettes).sort(), themeIds);
   assert.deepEqual(Object.keys(labelsJa).sort(), themeIds);
   assert.deepEqual(Object.keys(labelsEn).sort(), themeIds);
@@ -88,8 +87,8 @@ test('theme IDs, storage key, labels, and palette shape stay compatible', () => 
   }
 });
 
-test('the five subscription themes have distinct tinted backgrounds, accents and paired labels', () => {
-  assert.deepEqual(subscriptionIds, ['blue_mist', 'orange_sand', 'green_fern', 'purple_lilac', 'pink_rose']);
+test('subscription themes have distinct tinted backgrounds, accents and paired labels', () => {
+  assert.deepEqual(subscriptionIds, ['light', 'blue_mist', 'orange_sand', 'green_fern', 'purple_lilac', 'pink_rose']);
   for (const token of ['BG_SILVER', 'SURFACE_TONAL', 'GOLD_BUTTON']) {
     assert.equal(new Set(subscriptionIds.map(id => palettes[id][token])).size, subscriptionIds.length, token);
   }
@@ -102,25 +101,21 @@ test('the five subscription themes have distinct tinted backgrounds, accents and
   }
 });
 
-test('light/dark backgrounds and decorative color families stay compatible', () => {
-  const expected = {
-    light: {
-      BG_SILVER: '#FFFFFF', PANEL_BG: '#FFFFFF', FIELD_BG: '#FFFFFF',
-      BORDER_GOLD: '#D4AF37', GOLD_BUTTON_BORDER: '#8B6914',
-      TEXT_ON_LIGHT: '#111827', TEXT_ON_DARK: '#F9FAFB',
-      CARD_BORDER: '#E5E7EB', ACCENT_TEXT: '#FFFFFF',
-    },
-    dark: {
-      BG_SILVER: '#000000', PANEL_BG: '#000000', FIELD_BG: '#000000',
-      BORDER_GOLD: '#1E3A8A', GOLD_BUTTON_BORDER: '#1E3A8A',
-      TEXT_ON_LIGHT: '#F9FAFB', TEXT_ON_DARK: '#111827',
-      CARD_BORDER: '#1F2937', ACCENT_TEXT: '#FFFFFF',
-    },
-  };
-  for (const theme of ['light', 'dark']) {
-    const { TITLE_GOLD, BRAND_GOLD, GOLD_BUTTON, SWITCH_TRACK_ON, TEXT_SUBTLE, SURFACE_TONAL, ON_SURFACE_TONAL, SURFACE_HIGHLIGHT, ON_SURFACE_HIGHLIGHT, ERROR, ERROR_BG, SECTION_BORDER, ...unchanged } = palettes[theme];
-    assert.deepEqual(unchanged, expected[theme]);
-  }
+test('Taupe & Gold separates the page, panel, and fields with tinted fills', () => {
+  const { BG_SILVER: background, PANEL_BG: panel, FIELD_BG: field } = palettes.light;
+  assert.ok(luminance(background) < luminance(field));
+  assert.ok(luminance(field) < luminance(panel));
+  assert.ok(luminance(panel) < luminance('#FFFFFF'));
+  assert.ok(contrast(background, field) > 1.25);
+  assert.ok(contrast(background, panel) > 1.35);
+});
+
+test('Black & Navy preserves black surfaces and navy borders', () => {
+  const dark = palettes.dark;
+  for (const surface of SURFACES) assert.equal(dark[surface], '#000000');
+  assert.equal(dark.BORDER_GOLD, '#1E3A8A');
+  assert.equal(dark.GOLD_BUTTON_BORDER, '#1E3A8A');
+  assert.equal(dark.CARD_BORDER, '#1F2937');
 });
 
 test('default keeps Mash burgundy and ivory brand colors', () => {
@@ -304,7 +299,7 @@ test('shared UI tokens keep body text, spacing, type sizes, and press motion', (
     assert.ok(ui.typography.body.lineHeight >= ui.typography.body.fontSize * 1.6);
     assert.ok(ui.typography.screenTitle.fontSize > ui.typography.body.fontSize);
     assert.deepEqual(ui.motion, { pressScale: 0.97, pressDurationMs: 100 });
-    const hasSectionOutline = theme === 'light' || theme === 'dark';
+    const hasSectionOutline = theme === 'dark';
     assert.equal(ui.sectionFrame.borderWidth, hasSectionOutline ? 1 : 0);
     assert.equal(ui.sectionFrame.borderColor, palette.SECTION_BORDER);
     if (hasSectionOutline) {

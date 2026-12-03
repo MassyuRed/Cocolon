@@ -10,19 +10,10 @@ import {
   subscriptionThemeStorageKey,
 } from "./subscriptionThemes";
 
-/**
- * Cocolon / Emlis 用テーマコンテキスト
- *
- * Theme variants:
- * - default       : Mash バーガンディ／アイボリー（"Default"）
- * - light  (白系) : White & Gold / ホワイト＆ゴールド
- * - dark   (黒系) : Black & Navy / ブラック＆ネイビー
- */
-
 export const THEME_VARIANTS = {
   DEFAULT: "default",
-  LIGHT: "light", // White & Gold
   DARK: "dark",   // Black & Navy
+  LIGHT: "light", // Stable ID for the previous White & Gold selection.
 };
 
 const PALETTES = {
@@ -48,41 +39,6 @@ const PALETTES = {
     ON_SURFACE_HIGHLIGHT: "#664A23",
     ERROR: "#B3261E",
     ERROR_BG: "#F9DEDC",
-    ACCENT_TEXT: "#FFFFFF",
-  },
-
-  [THEME_VARIANTS.LIGHT]: {
-    // White & Gold / ホワイト＆ゴールド テーマ
-    // 背景：ホワイト
-    BG_SILVER: "#FFFFFF",
-    PANEL_BG: "#FFFFFF",
-    FIELD_BG: "#FFFFFF",
-
-    // 各画面内容の枠：ゴールド
-    BORDER_GOLD: "#D4AF37", // ゴールド
-
-    // ボタン系：暗いゴールド
-    GOLD_BUTTON: "#87630D", // 白文字の可読性を確保するゴールド
-    GOLD_BUTTON_BORDER: "#8B6914",
-    SWITCH_TRACK_ON: "#87630D",
-
-    // 枠の金色は維持し、文字は白背景で読める濃い金色にする。
-    TITLE_GOLD: "#8A6D1D",
-    BRAND_GOLD: "#8A6D1D",
-
-    TEXT_ON_LIGHT: "#111827",
-    TEXT_ON_DARK: "#F9FAFB",
-    TEXT_SUBTLE: "#606774",
-    CARD_BORDER: "#E5E7EB",
-    SECTION_BORDER: "#927C4D",
-    SURFACE_TONAL: "#F5EACD",
-    ON_SURFACE_TONAL: "#76570B",
-    SURFACE_HIGHLIGHT: "#F5EACD",
-    ON_SURFACE_HIGHLIGHT: "#76570B",
-    ERROR: "#B3261E",
-    ERROR_BG: "#F9DEDC",
-
-    // アクセント（ボタン・チップ）上の文字色
     ACCENT_TEXT: "#FFFFFF",
   },
 
@@ -227,7 +183,6 @@ export function useTheme() {
 // UI 表示用ラベル（日本語）
 export const THEME_LABELS_JA = {
   [THEME_VARIANTS.DEFAULT]: "デフォルト",
-  [THEME_VARIANTS.LIGHT]: "ホワイト＆ゴールド",
   [THEME_VARIANTS.DARK]: "ブラック＆ネイビー",
   ...SUBSCRIPTION_THEME_LABELS_JA,
 };
@@ -235,7 +190,6 @@ export const THEME_LABELS_JA = {
 // UI 表示用ラベル（英語 / 将来の英語版UI向け）
 export const THEME_LABELS_EN = {
   [THEME_VARIANTS.DEFAULT]: "Default",
-  [THEME_VARIANTS.LIGHT]: "White & Gold",
   [THEME_VARIANTS.DARK]: "Black & Navy",
   ...SUBSCRIPTION_THEME_LABELS_EN,
 };

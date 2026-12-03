@@ -67,6 +67,7 @@ test('Plus purchase waits for a current sales decision while restore stays avail
     if (name === 'react-native-vector-icons/Ionicons') return 'Ionicons';
     if (name.endsWith('/CocolonBackButton')) return 'BackButton';
     if (name.endsWith('/ThemeContext')) return { useTheme: () => ({ colors, themeName: 'light' }) };
+    if (name === '../theme/subscriptionThemes') return loadSource('theme/subscriptionThemes.js', dependencies);
     if (name.endsWith('/SubscriptionContext')) return { useSubscription: () => subscription };
     if (name.endsWith('/AuthContext')) return { useAuth: () => ({ user: { id: 'A' } }) };
     if (name.endsWith('/AppRuntimeContext')) return { useAppRuntime: () => ({ isFeatureEnabled: () => true }) };
@@ -130,7 +131,7 @@ test('Plus purchase waits for a current sales decision while restore stays avail
     assert.match(detailedText, /気になるテーマを選んで問いを受け取り/);
     assert.match(detailedText, /保存済みの月次マップを全期間/);
     assert.match(detailedText, /ピースの画像化は無制限/);
-    assert.match(detailedText, /専用のカラーテーマ5種類/);
+    assert.match(detailedText, /専用のカラーテーマ6種類/);
     assert.doesNotMatch(detailedText, /Free|Plus|Premium|日本時間の毎月1日/);
     await Renderer.act(async () => buttonByText('詳細を閉じる').props.onPress());
     assert.equal(visibleText(), initialText);
@@ -418,22 +419,23 @@ async function mountThemeSettings(t, { storage, pendingReads = new Map(), ownerI
   };
 }
 
-test('the settings theme list keeps five accessible locks until the active account is confirmed paid', async t => {
+test('the settings theme list shows Default and Black & Navy first with six accessible paid locks', async t => {
   const deviceKey = 'cocolon.themeName';
   const ownerKey = 'cocolon.themeName.subscription.A';
   const storage = new Map([[deviceKey, 'dark'], [ownerKey, 'blue_mist']]);
   const h = await mountThemeSettings(t, { storage });
   const options = Object.entries(h.theme.THEME_LABELS_JA);
   assert.equal(options.length, 8);
+  assert.deepEqual(options.slice(0, 3).map(([, label]) => label), ['デフォルト', 'ブラック＆ネイビー', 'トープ＆ゴールド']);
   function assertLocks() {
-    for (const [, label] of options.slice(3)) {
+    for (const [, label] of options.slice(2)) {
       const option = h.row(`${label} サブスクプラン専用`);
       assert.deepEqual(option.props.accessibilityState, { selected: false, disabled: true });
       assert.equal(option.props.disabled, true);
       assert.equal(option.props.onPress, undefined);
       assert.equal(option.findByType('Icon').props.name, 'lock-closed-outline');
     }
-    for (const [key, label] of options.slice(0, 3)) {
+    for (const [key, label] of options.slice(0, 2)) {
       const option = h.row(key === h.current.themeName ? `${label} 現在選択中` : label);
       assert.equal(option.props.disabled, false);
     }
@@ -462,11 +464,20 @@ test('the settings theme list keeps five accessible locks until the active accou
   assert.equal(h.current.themeName, 'dark');
   assertLocks();
   await Renderer.act(async () => h.current.setThemeName('light'));
-  assert.equal(storage.get(deviceKey), 'light');
+  assert.equal(storage.get(deviceKey), 'dark');
   assert.equal(storage.get(ownerKey), 'orange_sand');
 
   await h.setSession('A', 'premium');
   assert.equal(h.current.themeName, 'orange_sand');
+  await Renderer.act(async () => h.row('トープ＆ゴールド').props.onPress());
+  assert.equal(h.row('カラーテーマの設定を閉じる').props.accessibilityValue.text, 'トープ＆ゴールド');
+  assert.equal(h.current.themeName, 'light');
+  assert.equal(storage.get(deviceKey), 'dark');
+  assert.equal(storage.get(ownerKey), 'light');
+  await h.setSession('A', 'free');
+  assert.equal(h.current.themeName, 'dark');
+  await h.setSession('A', 'plus');
+  assert.equal(h.current.themeName, 'light');
   await Renderer.act(async () => h.current.setThemeName('default'));
   assert.equal(storage.has(ownerKey), false);
   await Renderer.act(async () => selectOrange());
@@ -483,20 +494,24 @@ test('late theme reads and controls never apply a previous account’s paid them
     [ownerKey('B'), new Promise(resolve => { resolveB = resolve; })],
   ]);
   const h = await mountThemeSettings(t, { storage, pendingReads, ownerId: 'A', tier: 'plus' });
+  assert.equal(h.current.themeName, 'default');
   const staleSelection = h.current.setThemeName;
   await h.setSession('B', 'plus', 'A');
-  assert.equal(h.current.themeName, 'light');
+  assert.equal(h.current.themeName, 'default');
   await h.setSession('B', 'plus');
   await Renderer.act(async () => staleSelection('pink_rose'));
   assert.equal(storage.has(ownerKey('A')), false);
-  assert.equal(h.current.themeName, 'light');
+  assert.equal(h.current.themeName, 'default');
   await Renderer.act(async () => h.current.setThemeName('green_fern'));
   await Renderer.act(async () => { resolveA('blue_mist'); resolveB('purple_lilac'); });
   assert.equal(h.current.themeName, 'green_fern');
   assert.equal(storage.get(ownerKey('B')), 'green_fern');
 
   await h.setSession(null, 'plus', 'B');
-  assert.equal(h.current.themeName, 'light');
+  assert.equal(h.current.themeName, 'default');
+  await h.setSession('C', 'plus');
+  assert.equal(h.current.themeName, 'default');
+  assert.equal(storage.has(ownerKey('C')), false);
   await h.setSession('A', 'premium');
   assert.equal(h.current.themeName, 'blue_mist');
 });

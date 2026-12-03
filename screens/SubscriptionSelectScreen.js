@@ -16,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import CocolonBackButton from "../components/CocolonBackButton";
 import { useTheme } from "../theme/ThemeContext";
+import { SUBSCRIPTION_THEME_IDS } from "../theme/subscriptionThemes";
 import { useSubscription } from "../SubscriptionContext";
 import { useAuth } from "../AuthContext";
 import { useAppRuntime } from "../AppRuntimeContext";
@@ -77,7 +78,7 @@ const PLUS_PLAN_DETAILS = [
   },
   {
     title: "アプリのカラーテーマ",
-    description: "アプリ全体に使える専用のカラーテーマ5種類を選べます。",
+    description: `アプリ全体に使える専用のカラーテーマ${SUBSCRIPTION_THEME_IDS.length}種類を選べます。`,
   },
 ];
 
