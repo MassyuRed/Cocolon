@@ -53,6 +53,7 @@ const WATASHI_MAP_STYLES = `
   .map-connector { font-size: 13px; line-height: 1.5; }
   .map-connector strong { margin-left: 4px; color: #624570; font-size: 16px; }
   .map-relation { padding: 12px 14px; margin: 8px 0; background: #f5f0f7; border-radius: 9px; }
+  .map-continuation-copy { white-space: pre-wrap; overflow-wrap: break-word; padding: 0 12px; margin: 0 0 12px; }
 `;
 
 function linesNeeded(text, charsPerLine) {
@@ -174,9 +175,14 @@ function savedContinuationBlocks(projection, structure, continuations) {
       return [];
     }
     const to = { node_ref: branch.to_ref, title: branch.title };
-    return relationPairs([from, to], [{
+    const [pair] = relationPairs([from, to], [{
       from_ref: branch.from_ref, to_ref: branch.to_ref, relation_kind: 'CONTEXT_CONTRAST', label: branch.label,
     }]);
+    return [{
+      height: pair.height + 20 + COPY_LINE_HEIGHT * linesNeeded(branch.description, COPY_COLUMNS - 2),
+      html: `<div class="pdf-block">${pair.html}
+        <p class="map-continuation-copy">${escapePdfText(branch.description)}</p></div>`,
+    }];
   });
 }
 

@@ -239,9 +239,12 @@ test('pages of saved continuations print with their own structure exactly once',
   const continuations = Array.from({ length: 17 }, (_, index) => ({
     axis_node_refs: refs, from_ref: 'n1', to_ref: `b${index + 1}`,
     title: `その条件でも見送った場面【${index + 1}】`,
-    label: `別の時間条件との対比【${index + 1}】`, description: 'そのときの選択を比べます。',
+    label: `別の時間条件との対比【${index + 1}】`,
+    description: `同じ道具でも、返却の時間を確かめられないときは貸し出しを見送りました。【人物の記録${index + 1}】\n`
+      + '次なら引き受けられるとは決めず、予定が分かってから返事をすることにしました。',
   }));
-  const wrong = { ...continuations[0], from_ref: 'n3', title: '別の構造への無関係な枝', label: '関連のない対比' };
+  const wrong = { ...continuations[0], from_ref: 'n3', title: '別の構造への無関係な枝',
+    label: '関連のない対比', description: '該当する構造のない本文' };
   const row = { content_json: { watashiMap: map }, map_plan_scoped: true, map_subscription_tier: 'plus' };
   const html = buildWatashiMapPdfDocument(row, '2026年11月', [...continuations, wrong]);
   const second = html.indexOf('<h2>別の判断</h2>');
@@ -249,10 +252,13 @@ test('pages of saved continuations print with their own structure exactly once',
   for (const item of continuations) {
     assert.equal(html.split(item.title).length - 1, 1);
     assert.equal(html.split(item.label).length - 1, 1);
+    assert.equal(html.split(item.description).length - 1, 1);
     assert(html.indexOf(item.label) < second);
     assert(html.includes(`${item.label}<strong>―</strong>`));
+    const labelsPage = html.slice(html.lastIndexOf('<section', html.indexOf(item.label)), html.indexOf('</section>', html.indexOf(item.label)));
+    assert(labelsPage.includes(item.description), item.label);
   }
-  assert.doesNotMatch(html, /無関係な枝|関連のない対比/);
+  assert.doesNotMatch(html, /無関係な枝|関連のない対比|該当する構造のない本文/);
   assert.match(html, /引き受ける条件（続き）/);
   assert.equal(buildWatashiMapPdfDocument({ ...row, map_subscription_tier: 'free' }, '', continuations), null);
   assert(!buildWatashiMapPdfDocument({ ...row, map_plan_scoped: false }, '', continuations)
