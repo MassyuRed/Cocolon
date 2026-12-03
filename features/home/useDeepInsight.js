@@ -150,7 +150,10 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         return { status: "existing", question: confirmed.theme, theme_next_available_at: confirmed.theme_next_available_at };
       });
       if (!isCurrent(request) || request.view?.accessDenied) return;
-      const { question, status, theme_next_available_at: nextThemeAt } = result;
+      const { question: issued, status, theme_next_available_at: nextThemeAt } = result;
+      // An answer can be confirmed while the original issue response is still in flight.
+      const currentQuestion = request.view?.data?.[lane];
+      const question = issued && isSavedAnswer(currentQuestion, issued) ? currentQuestion : issued;
       if (status === "no_question" && lane === "theme") {
         setQuestionErrors((prev) => ({ ...prev, theme: true }));
       }

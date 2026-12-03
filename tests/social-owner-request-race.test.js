@@ -3196,6 +3196,49 @@ test('DeepInsight preserves a saved answer when a concurrent older fetch complet
   assert.equal(h.calls.filter(call => call.path === '/deep-insight').length, 3);
 });
 
+test('DeepInsight keeps a saved answer when the original theme issue response arrives late', async t => {
+  const returnCache = { snapshot: null, foregroundRevision: 0 };
+  const confirmedOwners = [];
+  const starting = deepInsightReturnData('以前の回答');
+  const question = { id: 'new-theme', lane: 'theme', theme: '日々の過ごし方',
+    question_text: '落ち着くために最初に何をしますか？', issued_on: '2026-12-03', answered_at: null, answer_text: null };
+  const saved = { ...question, answered_at: new Date().toISOString(), answer_text: '先に窓を開けて空気を入れ替えます。' };
+  const next = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    tier: 'plus', returnCache, deepInsightState: starting,
+    holdWrite: call => call.path === '/deep-insight/questions',
+    writeResponse: path => path === '/deep-insight/answers' ? { question: saved } : undefined,
+    screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
+  });
+  const button = label => h.root.root.findAllByType('CocolonButton').find(node => node.props.children === label);
+  await act(async () => {
+    h.root.root.findAllByType('CocolonPressable')
+      .find(node => node.props.accessibilityLabel === question.theme).props.onPress();
+  });
+  await act(async () => { void button('問いを受け取る').props.onPress(); });
+  const issue = h.calls.at(-1);
+  assert.equal(issue.path, '/deep-insight/questions');
+
+  h.control.deepInsightState = { ...starting, theme: question, theme_available_today: false, theme_next_available_at: next };
+  returnCache.foregroundRevision += 1; // InputStackNavigator advances this when the app comes to the foreground.
+  await h.backgroundCycle();
+  await act(async () => { h.find('TextInput').props.onChangeText(saved.answer_text); });
+  await act(async () => { await button('回答を保存する').props.onPress(); });
+  assert.equal(h.root.root.findAllByType('TextInput').length, 0);
+  assert.deepEqual(confirmedOwners, ['A']);
+
+  await h.resolve(issue, { status: 'issued', question, theme_next_available_at: next });
+  assert.equal(h.root.root.findAllByType('TextInput').length, 0);
+  assert.equal(h.root.root.findAllByType('Text').filter(node => node.props.children === saved.answer_text).length, 1);
+  assert.deepEqual(returnCache.snapshot.data.theme, saved);
+  assert.equal(returnCache.snapshot.data.theme_next_available_at, next);
+  assert.equal(h.control.storage['cocolon.deepInsightDraft.v1:A:new-theme'], undefined);
+  assert.deepEqual(confirmedOwners, ['A']);
+  assert.deepEqual(h.mutations().map(call => [call.path, call.owner]), [
+    ['/deep-insight/questions', 'A'], ['/deep-insight/answers', 'A'],
+  ]);
+});
+
 test('DeepInsight first record auto-issue is preserved without repeating it on return', async t => {
   const question = { id: 'new-record', lane: 'records', question_text: '記録からの問い', answered_at: null };
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
