@@ -1,4 +1,4 @@
-> **11/30 JST・初回リリースはFree・Plusのみ。Premiumは公開後、最下位優先。** Premium専用の実装・試験・公開準備は初版の完成条件から外す。Free・Plusで影響を受ける共通処理と既存データの保全は初版対象とする。 [初版の対象と残件](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)
+> **初回リリースはFree・Plus。PremiumのCMEE実装は並行する。** 11/30に決めた初版の完成条件はFree・Plusと共通処理・既存データ保全を含む。12/3の指示に沿ってPremiumのCMEEを並行実装し、提供時期はMashが決める。 [初版の対象と残件](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)
 
 > **12/3 JST・PremiumのCMEE受入れ。** [理論本文§4.2](Cocolon_Karen_Observation_and_Structural_Analysis.md#premium-cmee-experience-20261203)に沿い、本人の原入力と発行済みの問いへの回答を、Emlisの今日の言葉、わたしマップの本文と図、記録のふりかえり、もしもルートへつなぐ。同じ架空本人で記録と回答を積み、追加の回答で条件や優先の説明がどう変わり、保存・再読後の応答と選択肢にどう生きるかを照合する。意向は明示保存のIDと当時のマップに結び、観測された行動と区別する。Pieceは本人が選んだ補足の時点と意味、確認済みの本文と画像設定を保つ。AIの出力を本人資料へ戻さず、削除・非公開化・プラン変更後は適格な根拠を再照合する。Free・Plusの確認済み改善は順次通常反映する。
 

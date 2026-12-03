@@ -8,7 +8,7 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
-**12/4 JST・CMEEの通常反映。** API・ワーカー `40ff834`。Emlisは以前の好みと今も分からない場面を分け、Plusで友人が述べた希望と本人回答を発行した問いに結び付けて返す。関連履歴の日付は日本時間で照合する。DeepInsightは場面ごとの一問を保ち、Premiumでは書かれた理由を聞き直さない。わたしマップは他者が選んだ案を本人の構造間の関係に使わない。 [検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-reading-club-history-and-reflection-20261204)
+**12/4 JST・CMEEの通常反映。** API・ワーカー `8de81ff`。Plus・PremiumのEmlisは、夏祭りの自己理解で以前の好みと本人にとって今も分からない場面を分けて問いへつなぐ。DeepInsightのテーマは「誰にどんな方法で」のように二つの答えを求める例を一つの判断へ書き直す。Premiumのもしもルートは、分岐点から選択を経て不明点へつながる新規候補を保存する。アプリソース `6eedf26` は、わたしマップの更新中に保存済みの版をPDFに出すとき、その版が更新前であることを示す。 [今回の検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-festival-theme-route-and-pdf-20261204) · [直前の読書会・履歴・ふりかえりの検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-reading-club-history-and-reflection-20261204)
 
 **12/4 JST・CMEEの通常反映。** API・ワーカー `d6921f9`。Plusの自己理解で、本人が現在も分からない条件を一問で確かめ、回答に出た他者の希望はその人の発言として読む。長文Pieceは本人が残したいと書いた条件付きの予定を保持する。Premiumのもしもルートは、本人が考えた案を個別に保ち、省略・混合・逆転のある候補の保存を防ぐ。 [検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-authored-schedules-and-route-alternatives-20261204)
 

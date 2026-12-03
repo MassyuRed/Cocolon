@@ -5,7 +5,7 @@ meeting_date: "2026-11-28 JST"
 reporting_period: "2026-11-21の前回報告会後〜2026-11-28の確認時点"
 planning_period: "2026-11-28〜2026-12-05"
 meeting_status: "IN_PROGRESS"
-record_state: "初回公開と当面の作業はFree・Plusのみ。24件×2プランを初版の確認対象とし、Premium関連と訂正機能は将来実装とする"
+record_state: "初回公開はFree・Plus。24件×2プランを初版の確認対象とし、PremiumのCMEE実装は並行する。Premiumの公開と本人訂正機能は後日"
 decision_owner: "Mash"
 recorder: "華恋"
 ---
@@ -2713,3 +2713,13 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 - **DeepInsight（FP-09、PR-05）。** テーマでは「誰にどの方法で」「いつまでにどの手段で」のような二つの答えを求める文を、選び方の基準一つに書き直して発行し、同じ問いIDから再読した。Premiumの記録をふりかえるでは、本人が選択の理由を書いたあと別の出来事を続けても、理由を聞き直さない。後からの撤回、伝聞、理由を消した記録、別の条件の確認を対照にした。出題・保存経路の関連466件と隔離SQLが通過した。
 - **Premiumのわたしマップ（PR-04）。** 優先と両立の判断を書いた本人と、実際に案を選んだ妹や担当者を分ける。相手が提示した案を本人が選んだ場合は保持する。独立した二つの構造と既存の保存版を維持し、隔離PostgreSQL 16で本文・図と現在・月次・詳細の同じ版を再読した。対象91件と、同じ保存経路の隔離PostgreSQL 7件が通過した。
 - **通常反映。** DeepInsightの修正を `f5d4af5` で先に本番API・ワーカーへ配備し、EmlisAIとわたしマップの修正を加えた `40ff834` に揃えた。最終版の隔離環境で関連318件が通過。両サービスはLiveで、APIヘルスチェックとワーカーのジョブ照会はいずれもHTTP 200。Premiumの一般公開と販売は非公開、本番DBへの試験書き込み・Supabase移行・Runpodの設定変更・iOSとAndroidのアプリビルドは行っていない。Renderの一時認証はログアウトした。現行の前提資料、作業ルール、最新議事録、補助設計、理論本文と12月3日版のPro華恋の指摘を照合した。初期実装、設計原本、後続の保存と再読の実装を確認し、全変更履歴と実機を逐次照合する作業は未了。 [APIコード](https://github.com/MassyuRed/mashos-api/compare/d6921f94a7244ec416a8396a83327551dff5b7e1...40ff834971e624174a43d66fad080df372ff48e4) · [最終API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8tjps9v7es73ek06ig) · [最終ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8tjpbrjlhs739a84e0)
+
+<a id="cmee-festival-theme-route-and-pdf-20261204"></a>
+
+### 12/4 JST・夏祭りの自己理解、テーマの一問、もしもルートの方向とマップPDF
+
+- **EmlisAI（FP-01・04・05、PR-01・03）。** 稼働中だった `40ff834` の通常サービスと既存9Bで、夏祭りの自己理解を5段階生成した。すべてHTTP 200。Freeは0問、Plusは一問と本人回答、Premiumは一問と未回答のスキップを試験内で保存し、同じ本文を再読した。Plusは受付を交代できるなら手伝いたいという友人の希望を、友人の言葉として最終応答に保存した。Premiumは未回答のまま問いを閉じ、本人がまだ分からない場面を返した。Plus・Premiumの問いの前では、本人の不明点を「まだEmlisも分かりませんでした」と移していた。取得した二つの実応答を隔離DBで再生し、以前の好みと本人がまだ分からない場面を同じ問い・保存版で読めることを確認した。Freeの応答は以前の自己認識が「好きだったという気持ち」に丸まり、フォローの具体性が残件。修正版での新規9B生成は未実施。 [承認済み単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc8tpji9lscs73enl6a0)
+- **「テーマから考える」（FP-09）。** 「誰にどんな方法で」や「どのような手段で、誰に」と聞いた場合は、既存の書き直しを通して、例えば「伝え方の決め手は何ですか？」の一問を発行する。判断基準一つや伝え方だけを聞く文はそのまま通し、発行と同じ問いIDの再読を照合した。モデル候補を模擬した発行検証と隔離SQLが通過した。
+- **Premiumのもしもルート（PR-06・07）。** 選択を経ずに分岐点から不明点へ飛ぶ案や、不明点から選択へ逆向きにつながる案を再現し、新規の保存候補から外した。本人が考えた案、複数の手順と条件の順序、正しい候補の保存、明示的に選んだ意向と同じ版の再読を既存の経路で確認した。新規の検証を生成時に置き、既に保存された版の再読は既存の読み方を使う。
+- **わたしマップPDF（FP-10）。** 現在版の更新中に保存済みの本文を選んだ場合は「更新前に保存したマップ」と画面とPDFに表示する。選択後に更新が始まった古い保存操作からPDFを開かないこと、同じ月次版とは別の現在の保存本文をPDFへ渡すことを確認した。関連するアプリテスト68件が通過した。 [次回ビルド用のアプリソース](https://github.com/MassyuRed/Cocolon/commit/6eedf261aae13f770b09d1d064cb51994af482c7)
+- **通常反映。** APIとワーカーを `8de81ff` に揃えた。APIのヘルスチェック、ワーカー起動後のジョブ照会8件はHTTP 200。関連APIテスト1,281件と、DeepInsight・わたしマップ・もしもルートの隔離SQLが通過した。Premiumの実装を並行する決定を理論本文・補助設計の冒頭にも反映した。初版の公開範囲はFree・Plus。本番DBへの試験書き込み、Supabase移行、Runpod設定変更、両OSアプリのビルドは未実施。全履歴の逐次照合と、両OS実機でのPDF・画像の保存と共有、同一の架空本人でPremiumの全機能をつなぐ実9B受入れは未了。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/8de81ff63313d271491aa54affe5ae31cd39bac8) · [本番API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8tt5nlot8c73ekjg50) · [本番ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8tt63rjlhs739b77mg)

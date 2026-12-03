@@ -2,7 +2,7 @@
 
 2026年11月23日、Mashの依頼に基づいて華恋がまとめたCocolonの設計。EmlisAIの初回応答・問い・回答後・スキップと、わたしマップの生成を変更するときに参照する。実在する相手との対話を通してMashが観測する能力は、この理論の達成目標や評価尺度に置かない。実装と検証の現在地は[補助経路の詳細設計](Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#karen-observation-theory-20261123)を参照する。
 
-> **初回公開はFree・Plusのみ。Premiumは公開後、最下位優先（11/30 JST Mash決定）。** 本文のPremium仕様は将来の設計として適用する。 [初版の受入れと後日の残件](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)
+> **初回公開はFree・Plus。PremiumのCMEE実装は並行する。** 11/30の初版範囲と12/3の並行実装の指示を適用する。Premiumの提供時期はMashが決める。 [初版の範囲](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130) · [Premiumの体験と受入れ](#premium-cmee-experience-20261203)
 
 ## 1. ある人の言葉をどう観るか
 
