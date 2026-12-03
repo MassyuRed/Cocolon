@@ -235,7 +235,7 @@ test('Emlis tutorial takes one local record through response, graph and PDF, ima
   await press(button('はじめる'));
   assert.ok(!includesText('Emlis（エムリス）'));
   assert.ok(includesText('ホームは、そのときの気持ちを言葉にして残す場所です'));
-  assert.ok(includesText('同僚の資料の確認を引き受けて、少しほっとした場面'));
+  assert.ok(includesText('同僚の資料の確認を引き受けたことと、少しほっとした気持ちを残します'));
   assert.ok(includesText('「考えたこと・感じたこと」を開くと、書き方の見本が表示されます'));
   assert.ok(includesText('自分だけが読み返せます'));
   assert.ok(button('この内容でOK').props.disabled);
@@ -260,6 +260,7 @@ test('Emlis tutorial takes one local record through response, graph and PDF, ima
   assert.ok(includesText('Emlisからの応答'));
   assert.ok(includesText('内容に沿った応答がEmlisAIから届きます'));
   assert.ok(includesText('資料の確認だけ引き受けた'));
+  assert.ok(includesText('「少しほっとした」と聞かせてくださって'));
   assert.ok(!includesText('Plus'));
   assert.ok(!byId('emlis-tutorial-answer-field'));
   assert.ok(!button('ピースの作成'));

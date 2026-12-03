@@ -60,7 +60,7 @@ function TutorialRecord({ visible, onSave, colors, styles }) {
       <Text accessibilityRole="header" style={styles.title}>ホームで記録する</Text>
       <Text style={styles.instruction}>
         ホームは、そのときの気持ちを言葉にして残す場所です。
-        {!thoughtOpened && "今回は、同僚の資料の確認を引き受けて、少しほっとした場面です。「考えたこと・感じたこと」を開くと、書き方の見本が表示されます。"}
+        {!thoughtOpened && "今回は、同僚の資料の確認を引き受けたことと、少しほっとした気持ちを残します。「考えたこと・感じたこと」を開くと、書き方の見本が表示されます。"}
       </Text>
       <View style={styles.card}>
         <Text style={styles.label}>言葉にしてみる</Text>
@@ -285,7 +285,8 @@ export default function EmlisTutorialScreen({ navigation, route }) {
                 <Text style={styles.instruction}>気持ちを記録できました。ホームで記録を保存すると、内容に沿った応答がEmlisAIから届きます。</Text>
               )}
               <View style={styles.card}>
-                <Text style={styles.body}>先に約束していた提出に間に合うよう、同僚の資料は確認だけ引き受けたんですね。少しほっとしたと聞いて、Emlisも安心しました。</Text>
+                <Text style={styles.body}>先に約束していた提出に間に合うよう、同僚の資料の確認だけ引き受けたんですね。</Text>
+                <Text style={styles.body}>「少しほっとした」と聞かせてくださって、Emlisもうれしいです。</Text>
               </View>
               {stage === "reply" ? (
                 <>
