@@ -8,6 +8,8 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
+**12/4 JST・CMEEの通常反映。** API・ワーカー `5eccb80`。Free・PlusのEmlisAIは、二つの感情に共通の強度を付け加えずに受け止める。わたしマップは、敬体と常体で書かれた同じ条件を照合し、実際に条件が違うときは原文を残す。PremiumのEmlisAIは、別欄の作業、褒められたときの気持ち、誘われたときの悲しさ、本人が述べた返却の約束を分けて返す。 [検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-separate-feelings-and-appointments-20261204)
+
 **12/4 JST・CMEEの通常反映。** API・ワーカー `20a0b37`。Free・Plusは「好きだと思っていた」と、今も分からない場面を区別し、Plusの回答に出た友人の希望をその人の言葉として受け取る。Plusは、問いの前に使ったこころグラフの比較が引き続き適格なら、本人回答への応答にも表示する。Premiumは、独立した感情の回答を重ねても、元入力にある選択理由に対応したわたしマップの文を保持する。記録のふりかえりは「なぜなら」や「理由は」で本人が書いた説明を聞き直さない。長文Pieceは「予定だという」と書いた本人の焦点を肯定・否定ともに保持する。アプリソースは `6eedf26`。 [今回の検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-reply-context-and-authored-schedule-20261204) · [直前のテーマ・もしもルート・わたしマップPDF](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-festival-theme-route-and-pdf-20261204)
 
 **12/4 JST・CMEEの通常反映。** API・ワーカー `d6921f9`。Plusの自己理解で、本人が現在も分からない条件を一問で確かめ、回答に出た他者の希望はその人の発言として読む。長文Pieceは本人が残したいと書いた条件付きの予定を保持する。Premiumのもしもルートは、本人が考えた案を個別に保ち、省略・混合・逆転のある候補の保存を防ぐ。 [検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-authored-schedules-and-route-alternatives-20261204)
