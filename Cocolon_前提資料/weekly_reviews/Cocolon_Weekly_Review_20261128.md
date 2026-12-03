@@ -2557,3 +2557,13 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 - **わたしマップ。** 同じ理由・行動を「ので」と「から」で書き分けると、別の理由による対比が採用されない例を修正した。見学券の入口時刻と渡し船の2条件・4場面を同じ構造に収め、別の布地の比較も含む本文と図を隔離PostgreSQLで保存・再読した。関連79検査が通過した。取得済み9Bの6件・102日分を再生した対照でも、案内札と丸い鉢の比較と同じIDの保存・再読が成立した。
 - **わたしマップのPDF。** PDFを作成中に画面を離れて戻ると、古い操作でiOSの共有画面が開き、Androidではダウンロードへ保存される例を再現した。離れた時点でその操作を取り消し、後から結果が返っても一時ファイルの削除までで終える。再度選ぶと同じ保存版を共有・保存できることを、両OSの応答を模擬した画面検査で確認した。関連100検査とGitHubの契約検査が通過した。 [次回ビルド用アプリソース](https://github.com/MassyuRed/Cocolon/commit/4c4381bc32d4abdd9741cb426850e716ca0624e7) · [GitHubの契約検査](https://github.com/MassyuRed/Cocolon/actions/runs/47052385866)
 - **通常反映。** 本番APIとワーカーは `b33d5f9`。APIのヘルスチェックと、配備後のワーカーの直近10件のジョブ照会がHTTP 200だった。両OSのアプリビルド、新規9B推論、Supabase移行、Runpodの設定変更は実施していない。新規9Bでの再現性、両OSでのPDF保存・共有とPieceの実PNG・OS共有は受入れに残る。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/b33d5f9937540995c97e4bb8a7170148950aee82) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8h0lrrjlhs73fas540) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8h0lvavr4c73bnlvt0)
+
+<a id="cmee-past-reason-free-reception-and-saved-piece-20261203"></a>
+
+### 12/3 JST・本人が書いた過去の理由と、保存・再読後の扱い
+
+- **EmlisAI Free。** 染め紙のしわをその場でどう受け止めたかを書き、行動欄に「帰りに傘を干しました。」と記した架空入力で、取得済み9B応答の後段が「その日の出来事として記録されています」で終わっていた。本人が行ったことを根拠から確かめられる場合は「帰りに傘を干したんですね。」と受け取り、染め紙への返事と別にする。別の行動、他者の行動、本人の意向、既に自然なフォローがある対照を隔離DBで照合した。観測・問いの950検査が通過し、取得済みPlusの11応答も前版と一致した。
+- **わたしマップ。** 交換部品が「あったため／なかったため」と本人が書いた過去の理由で手回し時計を買った場面と買わなかった場面を、条件と選択の対比として残す。これからの目的だけを書いた対照からは比較を作らない。隔離PostgreSQLで本文・図と同じIDの再読を確認し、関連75検査が通過した。取得済み9B応答を再生した6件・102日分でも、案内札と丸い鉢の両方を本文と図に保持した。
+- **保存済みPiece。** 保存詳細の画像設定を開くとき、または設定を反映するときに、サーバーが画像機能の停止を返した場合は停止を表示する。保存済みの本文と投稿の操作を保つ。一時的な取得エラーの場合には保存済みの見た目で試せる。画面・通信をつないだPieceのJavaScript検査1,741件が通過した。
+- **DeepInsight。** U+200Bなどの不可視文字だけの回答が保存され、同じ問いに本文を送ると回答済みとして拒否されることを隔離PostgreSQLで確認した。一般的な不可視文字だけの下書きは画面で送信できないようにし、APIでも空白と書式文字だけの回答を保存前に拒否する。本文のある回答と絵文字の書式は保持する。問いへの回答が空のまま維持され、本文を入れて回答できることを確認した。既存の履歴は従来どおり読み直せる。API関連433検査、DeepInsightとPieceの画面を含む統合463検査とGitHubの契約検査が通過した。 [次回ビルド用アプリソース](https://github.com/MassyuRed/Cocolon/commit/582230c752d0af3f1a5573694315428dedc9bd87) · [GitHubの契約検査](https://github.com/MassyuRed/Cocolon/actions/runs/47054047201)
+- **通常反映。** 本番APIとワーカーは `7299330`。APIのヘルスチェックと配備後のワーカーのジョブ照会10件がHTTP 200だった。両OSのアプリビルド、新規9B推論、Supabase移行、Runpodの設定変更は未実施。新規9Bの再現性、両OS実機でのPDF保存とPieceのPNG・OS共有は受入れに残る。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/729933062b097ace98d03ff604e34656d319ca91) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8h5ti9lscs7388t4g0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8h5tui0phs73cm7nlg)

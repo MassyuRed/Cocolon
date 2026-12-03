@@ -6,6 +6,8 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
+**12/3 JST・CMEEの通常反映。** API・ワーカー `7299330` では、EmlisAI Freeが行動欄の確かめられた行動を保存通知のような文から本人への返事に直して伝える。わたしマップでは「〜たため」と本人が記した過去の理由も、条件と実際の選択を結ぶ根拠に使う。DeepInsightは空白と書式文字だけの回答を保存前に拒否する。次回ビルド用アプリ `582230c` では、DeepInsightで不可視文字だけの送信を抑え、保存済みPieceで画像機能の停止が返った場合も本文と投稿の操作を保つ。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-past-reason-free-reception-and-saved-piece-20261203)
+
 **12/3 JST・CMEEの通常反映。** API・ワーカー `b33d5f9` では、Plusで感情についての最初の問いを見送っても、本人が書いた程度に沿う返事を保存する。DeepInsightは、選んだ箇所とその理由を同時に求める候補を、判断の手がかりだけを聞く一問へ直してから発行する。わたしマップは「ので」と「から」で同じ理由・選択を繰り返した記録があっても、別の根拠がある判断条件を本文と図に残せる。アプリ `4c4381b` では、PDF作成中にわたしマップを離れた場合、作成結果が後で返っても前の操作でPDFを共有・保存しない。次回ビルド用のソースに反映済み。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-single-answer-skip-and-pdf-focus-20261203)
 
 **12/3 JST・両OSのテストビルド。** 前回の両OSのソース `6534e66` から52コミット進んだ同じアプリ版 `da0f047` を使用した。iOS `1.0 (10501)` はiOS 27シミュレーターでの起動、署名、IPAの書き出しを通過し、12:18:46 JSTにApp Store Connectへの送信が成功した。Android `1.0.0 (9307)` は署名付きAABの生成と版番号、署名、64ビットの26ライブラリの16 KB整列を照合した。Play Consoleの認証済みセッションを開けなかったため、クローズドテストの審査申請は未完了。Mashの確認では以前の `9305` は公開準備が完了した変更に残っていない。 [iOS送信](https://github.com/MassyuRed/Cocolon/actions/runs/47020421018) · [Androidビルド](https://github.com/MassyuRed/Cocolon/actions/runs/47020421053)
