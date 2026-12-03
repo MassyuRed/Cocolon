@@ -555,7 +555,7 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
         <Text accessibilityLiveRegion="polite" style={styles.instruction}>
           {weekOpen
             ? sampleDayOpened
-              ? "練習で選んだ「平穏・弱」が見つかりました。次は「こころグラフのレポート」で、振り返りたい期間を選びましょう。"
+              ? "練習で選んだ「平穏・弱」が見つかりました。次は「こころグラフをPDF保存」で、振り返りたい期間を選びましょう。"
               : "「26」を押して、「平穏」の点がついた日の内訳を見てみましょう。"
             : "「週」を押すと、どの感情をどの日に記録したか、点で見られます。"}
         </Text>
@@ -575,7 +575,7 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
         />
         <CocolonButton testID="emlis-tutorial-open-report" disabled={!weekOpen || !sampleDayOpened}
           onPress={weekOpen && sampleDayOpened ? () => updateReport({ step: "range" }) : undefined}>
-          こころグラフのレポート
+          こころグラフをPDF保存
         </CocolonButton>
       </View>
     );

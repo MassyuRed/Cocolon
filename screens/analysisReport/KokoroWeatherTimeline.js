@@ -186,10 +186,10 @@ export default function KokoroWeatherTimeline({
         </View> : null}
         <Text style={styles.footer}>入力した感情の記録を表示しています。記録のない時間・日は補っていません。</Text>
         {!isSample && selectedReportDate && reportAvailability ? (
-          <CocolonPressable style={styles.reportButton} accessibilityRole="button" accessibilityLabel="こころグラフのレポート"
+          <CocolonPressable style={styles.reportButton} accessibilityRole="button" accessibilityLabel="こころグラフをPDF保存"
             onPress={() => setReportSelection({ date: selectedReportDate, availability: reportAvailability })}>
             <Ionicons name="document-text-outline" size={19} color={colors.TITLE_GOLD} />
-            <Text style={styles.link}>こころグラフのレポート</Text>
+            <Text style={styles.link}>こころグラフをPDF保存</Text>
           </CocolonPressable>
         ) : null}
       </> : null}

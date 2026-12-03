@@ -19,6 +19,7 @@ import UnreadBadge from "../components/UnreadBadge";
 import { useTheme } from "../theme/ThemeContext";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
+import ScrollableTabRow from "../ui/ScrollableTabRow";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../AuthContext";
 import { useOwnerRequestScope } from "../hooks/useOwnerRequestScope";
@@ -1104,6 +1105,35 @@ export default function FollowListScreen({ navigation, route }) {
       ? "申請中のユーザーはいません。"
       : "承認待ちの申請はありません。";
 
+  const renderTab = (tabItem) => {
+    const isActive = tab === tabItem.key;
+    const count = countByTab[tabItem.key];
+    const isUnread = tabItem.key === TAB_REQUESTS && requestsUnread;
+    const accessibilityLabel =
+      countLoading || !Number.isFinite(Number(count))
+        ? `${tabItem.label}を開く`
+        : `${tabItem.label} ${Number(count)}件を開く`;
+
+    return (
+      <CocolonPressable
+        style={[styles.tabItem, isActive && styles.tabItemActive]}
+        onPress={() => setTab(tabItem.key)}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: isActive }}
+        accessibilityValue={isUnread ? { text: "未読あり" } : undefined}
+      >
+        {isActive ? (
+          <Ionicons name="checkmark" size={16} color={colors.ON_SURFACE_TONAL} />
+        ) : null}
+        <Text style={[styles.tabLabelText, isActive && styles.tabLabelTextActive]}>
+          {tabItem.label}
+        </Text>
+        <UnreadBadge visible={isUnread} style={styles.tabUnreadBadge} />
+      </CocolonPressable>
+    );
+  };
+
   return (
     <SafeAreaView edges={["left", "right"]} style={styles.safeArea}>
       <StatusBar
@@ -1124,63 +1154,23 @@ export default function FollowListScreen({ navigation, route }) {
 
       {/* リスト */}
       <FlatList
-          ListHeaderComponent={<View>
-      {/* タブ */}
-      <View style={styles.tabBar}>
-        {visibleTabs.map((tabItem) => {
-          const isActive = tab === tabItem.key;
-          const count = countByTab[tabItem.key];
-          const accessibilityLabel =
-            countLoading || !Number.isFinite(Number(count))
-              ? `${tabItem.label}を開く`
-              : `${tabItem.label} ${Number(count)}件を開く`;
-
-          return (
-            <View key={tabItem.key} style={styles.tabItemWrap}>
-              <CocolonPressable
-                style={styles.tabItem}
-                onPress={() => setTab(tabItem.key)}
-                accessibilityLabel={accessibilityLabel}
-                accessibilityRole="tab" accessibilityState={{ selected: isActive }}
-                accessibilityValue={tabItem.key === TAB_REQUESTS && requestsUnread ? { text: "未読あり" } : undefined}
-              >
-                <View
-                  style={[
-                    styles.tabLabelWrap,
-                    isActive && styles.tabLabelWrapActive,
-                  ]}
-                >
-                  <View style={styles.tabLabelRow}>
-                    {isActive ? <Ionicons name="checkmark" size={16} color={colors.ON_SURFACE_TONAL} style={{ marginRight: 6 }} /> : null}
-                    <Text
-                      style={[
-                        styles.tabLabelText,
-                        isActive && styles.tabLabelTextActive,
-                      ]}
-                    >
-                      {tabItem.label}
-                    </Text>
-                    <UnreadBadge
-                      visible={tabItem.key === TAB_REQUESTS && requestsUnread}
-                      style={styles.tabUnreadBadge}
-                    />
-                  </View>
+          ListHeaderComponent={
+            <View>
+              <ScrollableTabRow
+                selectedKey={tab}
+                tabs={visibleTabs}
+                renderTab={renderTab}
+                style={styles.tabBar}
+              />
+              {errorText ? (
+                <View style={styles.errorBox}>
+                  <Text style={styles.errorText}>
+                    処理を完了できませんでした: {errorText}
+                  </Text>
                 </View>
-              </CocolonPressable>
+              ) : null}
             </View>
-          );
-        })}
-      </View>
-      {/* エラー表示 */}
-      {errorText ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>
-            処理を完了できませんでした: {errorText}
-          </Text>
-        </View>
-      ) : null}
-
-</View>}
+          }
           data={shownRows}
           viewabilityConfig={REQUEST_VIEWABILITY}
           onViewableItemsChanged={handleViewableRequests}
@@ -1255,64 +1245,35 @@ function createStyles(COLORS, ui) {
     },
 
     tabBar: {
-      flexDirection: "row",
-      alignItems: "stretch",
-      justifyContent: "flex-start",
-      borderBottomWidth: 0,
-      marginHorizontal: -4,
       marginBottom: 16,
-      flexWrap: "wrap",
-    },
-    tabItemWrap: {
-      width: "50%",
-      padding: 4,
-      minWidth: 0,
     },
     tabItem: {
-      alignItems: "stretch",
-      justifyContent: "center",
-      paddingTop: 0,
-      paddingHorizontal: 0,
-      minHeight: 48,
-    },
-    tabLabelWrap: {
+      flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      paddingBottom: 10,
-      borderBottomWidth: 1,
-      borderBottomColor: COLORS.CARD_BORDER,
+      gap: 6,
+      minWidth: 98,
       minHeight: 48,
-      paddingHorizontal: 10,
+      paddingHorizontal: 14,
       paddingVertical: 10,
       borderWidth: 1,
       borderColor: COLORS.CARD_BORDER,
       borderRadius: ui?.radius?.button ?? 24,
       backgroundColor: COLORS.FIELD_BG,
     },
-    tabLabelRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      flexWrap: "wrap",
-      minWidth: 0,
-    },
-    tabLabelWrapActive: {
-      borderBottomColor: COLORS.ON_SURFACE_TONAL,
+    tabItemActive: {
       borderColor: COLORS.ON_SURFACE_TONAL,
       backgroundColor: COLORS.SURFACE_TONAL,
     },
     tabLabelText: {
       color: COLORS.TEXT_ON_LIGHT,
-      flexShrink: 1,
       textAlign: "center",
     },
     tabLabelTextActive: {
       color: COLORS.ON_SURFACE_TONAL,
     },
     tabUnreadBadge: {
-      marginLeft: 6,
       alignSelf: "center",
-      flexShrink: 0,
     },
 
     errorBox: {

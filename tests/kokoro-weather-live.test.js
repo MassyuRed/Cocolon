@@ -230,7 +230,7 @@ test('today uses the same weighted donut and time-band records from the API', as
 
 test('report confirms an exact range before saving one PDF without private text', async t => {
   const h = await mount(t);
-  await h.press('こころグラフのレポート');
+  await h.press('こころグラフをPDF保存');
   assert.match(h.text(), /2026年11月3日 - 2026年11月8日（日本時間）/);
   assert.match(h.text(), /2026年11月3日 12:30 - 2026年11月8日 21:40/);
   assert.match(h.text(), /2日・3件の記録/);
@@ -342,7 +342,7 @@ test('a six-week calendar leaves the period totals with the weekly detail on the
 test('missing monthly detail prevents the PDF save instead of treating days as empty', async t => {
   const h = await mount(t);
   await h.update({ omitPdfRecords: true });
-  await h.press('こころグラフのレポート');
+  await h.press('こころグラフをPDF保存');
   assert.match(h.text(), /レポートの記録を読み込めませんでした/);
   const save = h.root.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === 'この期間をPDFで保存');
   assert.equal(save.props.disabled, true);
@@ -352,7 +352,7 @@ test('missing monthly detail prevents the PDF save instead of treating days as e
 test('an older export without a stored strength cannot generate a misleading PDF', async t => {
   const h = await mount(t);
   await h.update({ hold: true });
-  await h.press('こころグラフのレポート');
+  await h.press('こころグラフをPDF保存');
   const previousPayload = monthReportPayload();
   previousPayload.items.at(-1).records[1].emotions[0].strength = null;
   await h.answer(1, previousPayload);
@@ -365,7 +365,7 @@ test('an older export without a stored strength cannot generate a misleading PDF
 
 test('choosing days across two months fetches and saves exactly the range selected', async t => {
   const h = await mount(t, { pdfCanReadPriorMonth: true });
-  await h.press('こころグラフのレポート');
+  await h.press('こころグラフをPDF保存');
   await h.press('カレンダーの前月');
   await h.chooseDay('2026-10-29');
   assert.equal(h.calls.filter(call => periodQuery(call).get('include_records') === 'true').length, 1);
@@ -389,7 +389,7 @@ test('choosing days across two months fetches and saves exactly the range select
 
 test('calendar allows the inclusive 31st day and blocks an overlapping 32nd day', async t => {
   const h = await mount(t, { pdfCanReadPriorMonth: true });
-  await h.press('こころグラフのレポート');
+  await h.press('こころグラフをPDF保存');
   await h.press('カレンダーの前月');
   await h.chooseDay('2026-10-06');
   assert.equal(h.calendarDay('2026-10-05').props.disabled, true);
@@ -403,7 +403,7 @@ test('calendar allows the inclusive 31st day and blocks an overlapping 32nd day'
 test('an expired local Plus date does not block an owner’s Kokoro Graph PDF', async t => {
   const h = await mount(t, { tier: 'plus', pdfCanReadPriorMonth: true });
   await h.update({ entitlementStatus: 'active', expiresAt: new Date(Date.now() - 1000).toISOString() });
-  await h.press('こころグラフのレポート');
+  await h.press('こころグラフをPDF保存');
   assert.match(h.text(), /2026年11月1日 - 2026年11月8日（日本時間）/);
 
   await h.press('この期間をPDFで保存');
@@ -415,7 +415,7 @@ test('an expired local Plus date does not block an owner’s Kokoro Graph PDF', 
 test('a record change or owner switch prevents an in-progress PDF from being saved', async t => {
   const h = await mount(t);
   await h.update({ holdSave: true });
-  await h.press('こころグラフのレポート');
+  await h.press('こころグラフをPDF保存');
   await h.press('この期間をPDFで保存');
   assert.equal(h.pdfSaves[0].canShare(), true);
   await h.recordsChanged('A');
@@ -432,7 +432,7 @@ test('a record change or owner switch prevents an in-progress PDF from being sav
 test('a completed native PDF save identifies an earlier report after the saved record changes', async t => {
   const h = await mount(t);
   await h.update({ holdSave: true });
-  await h.press('こころグラフのレポート');
+  await h.press('こころグラフをPDF保存');
   await h.press('この期間をPDFで保存');
   assert.equal(h.pdfSaves[0].canShare(), true);
   assert.match(h.text(), /2日・3件の記録/);
@@ -456,7 +456,7 @@ test('a completed native PDF save identifies an earlier report after the saved r
 test('returning from native PDF saving still confirms the same record version', async t => {
   const h = await mount(t);
   await h.update({ holdSave: true });
-  await h.press('こころグラフのレポート');
+  await h.press('こころグラフをPDF保存');
   await h.press('この期間をPDFで保存');
   await h.background('inactive');
   assert.equal(h.pdfSaves[0].canShare(), false);

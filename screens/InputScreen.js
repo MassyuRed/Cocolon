@@ -1206,7 +1206,6 @@ ${String(error?.message || error)}`
               <View style={styles.heroMemoCard}>
                 <View style={styles.heroCardHeader}>
                   <Text style={styles.heroFieldLabel}>言葉にしてみる</Text>
-                  <Ionicons name="create-outline" size={20} color={colors.TEXT_SUBTLE} />
                 </View>
 
                 <InputMemoSection

@@ -131,7 +131,7 @@ test('map comparison exports only the explicitly chosen saved version and stops 
   await act(async () => view.update(element()));
   await act(async () => pending.resolve());
   assert.deepEqual(shared, []);
-  assert.equal(button(view, 'マップのPDF'), undefined);
+  assert.equal(button(view, 'わたしマップをPDF保存'), undefined);
   await act(async () => view.unmount());
 });
 
@@ -155,7 +155,7 @@ test('the monthly viewer exports the overview and saved relationships from an un
   const shown = JSON.stringify(view.toJSON());
   for (const edge of archived.edges) assert(shown.includes(edge.label));
   for (const action of ['PDFを保存', 'PDFで共有']) {
-    await act(async () => button(view, 'マップのPDF').props.onPress());
+    await act(async () => button(view, 'わたしマップをPDF保存').props.onPress());
     await act(async () => h.alerts.at(-1)[2].find(option => option.text === action).onPress());
   }
   assert.equal(exported.length, 2);
@@ -1439,12 +1439,12 @@ test('a transport failure after a record changes offers recovery without exposin
   let view;
   await act(async () => { view = Renderer.create(React.createElement(Screen)); });
   assert(JSON.stringify(view.toJSON()).includes(projection.nodes[0].visible_label));
-  assert(button(view, 'マップのPDF'));
+  assert(button(view, 'わたしマップをPDF保存'));
 
   await act(async () => h.load('lib/emotionRecordChanges.js').notifyEmotionRecordsChanged(owner));
   const failed = JSON.stringify(view.toJSON());
   assert(!failed.includes(projection.nodes[0].visible_label));
-  assert(!button(view, 'マップのPDF'));
+  assert(!button(view, 'わたしマップをPDF保存'));
   assert(failed.includes('マップを取得できませんでした。'));
   assert(!failed.includes('保存したマップを取得しています。'));
   assert(!button(view, '更新を再試行'));
@@ -1453,7 +1453,7 @@ test('a transport failure after a record changes offers recovery without exposin
   assert(h.calls[2][1].endsWith('?ensure=true&background=true'));
   assert.equal(reads, 3);
   assert(JSON.stringify(view.toJSON()).includes('UPDATED_AFTER_RECORD_CHANGE'));
-  assert(button(view, 'マップのPDF'));
+  assert(button(view, 'わたしマップをPDF保存'));
   await act(async () => view.unmount());
 });
 

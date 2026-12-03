@@ -610,7 +610,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
         {renderMap(state.row)}
         <ModerationActions ownerId={owner} targetType="watashi_map" targetId={state.row.id}
           reportLabel={compare ? '当時のマップを通報' : 'マップを通報'} />
-        {renderPdfAction(state.row, compare ? '当時のマップのPDF' : 'マップのPDF',
+        {renderPdfAction(state.row, compare ? '当時のマップのPDF' : 'わたしマップをPDF保存',
           reportId ? `${monthLabel(month)}に保存したマップ` : state.row.retained_previous ? '前回保存したマップ' : '')}
         {compare && currentComparison ? <>
           <Text style={[styles.sectionTitle, { color: ink }]} accessibilityRole="header">現在</Text>
