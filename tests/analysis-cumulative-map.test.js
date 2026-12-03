@@ -42,7 +42,7 @@ function downgrade(p) {
 const requestedRenderer = opts => opts.headers?.['X-Watashi-Map-Renderer'];
 function deferred() { let resolve,reject; const promise=new Promise((r,j)=>{resolve=r;reject=j;}); return {promise,resolve,reject}; }
 function button(render,label) { return render.root.findAllByType('TouchableOpacity').find(n=>n.findAllByType('Text').some(t=>String(t.props.children).includes(label))); }
-function harness(get, premiumUiEnabled = true, pdfBridge = null) {
+function harness(get, premiumUiEnabled = true, pdfBridge = null, fileSystem = null) {
   const auth={session:{user:{id:owner}}}, plan={tier:'plus',loading:false,ownerId:owner}, calls=[];
   const alerts=[];
   const modules=new Map(), focus={value:true}, appListeners=new Set();
@@ -62,6 +62,7 @@ function harness(get, premiumUiEnabled = true, pdfBridge = null) {
     const req=name=>{
       if(name==='react')return React;
       if(name==='react-native')return native;
+      if(name==='react-native-file-access' && fileSystem)return {FileSystem:fileSystem};
       if(name==='@react-navigation/native')return {useIsFocused:()=>focus.value};
       if(name==='react-native-svg')return {__esModule:true,default:'Svg',Path:'Path'};
       if(name==='react-native-safe-area-context')return {SafeAreaView:'SafeAreaView',SafeAreaProvider:'SafeAreaProvider',useSafeAreaInsets:()=>({})};
@@ -87,7 +88,7 @@ function harness(get, premiumUiEnabled = true, pdfBridge = null) {
     };
     Function('require','module','exports',code)(req,m,m.exports);return m.exports;
   }
-  return {auth,plan,calls,alerts,load,focus,setAppState:next=>{appState.currentState=next;for(const listener of appListeners)listener(next);}};
+  return {auth,plan,calls,alerts,load,focus,native,setAppState:next=>{appState.currentState=next;for(const listener of appListeners)listener(next);}};
 }
 
 test('map comparison exports only the explicitly chosen saved version and stops on lost access', async () => {
@@ -134,6 +135,54 @@ test('map comparison exports only the explicitly chosen saved version and stops 
   assert.equal(button(view, 'わたしマップをPDF保存'), undefined);
   await act(async () => view.unmount());
 });
+
+for (const [action, os] of [['PDFで共有', 'ios'], ['PDFを保存', 'android']]) {
+  test(`${action} cannot hand off an old current map PDF after leaving and returning to the map`, async () => {
+    const saved = planMap('plus');
+    const converted = deferred();
+    const calls = [];
+    const h = harness(async () => ({ ...latest(saved), ...scopedPlan('plus') }), false, null, {
+      stat: async () => ({ size: 128 }),
+      unlink: async path => { calls.push(['unlink', path]); },
+      cpExternal: async path => { calls.push(['copy', path]); },
+    });
+    h.native.Platform = { OS: os, Version: 35 };
+    h.native.NativeModules = {
+      RNHTMLtoPDF: { convert: async ({ html, fileName }) => {
+        assert(html.includes(saved.overview.primary_structures[0].description));
+        const filePath = `/private/cache/${fileName}.pdf`;
+        calls.push(['convert', filePath]);
+        await converted.promise;
+        return { filePath };
+      } },
+      RNShare: { open: async ({ urls }) => { calls.push(['share', urls[0]]); return { success: true }; } },
+    };
+    const Map = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+    const element = () => React.createElement(Map, { embedded: true });
+    let view;
+    await act(async () => { view = Renderer.create(element()); });
+    const exportPdf = async () => {
+      await act(async () => button(view, 'わたしマップをPDF保存').props.onPress());
+      await act(async () => h.alerts.at(-1)[2].find(option => option.text === action).onPress());
+    };
+    await exportPdf();
+    const [[, staleFile]] = calls;
+    const reads = h.calls.length;
+    h.focus.value = false;
+    await act(async () => view.update(element()));
+    assert.equal(button(view, 'わたしマップをPDF保存'), undefined);
+    h.focus.value = true;
+    await act(async () => view.update(element()));
+    assert.equal(h.calls.length, reads, 'the same current saved map is reused');
+    await act(async () => converted.resolve());
+    assert.deepEqual(calls, [['convert', staleFile], ['unlink', staleFile]]);
+    assert.equal(h.alerts.filter(([title]) => title === 'PDFを保存しました').length, 0);
+    await exportPdf();
+    assert.deepEqual(calls.slice(2).map(([kind]) => kind),
+      ['convert', os === 'ios' ? 'share' : 'copy', 'unlink'], 'an explicit request after returning works');
+    await act(async () => view.unmount());
+  });
+}
 
 test('the monthly viewer exports the overview and saved relationships from an unscoped semantic map', async () => {
   const archived = copy(semantic);

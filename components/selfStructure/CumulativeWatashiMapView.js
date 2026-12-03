@@ -536,7 +536,11 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   pdfScope.current = canExport ? { key, compare, row: state.row, comparison: compare ? currentComparison : null } : null;
   useEffect(() => {
     const pending = pdfRequest.current;
-    if (pending?.controller && !pending.canShare()) {
+    if (!pending || pending.canShare()) return;
+    // A native PDF conversion can finish after the same saved row becomes
+    // visible again. Only a new press may hand off a file after leaving it.
+    pending.revoked = true;
+    if (pending.controller) {
       pdfRequest.current = null;
       pending.controller.abort();
       setExportingMap(null);
@@ -547,10 +551,10 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
     const controller = readingContinuation && typeof AbortController === 'function' ? new AbortController() : null;
     const canShare = () => {
       const current = pdfScope.current;
-      return pdfRequest.current === pending && current?.key === initial?.key && current?.compare === initial?.compare
+      return !pending.revoked && pdfRequest.current === pending && current?.key === initial?.key && current?.compare === initial?.compare
         && (current?.row === row || current?.comparison === row) && AppState.currentState === 'active';
     };
-    const pending = { canShare, controller };
+    const pending = { canShare, controller, revoked: false };
     if (!initial || pdfRequest.current) return;
     pdfRequest.current = pending;
     if (!canShare()) { pdfRequest.current = null; return; }
