@@ -1377,7 +1377,10 @@ for (const reopen of [false, true]) test(`measured overflow binds the shorter dr
   } finally { u.host.componentWillUnmount(); }
 });
 
-for (const declined of [true, false]) test(`text-first keeps the checked text publishable when image fitting ${declined ? 'declines' : 'runs out'}`, async () => {
+for (const scenario of ['declines', 'runs out', 'declines after reopening', 'declines after a recovery timeout',
+  'declines after the preceding draft changes']) test(`text-first checks the preceding draft when image fitting ${scenario}`, async () => {
+  const declined = scenario !== 'runs out', reopen = scenario.startsWith('declines after');
+  const recoveryTimesOut = scenario.includes('timeout'), precedingChanged = scenario.includes('changes');
   const source = request().source_ref, navigations = [];
   const original = changedVisual(response('quote'), { aspect_ratio: '9:16' }, 0);
   original.renderer_version = 'piece.rn_bitmap_renderer.ios.v2';
@@ -1389,7 +1392,7 @@ for (const declined of [true, false]) test(`text-first keeps the checked text pu
     draft.content_payload_hash = hash(JSON.stringify(canonical(draft.content_payload)));
     return draft;
   })];
-  let fitRequests = 0, saveRequests = 0;
+  let fitRequests = 0, saveRequests = 0, baseReads = 0;
   const published = declined ? original : drafts[2];
   const u = previewUiHarness({ pieceTextMetrics: iosBitmapMethods, bitmapCanvasAvailable: true, send: async (url, init) => {
     if (init.method === 'GET') return pieceHttp(source);
@@ -1402,8 +1405,18 @@ for (const declined of [true, false]) test(`text-first keeps the checked text pu
       });
       return pieceHttp(uiSaveReceipt({ piece_id: published.preview_id, consumption_id: null }));
     }
-    if (!JSON.parse(init.body).fit) return pieceHttp(original);
+    if (!JSON.parse(init.body).fit) {
+      if (reopen && ++baseReads > 1) {
+        assert.equal(url, '/emotion/piece/preview?replay_only=1');
+        assert.equal(init.headers['Idempotency-Key'], u.calls[1][1].headers['Idempotency-Key']);
+        assert.equal(init.body, u.calls[1][1].body);
+        if (recoveryTimesOut && baseReads === 2) throw Error('lost read-only recovery reply');
+        if (precedingChanged) return pieceHttp(changedVisual(original, { theme_id: 'quiet_night' }, 1));
+      }
+      return pieceHttp(original);
+    }
     fitRequests++;
+    if (reopen && fitRequests === 1) throw Error('lost image fitting reply');
     return declined ? { status: 422, json: async () => ({ code: 'PIECE_FORMAT_NOT_ELIGIBLE' }) } : pieceHttp(drafts[fitRequests]);
   } });
   u.host.props = { textFirst: true, savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
@@ -1421,7 +1434,32 @@ for (const declined of [true, false]) test(`text-first keeps the checked text pu
       u.host.receiveTextOverflow(visualIdentity(draft), token, [...draft.piece_text].length - 1);
       await pieceTick();
     }
-    assert.equal(fitRequests, declined ? 1 : 2);
+    if (reopen) {
+      assert.equal(u.host.controller.getView().phase, 'unavailable');
+      assert.equal(u.nodes(u.tree()).some(node => node.props.testID === 'piece-canonical-text'), false);
+      u.host.close();
+      dismissPiecePreview(u);
+      await u.host.createFromSavedInput();
+      await pieceTick();
+      assert.equal(u.calls[2][1].headers['Idempotency-Key'], u.calls[3][1].headers['Idempotency-Key']);
+    }
+    assert.equal(fitRequests, reopen || !declined ? 2 : 1);
+    if (precedingChanged) {
+      const view = u.host.controller.getView();
+      assert.equal(view.sourceRefreshCode, 'PIECE_CONFLICT');
+      assert.equal(view.preview, null);
+      assert.equal(uiButton(u, 'Emlisに投稿'), undefined);
+      assert.equal(saveRequests, 0);
+      return;
+    }
+    if (recoveryTimesOut) {
+      assert.equal(u.host.controller.getView().phase, 'unavailable');
+      assert.equal(u.nodes(u.tree()).some(node => node.props.testID === 'piece-canonical-text'), false);
+      uiButton(u, '最新のプレビューを取得').props.onPress();
+      await pieceTick();
+      assert.equal(baseReads, 3);
+      assert.equal(fitRequests, 2, 'a failed read must never restart fitting');
+    }
     assert.equal(u.nodes(u.tree()).find(node => node.props.testID === 'piece-canonical-text').children[0], published.piece_text);
     assert.equal(uiButton(u, '画像化して共有する').props.disabled, true);
     u.host.chooseTextDestination(visualIdentity(published), u.host.controller.getView().visualToken, 'image');

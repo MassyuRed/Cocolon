@@ -462,6 +462,7 @@ async function requestPieceData(value, options = {}, savedInputId = null, visual
     signal = options.signal;
     checkAbort(signal);
     const sourceRead = savedInputId !== null;
+    const replayOnly = !sourceRead && !visualChange && options.replayOnly === true;
     const selectedObservation = Object.prototype.hasOwnProperty.call(options, 'expectedObservationIdentity');
     const selectedStage = Object.prototype.hasOwnProperty.call(options, 'expectedStage');
     const selectsDeepInsight = Object.prototype.hasOwnProperty.call(options, 'deepInsightQuestionId');
@@ -494,8 +495,10 @@ async function requestPieceData(value, options = {}, savedInputId = null, visual
     checkAbort(signal);
     const query = selectsDeepInsight ? `?deep_insight_question_id=${encodeURIComponent(deepInsightQuestionId)}` :
       selectedAnswer === null ? '' : `?supplemental_answer_identity=${encodeURIComponent(selectedAnswer)}`;
+    // Older APIs reject all query parameters on preview POST, so a recovery
+    // call also fails closed when the server does not support replay-only mode.
     const endpoint = sourceRead ? `/emotion/piece/source-ref/${encodeURIComponent(savedInputId)}` + query :
-      mutation ? `${PATH}/${mutation.preview_id}` : PATH;
+      mutation ? `${PATH}/${mutation.preview_id}` : replayOnly ? `${PATH}?replay_only=1` : PATH;
     const response = await apiFetch(endpoint, {
       method: sourceRead ? 'GET' : mutation ? 'PATCH' : 'POST', auth: true, expectedUserId,
       headers: { ...rendererHeaders(),
@@ -503,9 +506,9 @@ async function requestPieceData(value, options = {}, savedInputId = null, visual
         ...(sourceRead || mutation ? { 'Cache-Control': 'no-store' } : { 'Idempotency-Key': idempotencyKey }) },
       body, signal,
       // Shared 4B may wait for the existing GPU lock before generating. Only
-      // first/replayed POST uses this deadline; ordinary reads/PATCH keep the
+      // potentially generating POST uses this deadline; existing-draft reads/PATCH keep the
       // API client's default and cancellation still uses the caller's signal.
-      ...(!sourceRead && !mutation ? { timeoutMs: 250000 } : {}),
+      ...(!sourceRead && !mutation && !replayOnly ? { timeoutMs: 250000 } : {}),
     });
     checkAbort(signal);
     const result = await response.json();

@@ -79,6 +79,9 @@ export function createPieceCreateController(configuration = {}) {
   const sourceRefreshCodes = ['PIECE_CONFLICT', 'PIECE_FORMAT_NOT_ELIGIBLE',
     'PIECE_VISUAL_SELECTION_NOT_ALLOWED'];
   const retryableSave = code => code === 'PIECE_TEMPORARILY_UNAVAILABLE' || code === 'PIECE_QUOTA_EXHAUSTED';
+  const fitDeclinedNotice = '意味を保って画像に収まる文章を用意できませんでした。';
+  const fitBaseFields = ['preview_id', 'preview_revision', 'row_version', 'expires_at', 'renderer_version',
+    'format_type', 'piece_text_hash', 'content_payload_hash', 'visual_recipe_hash'];
 
   // Both sides are detached JSON snapshots made by the existing API reader.
   // Key order does not create a new intent or change exact retry bytes.
@@ -114,10 +117,9 @@ export function createPieceCreateController(configuration = {}) {
     if (!keepPreviewRequest) lastDisplaySettings = null;
     formatIntent = keepPreviewRequest && formatIntent ? { ...formatIntent, previous: null } : null;
     formatNotice = null;
-    // An unconfirmed fit POST can be replayed after close. Keep the response
-    // constraints alongside the request key and release its previous body.
-    fitIntent = keepPreviewRequest && operation?.request.fit && fitIntent
-      ? { ...fitIntent, previous: null } : null;
+    // Release private text on close. A same-source fit request can still
+    // confirm its result and, if declined, read the exact preceding draft.
+    fitIntent = keepPreviewRequest && fitIntent ? { ...fitIntent, previous: null } : null;
     fitNotice = null;
     fitAttempts = 0;
     fitFailureToken = null;
@@ -191,6 +193,7 @@ export function createPieceCreateController(configuration = {}) {
       ? previousFormatDisplay() : null;
     const expired = view.phase === 'unavailable' &&
       expirePiecePreview(state, clock()).code === 'PIECE_PREVIEW_EXPIRED';
+    const fitKind = fitIntent?.restoring ? 'recover' : 'fit';
     return Object.freeze({ ...view, visualUpdated: visualUpdated && view.phase === 'received',
       ...(expired && contextOperation ? { previewRestartToken: state.ticket } : {}),
       ...(view.phase === 'unavailable' && sourceRefreshCodes.includes(state.code) &&
@@ -202,8 +205,8 @@ export function createPieceCreateController(configuration = {}) {
       formatNotice: view.phase === 'received' ? formatNotice : null,
       fitNotice: view.phase === 'received' ? fitNotice : null,
       fitUnavailable: view.phase === 'received' && fitFailureToken === state.ticket,
-      ...(fitIntent && view.phase === 'unavailable' && view.canRetry ? { retryKind: 'fit' } : {}),
-      loadingKind: view.phase === 'loading' && fitIntent ? 'fit' :
+      ...(fitIntent && view.phase === 'unavailable' && view.canRetry ? { retryKind: fitKind } : {}),
+      loadingKind: view.phase === 'loading' && fitIntent ? fitKind :
         view.phase === 'loading' && formatIntent ? 'format' :
         visualRecovery && view.phase === 'loading' ? active?.mutation ? 'visual' : 'recover' : 'preview' });
   }
@@ -420,6 +423,7 @@ export function createPieceCreateController(configuration = {}) {
     const attempt = { ticket: begun.ticket, abort, mutation };
     const captured = state.operation;
     const operationAtStart = operation;
+    const restoringFitBase = fitIntent?.restoring === true;
     active = attempt;
     notify();
     // A subscriber may have closed, disabled, unmounted or selected a different
@@ -432,10 +436,19 @@ export function createPieceCreateController(configuration = {}) {
         expectedUserId: captured.expectedUserId,
         idempotencyKey: captured.idempotencyKey,
         signal: abort.signal,
+        ...(restoringFitBase ? { replayOnly: true } : {}),
       });
       if (!current(attempt)) return;
       checkVisualResult(result, mutation);
-      if (!mutation && captured.request.fit && !visualRecovery) {
+      if (restoringFitBase) {
+        try { verifyPieceArtifactHashes(result); }
+        catch { throw new PieceApiError('PIECE_CONFLICT'); }
+        if (result.layout_fit_supported !== true ||
+            result.quota.subscription_tier !== fitIntent.baseTier ||
+            fitBaseFields.some(key => result[key] !== fitIntent.baseIdentity[key])) {
+          throw new PieceApiError('PIECE_CONFLICT');
+        }
+      } else if (!mutation && captured.request.fit && !visualRecovery) {
         const fit = captured.request.fit;
         if (result.layout_fit_supported !== true || result.preview_id === fit.preview_id ||
             [...result.piece_text].length > fit.max_characters ||
@@ -466,7 +479,10 @@ export function createPieceCreateController(configuration = {}) {
       rememberDisplaySettings();
       if (state.phase === 'received' && fitIntent) {
         fitIntent = null;
-        fitNotice = '画像に収まるよう文章を整えました。内容をご確認ください。';
+        if (restoringFitBase) {
+          fitFailureToken = state.ticket;
+          fitNotice = fitDeclinedNotice;
+        } else fitNotice = '画像に収まるよう文章を整えました。内容をご確認ください。';
       }
       if (state.phase === 'received' && formatIntent) {
         formatIntent = null;
@@ -478,6 +494,9 @@ export function createPieceCreateController(configuration = {}) {
       }
     } catch (error) {
       if (!current(attempt)) return;
+      if (restoringFitBase && error?.code === 'PIECE_NOT_FOUND') {
+        error = new PieceApiError('PIECE_CONFLICT');
+      }
       state = failPiecePreview(state, attempt.ticket, error, { expectedUserId: operation?.expectedUserId });
     }
     expirePreviousFormat();
@@ -488,14 +507,23 @@ export function createPieceCreateController(configuration = {}) {
       if (state.phase !== 'received' || !visualDraft ||
           matchesVisualSelection(state.preview.visual_recipe, visualDraft.selection)) clearVisualDraft();
     }
-    if (fitIntent?.previous && state.code === 'PIECE_FORMAT_NOT_ELIGIBLE') {
-      state = fitIntent.previous;
-      operation = state.operation;
-      fitFailureToken = state.ticket;
-      fitNotice = '意味を保って画像に収まる文章を用意できませんでした。';
-      rememberDisplaySettings();
+    if (fitIntent && !restoringFitBase && state.code === 'PIECE_FORMAT_NOT_ELIGIBLE') {
+      if (fitIntent.previous) {
+        state = fitIntent.previous;
+        operation = state.operation;
+        fitFailureToken = state.ticket;
+        fitNotice = fitDeclinedNotice;
+        rememberDisplaySettings();
+      } else {
+        const base = fitIntent.baseOperation;
+        operation = base;
+        fitIntent.restoring = true;
+        active = null;
+        await run(beginPiecePreview(state, base.request, { ...base, enabled: true }));
+        return;
+      }
     }
-    if (fitIntent && state.code !== 'PIECE_TEMPORARILY_UNAVAILABLE') fitIntent = null;
+    if (fitIntent && !restoringFitBase && state.code !== 'PIECE_TEMPORARILY_UNAVAILABLE') fitIntent = null;
     if (state.code === 'PIECE_FORMAT_NOT_ELIGIBLE') {
       restorePreviousFormat(new PieceApiError('PIECE_FORMAT_NOT_ELIGIBLE').message);
     }
@@ -622,7 +650,9 @@ export function createPieceCreateController(configuration = {}) {
     } catch { return; }
     const begun = beginPiecePreview(state, next.request, { ...next, enabled: true });
     fitIntent = { previous: state, rendererVersion: preview.renderer_version,
-      formatType: preview.format_type, textHash: preview.piece_text_hash };
+      formatType: preview.format_type, textHash: preview.piece_text_hash,
+      baseOperation: state.operation, baseTier: preview.quota.subscription_tier,
+      baseIdentity: Object.fromEntries(fitBaseFields.map(key => [key, preview[key]])) };
     fitAttempts++;
     fitNotice = null;
     visualUpdated = false;
@@ -1103,6 +1133,7 @@ export function createPieceCreateController(configuration = {}) {
       // but keeps the original context/key guard against changed source bytes.
       operation = contextOperation;
       formatIntent = null;
+      fitIntent = null;
       lastDisplaySettings = null;
     }
     // A conflict/invalid context remains blocked until a valid context update.
