@@ -8,6 +8,8 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
+**12/4 JST・CMEEの通常反映。** API・ワーカー `40ff834`。Emlisは以前の好みと今も分からない場面を分け、Plusで友人が述べた希望と本人回答を発行した問いに結び付けて返す。関連履歴の日付は日本時間で照合する。DeepInsightは場面ごとの一問を保ち、Premiumでは書かれた理由を聞き直さない。わたしマップは他者が選んだ案を本人の構造間の関係に使わない。 [検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-reading-club-history-and-reflection-20261204)
+
 **12/4 JST・CMEEの通常反映。** API・ワーカー `d6921f9`。Plusの自己理解で、本人が現在も分からない条件を一問で確かめ、回答に出た他者の希望はその人の発言として読む。長文Pieceは本人が残したいと書いた条件付きの予定を保持する。Premiumのもしもルートは、本人が考えた案を個別に保ち、省略・混合・逆転のある候補の保存を防ぐ。 [検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-authored-schedules-and-route-alternatives-20261204)
 
 **12/3 JST・CMEEの通常反映。** API・ワーカー `7b0bb91`。Free・Plusでは本人の悲しみ・理由と他者の理由を分け、Plusの回答後も本人の回想と気持ちを保つ。こころグラフは当回に書いた安堵と先行の不安を時点を分けて扱う。Pieceは本人が残したいと書いた条件付きの意向を保存する。わたしマップは条件の文体差を照合する。Premiumの確定応答は適格なマップ根拠と本人回答を結び、記録をふりかえるでは本人が説明した理由を尋ね直さない。もしもルートは本人の条件を原文どおり保つ。 [検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-written-reasons-and-premium-conditions-20261203)
