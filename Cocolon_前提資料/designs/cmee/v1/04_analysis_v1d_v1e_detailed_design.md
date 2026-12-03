@@ -1183,7 +1183,7 @@ Analysis ownerはmeaningの異なるscenarioを1–3含む`IfScenarioCandidateSe
 - 1–3を並列提示する。
 - required conditions、frictions、unknown、unmodelled factorsを表示する。
 - result probability、future guarantee、optimality scoreを生成しない。
-- 本人が示した案は対応する候補に保持する。進め方と必要条件が同じなら、本人案とAI案、読点の有無、未知の結果の書き方の違いだけで候補を増やさない。
+- 本人が示した案は対応する候補に保持する。進め方と必要条件が同じなら、本人案とAI案、読点の有無、未知の結果の書き方の違いだけで候補を増やさない。 意向や制約をそのまま写した手順や、本人案の出所を使い回したAI案は別の候補に数えず、具体的な別案を確かめる。
 
 CMEE comparatorが選べるのは、同じscenario graphの`RealizationCandidateSet`だけである。意味の異なるscenarioをsurface qualityで一つへ選ばない。
 

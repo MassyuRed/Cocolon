@@ -8,6 +8,8 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
+**12/4 JST・CMEEの通常反映。** API・ワーカー `2ccab0e`。Freeは、本人が書いた気持ちへの返事が成立しているとき、別欄の返却行動を「Emlisは知りました」と言い直す末尾を省く。Premiumのもしもルートでは、意向や制約の原文の貼り付けや、本人案を出典にしたAI案を別の手順に数えない。 [今回の検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-return-and-if-actual-comparison-20261204)
+
 **12/4 JST・CMEEの通常反映。** API・ワーカー `b6f2d02`。Plusは、問いの前に比較を出さなかった場合でも、回答後に同じ感情の先行記録があれば時点・強さを分けて表示する。問いの前と見送り後は、本人の反応を補った期待で説明せず、回答後は本人が書いた理由を保つ。Premiumのもしもルートは、本人案の再掲や読点だけが異なる同一の進め方で候補を増やさない。DeepInsightは時刻と場所など別々の答えを求める場合に一問に絞る。 [今回の検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-paid-reactions-and-authored-routes-20261204) · [直前の通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-distinct-answers-and-current-chart-sources-20261204)
 
 **12/4 JST・CMEEの通常反映。** API・ワーカー `20a0b37`。Free・Plusは「好きだと思っていた」と、今も分からない場面を区別し、Plusの回答に出た友人の希望をその人の言葉として受け取る。Plusは、問いの前に使ったこころグラフの比較が引き続き適格なら、本人回答への応答にも表示する。Premiumは、独立した感情の回答を重ねても、元入力にある選択理由に対応したわたしマップの文を保持する。記録のふりかえりは「なぜなら」や「理由は」で本人が書いた説明を聞き直さない。長文Pieceは「予定だという」と書いた本人の焦点を肯定・否定ともに保持する。アプリソースは `6eedf26`。 [今回の検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-reply-context-and-authored-schedule-20261204) · [直前のテーマ・もしもルート・わたしマップPDF](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-festival-theme-route-and-pdf-20261204)
