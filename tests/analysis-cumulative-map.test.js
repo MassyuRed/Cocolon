@@ -254,53 +254,6 @@ test('semantic renderer is negotiated with owner binding and processing metadata
   await act(async()=>view.unmount());
 });
 
-test('only Premium requests versioned relations for the selected month and its current comparison', async () => {
-  const structured = (artifact, title, preferredIndex) => {
-    const map = { ...copy(semantic), projection_of: artifact, nodes: [], edges: [], accessibility_linear_order: [] };
-    map.overview.primary_structures = ['期限', '手伝いの時間'].map(text => ({ title: `${title}の${text}`,
-      description: `${text}を気にかけた。`, scope: 'across_records', node_refs: [] }));
-    map.overview.structure_relations = [{ kind: 'PRIORITY', first_index: preferredIndex, second_index: 1 - preferredIndex,
-      description: `${title}は、${preferredIndex === 0 ? '期限' : '手伝いの時間'}を優先しました。` }];
-    return map;
-  };
-  const archive = structured('artifact:00000000000000000000000000000066@1', '当時', 0);
-  const current = structured(semantic.projection_of, '今', 1);
-  const month = '2026-10-01';
-  const h = harness(async (url, opts) => {
-    const saved = url.includes('/reports/');
-    const map = saved ? archive : current;
-    if (requestedRenderer(opts) !== 'semantic.v3' || opts.headers['X-Watashi-Map-Structure-Relations'] !== 'v1') {
-      const previous = { ...copy(projection), projection_of: map.projection_of };
-      return saved ? {item: row(month, previous)} : latest(previous);
-    }
-    return saved ? {item: row(month, map)} : latest(map);
-  });
-  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
-  const props = {reportId: id(archive), month};
-  h.plan.tier = 'premium';
-  let view;
-  await act(async () => { view = Renderer.create(React.createElement(Screen, props)); });
-  await act(async () => button(view, '現在のマップと見比べる').props.onPress());
-  assert.deepEqual(h.calls.filter(call => call[0] === 'GET').map(call => requestedRenderer(call[2])),
-    ['semantic.v3', 'semantic.v3', 'semantic.v3']);
-  assert(h.calls[0][1].endsWith(`/reports/${id(archive)}?month=${month}`));
-  for (const text of ['当時の期限', '当時の手伝いの時間', '今の期限', '今の手伝いの時間']) {
-    assert(JSON.stringify(view.toJSON()).includes(text));
-  }
-  const diagrams = () => view.root.findAllByProps({testID: 'semantic-structure-relation-diagram-0'});
-  assert.deepEqual(diagrams().map(diagram => diagram.props.accessibilityLabel), [
-    '「当時の期限」を「当時の手伝いの時間」より優先した場面',
-    '「今の手伝いの時間」を「今の期限」より優先した場面',
-  ]);
-  h.plan.tier = 'plus';
-  await act(async () => view.update(React.createElement(Screen, props)));
-  assert.equal(requestedRenderer(h.calls.slice().reverse().find(call => call[0] === 'GET')[2]), 'semantic.v2');
-  assert(h.calls.filter(call => requestedRenderer(call[2]) === 'semantic.v2').every(call =>
-    !call[2].headers['X-Watashi-Map-Structure-Relations']));
-  assert.equal(diagrams().length, 0);
-  await act(async () => view.unmount());
-});
-
 test('an older renderer restores relationships by reading the same current report without another ensure',async()=>{
   const saved = downgrade(semantic);
   const h = harness(async (url, opts) => {

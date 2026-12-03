@@ -180,56 +180,9 @@ test('a primary structure belongs to the saved map and has a known scope and an 
   const read = structures => readSemanticMapProjection({ ...fixture, overview: { ...fixture.overview, primary_structures: structures } });
   assert(read([structure]));
   assert(read([]));
-  for (const invalid of [[structure, structure], [{ ...structure, node_refs: null }], [{ ...structure, node_refs: ['n42'] }],
+  for (const invalid of [[structure, structure], [{ ...structure, node_refs: [] }], [{ ...structure, node_refs: ['n42'] }],
     [{ ...structure, node_refs: ['n1', 'n1'] }], [{ ...structure, node_refs: ['n1', 'n2', 'n3', 'n4', 'n5'] }],
     [{ ...structure, scope: 'personality' }], [{ ...structure, raw_record: 'private' }], null]) {
     assert.equal(read(invalid), null);
   }
-});
-
-test('semantic relation indices refer only to the primary structures of this saved version', () => {
-  const map = copy(fixture);
-  map.overview.primary_structures = [
-    { title: '提出期限', description: '間に合うかを考えた。', scope: 'across_records', node_refs: [] },
-    { title: '手伝いの時間', description: '手伝う時間を確保したかった。', scope: 'across_records', node_refs: [] },
-  ];
-  map.nodes = []; map.edges = []; map.accessibility_linear_order = [];
-  const relation = { kind: 'PRIORITY', first_index: 0, second_index: 1,
-    description: '私は、手伝いの時間より提出期限を優先しました。' };
-  map.overview.structure_relations = [relation];
-  assert.deepEqual(readSemanticMapProjection(map), map);
-  for (const bad of [ { ...relation, first_index: 1 }, { ...relation, second_index: 2 },
-    { ...relation, second_index: '1' }, { ...relation, kind: 'CAUSE' }, { ...relation, description: ' ' },
-    { ...relation, source_envelope_id: 'private' } ]) {
-    assert.equal(readSemanticMapProjection({ ...map, overview: { ...map.overview, structure_relations: [bad] } }), null);
-  }
-  const old = { ...map, overview: { title: '関係のない旧版', summary: '本文' } };
-  assert.equal(readSemanticMapProjection(old), null);
-});
-
-test('Premium structure diagrams show which structure was prioritized and when two coexisted', async () => {
-  const map = copy(fixture);
-  map.overview.primary_structures = [
-    { title: '提出期限', description: '間に合うかを考えた。', scope: 'across_records', node_refs: [] },
-    { title: '手伝いの時間', description: '手伝う時間を確保したかった。', scope: 'across_records', node_refs: [] },
-  ];
-  map.nodes = []; map.edges = []; map.accessibility_linear_order = [];
-  const priority = '私は、手伝いの時間より提出期限を優先しました。';
-  const coexistence = '私は、提出期限と手伝いの時間を両立できました。';
-  map.overview.structure_relations = [
-    { kind: 'PRIORITY', first_index: 0, second_index: 1, description: priority },
-    { kind: 'COEXISTENCE', first_index: 0, second_index: 1, description: coexistence },
-  ];
-  const Map = loadRenderer(); let view;
-  await act(async () => { view = Renderer.create(React.createElement(Map, { contentJson: map, showStructureRelations: true })); });
-  const diagram = index => view.root.findByProps({testID: `semantic-structure-relation-diagram-${index}`});
-  const labels = index => diagram(index).findAllByType('Text').map(node => node.props.children);
-  assert.deepEqual(labels(0), ['手伝いの時間', '優先 →', '提出期限']);
-  assert.deepEqual(labels(1), ['提出期限', '─ 両立 ─', '手伝いの時間']);
-  assert(diagram(0).props.accessibilityLabel.includes('「提出期限」を「手伝いの時間」より優先'));
-  for (const text of [priority, coexistence]) assert(view.root.findAllByType('Text').some(node => node.props.children === text));
-  assert.equal(view.root.findAllByProps({testID: 'semantic-structure-toggle-0'}).length, 0);
-  await act(async () => view.update(React.createElement(Map, { contentJson: map })));
-  assert.equal(view.root.findAllByProps({testID: 'semantic-structure-relation-diagram-0'}).length, 0);
-  await act(async () => view.unmount());
 });

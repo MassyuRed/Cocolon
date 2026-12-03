@@ -28,7 +28,7 @@
 | ホーム・入力 | 感情ごとに弱・中・強を選ぶ | 初版 共通 | screens/input/InputEmotionSection.js:117; screens/InputScreen.js:825 | POST /emotion/submit; api_emotion_submit.py:2246 | 保存した選択・強さ・時刻をこころグラフと適格なEmlis比較で使う | 選択初期値は中、感情ごとに変更可能 |
 | ホーム・入力 | 自己理解を選んで記録 | 初版 共通 | screens/input/InputEmotionSection.js:102; screens/InputScreen.js:795 | POST /emotion/submit; api_emotion_submit.py:2246 | 本人の気づきとしてEmlis等へ接続 | 単独選択、強さの操作なし、感情集計と感情通知の対象外。内部互換値は根拠にしない |
 | ホーム・入力 | 今回だけ感情通知を送らない | 初版 共通 | screens/input/InputActionArea.js:27; screens/InputScreen.js:853 | POST /emotion/submit; api_emotion_submit.py:1867 | 通知・配信の設定。本人の内面の根拠に使わない | 送信の公開先と受信設定はサーバー側。ここでの設定はSecret切替と別 |
-| ホーム・入力 | この内容で保存 | 初版 共通 | screens/input/InputActionArea.js:80; screens/InputScreen.js:563; screens/InputScreen.js:931; lib/api/home/emotionSubmitApi.js:6 | POST /emotion/submit; api_emotion_submit.py:2246 | 本人原文を保存後、同入力IDで応答・分析の起点を束縛 | 画面は1つ以上の感情・2欄のいずれかの文章・カテゴリ1以上を必須。チュートリアルはローカル |
+| ホーム・入力 | この内容で保存 | 初版 共通 | screens/input/InputActionArea.js:80; screens/InputScreen.js:563; screens/InputScreen.js:931; lib/api/home/emotionSubmitApi.js:6 | POST /emotion/submit; api_emotion_submit.py:2246 | 本人原文を保存後、同入力IDで応答・分析の起点を束縛 | 画面は感情1つ以上、思考欄の本文、カテゴリ1件以上を必須とする。行動欄は任意。チュートリアルはローカル |
 | ホーム・入力 | 記録保存時の公開状態 | 初版 共通 | screens/InputScreen.js:847; screens/input/InputActionArea.js:27 | POST /emotion/submit; api_emotion_submit.py:2246 | 公開状態は配信・公開素材の適格性に影響する。本人の私的分析には本人の記録として成立 | この画面の作成はis_secret=false。Secretの切替は保存後の入力履歴。感情通知の停止を兼ねない |
 | ホーム・入力 | 保存の応答待ちから復帰 | 初版 共通 | screens/InputScreen.js:1045 | POST /emotion/submit; ホーム状態再照会 | 応答待ちと入力の保存を区別 | タイムアウト時はホーム状態を照合し確認文を表示 |
 | ホーム・入力 | 保存後のEmlis応答を読む | 初版 共通 | screens/InputScreen.js:985; screens/InputScreen.js:1014; screens/InputScreen.js:1315 | GET /emlis/threads/by-input/{emotion_id}; api_emlis_thread.py:176 | 保存した本人入力IDで応答スレッドを開く | 保存と返信の準備待ちは別。訂正・Premiumは将来 |
@@ -96,6 +96,7 @@
 | わたしマップ | 月次履歴の更新・次ページ | 初版 Plus | screens/SelfStructureReportHistoryScreen.js:401; screens/SelfStructureReportHistoryScreen.js:408 | /self-structure/reports/history offset | 保存済み資料読み出し | 本人と期間を保持 |
 | わたしマップ | 指定の月次保存版の詳細 | 初版 Plus | screens/SelfStructureReportHistoryScreen.js:413 | /self-structure/reports/{id} | 報告IDと月で当時版の本文・図を表示 | 最新とは別扱い |
 | わたしマップ | 当時版と現在版を切り替えて比較 | 初版 Plus | components/selfStructure/CumulativeWatashiMapView.js:303; components/selfStructure/CumulativeWatashiMapView.js:548 | 月次詳細＋最新 | 各版を維持して比較表示 | 古い根拠を現在の本人判断に自動転用しない |
+| わたしマップ | 主要構造どうしの優先・両立を読む | Premium | components/selfStructure/CumulativeWatashiMapView.js / components/selfStructure/SemanticWatashiMap.js / components/selfStructure/watashiMapPdfDocument.js | Premiumの保存版の構造一覧と関係 | 根拠のある選択・優先・実際の結果を本人の記録から照合 | 現在・指定月次・比較では各版の項目順を参照。画面とPDFで同じ版を使う |
 | わたしマップ | 現在版の版を読んだと記録 | 初版 Plus | components/selfStructure/CumulativeWatashiMapView.js:403; screens/analysis/useAnalysisUnreadBadges.js:27 | 最新版 status | 既読・未読 | 本文に影響しない |
 | わたしマップ | 月次を開いた既読を反映 | 初版 Plus | screens/SelfStructureReportHistoryScreen.js:203; screens/analysis/useAnalysisUnreadBadges.js:140 | /report-reads/mark | 既読・未読 | 本文に影響しない |
 | わたしマップPDF | 現在版をPDFに保存 | 初版 Plus | components/selfStructure/CumulativeWatashiMapView.js:478; components/selfStructure/CumulativeWatashiMapView.js:507 | 端末PDF生成。保存済み分析本文・図 | 同じ保存版を明示出力 | 主要構造ごとに新ページ、縮小で読めなくしない 全ページ右上にEmlisロゴ。 |

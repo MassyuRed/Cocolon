@@ -8,7 +8,9 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
-**12/3 JST・CMEEの通常反映。** APIとワーカー `3972bbf`。Plusは「どういう相手なら」「どのような場面なら」と書かれた未解決の自己理解に、出題条件を満たす場合に一問で応じる。わたしマップでは本人が同じ欄に明記した選択と後続の理由を結び付け、反例で現在版を見直す。Plus・Premiumは、今回書かれた安堵を、以前の不安の記録と時点を分けて受け取る。Premiumでは第2・第3回答をそれぞれの場面に結び直し、自己理解の適格な一回答を条件付きの希望としてPieceへ渡す。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-authored-reasons-and-premium-answer-links-20261203)
+**12/3 JST・CMEEの通常反映。** API・ワーカー `32f3603`。Free・Plusは本人の理由と他者の理由を分け、Plusの回答後は完結した本文を保存・再読する。「テーマから考える」の一問化、Premiumの複数手順の重複除外、長文Pieceの引用から独立した主題選びを反映した。PremiumのEmlisAIでは、課題の条件に合う保存済みマップの根拠を初回応答に使い、使えなくなれば再読時にその文を外す。Premiumのわたしマップは選択した本人を区別し、本人が優先した条件と実際の結果を照合する。Premiumの構造間の図とPDFは既存の両OS用ソースが同じ保存版から表示する。 [検証・配備の記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-reasons-premium-map-and-long-piece-20261203)
+
+**12/3 JST・CMEEの先行配備。** APIとワーカー `3972bbf`。Plusは「どういう相手なら」「どのような場面なら」と書かれた未解決の自己理解に、出題条件を満たす場合に一問で応じる。わたしマップでは本人が同じ欄に明記した選択と後続の理由を結び付け、反例で現在版を見直す。Plus・Premiumは、今回書かれた安堵を、以前の不安の記録と時点を分けて受け取る。Premiumでは第2・第3回答をそれぞれの場面に結び直し、自己理解の適格な一回答を条件付きの希望としてPieceへ渡す。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-authored-reasons-and-premium-answer-links-20261203)
 
 **12/3 JST・実9B確認後の通常反映。** 配備版 `1e90040` は、Plusで過去の寂しさを現在まで続くと補った文と、本人が答えた欠席の知らせから特別な関係の変化を足した文を修正した。Premiumでは第1回答の場面と気持ちを保ち、「特別な証」という解釈の追加を除いた。実9Bの架空2例はPlusで1問、Premiumで3問に答え、終了後に同じ本文・問い・回答を再読した。Premiumの後続回答の意味の取り違えと、当回・関連履歴・こころグラフ・わたしマップの連携は継続する。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-reported-reasons-piece-focus-and-premium-ending-20261203)
 
