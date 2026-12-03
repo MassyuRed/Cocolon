@@ -8,7 +8,7 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
-**12/4 JST・CMEEの通常反映。** API・ワーカー `5f4fbf0`。Plusの自己理解では、当回の本人の未解決点と友人が述べた条件付きの希望を、それぞれの言葉として受け取る。長文Pieceは本人が残したい二つの記述が同じ段落にあれば、両方を含む段落を保持する。Premiumでは、二問目で「まだ分かりません」と答えても、適格な元のわたしマップの参照を保持する。もしもルートでは選んだマップの関係の両端を候補に対応させる。 [今回の検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-preserve-authored-choices-and-route-anchors-20261204) · [直前の一問化と比較根拠](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-single-questions-and-independent-premium-chart-20261204)
+**12/4 JST・CMEEの通常反映。** API・ワーカー `d9eda70`。Plusの「テーマから考える」とPremiumの「記録をふりかえる」は、時刻と場所など別々の答えを求める場合に問いを一つに絞る。Plus・PremiumのEmlisAIは、過去の安堵に応じた本文を保持し、初回応答でもこころグラフ比較の根拠を保存後に再確認する。Premiumのもしもルートでは、未知の結果を分けた場合も、行動・条件が同じ候補が重複していれば別の進め方を尋ねる。 [今回の検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-distinct-answers-and-current-chart-sources-20261204) · [直前の通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-preserve-authored-choices-and-route-anchors-20261204)
 
 **12/4 JST・CMEEの通常反映。** API・ワーカー `20a0b37`。Free・Plusは「好きだと思っていた」と、今も分からない場面を区別し、Plusの回答に出た友人の希望をその人の言葉として受け取る。Plusは、問いの前に使ったこころグラフの比較が引き続き適格なら、本人回答への応答にも表示する。Premiumは、独立した感情の回答を重ねても、元入力にある選択理由に対応したわたしマップの文を保持する。記録のふりかえりは「なぜなら」や「理由は」で本人が書いた説明を聞き直さない。長文Pieceは「予定だという」と書いた本人の焦点を肯定・否定ともに保持する。アプリソースは `6eedf26`。 [今回の検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-reply-context-and-authored-schedule-20261204) · [直前のテーマ・もしもルート・わたしマップPDF](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-festival-theme-route-and-pdf-20261204)
 
