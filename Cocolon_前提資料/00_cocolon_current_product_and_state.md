@@ -6,6 +6,8 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
+**12/3 JST・CMEEの通常反映。** Plusのわたしマップは、DeepInsightに新しく保存した本人回答で、同じ条件に対する異なる選択が確かめられた場合、現在版の説明を見直す。希望・引用・他者の行動は実行の根拠に加えない。保存済み月次版は当時の本文と図で読める。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-new-deep-insight-counterevidence-20261203)
+
 **12/3 JST・CMEEの通常反映。** API・ワーカー `670cbeb` は、Plusのこころグラフで選択の記録時点と本人が書いた気持ちの時点を分ける。思考欄の場面の理由を行動欄の冒頭に述べた場合は、後に別の行動があっても同じ理由を尋ねない。Pieceでは、画像に収める短縮が時間切れ等になった場合に、出典と版を再照合して確認済みの本文の投稿へ進める。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-pro-free-plus-stability-20261203)
 
 **12/3 JST・CMEEの通常反映。** API・ワーカー `ee35b46` は、EmlisAIの発行済みの問いへの回答に空白と不可視の書式文字しかない場合、問いを開いたまま保存前に拒否する。Freeの返事では、以前からの好みと本人が気づいた日を分けて伝える。次回ビルド用アプリ `a06f50e` は、ホームの思考とEmlisの回答に同じ入力の確認を加える。本文に含まれる絵文字や文字をつなぐ書式は保持する。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-visible-home-and-question-text-20261203)
