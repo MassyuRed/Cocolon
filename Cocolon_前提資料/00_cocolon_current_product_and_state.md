@@ -6,6 +6,8 @@
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
+**12/3 JST・CMEEの通常反映。** APIとワーカー `7f2bd73` は、わたしマップで「届いた／届きました」「届かなかった／届きませんでした」を同じ条件として照合する。届いたかどうかや、遅れて届いたという実際の違いは本文と図に残す。Emlisは、記録に書かれた他者の喜びと、本人が選んだ気持ちを分けて伝える。本人の原文に一日の過ごし方がない場合、その一日への評価は加えない。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-arrival-condition-and-joy-owner-20261203)
+
 **12/3 JST・CMEEの通常反映。** Plusのわたしマップは、DeepInsightに新しく保存した本人回答で、同じ条件に対する異なる選択が確かめられた場合、現在版の説明を見直す。希望・引用・他者の行動は実行の根拠に加えない。保存済み月次版は当時の本文と図で読める。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-new-deep-insight-counterevidence-20261203)
 
 **12/3 JST・CMEEの通常反映。** API・ワーカー `670cbeb` は、Plusのこころグラフで選択の記録時点と本人が書いた気持ちの時点を分ける。思考欄の場面の理由を行動欄の冒頭に述べた場合は、後に別の行動があっても同じ理由を尋ねない。Pieceでは、画像に収める短縮が時間切れ等になった場合に、出典と版を再照合して確認済みの本文の投稿へ進める。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-pro-free-plus-stability-20261203)
