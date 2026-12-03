@@ -52,6 +52,33 @@ const temporarilyUnavailable = error => {
     || error?.name === 'TimeoutError'
     || (error?.name === 'TypeError' && /network|fetch/i.test(String(error?.message || '')));
 };
+function readSavedMap(path, owner, signal, renderer = 'semantic.v3') {
+  const options = {
+    expectedUserId: owner, headers: { 'X-Watashi-Map-Renderer': renderer, 'Cache-Control': 'no-store',
+      ...(renderer === 'semantic.v3' ? { 'X-Watashi-Map-Structure-Relations': 'v1', ...WATASHI_MAP_CONTINUATION_HEADERS } : {}) },
+    signal, timeoutMs: 15000,
+  };
+  return apiGet(path, path.split('?')[0] === SELF_STRUCTURE_WIRE.routes.latest
+    ? withWatashiMapRetainedRead(options) : options);
+}
+
+async function rereadMapForPdf(row, owner, signal) {
+  const month = row.snapshot_month;
+  const path = month ? buildSelfStructureReportDetailPath(row.id, month)
+    : `${SELF_STRUCTURE_WIRE.routes.latest}?ensure=false`;
+  const data = await readSavedMap(path, owner, signal);
+  if (data?.status !== 'ok') throw new Error('analysis_map_continuation_invalid');
+  const saved = month ? checkedMapRow(data.item, data) : checkedCurrentResult(data);
+  if (!saved || saved.id !== row.id || saved.snapshot_month !== month
+    || saved.map_subscription_tier !== row.map_subscription_tier
+    || !!saved.retained_previous !== !!row.retained_previous
+    || saved.content_json.watashiMap.projection_of !== row.content_json.watashiMap.projection_of
+    || saved.map_continuation_unconfirmed || !saved.map_plan_scoped) {
+    throw new Error('analysis_map_continuation_invalid');
+  }
+  return saved;
+}
+
 function canReuseCurrentMap(saved, key, recordRevision, status) {
   if (!saved || saved.state.key !== key || saved.state.recordRevision !== recordRevision) return false;
   if (!status || status.checkedAt <= saved.startedAt) return true;
@@ -167,15 +194,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
       }
       setState(next);
     };
-    const readMap = (path, renderer = 'semantic.v3') => {
-      const options = {
-        expectedUserId: owner, headers: { 'X-Watashi-Map-Renderer': renderer, 'Cache-Control': 'no-store',
-          ...(renderer === 'semantic.v3' ? { 'X-Watashi-Map-Structure-Relations': 'v1', ...WATASHI_MAP_CONTINUATION_HEADERS } : {}) },
-        signal: controller?.signal, timeoutMs: 15000,
-      };
-      return apiGet(path, path.split('?')[0] === SELF_STRUCTURE_WIRE.routes.latest
-        ? withWatashiMapRetainedRead(options) : options);
-    };
+    const readMap = (path, renderer) => readSavedMap(path, owner, controller?.signal, renderer);
     const observeAccess = value => {
       const { tier: serverTier } = checkedMapAccess(value);
       if (serverTier === 'free') throw Object.assign(new Error(WATASHI_MAP_PAID_PLAN_REQUIRED), {
@@ -524,7 +543,8 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
     }
   }, [canExport, key, compare, state.row, currentComparison]);
   const exportPdf = async (initial, row, subtitle, save) => {
-    const controller = row.map_has_overflow && typeof AbortController === 'function' ? new AbortController() : null;
+    let readingContinuation = row.map_has_overflow || row.map_continuation_unconfirmed;
+    const controller = readingContinuation && typeof AbortController === 'function' ? new AbortController() : null;
     const canShare = () => {
       const current = pdfScope.current;
       return pdfRequest.current === pending && current?.key === initial?.key && current?.compare === initial?.compare
@@ -535,14 +555,15 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
     pdfRequest.current = pending;
     if (!canShare()) { pdfRequest.current = null; return; }
     setExportingMap(row);
-    let readingContinuation = row.map_has_overflow;
     try {
+      const pdfRow = row.map_continuation_unconfirmed ? await rereadMapForPdf(row, owner, controller?.signal) : row;
+      if (!canShare()) return;
       const continuations = [];
-      if (readingContinuation) {
+      if (pdfRow.map_has_overflow) {
         const seen = new Set();
         let offset = 0;
         while (offset !== null) {
-          const page = await readWatashiMapContinuationPage(row, offset, owner, controller?.signal);
+          const page = await readWatashiMapContinuationPage(pdfRow, offset, owner, controller?.signal);
           if (!canShare()) return;
           for (const item of page.items) {
             const relation = `${item.from_ref}:${item.to_ref}`;
@@ -552,10 +573,10 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
           }
           offset = page.nextOffset;
         }
-        pending.controller = null;
-        readingContinuation = false;
       }
-      const html = buildWatashiMapPdfDocument(row, subtitle, continuations);
+      pending.controller = null;
+      readingContinuation = false;
+      const html = buildWatashiMapPdfDocument(pdfRow, subtitle, continuations);
       if (!html) throw new Error('analysis_pdf_content_unavailable');
       const { saveAnalysisPdf, shareAnalysisPdf } = require('../../features/analysis/shareAnalysisPdf');
       const exportFile = save ? saveAnalysisPdf : shareAnalysisPdf;

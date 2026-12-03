@@ -1716,10 +1716,17 @@ test('map continuation flag must come from the authorized semantic wrapper', () 
   assert.equal(contract.checkedMapRow({ ...archived, map_has_overflow: true }, scopedPlan('plus')).map_has_overflow, false);
   assert.equal(contract.checkedMapRow(archived, { ...scopedPlan('plus'), map_has_overflow: true }).map_has_overflow, true);
   assert.equal(contract.checkedCurrentResult({ ...latest(map), ...scopedPlan('plus'), map_has_overflow: true }).map_has_overflow, true);
+  assert.equal(contract.checkedMapRow({ ...archived, map_continuation_unconfirmed: true },
+    scopedPlan('plus')).map_continuation_unconfirmed, false);
+  assert.equal(contract.checkedCurrentResult({ ...latest(map), ...scopedPlan('plus'),
+    map_continuation_unconfirmed: true }).map_continuation_unconfirmed, true);
   for (const bad of [
     { ...latest(map), ...scopedPlan('plus'), map_has_overflow: 'true' },
     { ...latest(map), ...scopedPlan('free'), map_has_overflow: true },
     { ...latest(), map_has_overflow: true },
+    { ...latest(map), ...scopedPlan('plus'), map_continuation_unconfirmed: 'true' },
+    { ...latest(map), ...scopedPlan('plus'), map_continuation_unconfirmed: true, map_has_overflow: true },
+    { ...latest(map), ...scopedPlan('free'), map_continuation_unconfirmed: true },
   ]) assert.throws(() => contract.checkedCurrentResult(bad));
 });
 
@@ -1827,3 +1834,56 @@ test('PDF requires every continuation page from the selected report before calli
     ['0', '8', '16', '0', '8', '16']);
   await act(async () => view.unmount());
 });
+
+for (const archived of [false, true]) {
+  test(`${archived ? 'archived' : 'current'} PDF waits for confirmation after the initial continuation check fails`, async () => {
+    const base = planMap('plus');
+    const restored = copy(base);
+    restored.overview.primary_structures[0].description = '再取得で確かめた同じ保存版の説明です。';
+    const snapshotMonth = '2026-11-01';
+    const exports = [];
+    let result = 'unknown';
+    let reads = 0;
+    const h = harness(async (url, options) => {
+      assert.equal(options.expectedUserId, owner);
+      assert.equal(options.headers['X-Watashi-Map-Continuation-Status'], 'v1');
+      if (url.includes('/branches?')) {
+        assert.equal(result, 'available');
+        const response = continuationFixture(restored, 0, 1);
+        response.items[0].to_ref = 'b1';
+        return response;
+      }
+      if (reads++) {
+        assert.equal(url, archived ? `/self-structure/reports/${id(base)}?month=${snapshotMonth}`
+          : '/self-structure/latest?ensure=false');
+      }
+      const map = result === 'unknown' ? base : restored;
+      const payload = archived ? { status: 'ok', item: row(snapshotMonth, map) } : latest(map);
+      return { ...payload, ...scopedPlan('plus'),
+        ...(result === 'unknown' ? { map_continuation_unconfirmed: true } : {}),
+        ...(result === 'available' ? { map_has_overflow: true } : {}) };
+    }, false, {
+      saveAnalysisPdf: async options => { exports.push(options.html); return options.canShare(); },
+      shareAnalysisPdf: async options => { exports.push(options.html); return options.canShare(); },
+    });
+    const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+    const props = archived ? { reportId: id(base), month: snapshotMonth } : {};
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(Screen, props)); });
+    assert.match(JSON.stringify(view.toJSON()), /先に約束したこと/);
+    const exportPdf = async action => {
+      await act(async () => button(view, 'わたしマップをPDF保存').props.onPress());
+      await act(async () => h.alerts.at(-1)[2].find(option => option.text === action).onPress());
+    };
+    await exportPdf('PDFを保存');
+    assert.equal(exports.length, 0);
+    assert.match(h.alerts.at(-1)[1], /PDFに含める図の続きの関係を取得できませんでした/);
+
+    result = archived ? 'available' : 'none';
+    await exportPdf('PDFで共有');
+    assert.equal(exports.length, 1);
+    assert.match(exports[0], /再取得で確かめた同じ保存版の説明です/);
+    assert.equal(exports[0].includes('約束がある場面との違い1'), archived);
+    await act(async () => view.unmount());
+  });
+}

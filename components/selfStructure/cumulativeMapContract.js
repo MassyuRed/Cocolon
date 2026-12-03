@@ -24,14 +24,17 @@ function checkedMapRow(row, source = row) {
   const projection = readSemanticMapProjection(row?.content_json, scoped ? tier : null)
     || (!scoped && readWatashiMapV2Projection(row?.content_json));
   const overflow = source?.map_has_overflow;
+  const unconfirmed = source?.map_continuation_unconfirmed;
   if (row?.source_profile !== 'cumulative.v1' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(row.id || '')
     || !projection || projection.projection_of !== `artifact:${row.id.replace(/-/g, '')}@1`
     || !checkCoverage(row.content_json.map_context)
     || (overflow !== undefined && typeof overflow !== 'boolean')
-    || (overflow && (!scoped || !['plus', 'premium'].includes(tier) || projection.wire_kind !== 'watashi.map.v3'))) {
+    || (unconfirmed !== undefined && typeof unconfirmed !== 'boolean')
+    || (overflow && unconfirmed)
+    || ((overflow || unconfirmed) && (!scoped || !['plus', 'premium'].includes(tier) || projection.wire_kind !== 'watashi.map.v3'))) {
     throw new Error('analysis_saved_artifact_invalid');
   }
-  const checked = { ...row, map_has_overflow: overflow === true };
+  const checked = { ...row, map_has_overflow: overflow === true, map_continuation_unconfirmed: unconfirmed === true };
   return tier ? { ...checked, map_subscription_tier: tier, map_plan_scoped: scoped } : checked;
 }
 
@@ -42,7 +45,8 @@ function checkedCurrentResult(data) {
   }
   if (!data.has_visible_content) {
     if (data.meta != null || data.content_text != null || (data.map_context != null && !checkCoverage(data.map_context))
-      || (data.map_has_overflow !== undefined && data.map_has_overflow !== false)) {
+      || (data.map_has_overflow !== undefined && data.map_has_overflow !== false)
+      || (data.map_continuation_unconfirmed !== undefined && data.map_continuation_unconfirmed !== false)) {
       throw new Error('analysis_saved_artifact_invalid');
     }
     return null;

@@ -285,7 +285,7 @@ export default function EmlisTutorialScreen({ navigation, route }) {
                 <Text style={styles.instruction}>気持ちを記録できました。ホームで記録を保存すると、内容に沿った応答がEmlisAIから届きます。</Text>
               )}
               <View style={styles.card}>
-                <Text style={styles.body}>先に約束していた提出も、同僚の手伝いも大事にして、資料の確認だけ引き受けたんですね。少しほっとしたその気持ちも、今日の記録に残りました。</Text>
+                <Text style={styles.body}>先に約束していた提出に間に合うよう、同僚の資料は確認だけ引き受けたんですね。少しほっとしたと聞いて、Emlisも安心しました。</Text>
               </View>
               {stage === "reply" ? (
                 <>
