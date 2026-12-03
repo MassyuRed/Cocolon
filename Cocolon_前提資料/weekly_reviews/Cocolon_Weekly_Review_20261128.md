@@ -2587,3 +2587,12 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 - **こころグラフのPDF。** 記録の更新通知と保存のタップが同じタイミングで処理されると、古い表示を最新の記録として扱い、PDF作成を開始する例を再現した。表示中の集計版と保存操作を結び付け、更新後の読み込みが終わってから、その記録でPDF作成を開始する。既に端末側で保存が成立していた場合は、更新前の記録で保存したことを表示できる。画面・API・PDF書き出しの接続を模擬した関連49検査とGitHubの契約検査が通過した。 [次回ビルド用アプリソース](https://github.com/MassyuRed/Cocolon/commit/ded12521fe2739f87d7809a8fbfaae6ac056b8b8) · [GitHubの契約検査](https://github.com/MassyuRed/Cocolon/actions/runs/47058305833)
 - **PieceとわたしマップのPDF。** 現行ソースを使い、Pieceで確認済み本文が投稿と描画入力へ渡る経路を含む12検査と、わたしマップのPDF・旧版再読を含む101検査が通過した。両OSの実機で確認する範囲は受入れに残る。
 - **通常反映。** 本番APIとワーカーは `1cda7ad`。APIのヘルスチェックと配備後のワーカーのジョブ照会10件がHTTP 200だった。両OSアプリのビルドと新規9B推論は未実施。今回の確認範囲は現行仕様と対象の利用経路で、初期設計からの全履歴の逐次照合と両OS実機でのPDF・Piece画像の保存と共有は未了。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/1cda7ad19e123c6b328650b5cfa69ae06f1655b8) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8hlvec6qcc73f2i0gg) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8hluq9lscs738a9spg)
+
+<a id="cmee-visible-home-and-question-text-20261203"></a>
+
+### 12/3 JST・ホームと問いの入力、Freeの気づいた時点
+
+- **ホームとEmlisの問い。** 空白とゼロ幅文字を貼り付けると、ホームの思考欄で送信でき、発行済みの問いでは空の回答として保存される例を再現した。ホームでは思考欄に本文がある場合に保存でき、行動欄は任意。問いはサーバーでも保存前に拒否するため、後から同じ問いに答えられる。隔離PostgreSQLで無効な試みの後に日本語の回答を送信し、保存と再読を確認した。アプリでは絵文字の結合を含む入力本文を保持することを確認した。ホームとEmlisの155件、DeepInsightの画面55件、問いとDeepInsight APIの172件が通過した。 [次回ビルド用アプリソース](https://github.com/MassyuRed/Cocolon/commit/a06f50e4db0413918e17e8e964e99ff7abcc2f78) · [GitHubの契約検査](https://github.com/MassyuRed/Cocolon/actions/runs/47060765937)
+- **EmlisAI Free。** 取得済み9Bの架空記録では、前から切符に描かれた鳥の絵が好きだったことに「今日ふと気づいた」という時点が返事から落ちていた。修正版は好みの時期と気づいた日を分けて伝え、別欄の封筒を買った行動とEmlisのフォローを保つ。「昨日」の対照と、別の絵を指す場合や時点がすでに記載されている返事も確認した。通常の応答経路で問い0件、原文・保存本文・再読を照合し、関連959検査が通過した。取得済みPlusの11応答は一致した。
+- **わたしマップ。** 前節で失敗した周辺12件は、テストのプラン設定、旧レンダラーの受け取り方、比較処理を代用した関数を現行の契約に合わせた。製品コードの追加修正はなく、保存・再読・比較の見直しを含む関連64検査が通過した。月次版と現在版を選んでPDFに出す操作をブラウザーでも確認し、月境界にある保存時刻が日本時間で11月と表示された。月次版9ページと現在版5ページに、計26件の関係ラベルが対応する説明と同じページへ各一回載った。
+- **通常反映。** API・ワーカーは `ee35b46`。APIのヘルスチェックと、反映後のワーカーのジョブ照会20件はHTTP 200。アプリは次回ビルド用のソースに反映した。両OSアプリのビルド、新規9B推論、Supabase移行、Runpodの設定変更は未実施。初期設計からの全履歴の逐次照合と、両OS実機でのPDFとPiece画像の保存・共有は未了。 [APIコード](https://github.com/MassyuRed/mashos-api/commit/ee35b46f8636645113bd781f82dbf90fff8b6ac8) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8htcei0phs73coe7s0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8htbuq1p3s7386hkgg)
