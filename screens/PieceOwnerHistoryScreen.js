@@ -25,6 +25,7 @@ const h = React.createElement;
 const flagNames = ['piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled',
   'piece_v2_public_write_enabled', 'piece_v2_delete_enabled', 'piece_v2_export_enabled'];
 const savedPieceUnavailable = '保存済みのピースを確認できませんでした。詳細を読み直してください。';
+const imageFitUnavailable = 'この設定では画像を準備できませんでした。別の設定を選ぶか、文章に戻ってください。';
 
 export class PieceOwnerHistoryHost extends React.Component {
   constructor(props) {
@@ -209,17 +210,24 @@ export class PieceOwnerHistoryHost extends React.Component {
         this.props.flags?.piece_v2_export_enabled !== true || !canRenderPieceSavedImage(record.renderer_version)) return;
     this.cancelExport();
     const editor = { anchor: record, record, stamp: this.stamp(), busy: true, capabilities: null,
-      abort: new AbortController(), needsRefresh: false, message: '', draft: null, fit: null };
+      abort: new AbortController(), needsRefresh: false, message: '', draft: null, fit: null, unfittedRecipes: new Set() };
     editor.onFit = (next, previous) => {
+      const candidate = editor.draft ?? editor.record;
       if (!this.imageEditorCurrent(editor) || (next
-        ? next.key !== preparePieceNativeSavedDisplay(editor.draft ?? editor.record)?.key || !next.isCurrent()
+        ? next.key !== preparePieceNativeSavedDisplay(candidate)?.key || !next.isCurrent()
         : previous !== editor.fit)) return;
       editor.fit = next;
+      if (next && editor.unfittedRecipes.delete(candidate.visual_recipe_hash) && editor.message === imageFitUnavailable) {
+        editor.message = '';
+      }
       this.setState(s => ({ revision: s.revision + 1 }));
     };
-    editor.onUnfitted = () => {
-      if (!this.imageEditorCurrent(editor) || !editor.draft || editor.message) return;
-      editor.message = 'この設定では文章が画像に収まりません。別の設定を選んでください。';
+    editor.onUnfitted = candidate => {
+      if (!this.imageEditorCurrent(editor) || editor.busy || candidate !== (editor.draft ?? editor.record) ||
+          editor.unfittedRecipes.has(candidate.visual_recipe_hash)) return;
+      editor.unfittedRecipes.add(candidate.visual_recipe_hash);
+      editor.fit = null;
+      editor.message = imageFitUnavailable;
       this.setState(s => ({ revision: s.revision + 1 }));
     };
     this.imageEditor = editor;
@@ -268,7 +276,8 @@ export class PieceOwnerHistoryHost extends React.Component {
     if (!preparePieceNativeSavedDisplay(draft)) return;
     editor.draft = visualRecipeHash === record.visual_recipe_hash ? null : draft;
     editor.selection = editor.draft ? selection : null;
-    editor.fit = null; editor.message = '';
+    editor.fit = null;
+    editor.message = editor.unfittedRecipes.has(visualRecipeHash) ? imageFitUnavailable : '';
     this.setState(s => ({ revision: s.revision + 1 }));
   }
   async applyImageAppearance(editor) {
@@ -310,7 +319,8 @@ export class PieceOwnerHistoryHost extends React.Component {
   }
   async closeImageEditor(editor, prepare = false) {
     if (!this.imageEditorCurrent(editor) || editor.busy ||
-        (prepare && editor.needsRefresh && !editor.capabilities)) return;
+        (prepare && (editor.needsRefresh && !editor.capabilities ||
+          editor.unfittedRecipes.has((editor.draft ?? editor.record).visual_recipe_hash)))) return;
     if (prepare && editor.draft && !await this.applyImageAppearance(editor)) return;
     if (!this.imageEditorCurrent(editor)) return;
     this.cancelImageEditor();
@@ -526,6 +536,7 @@ export class PieceOwnerHistoryHost extends React.Component {
     const attempt = this.exportCurrent(this.exportAttempt) ? this.exportAttempt : null;
     const imageEditor = this.imageEditorCurrent(this.imageEditor) ? this.imageEditor : null;
     const rereadBeforeExport = imageEditor?.needsRefresh === true && !imageEditor.capabilities;
+    const imageFitFailed = imageEditor?.unfittedRecipes.has((imageEditor.draft ?? imageEditor.record).visual_recipe_hash);
     const operation = this.exportOperationFor(record);
     const pendingOperation = operation?.phase === 'running';
     const exportStopped = this.current() && this.exportStopStamp === this.stamp();
@@ -600,7 +611,7 @@ export class PieceOwnerHistoryHost extends React.Component {
         display: { phase: imageEditor.busy ? 'loading' : imageEditor.capabilities ? 'received' : 'unavailable',
           message: imageEditor.message },
         onClose: () => this.closeImageEditor(imageEditor),
-        onSaveImage: rereadBeforeExport ? null : () => this.closeImageEditor(imageEditor, true),
+        onSaveImage: rereadBeforeExport || imageFitFailed ? null : () => this.closeImageEditor(imageEditor, true),
         onReloadSavedAppearance: rereadBeforeExport ? () => this.closeImageEditor(imageEditor) : null,
         onVisualChange: !imageEditor.busy ? selection => this.chooseImageAppearance(imageEditor, selection) : null }) : null;
     if (inline) return h(View, null, content, editor);

@@ -449,7 +449,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
             backgroundColor: ARTWORK_SURROUND_COLOR } },
           previewWidth !== null ? element(View, { testID: 'piece-artwork-stage', style: { width: previewWidth } },
             savedAppearance ? element(PieceVisualCard, { savedRecord: preview, imageFitPreview: true,
-              onCaptureTargetChange: savedAppearance.onFit, onCaptureUnavailable: savedAppearance.onUnfitted,
+              onCaptureTargetChange: savedAppearance.onFit, onCaptureUnavailable: () => savedAppearance.onUnfitted?.(preview),
               colors, ui, showInspectionLabels: false }) :
               element(PieceVisualCard, { display: picture, onSaveFitChange: picture === baseDisplay ? onSaveFitChange : null,
                 onLayoutFitResult: picture === baseDisplay ? onLayoutFitResult : null,

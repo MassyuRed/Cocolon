@@ -851,6 +851,74 @@ async function prepareImageFromEditor(host) {
   await tick();
 }
 
+
+for (const appearanceUnavailable of [false, true]) {
+  test(appearanceUnavailable ? 'an unmeasured saved Piece keeps its image fallback when appearance cannot load' :
+    'a known-unfitted saved recipe blocks the image path and permits another checked recipe', async () => {
+    let saved = record({ visibility_scope: 'public' });
+    const prepared = [];
+    const caps = { format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
+      aspect_ratios: ['9:16'], branding_modes: ['required_subtle'] };
+    const h = harness({ send: (url, init) => {
+      if (url.endsWith('/appearance') && init.method === 'GET') return appearanceUnavailable
+        ? packet({ code: 'PIECE_TEMPORARILY_UNAVAILABLE' }, 503)
+        : packet({ piece_id: PID, row_version: saved.row_version, plan_capabilities: caps });
+      if (url.endsWith('/appearance') && init.method === 'PATCH') {
+        const recipe = h.pieceRecipeWithSelection(saved.visual_recipe, JSON.parse(init.body).visual_selection);
+        saved = { ...saved, visual_recipe: recipe, visual_recipe_hash: h.pieceVisualRecipeHash(recipe),
+          row_version: saved.row_version + 1 };
+        return packet({ piece_id: PID, row_version: saved.row_version, visual_recipe_hash: saved.visual_recipe_hash });
+      }
+      return packet(saved);
+    }, exportPrepare: async () => { prepared.push(saved); return { record: saved }; } });
+    const recipe = h.pieceRecipeWithSelection(saved.visual_recipe, {
+      theme_id: 'soft_paper', aspect_ratio: '9:16', branding_mode: 'required_subtle',
+    });
+    saved = { ...saved, visual_recipe: recipe, visual_recipe_hash: h.pieceVisualRecipeHash(recipe) };
+    const checkedText = saved.piece_text;
+    const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
+    host.componentDidMount(); await tick();
+    await button(host, '画像化して共有する').props.onPress();
+    const modal = imageEditorModal(host), original = modal.props.savedAppearance;
+    assert.equal(original.draft, null);
+    if (!appearanceUnavailable) {
+      original.onUnfitted(original.record);
+      assert.match(imageEditorModal(host).props.savedAppearance.message, /この設定では画像を準備できませんでした/);
+      assert.equal(imageEditorModal(host).props.onSaveImage, null);
+      await modal.props.onSaveImage();
+      assert.ok(imageEditorModal(host));
+      assert.equal(prepared.length, 0);
+      assert.ok(texts(host.render()).includes(checkedText));
+
+      const select = theme_id => imageEditorModal(host).props.onVisualChange({
+        theme_id, aspect_ratio: '9:16', branding_mode: 'required_subtle',
+      });
+      select('quiet_night');
+      original.onUnfitted(original.record);
+      assert.equal(imageEditorModal(host).props.savedAppearance.message, '', 'ignore an older render result');
+      select('soft_paper');
+      assert.equal(imageEditorModal(host).props.onSaveImage, null, 'remeasuring the original cannot bypass the known failure');
+      select('quiet_night');
+      const active = imageEditorModal(host).props.savedAppearance;
+      const checked = { key: h.preparePieceNativeSavedDisplay(active.draft).key, isCurrent: () => true };
+      active.onUnfitted(active.draft);
+      assert.equal(imageEditorModal(host).props.onSaveImage, null);
+      active.onFit(checked, null);
+      assert.equal(imageEditorModal(host).props.savedAppearance.message, '');
+    } else {
+      assert.equal(original.capabilities, null);
+      assert.match(original.message, /保存済みの見た目で画像を準備できます/);
+    }
+    await imageEditorModal(host).props.onSaveImage(); await tick();
+    assert.equal(imageEditorModal(host), undefined);
+    assert.equal(prepared.length, 1);
+    assert.equal(prepared[0].piece_text, checkedText);
+    assert.equal(prepared[0].visual_recipe.theme.theme_id, appearanceUnavailable ? 'soft_paper' : 'quiet_night');
+    assert.equal(h.calls.some(([url]) => url.endsWith('/image-use')), false);
+    host.componentWillUnmount();
+  });
+}
+
 test('post confirmation explains followers and keeps the same saved image available after posting and withdrawal', async () => {
   let saved = record(), pendingDetail;
   const h = harness({ send: (_url, init) => {

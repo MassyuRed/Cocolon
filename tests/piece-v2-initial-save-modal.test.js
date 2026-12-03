@@ -604,6 +604,23 @@ test('accessible tabs stay available while a setting is selected', async () => {
   assert.equal(lookup(opened, 'piece-editor-tab-aspect_ratio'), undefined);
 });
 
+
+test('saved image fit failure reports the displayed recipe and disables continuing when the host revokes export', async () => {
+  const { preview } = fixture();
+  const record = { ...preview, piece_id: '11111111-1111-4111-8111-111111111111' };
+  const draft = { ...record, visual_recipe_hash: 'a'.repeat(64) };
+  const failures = [];
+  const appearance = { record, capabilities: preview.plan_capabilities, busy: false,
+    onUnfitted: candidate => failures.push(candidate) };
+  const surface = await editor({ phase: 'received' }, { savedAppearance: appearance, onSaveImage() {} });
+  nodes(surface.draw()).find(node => node.type?.component === 'PieceVisualCard').props.onCaptureUnavailable();
+  surface.update({ savedAppearance: { ...appearance, draft }, onSaveImage: null });
+  nodes(surface.draw()).find(node => node.type?.component === 'PieceVisualCard').props.onCaptureUnavailable();
+  assert.equal(failures[0], record);
+  assert.equal(failures[1], draft);
+  assert.equal(button(surface.draw(), '共有へ').props.disabled, true);
+});
+
 test('close remains independent of save and retry', async () => {
   let close = 0, save = 0, retry = 0;
   const tree = await render(fixture(), { onClose() { close++; }, onSave() { save++; }, onRetry() { retry++; } });
