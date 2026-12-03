@@ -8,7 +8,9 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
-**12/3 JST・CMEEの通常反映。** API・ワーカー `32f3603`。Free・Plusは本人の理由と他者の理由を分け、Plusの回答後は完結した本文を保存・再読する。「テーマから考える」の一問化、Premiumの複数手順の重複除外、長文Pieceの引用から独立した主題選びを反映した。PremiumのEmlisAIでは、課題の条件に合う保存済みマップの根拠を初回応答に使い、使えなくなれば再読時にその文を外す。Premiumのわたしマップは選択した本人を区別し、本人が優先した条件と実際の結果を照合する。Premiumの構造間の図とPDFは既存の両OS用ソースが同じ保存版から表示する。 [検証・配備の記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-reasons-premium-map-and-long-piece-20261203)
+**12/3 JST・CMEEの通常反映。** API・ワーカー `7b0bb91`。Free・Plusでは本人の悲しみ・理由と他者の理由を分け、Plusの回答後も本人の回想と気持ちを保つ。こころグラフは当回に書いた安堵と先行の不安を時点を分けて扱う。Pieceは本人が残したいと書いた条件付きの意向を保存する。わたしマップは条件の文体差を照合する。Premiumの確定応答は適格なマップ根拠と本人回答を結び、記録をふりかえるでは本人が説明した理由を尋ね直さない。もしもルートは本人の条件を原文どおり保つ。 [検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-written-reasons-and-premium-conditions-20261203)
+
+**12/3 JST・CMEEの先行配備。** API・ワーカー `32f3603`。Free・Plusは本人の理由と他者の理由を分け、Plusの回答後は完結した本文を保存・再読する。「テーマから考える」の一問化、Premiumの複数手順の重複除外、長文Pieceの引用から独立した主題選びを反映した。PremiumのEmlisAIでは、課題の条件に合う保存済みマップの根拠を初回応答に使い、使えなくなれば再読時にその文を外す。Premiumのわたしマップは選択した本人を区別し、本人が優先した条件と実際の結果を照合する。Premiumの構造間の図とPDFは既存の両OS用ソースが同じ保存版から表示する。 [検証・配備の記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-reasons-premium-map-and-long-piece-20261203)
 
 **12/3 JST・CMEEの先行配備。** APIとワーカー `3972bbf`。Plusは「どういう相手なら」「どのような場面なら」と書かれた未解決の自己理解に、出題条件を満たす場合に一問で応じる。わたしマップでは本人が同じ欄に明記した選択と後続の理由を結び付け、反例で現在版を見直す。Plus・Premiumは、今回書かれた安堵を、以前の不安の記録と時点を分けて受け取る。Premiumでは第2・第3回答をそれぞれの場面に結び直し、自己理解の適格な一回答を条件付きの希望としてPieceへ渡す。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-authored-reasons-and-premium-answer-links-20261203)
 
