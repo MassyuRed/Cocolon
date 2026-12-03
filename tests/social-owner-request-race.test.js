@@ -3095,6 +3095,27 @@ for (const [status, detail] of [[409, 'deep_insight_answer_conflict'], [503, 'de
   assert(h.calls.every(call => call.owner === 'A'));
 });
 
+test('DeepInsight does not submit an invisible answer and preserves text with joiners', async t => {
+  const question = { id: 'pending-theme', lane: 'theme', theme: '日々の過ごし方',
+    question_text: 'どんなときに落ち着けますか？', answered_at: null };
+  const saved = { ...question, answer_text: '\u200b絵を描いて落ち着きます👩\u200d🎨。', answered_at: new Date().toISOString() };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    deepInsightState: { ...deepInsightReturnData('以前の回答'), theme: question, theme_available_today: false },
+    writeResponse: path => path === '/deep-insight/answers' ? { question: saved } : undefined,
+  });
+  const save = () => h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '回答を保存する');
+  await act(async () => { h.find('TextInput').props.onChangeText(' \u200b\u200d\u2060 '); });
+  assert.equal(save().props.disabled, true);
+  await act(async () => { await save().props.onPress(); });
+  assert.equal(h.mutations().length, 0);
+  await act(async () => { h.find('TextInput').props.onChangeText(saved.answer_text); });
+  assert.equal(save().props.disabled, false);
+  await act(async () => { await save().props.onPress(); });
+  const [submit] = h.mutations();
+  assert.deepEqual(JSON.parse(submit.options.body), { question_id: question.id, answer_text: saved.answer_text });
+  assert.equal(h.root.root.findAllByType('Text').filter(node => node.props.children === saved.answer_text).length, 1);
+});
+
 test('an unsaved DeepInsight answer reopens only for its owner and original question', async t => {
   const question = { id: 'pending-theme', lane: 'theme', theme: '日々の過ごし方',
     question_text: 'どんなときに落ち着けますか？', answered_at: null };

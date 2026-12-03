@@ -207,7 +207,8 @@ export class PieceOwnerHistoryHost extends React.Component {
   }
   async openImageEditor(record) {
     if (!this.current() || this.imageEditor || this.controller?.getView().record !== record ||
-        this.props.flags?.piece_v2_export_enabled !== true || !canRenderPieceSavedImage(record.renderer_version)) return;
+        this.props.flags?.piece_v2_export_enabled !== true || this.exportStopStamp === this.stamp() ||
+        !canRenderPieceSavedImage(record.renderer_version)) return;
     this.cancelExport();
     const editor = { anchor: record, record, stamp: this.stamp(), busy: true, capabilities: null,
       abort: new AbortController(), needsRefresh: false, message: '', draft: null, fit: null, unfittedRecipes: new Set() };
@@ -243,6 +244,10 @@ export class PieceOwnerHistoryHost extends React.Component {
       }
     } catch (error) {
       if (this.imageEditorCurrent(editor)) {
+        if (error?.code === 'PIECE_FEATURE_DISABLED') {
+          this.stopImageExport(editor.anchor, editor.stamp);
+          return;
+        }
         editor.needsRefresh = error?.code === 'PIECE_NOT_FOUND';
         editor.message = editor.needsRefresh ? savedPieceUnavailable :
           '画像設定を読み込めませんでした。保存済みの見た目で画像を準備できます。';
@@ -289,6 +294,9 @@ export class PieceOwnerHistoryHost extends React.Component {
     try {
       const saved = await requestPieceOwner('changeAppearance', { piece_id: record.piece_id,
         expected_row_version: record.row_version, visual_selection: editor.selection }, options).catch(error => {
+        if (error?.code === 'PIECE_FEATURE_DISABLED' && this.imageEditorCurrent(editor)) {
+          this.stopImageExport(editor.anchor, editor.stamp);
+        }
         if (error?.code !== 'PIECE_TEMPORARILY_UNAVAILABLE') throw error;
         // The edit may have committed before its response was lost. Verify
         // the next version of this Piece through the usual owner read.
@@ -350,19 +358,23 @@ export class PieceOwnerHistoryHost extends React.Component {
   }
   stopExport(attempt) {
     if (!this.exportCurrent(attempt)) return false;
+    return this.stopImageExport(attempt.displayed, attempt.stamp);
+  }
+  stopImageExport(record, stamp) {
     // This is an export-only stop. Keep ordinary detail readable, revoke the
-    // image attempt, and wait for runtime refresh before another explicit try.
-    this.exportStopStamp = attempt.stamp;
+    // image editor and attempt, and wait for a runtime refresh.
+    this.exportStopStamp = stamp;
     this.exportOperation = null;
+    this.cancelImageEditor();
     this.cancelExport();
     // Abort listeners may synchronously change owner, route or runtime. The
     // old stop must not write a notice or refresh that newly selected context.
-    const current = () => this.current() && this.stamp() === attempt.stamp &&
-      this.controller?.getView().record === attempt.displayed &&
-      this.exportStopStamp === attempt.stamp && this.exportAttempt === null;
+    const current = () => this.current() && this.stamp() === stamp &&
+      this.controller?.getView().record === record &&
+      this.exportStopStamp === stamp && this.exportAttempt === null && this.imageEditor === null;
     if (!current()) return true;
     this.exportMessage = { text: '画像の保存・共有は現在利用できません。',
-      displayed: attempt.displayed, stamp: attempt.stamp };
+      displayed: record, stamp };
     this.setState(s => ({ revision: s.revision + 1 }));
     if (!current()) return true;
     try { Promise.resolve(this.props.refreshRuntime?.()).catch(() => {}); } catch {}
@@ -545,7 +557,7 @@ export class PieceOwnerHistoryHost extends React.Component {
     const operation = this.exportOperationFor(record);
     const pendingOperation = operation?.phase === 'running';
     const exportStopped = this.current() && this.exportStopStamp === this.stamp();
-    const exporting = !!attempt?.busy || pendingOperation || exportStopped, exportReady = !!attempt?.target?.isCurrent();
+    const exporting = !!attempt?.busy || pendingOperation, exportReady = !!attempt?.target?.isCurrent();
     // A tall styled backdrop and the exporter share the native raster budget.
     // Keep one artwork canvas mounted while preparing and using the export.
     const exportOwnsArtwork = !!attempt?.job && record.visual_recipe.aspect_ratio === '9:16' &&
@@ -581,7 +593,7 @@ export class PieceOwnerHistoryHost extends React.Component {
                 onPress: () => this.confirmVisibility(record) })) : null,
             exportEnabled ? h(View, { style: { flexGrow: 1, flexBasis: 130 } },
               h(Button, { variant: 'secondary', title: '画像化して共有する',
-                disabled: exporting || needsReread, onPress: () => this.openImageEditor(record) })) : null,
+                disabled: exporting || exportStopped || needsReread, onPress: () => this.openImageEditor(record) })) : null,
           ) : null,
           needsReread ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '同じPieceを読み込み直す',
             onPress: () => this.rereadExportRecord(record) }) : null,

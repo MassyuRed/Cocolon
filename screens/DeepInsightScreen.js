@@ -33,6 +33,8 @@ const TITLE = "わたしを知る問い";
 const THEMES = ["人間関係", "自分の価値観", "仕事・学び", "日々の過ごし方", "これからのこと"];
 const LANE_LABELS = { records: "記録をふりかえる", theme: "テーマから考える" };
 const MAX_ANSWER_LENGTH = 2000;
+// Pasted zero-width and direction marks can otherwise make an empty answer savable.
+const HAS_ANSWER_TEXT = /[^\s\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F]/;
 const SOURCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NIL_ID = "00000000-0000-0000-0000-000000000000";
 const validSourceId = (id) => typeof id === "string" && id !== NIL_ID && SOURCE_ID.test(id);
@@ -173,8 +175,8 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
 
   const saveAnswer = async (question) => {
     const id = question.id;
-    const text = drafts[id]?.text?.trim();
-    if (!mounted.current || !text || inFlightAnswers.current.has(id)) return;
+    const text = drafts[id]?.text?.trim() ?? "";
+    if (!mounted.current || !HAS_ANSWER_TEXT.test(text) || inFlightAnswers.current.has(id)) return;
     inFlightAnswers.current.add(id);
     updateDraft(id, { saving: true, error: false });
     try {
@@ -193,7 +195,7 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
 
   const hasUnsubmittedDraft = (question) => {
     const text = drafts[question.id]?.text?.trim();
-    return Boolean(text && text !== question.answer_text);
+    return Boolean(text && HAS_ANSWER_TEXT.test(text) && text !== question.answer_text);
   };
 
   const renderQuestionReport = (questionId) => validSourceId(questionId) ? <ModerationActions
@@ -425,7 +427,7 @@ function AnswerForm({ question, draft, styles, colors, showTheme, reportAction, 
         style={styles.input}
       />
       {error && <Text accessibilityRole="alert" style={styles.error}>回答を保存できませんでした。もう一度お試しください。</Text>}
-      <CocolonButton disabled={!text.trim()} loading={saving} onPress={onSave}>回答を保存する</CocolonButton>
+      <CocolonButton disabled={!HAS_ANSWER_TEXT.test(text)} loading={saving} onPress={onSave}>回答を保存する</CocolonButton>
     </View>
   );
 }

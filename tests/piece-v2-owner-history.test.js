@@ -851,6 +851,49 @@ async function prepareImageFromEditor(host) {
   await tick();
 }
 
+for (const stoppedMethod of ['GET', 'PATCH']) {
+  test(`the saved Piece keeps its body and posting controls when appearance ${stoppedMethod} stops`, async () => {
+    const saved = record({ visibility_scope: 'public' });
+    let preparations = 0, refreshes = 0;
+    const h = harness({ send: (url, init) => {
+      if (url.includes('/history')) return packet(page([saved]));
+      if (url.endsWith('/appearance')) {
+        if (init.method === stoppedMethod) return packet({ code: 'PIECE_FEATURE_DISABLED' }, 503);
+        return packet({ piece_id: PID, row_version: saved.row_version, plan_capabilities: {
+          format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
+          aspect_ratios: ['4:5'], branding_modes: ['required_subtle'],
+        } });
+      }
+      return packet(saved);
+    }, exportPrepare: async () => { preparations++; return { record: saved }; } });
+    const host = ownerHost(h, null, { postedOnly: true, flags: { ...flags, piece_v2_export_enabled: true },
+      refreshRuntime: () => { refreshes++; } });
+    host.componentDidMount(); await tick();
+    await button(host, '詳細を開く').props.onPress();
+    const displayed = host.controller.getView().record;
+    const imageButton = button(host, '画像化して共有する');
+    await imageButton.props.onPress();
+    if (stoppedMethod === 'PATCH') {
+      const editor = imageEditorModal(host).props.savedAppearance;
+      imageEditorModal(host).props.onVisualChange({ theme_id: 'quiet_night', aspect_ratio: '4:5', branding_mode: 'required_subtle' });
+      editor.onFit({ key: h.preparePieceNativeSavedDisplay(editor.draft).key, isCurrent: () => true }, null);
+      await imageEditorModal(host).props.onSaveImage();
+    }
+    assert.equal(imageEditorModal(host), undefined);
+    assert.equal(host.controller.getView().record, displayed);
+    assert.ok(texts(host.render()).includes(saved.piece_text));
+    assert.ok(texts(host.render()).includes('画像の保存・共有は現在利用できません。'));
+    assert.equal(button(host, '画像化して共有する').props.disabled, true);
+    assert.equal(button(host, '投稿を取り下げる').props.disabled, false);
+    await imageButton.props.onPress();
+    assert.equal(h.calls.filter(([url, request]) => url.endsWith('/appearance') && request.method === stoppedMethod).length, 1);
+    assert.equal(refreshes, 1);
+    assert.equal(preparations, 0);
+    assert.equal(h.calls.filter(([url]) => url.endsWith(PID)).length, 1);
+    host.componentWillUnmount();
+  });
+}
+
 
 for (const appearanceUnavailable of [false, true]) {
   test(appearanceUnavailable ? 'an unmeasured saved Piece keeps its image fallback when appearance cannot load' :
