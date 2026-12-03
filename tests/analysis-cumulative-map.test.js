@@ -1803,8 +1803,8 @@ test('PDF requires every continuation page from the selected report before calli
     if (url.includes('/branches?')) {
       assert.match(url, new RegExp(`${id(archived)}/branches\\?offset=\\d+&month=2026-11$`));
       const offset = Number(new URL(`https://example.com${url}`).searchParams.get('offset'));
-      const response = continuationFixture(archived, offset, 19);
-      if (offset === 16 && breakFinalPage) return { ...response, next_offset: offset };
+      const response = continuationFixture(archived, offset, 27);
+      if (offset === 24 && breakFinalPage) return { ...response, next_offset: offset };
       response.items.forEach((item, index) => { item.to_ref = `b${offset + index + 1}`; });
       return response;
     }
@@ -1827,11 +1827,11 @@ test('PDF requires every continuation page from the selected report before calli
   breakFinalPage = false;
   await exportArchived();
   assert.equal(exported.length, 1);
-  for (let item = 1; item <= 19; item++) {
+  for (let item = 1; item <= 27; item++) {
     assert.equal(exported[0].split(`約束がある場面との違い${item}</p>`).length - 1, 1);
   }
   assert.deepEqual(h.calls.filter(call => call[1].includes('/branches?')).map(call => call[1].match(/offset=(\d+)/)[1]),
-    ['0', '8', '16', '0', '8', '16']);
+    ['0', '8', '16', '24', '0', '8', '16', '24']);
   await act(async () => view.unmount());
 });
 
