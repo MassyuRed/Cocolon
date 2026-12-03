@@ -31,6 +31,10 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(ROOT, 'screens/i
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText, { module: inputOptionsModule, exports: inputOptionsModule.exports });
 const inputOptions = inputOptionsModule.exports;
+const userTextModule = { exports: {} };
+vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(ROOT, 'lib/userText.js'), 'utf8'), {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText, { module: userTextModule, exports: userTextModule.exports });
 const deepInsightAccessModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(ROOT, 'features/home/deepInsightAccess.js'), 'utf8'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
@@ -131,6 +135,7 @@ function harness(options = {}) {
       return control.submit ? control.submit(submits.length) : clone(control.result);
     } };
     if (name === '../lib/emotionRecordChanges') return { notifyEmotionRecordsChanged: noop };
+    if (name === '../lib/userText') return userTextModule.exports;
     if (name === '../lib/api/home/emotionPieceApi') return Object.fromEntries(
       ['previewEmotionPiece','publishEmotionPiece','cancelEmotionPiece'].map(name => [name, async (...args) => {
         legacyCalls.push({ name, args }); return { preview_id: 'old-preview' };
@@ -265,6 +270,31 @@ test('Home passes the current subscription tier to the Emlis reader', () => {
   h.control.subscriptionTier = 'free';
   h.render();
   assert.equal(h.find('EmlisThreadModal').props.subscriptionTier, 'free');
+  h.dispose();
+});
+
+test('invisible pasted characters do not satisfy the Home thought field', async () => {
+  const h = harness();
+  h.fill(' \u200b\u2060 ');
+  h.find('InputMemoSection').props.setMemoAction('窓を開けました。');
+  h.render();
+  const category = h.find('InputCategorySection').props;
+  if (!category.selectedCategories.includes('価値観')) {
+    category.toggleCategory('価値観');
+    h.render();
+  }
+  assert.equal(h.find('InputActionArea').props.canSubmit, false);
+  await h.submit();
+  assert.equal(h.submits.length, 0);
+
+  const thought = '心地よかった。👩‍💻';
+  h.find('InputMemoSection').props.setMemo(thought);
+  h.render();
+  assert.equal(h.find('InputActionArea').props.canSubmit, true);
+  await h.submit();
+  assert.equal(h.submits.length, 1);
+  assert.equal(h.submits[0].payload.memo, thought);
+  assert.equal(h.submits[0].payload.memo_action, '窓を開けました。');
   h.dispose();
 });
 

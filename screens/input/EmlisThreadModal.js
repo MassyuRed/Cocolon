@@ -5,6 +5,7 @@ import CocolonButton from "../../components/CocolonButton";
 import ModerationActions from "../../components/ModerationActions";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SHOW_INTERPRETATION_CORRECTION } from "../../runtime/interpretationCorrectionUi";
+import { hasUserText } from "../../lib/userText";
 
 export function threadStatus(dto) {
   if (dto?.state === "NOT_CREATED") return dto.can_write === false ? "この記録への返事はまだ用意されていません。現在は返事の更新を一時停止しています。" : "この記録への返事はまだ用意されていません。";
@@ -361,7 +362,7 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
               placeholderTextColor={colors.TEXT_ON_LIGHT} textAlignVertical="top"
               style={[s.input, textStyle, { borderColor: colors.CARD_BORDER, backgroundColor: colors.FIELD_BG }]} />
             <Text style={[s.description, textStyle]}>{[...draft].length} / 2000文字</Text>
-            <CocolonButton disabled={blocked || busy || thread.pendingAction || (uncertain && !thread.reconciled) || !draft.trim() || [...draft].length > 2000} onPress={thread.sendAnswer}>
+            <CocolonButton disabled={blocked || busy || thread.pendingAction || (uncertain && !thread.reconciled) || !hasUserText(draft) || [...draft].length > 2000} onPress={thread.sendAnswer}>
               {uncertain ? "同じ回答を再送する" : "回答を送る"}
             </CocolonButton>
             <CocolonButton variant="secondary" disabled={blocked || busy || uncertain} onPress={() => thread.action("skip")}>今回はスキップ</CocolonButton>

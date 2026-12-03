@@ -18,6 +18,7 @@ import { useAuth } from "../AuthContext";
 import { useSubscription } from "../SubscriptionContext";
 import { submitEmotionInput } from "../lib/api/home/emotionSubmitApi";
 import { notifyEmotionRecordsChanged } from "../lib/emotionRecordChanges";
+import { hasUserText } from "../lib/userText";
 import { useEmlisThread } from "./input/useEmlisThread";
 import { useAppRuntime } from "../AppRuntimeContext";
 import EmlisThreadModal from "./input/EmlisThreadModal";
@@ -557,8 +558,9 @@ const safeInsets = useSafeAreaInsets();
   const isSelfInsightSelected = selectedEmotions.some(
     (e) => e.type === SELF_INSIGHT
   );
-  const hasThoughtInput = memo.trim().length > 0;
-  const hasMemoInput = hasThoughtInput || memoAction.trim().length > 0;
+  const hasThoughtInput = hasUserText(memo);
+  const hasActionInput = hasUserText(memoAction);
+  const hasMemoInput = hasThoughtInput || hasActionInput;
   const hasSelectedCategories = selectedCategories.length > 0;
   const canSubmit =
     !submitting &&
@@ -582,8 +584,7 @@ const safeInsets = useSafeAreaInsets();
   const showSavedPieceInput = mountSavedPieceInput && piecePreviewEnabled;
   const hasUserStartedInput =
     selectedEmotions.length > 0 ||
-    memo.trim().length > 0 ||
-    memoAction.trim().length > 0 ||
+    hasMemoInput ||
     selectedCategories.length > 0 ||
     activeField !== null ||
     sendEmotionNotification === false;
@@ -862,12 +863,13 @@ const safeInsets = useSafeAreaInsets();
       payload.category = selectedCategories;
     }
 
-    if (memoAction && memoAction.trim().length > 0) {
+    if (hasActionInput) {
       payload.memo_action = memoAction;
     }
 
     return payload;
   }, [
+    hasActionInput,
     hasMemoInput,
     isSelfInsightSelected,
     memo,

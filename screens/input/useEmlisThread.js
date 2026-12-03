@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { emlisThreadApi } from "../../lib/api/emlisThreadApi";
+import { hasUserText } from "../../lib/userText";
 
 import { useAppRuntime } from "../../AppRuntimeContext";
 
@@ -98,7 +99,7 @@ export function useEmlisThread({ userId, enabled: explicitEnabled, api = emlisTh
     if (c.userId !== userId || owner.current !== userId) return false;
     const dto = state.dto;
     if (dto?.can_write === false || state.rejected || (c.pending && !state.reconciled)) return;
-    if (!dto?.pending_question || !state.draft.trim() || [...state.draft].length > 2000 || c.busy) return;
+    if (!dto?.pending_question || !hasUserText(state.draft) || [...state.draft].length > 2000 || c.busy) return;
     if (!c.pending) c.pending = { method: "answer", threadId: dto.thread_id, payload: {
       expected_revision: dto.revision, question_id: dto.pending_question.question_id,
       idempotency_key: operationKey(), answer_text: state.draft, authored_at: new Date().toISOString(),

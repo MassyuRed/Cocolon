@@ -340,6 +340,7 @@ function load(relative, mocks = {}, dev = true) {
     if (Object.hasOwn(mocks, name)) return mocks[name];
     if (name === '../../components/ModerationActions') return 'ModerationActions';
     if (name === '../../ui/uiTokens') return load('ui/uiTokens.js');
+    if (name === '../../lib/userText') return load('lib/userText.js');
     if (name === '../hooks/useOwnerRequestScope') return load('hooks/useOwnerRequestScope.js', { 'react-native': mocks['react-native'] });
     if (name === '../../runtime/interpretationCorrectionUi') return require('../runtime/interpretationCorrectionUi');
     if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
@@ -452,6 +453,23 @@ test('double tap sends once and saved answer clears draft', async () => {
   assert.equal(h.value.busy, true);
   await act(async () => { finish(completed); await pending; });
   assert.equal(h.value.draft, ''); assert.equal(h.value.dto.answer_saved, true);
+  await act(async () => h.root.unmount());
+});
+
+test('an answer with only invisible characters leaves the issued question open', async () => {
+  const sent = [];
+  const h = await mount({ get: async () => initial, answer: async (_, payload) => {
+    sent.push(payload); return completed;
+  } });
+  await act(async () => h.value.open('input'));
+  await act(async () => h.value.setDraft(' \u200b\u2060 '));
+  await act(async () => h.value.sendAnswer());
+  assert.deepEqual(sent, []);
+  assert.equal(h.value.dto.pending_question.question_id, 'question');
+  await act(async () => h.value.setDraft(' 仕事を一緒に終えました。👩‍💻 '));
+  await act(async () => h.value.sendAnswer());
+  assert.equal(sent[0].answer_text, ' 仕事を一緒に終えました。👩‍💻 ');
+  assert.equal(h.value.dto.answer_saved, true);
   await act(async () => h.root.unmount());
 });
 
