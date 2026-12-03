@@ -1733,11 +1733,16 @@ test('a saved month reads its bounded continuation on demand and ignores a late 
   let secondPageAttempts = 0;
   const h = harness(async (url, options) => {
     assert.equal(options.headers['X-Watashi-Map-Continuation'], 'v1');
+    assert.equal(options.headers['X-Watashi-Map-Continuation-Items'], 'v1');
     if (url.includes('/branches?')) {
       assert.equal(options.expectedUserId, owner);
       assert.equal(options.headers['X-Watashi-Map-Renderer'], 'semantic.v3');
       assert.match(url, new RegExp(`${id(map)}/branches\\?offset=\\d+&month=2026-11$`));
-      if (url.includes('offset=8')) return ++secondPageAttempts === 1 ? continuationFixture(map, 8, 9) : next.promise;
+      if (url.includes('offset=8')) {
+        const lastPage = continuationFixture(map, 8, 9);
+        lastPage.items[0].to_ref = 'b1';
+        return ++secondPageAttempts === 1 ? lastPage : next.promise;
+      }
       const response = continuationFixture(map, 0, 9);
       if (++firstPageAttempts === 1) return { ...response, projection_of: 'artifact:00000000000000000000000000000099@1' };
       return response;
@@ -1763,6 +1768,7 @@ test('a saved month reads its bounded continuation on demand and ignores a late 
   assert.doesNotMatch(displayed(), /別の場面の項目9/);
   await act(async () => control('semantic-map-continuation-next').props.onPress());
   assert.match(displayed(), /別の場面の項目9/);
+  assert.match(displayed(), /約束がある場面との違い9/);
   assert.doesNotMatch(displayed(), /別の場面の項目1/);
   assert.equal(view.root.findAllByProps({ testID: 'semantic-map-continuation-next' }).length, 0);
   await act(async () => control('semantic-map-continuation-previous').props.onPress());
@@ -1790,8 +1796,9 @@ test('PDF requires every continuation page from the selected report before calli
     if (url.includes('/branches?')) {
       assert.match(url, new RegExp(`${id(archived)}/branches\\?offset=\\d+&month=2026-11$`));
       const offset = Number(new URL(`https://example.com${url}`).searchParams.get('offset'));
-      const response = continuationFixture(archived, offset, 17);
+      const response = continuationFixture(archived, offset, 19);
       if (offset === 16 && breakFinalPage) return { ...response, next_offset: offset };
+      response.items.forEach((item, index) => { item.to_ref = `b${offset + index + 1}`; });
       return response;
     }
     if (url.includes('/reports/')) return { item: row(snapshotMonth, archived), ...scopedPlan('plus'), map_has_overflow: true };
@@ -1813,6 +1820,9 @@ test('PDF requires every continuation page from the selected report before calli
   breakFinalPage = false;
   await exportArchived();
   assert.equal(exported.length, 1);
+  for (let item = 1; item <= 19; item++) {
+    assert.equal(exported[0].split(`約束がある場面との違い${item}</p>`).length - 1, 1);
+  }
   assert.deepEqual(h.calls.filter(call => call[1].includes('/branches?')).map(call => call[1].match(/offset=(\d+)/)[1]),
     ['0', '8', '16', '0', '8', '16']);
   await act(async () => view.unmount());
