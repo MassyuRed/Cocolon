@@ -2,7 +2,7 @@
 
 # **初版の作業はFree・Plus。Premium関連と訂正機能は将来実装。**
 
-**2026-11-30 JST・Mashの決定。** 初版の販売、画面、実機・ストア受入れはFreeとPlusを対象とする。Premium専用機能は後日に回し、初版の完成条件から外す。EmlisAIの第2・第3問とマップ・フレーム参照、DeepInsightの記録由来の問いと通知、わたしマップの構造間の両立・優先と全月次版、もしもルート全体、Pieceの専用装飾・形式選択・無制限、一般履歴の無期限閲覧、Premiumの販売準備が対象。Free・Plusに影響する共通処理、権限と既存データの保全は初版側で対応する。 [初版の作業と後日に回す全項目](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)
+**2026-11-30 JST・Mashの決定。** 初版の販売、画面、実機・ストア受入れはFreeとPlusを対象とする。Premium専用機能は後日に回し、初版の完成条件から外す。EmlisAIの第2・第3問とマップ・フレーム参照、DeepInsightの記録由来の問いと通知、わたしマップの構造間の両立・優先、もしもルート全体、Pieceの専用装飾・形式選択、一般履歴の無期限閲覧、Premiumの販売準備が対象。Free・Plusに影響する共通処理、権限と既存データの保全は初版側で対応する。 [初版の作業と後日に回す全項目](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)
 
 **11/30 JST・Mashの作業範囲の決定。** 初版の実装・修正・検証・通常反映はFree・Plusで使える機能を対象とする。Premium関連と、EmlisAIの応答・解釈やわたしマップの項目・関係への本人訂正機能は将来実装とする。既存のコード・記録・作業履歴を保持する。Plusの通常の問い・回答・スキップ・同版再読は初版に含む。 [最新議事録の決定](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-correction-deferred-20261130)
 
@@ -598,7 +598,9 @@ CMEEは三中核を支える共有生成中枢。独立した第四の商品中�
 | --- | --- |
 | Free | 当回のEmlisAI応答、確認の問い0問。本人の入力履歴・こころグラフの全期間閲覧。Pieceの画像化は月5回、日本時間の毎月1日に回復。わたしマップは有料案内で、DeepInsightは入口と通知も対象外。 |
 | Plus | 関係する本人履歴とこころグラフを使うEmlisAI。確認の問いは入力1件につき最大1問。DeepInsightのテーマと本人の全履歴、わたしマップの現在版・条件別の結論と図・保存済み月次版すべてとの比較、Pieceの画像化は無制限。 |
-| Premium（初版より後） | 最大3問の続行と本人フレーム、EmlisAIでの本人の適格なわたしマップ参照、DeepInsightの記録由来の問い、わたしマップの構造間の関係と月次全期間、もしもルート、Pieceの専用編集と無制限の画像化。 |
+| Premium（初版より後） | 当回・関連履歴・こころグラフ・適格なわたしマップから今日のEmlisの言葉を深める。最大3問、記録のふりかえりと通知、わたしマップの構造間の両立・優先・負担、もしもルートと意向の保存、Pieceの専用編集。 [PremiumのCMEE仕様](designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#premium-cmee-experience-20261203) |
+
+**12/3 JST・Premiumの品質目標。** 記録と回答で具体的になった理解を、今日の応答と、本人が次に考える選択へ返す。こころグラフの参照、保存済み月次版すべての閲覧、テーマの問い、画像化無制限は両有料プランに共通する。初版の公開対象はFree・Plus。
 
 10/31最新：Mashの明示指示でPlus月680円／Premium月1,480円へ変更。RNのcatalog・選択画面・account料金helperとAPI fallbackを同期し、Supabase `subscription_plan_catalog`の`price_label`／`note_lines_json`を対象2行だけ更新・独立再読した。料金・案内と`updated_at`以外のDB列は不変。既存APIはPlus／Premiumの`note_lines`を公開時に空にするため、DB案内の更新を画面表示成功とは扱わない。実ストア請求額・税込区分、本人端末表示は未確認。11/1に公開`/subscription/bootstrap`200で680/1480円を直接確認し、RN6601をUploadしたがApple90683となり、修正後の6701で内部配布/本人起動を確認した。10/23時点の月300円／980円は変更前の記録。Pieceの5/30/無制限は保存数で、新AI生成数の上限ではない。旧Emlisの1／3問、新決定の全plan最大3問はいずれもthread単位であり、月間生成費を制限しない。
 
