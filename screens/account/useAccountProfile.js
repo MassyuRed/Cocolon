@@ -78,8 +78,9 @@ export function useAccountProfile({ user, targetUserId, isSelf }) {
           ? await apiGet("/account/profile/me", request)
           : await apiGet(`/account/profile?target_user_id=${encodeURIComponent(target)}`, request);
         if (request.signal.aborted || read.edited) return;
-        if (json?.user_id && String(json.user_id) !== String(target)) throw Object.assign(new Error("profile owner mismatch"), { status: 403 });
-        const next = { ...scope, displayName: String(json?.display_name || ""),
+        const profileUserId = isSelf ? json?.user_id : json?.target_user_id ?? json?.user_id;
+        if (profileUserId && String(profileUserId) !== String(target)) throw Object.assign(new Error("profile owner mismatch"), { status: 403 });
+        const next = { ...scope, targetConfirmed: !!profileUserId, displayName: String(json?.display_name || ""),
           shareCode: String(readShareCode(json, "") || ""), connectCode: String(readConnectCode(json, "") || "") };
         read.snapshot = next;
         if (isSelf && screenReadCache) screenReadCache.ownProfile = next;
@@ -224,6 +225,7 @@ export function useAccountProfile({ user, targetUserId, isSelf }) {
     connectCode,
     loading,
     unavailable,
+    targetConfirmed: shown?.targetConfirmed === true,
     nameDraft,
     setNameDraft,
     nameSaving,

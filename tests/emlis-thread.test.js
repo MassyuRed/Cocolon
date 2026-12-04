@@ -338,7 +338,6 @@ function load(relative, mocks = {}, dev = true) {
   const module = { exports: {} };
   Function('require', 'module', 'exports', '__DEV__', transformed)(name => {
     if (Object.hasOwn(mocks, name)) return mocks[name];
-    if (name === '../../components/ModerationActions') return 'ModerationActions';
     if (name === '../../ui/uiTokens') return load('ui/uiTokens.js');
     if (name === '../../lib/userText') return load('lib/userText.js');
     if (name === '../hooks/useOwnerRequestScope') return load('hooks/useOwnerRequestScope.js', { 'react-native': mocks['react-native'] });

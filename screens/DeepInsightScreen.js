@@ -17,7 +17,6 @@ import { useAppRuntime } from "../AppRuntimeContext";
 import { useAuth } from "../AuthContext";
 import { useSubscription } from "../SubscriptionContext";
 import CocolonButton from "../components/CocolonButton";
-import ModerationActions from "../components/ModerationActions";
 import CocolonPressable from "../components/CocolonPressable";
 import CocolonSwitch from "../components/CocolonSwitch";
 import useDeepInsight, { isUnanswered } from "../features/home/useDeepInsight";
@@ -197,11 +196,9 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
     return hasUserText(text) && text !== question.answer_text;
   };
 
-  const renderQuestionReport = (questionId) => validSourceId(questionId) ? <ModerationActions
-    ownerId={ownerId} targetType="deep_insight_question" targetId={questionId} reportLabel="問いを通報" /> : null;
   const renderAnswer = (question, showTheme = true) => (
     <AnswerForm key={question.id} question={question} draft={drafts[question.id]} styles={styles} colors={colors}
-      showTheme={showTheme} reportAction={renderQuestionReport(question.id)} onChangeText={(text) => editDraft(question.id, text)} onSave={() => saveAnswer(question)} />
+      showTheme={showTheme} onChangeText={(text) => editDraft(question.id, text)} onSave={() => saveAnswer(question)} />
   );
 
   const openPiece = ({ id, piece_source_input_id: inputId }) => {
@@ -372,7 +369,6 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
           ) : (
             <>
               <Text style={styles.question}>{question.question_text}</Text>
-              {renderQuestionReport(question.id)}
               <Text style={styles.body} selectable>{question.answer_text}</Text>
               {hasUnsubmittedDraft(question) && (
                 <>
@@ -407,13 +403,12 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
   return [themeCard, recordsCard, historyCard];
 }
 
-function AnswerForm({ question, draft, styles, colors, showTheme, reportAction, onChangeText, onSave }) {
+function AnswerForm({ question, draft, styles, colors, showTheme, onChangeText, onSave }) {
   const { text = "", saving = false, error = false } = draft || {};
   return (
     <View style={styles.form}>
       {showTheme && question.theme && <Text style={styles.detail}>{question.theme}</Text>}
       <Text style={styles.question}>{question.question_text}</Text>
-      {reportAction}
       <TextInput
         accessibilityLabel={`${LANE_LABELS[question.lane]}への回答`}
         placeholder="わたしの言葉で答える"

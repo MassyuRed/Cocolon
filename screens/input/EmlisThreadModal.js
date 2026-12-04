@@ -2,7 +2,6 @@ import { MODAL_ORIENTATIONS } from "../../ui/uiTokens";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import CocolonButton from "../../components/CocolonButton";
-import ModerationActions from "../../components/ModerationActions";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SHOW_INTERPRETATION_CORRECTION } from "../../runtime/interpretationCorrectionUi";
 import { hasUserText } from "../../lib/userText";
@@ -335,8 +334,6 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
             {(busy || error || uncertain || thread.rejected) && <Text style={[s.body, textStyle]}>前回確認した内容です。反映状況はまだ確認できていません。</Text>}
             {!!salutation && <Text style={[s.body, textStyle]}>{salutation}</Text>}
             <Text selectable style={[s.body, textStyle]}>{dto.current_observation.text}</Text>
-            {thread.visible && savedIdentity(dto.current_observation.event_id) ? <ModerationActions ownerId={userId}
-              targetType="emlis_reply" targetId={dto.current_observation.event_id} reportLabel="応答を通報" /> : null}
           </View>}
           {SHOW_INTERPRETATION_CORRECTION && thread.visible && dto?.can_correct && <InterpretationCorrectionEditor
             key={`${userId}:${dto.thread_id}:${dto.revision}:${(dto.current_observation || dto.correction_target)?.event_id}`}
@@ -344,8 +341,6 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
           {dto?.pending_question && <View style={[s.section, { borderColor: colors.CARD_BORDER, backgroundColor: colors.SURFACE_TONAL }]}>
             <Text style={[s.label, textStyle]}>Emlisからの質問</Text>
             <Text selectable style={[s.body, textStyle]}>{dto.pending_question.text}</Text>
-            {thread.visible && savedIdentity(dto.pending_question.event_id) ? <ModerationActions ownerId={userId}
-              targetType="emlis_reply" targetId={dto.pending_question.event_id} reportLabel="質問を通報" /> : null}
           </View>}
           {!!status && <Text accessibilityLiveRegion="polite" style={[s.body, textStyle]}>{status}</Text>}
           {showReplyWaitNotice && <Text accessibilityLiveRegion="polite" style={[s.body, textStyle]}>応答には数分かかる場合があります。</Text>}
@@ -396,9 +391,6 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
                   : event.is_disputed ? "以前の返事（違うと伝えた内容を含みます）" : "以前の返事"}</Text>
             {event.kind === "CORRECTION" && !!event.target_text && <Text selectable style={[s.description, textStyle]}>「{event.target_text}」について</Text>}
             <Text selectable style={[s.body, textStyle]}>{event.text}</Text>
-            {thread.visible && ["OBSERVATION", "QUESTION"].includes(event.kind) && savedIdentity(event.event_id) ? <ModerationActions
-              ownerId={userId} targetType="emlis_reply" targetId={event.event_id}
-              reportLabel={event.kind === "QUESTION" ? "質問を通報" : "応答を通報"} /> : null}
           </View>)}
           </View>}
         {supplementalAnswer && <View style={[s.section, { borderColor: colors.CARD_BORDER }]}>

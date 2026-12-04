@@ -61,6 +61,10 @@ async function harness(t, file, initialTab = 'following', options = {}) {
     if (options.method !== 'GET') return control.writeResponse?.(sharingPath, options)
       ?? { unread_count: 0, resonated: true, resonances: 1 };
     const p = new URL(url).pathname;
+    if (p === '/account/profile') {
+      const target_user_id = new URL(url).searchParams.get('target_user_id');
+      return { target_user_id, display_name: `${target_user_id}-name` };
+    }
     if (p === '/deep-insight') return control.deepInsightState;
     if (p === '/deep-insight/history') return control.deepInsightHistory;
     if (p.startsWith('/deep-insight/questions/')) return control.notifiedQuestion;
@@ -114,6 +118,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
     const requireLocal = name => {
       if (name === 'react') return React;
       if (name === 'react-native') return native;
+      if (name === 'react-native-iap') return {};
       if (name === 'react-native-vector-icons/Ionicons') return 'Icon';
       if (name === 'react-native-safe-area-context') return { SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
       if (name === '@react-native-async-storage/async-storage') return {
@@ -156,7 +161,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       if (target === 'SubscriptionContext.js') return { useSubscription: () => ({ isPaid: false, loading: !!control.subscriptionLoading,
         tier: control.tier ?? (file === 'screens/DeepInsightScreen.js' ? 'plus' : 'free'),
         ownerId: control.subscriptionOwnerId ?? control.owner, subscriptionBootstrapLoaded: true, subscriptionBootstrapLoading: false }) };
-      if (target === 'TutorialContext.js') return { useTutorial: () => ({ isTutorialMode: false, tutorialStep: 0, tutorialPieces,
+      if (target === 'TutorialContext.js') return { useTutorial: () => ({ isTutorialMode: !!control.isTutorialMode, tutorialStep: 0, tutorialPieces,
         tutorialFlagsLoaded: true, tutorialCompleted: true, ensureTutorialPiecesSeed: noop, setTutorialStep: noop }) };
       if (target === 'AppRuntimeContext.js') return { useAppRuntime: () => ({
         isFeatureEnabled: name => (name === 'follower_sharing_enabled' && !!control.followerSharingEnabled) ||
@@ -202,9 +207,15 @@ async function harness(t, file, initialTab = 'following', options = {}) {
   const { default: Screen, DeepInsightReturnCacheContext } = load(file);
   let root;
   let routeKey = 0;
+  let accountRoute;
   const element = () => {
     const screen = React.createElement(Screen, { key: routeKey, navigation,
       route: { params: { initialTab, ...control.screenParams } }, ...options.screenProps });
+    if (control.mountNexusAccount) {
+      const Account = load('screens/AccountScreen.js').default;
+      const account = accountRoute ? React.createElement(Account, { navigation, route: accountRoute }) : null;
+      return React.createElement(React.Fragment, null, screen, account);
+    }
     return DeepInsightReturnCacheContext && control.returnCache
       ? React.createElement(DeepInsightReturnCacheContext.Provider, { value: control.returnCache }, screen) : screen;
   };
@@ -215,6 +226,12 @@ async function harness(t, file, initialTab = 'following', options = {}) {
     async flush() { await act(async () => { await tick(); }); },
     async reopen() { routeKey += 1; await act(async () => { root.update(element()); await tick(); }); },
     async update() { await act(async () => { root.update(element()); await tick(); }); },
+    async openNavigatedAccount() {
+      const [name, params] = routes.at(-1);
+      assert.equal(name, 'Account');
+      accountRoute = { params };
+      await h.update();
+    },
     async changeRecords(owner) { await act(async () => {
       load('lib/emotionRecordChanges.js').notifyEmotionRecordsChanged(owner); await tick();
     }); },
@@ -1007,14 +1024,55 @@ for (const scenario of ['piece', 'history', 'other 404', '503', 'network', 'diff
   assert.deepEqual(h.mutations().map(call => [call.path, call.options.method, call.owner]), [[path, 'PUT', 'A']]);
 });
 
-test('blocking the author of a filtered Piece immediately returns to the remaining feed', async t => {
+test('moderation is available on the confirmed other account and reports that user', async t => {
+  const h = await harness(t, 'screens/AccountScreen.js', undefined, {
+    realModerationActions: true,
+    holdRead: call => call.path === '/account/profile',
+    writeResponse: () => ({ ok: true }),
+  });
+  const controls = () => h.root.root.findAllByType('CocolonPressable')
+    .filter(node => ['ユーザーを通報', 'ブロックする'].includes(node.props.accessibilityLabel));
+  assert.equal(controls().length, 0, 'a visit to your own account has no moderation controls');
+  for (const [id, returnedId, status] of [['missing', null, 404], ['unloaded', null, 503], ['mismatch', 'B', 200]]) {
+    await h.updateParams({ viewedUserId: id });
+    assert.equal(controls().length, 0);
+    const profile = h.calls.findLast(call => call.path === '/account/profile');
+    await h.resolve(profile, returnedId ? { target_user_id: returnedId, display_name: 'another user' } : {}, status);
+    assert.equal(controls().length, 0);
+  }
+
+  await h.updateParams({ viewedUserId: 'C' });
+  await h.resolve(h.calls.findLast(call => call.path === '/account/profile'), { target_user_id: 'C', display_name: 'C-name' });
+  assert.deepEqual(controls().map(node => node.props.accessibilityLabel), ['ユーザーを通報', 'ブロックする']);
+  h.control.isTutorialMode = true;
+  await h.update();
+  assert.equal(controls().length, 0);
+  h.control.isTutorialMode = false;
+  await h.update();
+
+  await act(async () => { controls()[0].props.onPress(); });
+  assert.equal(h.mutations().length, 0);
+  const reason = h.root.root.findAllByProps({ accessibilityRole: 'radio' })
+    .find(node => node.findAllByType('Text').some(text => text.props.children === 'スパム・宣伝'));
+  await act(async () => { reason.props.onPress(); });
+  const submit = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '通報を送信');
+  await act(async () => { await submit.props.onPress(); });
+  const [report] = h.mutations();
+  assert.equal(h.mutations().length, 1);
+  assert.deepEqual([report.owner, report.options.method, report.path], ['A', 'POST', '/moderation/reports']);
+  assert.deepEqual(JSON.parse(report.options.body), { target_type: 'user', target_id: 'C', reason: 'spam' });
+  await h.switchTo('C');
+  assert.equal(controls().length, 0, 'a route that targets the signed-in user remains their own account');
+});
+
+test('blocking the author from their account immediately returns to the remaining filtered feed', async t => {
   const followed = { source_type: 'piece_v2', q_instance_id: 'piece:followed', owner: { user_id: 'C', display_name: 'C-name' },
     body: 'ブロック対象のピース本文', created_at: '2026-11-26T00:00:00Z' };
   const other = { ...followed, q_instance_id: 'piece:other', owner: { user_id: 'D', display_name: 'D-name' }, body: '別の人のピース本文' };
   const blockedAuthor = url => url.searchParams.get('user_id') === 'C';
   let blocked = false;
   const h = await harness(t, 'screens/NexusScreen.js', undefined, {
-    realFeedCards: true, realModerationActions: true,
+    realFeedCards: true, realModerationActions: true, mountNexusAccount: true,
     pieceFeed: url => blocked ? [other] : blockedAuthor(url) ? [followed] : [followed, other],
     holdRead: call => blocked && call.path === '/follow/list',
     readStatus: call => blocked && call.path === '/nexus/pieces' && blockedAuthor(new URL(call.url)) ? 403 : undefined,
@@ -1031,9 +1089,15 @@ test('blocking the author of a filtered Piece immediately returns to the remaini
   assert.ok(blockedAuthor(feedReads().at(-1)));
   assert.ok(hasText(followed.body));
   assert.ok(!hasText(other.body));
+  assert.equal(h.root.root.findAllByProps({ accessibilityLabel: '投稿を通報' }).length, 0);
+  assert.equal(h.root.root.findAllByProps({ accessibilityLabel: 'ブロックする' }).length, 0);
 
   const feedCount = feedReads().length;
+  await act(async () => { h.root.root.findByProps({ accessibilityLabel: 'C-nameのアカウントを開く' }).props.onPress(); });
+  assert.deepEqual(h.routes.at(-1), ['Account', { viewedUserId: 'C' }]);
+  await h.openNavigatedAccount();
   await act(async () => { h.root.root.findByProps({ accessibilityLabel: 'ブロックする' }).props.onPress(); });
+  assert.equal(h.mutations().length, 0);
   const confirm = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === 'ブロックを確定');
   await act(async () => { await confirm.props.onPress(); });
   const following = h.calls.findLast(call => call.path === '/follow/list');

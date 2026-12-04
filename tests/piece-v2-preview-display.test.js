@@ -104,7 +104,7 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
     Date: class extends Date { static now() { return now; } },
     performance: { now: () => now - NOW },
     KeyboardAvoidingView: 'KeyboardAvoidingView', Modal: 'Modal', View: 'View', Text: 'Text', TextInput: 'TextInput',
-    ScrollView: 'ScrollView', Button: 'Button', Pressable: 'Pressable', ModerationActions: 'ModerationActions',
+    ScrollView: 'ScrollView', Button: 'Button', Pressable: 'Pressable',
     ActivityIndicator: 'ActivityIndicator', SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView',
     NexusPieceCard: ({ item }) => React.createElement('Text', { testID: 'piece-canonical-text' }, item.body),
     NativeModules: { PieceTextMetrics: pieceTextMetrics }, Platform: { OS: platform }, findNodeHandle: () => null,

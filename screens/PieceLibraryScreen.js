@@ -38,7 +38,6 @@ import TutorialOverlay, {
 
 // UI (Design System)
 import CocolonButton from "../components/CocolonButton";
-import ModerationActions from "../components/ModerationActions";
 import CocolonPressable from "../components/CocolonPressable";
 import CocolonBackButton from "../components/CocolonBackButton";
 import { makeUiTokens, MODAL_ORIENTATIONS } from "../ui/uiTokens";
@@ -2026,10 +2025,6 @@ useEffect(() => {
               )}
             </View>
           ) : null}
-
-          {!isTutorialMode && !detailLoading && sharedDetail && selectedOwner && selected?.q_instance_id ? <ModerationActions
-            ownerId={user?.id} targetType="piece_post" targetId={selected.q_instance_id} reportLabel="投稿を通報"
-            blockUserId={selectedOwner} onBlocked={() => { setSelected(null); navigation.goBack(); }} /> : null}
 
           {listError ? (
             <Text style={styles.modeErrorText}>一覧取得に失敗: {listError}</Text>

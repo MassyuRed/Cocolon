@@ -39,7 +39,7 @@ const textSwatches = { '#111827': '墨色', '#FFFFFF': '白', '#334155': 'スレ
 const backgroundSwatches = { '#FFFFFF': '白', '#FAF1DF': 'アイボリー', '#F8E4E8': 'ローズ',
   '#EFE6FF': 'ラベンダー', '#E3F0FA': 'ミストブルー', '#E6F1E2': 'セージ', '#182745': 'ネイビー', '#102821': '深緑' };
 
-export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, inline = false, displayName, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, onLayoutFitResult, renderReport }) {
+export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, inline = false, displayName, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, onLayoutFitResult }) {
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
   const window = useWindowDimensions();
@@ -330,7 +330,6 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     element(Text, { style: { ...ui.typography.description, color: colors.TEXT_SUBTLE } }, '本文（全文）'),
     element(Text, { testID: 'piece-canonical-text', selectable: true,
       style: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT } }, preview.piece_text),
-    preview.preview_id ? renderReport?.(preview.preview_id) : null,
     preview.content_status === 'adjusted' ? element(Text, { style: { ...ui.typography.description,
       color: colors.TEXT_SUBTLE } }, '伝えたい内容を保ちながら、共有に向けた調整がされています。') : null) : null;
   const editorSections = [
@@ -401,7 +400,6 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         contentContainerStyle: { flexGrow: 1, justifyContent: 'center', gap: 8, paddingVertical: 8 } },
         status,
         received ? element(NexusPieceCard, { draft: true, item: { body: preview.piece_text, owner: { display_name: displayName } } }) : null,
-        received && preview.preview_id ? renderReport?.(preview.preview_id) : null,
         recovery),
       // Native fit still binds image export to this exact draft. Keep its
       // drawing out of the post preview, accessibility tree and scroll extent.

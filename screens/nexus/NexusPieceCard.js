@@ -3,7 +3,6 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import CocolonPressable from "../../components/CocolonPressable";
-import ModerationActions from "../../components/ModerationActions";
 import { ScreenUnreadBadge } from "../../components/UnreadBadge";
 import { useTheme } from "../../theme/ThemeContext";
 import { makeUiTokens } from "../../ui/uiTokens";
@@ -42,7 +41,6 @@ export default function NexusPieceCard({
   const [openActionKey, setOpenActionKey] = useState(null);
   const actionsOpen = !!actionKey && openActionKey === actionKey;
   const actionPending = imageSubmitting || deleteSubmitting;
-  const viewerCanModerate = !draft && viewerUserId && postOwner && postOwner !== viewerUserId;
   const ownerName = String(item?.owner?.display_name || readShareCode(item?.owner, "") || "ユーザー").trim();
   const createdAt = formatDateLabel(item?.created_at);
   const publishedPiece = draft || isPieceV2Post(item);
@@ -162,8 +160,6 @@ export default function NexusPieceCard({
           ) : null}
         </View>
       ) : null}
-      {viewerCanModerate ? <ModerationActions ownerId={viewerUserId} targetType="piece_post" targetId={postId}
-        reportLabel="投稿を通報" blockUserId={postOwner} /> : null}
     </View>
   );
 }

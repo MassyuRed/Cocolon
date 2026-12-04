@@ -21,6 +21,7 @@ export default function WatashiMapAccessNotice({ checking = false, embedded = fa
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
   const Container = embedded ? View : SafeAreaView;
+  const bodyTextStyle = { ...ui.typography.body, color: colors.TEXT_ON_LIGHT };
   return <Container {...(embedded ? {} : { edges: ["left", "right"] })}
     style={[{ backgroundColor: colors.BG_SILVER }, embedded ? { alignSelf: "stretch" } : { flex: 1, padding: 20 }]}>
     {!hideHeader ? <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 }}>
@@ -33,7 +34,10 @@ export default function WatashiMapAccessNotice({ checking = false, embedded = fa
     {checking ? <ActivityIndicator color={colors.TITLE_GOLD} accessibilityLabel="プラン情報を確認中" /> :
       <View style={{ width: "100%", maxWidth: 640, alignSelf: "center", gap: 12, padding: 16,
         borderRadius: 24, backgroundColor: colors.FIELD_BG, ...ui.sectionFrame }}>
-        <Text style={{ ...ui.typography.body, color: colors.TEXT_ON_LIGHT }}>{WATASHI_MAP_PAID_NOTICE}</Text>
+        <Text style={bodyTextStyle}>
+          日々の記録をもとに、どんな場面で何を大切にし、どう選んできたかを、文章と図で振り返れます。
+        </Text>
+        <Text style={bodyTextStyle}>{WATASHI_MAP_PAID_NOTICE}</Text>
         {onOpenSubscription ? <CocolonButton variant="secondary" title="プランを見る" onPress={onOpenSubscription} /> : null}
       </View>}
   </Container>;

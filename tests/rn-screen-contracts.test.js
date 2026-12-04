@@ -1606,16 +1606,35 @@ test('Piece guide names the create action available after an Emlis answer', () =
   assertIncludes(read('guide/guidesJa.js'), labels.map(label => `「${label}」`), 'Piece guide');
 });
 
-test('Follow guide names the ordinary report, block, and unblock actions', () => {
+test('Follow guide directs report and block to the viewed account and unblock to Settings', () => {
   const guide = read('guide/guidesJa.js');
   for (const [path, label] of [
-    ['screens/nexus/NexusPieceCard.js', '投稿を通報'],
     ['screens/account/AccountProfileSection.js', 'ユーザーを通報'],
     ['components/ModerationActions.js', 'ブロックする'],
     ['screens/SettingsOtherScreen.js', 'ブロックしたユーザー'],
   ]) {
     assertIncludes(read(path), [label], path);
     assertIncludes(guide, [`「${label}」`], 'Follow guide');
+  }
+  assertIncludes(guide, ['相手のアカウント画面を開き、「ユーザーを通報」', '相手のアカウント画面で「ブロックする」'], 'Follow guide');
+  assertNotIncludes(guide, ['投稿を通報'], 'Follow guide');
+});
+
+test('Reporting and blocking begin only on the viewed account', () => {
+  assertIncludes(read('screens/account/AccountProfileSection.js'), [
+    '<ModerationActions', 'targetType="user"', 'targetId={targetUserId}', 'blockUserId={targetUserId}',
+  ], 'AccountProfileSection.js');
+  for (const path of [
+    'screens/nexus/NexusPieceCard.js',
+    'screens/PieceLibraryScreen.js',
+    'screens/PieceOwnerHistoryScreen.js',
+    'screens/input/InputPieceActionArea.js',
+    'components/piece/PiecePreviewModal.js',
+    'screens/input/EmlisThreadModal.js',
+    'screens/DeepInsightScreen.js',
+    'components/selfStructure/CumulativeWatashiMapView.js',
+  ]) {
+    assertNotIncludes(read(path), ['ModerationActions', 'renderReport', 'reportAction'], path);
   }
 });
 

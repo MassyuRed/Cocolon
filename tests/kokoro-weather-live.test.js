@@ -588,8 +588,10 @@ test('background Analysis finds unread graph and paid maps; only a displayed gra
 test('Free Analysis leaves the graph accessible and offers a plan instead of reading Watashi Map', async t => {
   const h = await mount(t, { analysisRoute: true });
   assert.match(h.text(), /今日の感情/);
+  const mapDescription = '日々の記録をもとに、どんな場面で何を大切にし、どう選んできたかを、文章と図で振り返れます。';
+  assert(!h.text().includes(mapDescription));
   await h.press('わたしマップ');
-  assert.match(h.text(), /わたしマップは、有料プランに加入するとご覧いただけます。/);
+  assert(h.text().includes(`${mapDescription}わたしマップは、有料プランに加入するとご覧いただけます。`));
   assert.equal(h.root.root.findAllByType('SavedViewer').length, 0);
   assert.equal(h.root.root.findAllByType('MapHistory').length, 0);
   const planButton = h.root.root.findAllByType('OtherScreen').find(node => node.props.title === 'プランを見る');

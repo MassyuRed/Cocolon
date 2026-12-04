@@ -13,7 +13,6 @@ import { canRenderPieceSavedImage } from '../features/piece/pieceRenderer';
 import { isPieceExpandedAppearance, PIECE_LAYOUT_EDIT_DEFAULTS, PIECE_THEME_APPEARANCE_DEFAULTS, pieceRecipeWithSelection } from '../features/piece/piecePalette';
 import { pieceVisualRecipeHash } from '../features/piece/piecePreviewModel';
 import Button from '../components/CocolonButton';
-import ModerationActions from '../components/ModerationActions';
 import { useTheme } from '../theme/ThemeContext';
 import { makeUiTokens } from '../ui/uiTokens';
 import PieceOwnerCard from '../components/piece/PieceOwnerCard';
@@ -673,7 +672,6 @@ export class PieceOwnerHistoryHost extends React.Component {
           !actionOnly && attempt && imageSupported && !exportOwnsArtwork ? h(PieceVisualCard, { savedRecord: record, colors, ui }) : null,
            attempt && !exportReady && (attempt.action || exportOwnsArtwork) ? h(ActivityIndicator, { accessibilityLabel: '画像を準備中' }) : null,
           showDetail ? h(PieceOwnerCard, { record, colors, ui, detail: true }) : null,
-          showDetail?.piece_id ? this.props.renderReport?.(showDetail.piece_id) : null,
           record && !imageSupported && (!actionOnly || target?.initialAction === 'image') ? h(Text,
             { style: { ...ui?.typography?.description, color: colors.TEXT_SUBTLE, marginBottom: 8 } },
             'この端末では、このPieceの画像を表示・保存・共有できません。') : null,
@@ -769,8 +767,6 @@ export default function PieceOwnerHistoryScreen({ navigation, route, inline = fa
     ref: historyRef, inline, visible, scrollToHistoryTop, actionOnly, onActionFinished, onOwnPieceAction,
     publishedPieces, accountDisplayName,
     postedOnly: true,
-    renderReport: pieceId => h(ModerationActions, { ownerId: session?.user?.id, targetType: 'piece_saved',
-      targetId: pieceId, reportLabel: 'ピースの文章を通報' }),
     enabled: focused && !isTutorialMode && flags.piece_v2_owner_read_enabled && (!inline || owner === expectedUserId),
     presentationActive: focused && !isTutorialMode,
     runtimePending: runtime.runtime?.loading === true || runtime.runtime?.loaded !== true,

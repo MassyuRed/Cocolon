@@ -21,7 +21,6 @@ import MapInterpretationCorrectionDialog from './MapInterpretationCorrectionDial
 import { checkedMapAccess, checkedMapRow, checkedCurrentResult, isLegacySemanticDowngrade } from './cumulativeMapContract';
 import { makeUiTokens } from '../../ui/uiTokens';
 import CocolonButton from '../CocolonButton';
-import ModerationActions from '../ModerationActions';
 import CocolonBackButton from '../CocolonBackButton';
 import WatashiMapAccessNotice, { useWatashiMapAccess } from './WatashiMapAccessNotice';
 
@@ -637,14 +636,11 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
       {visible && state.row ? <>
         {compare ? <Text style={[styles.sectionTitle, { color: ink }]} accessibilityRole="header">当時：{monthLabel(month)}</Text> : null}
         {renderMap(state.row)}
-        <ModerationActions ownerId={owner} targetType="watashi_map" targetId={state.row.id}
-          reportLabel={compare ? '当時のマップを通報' : 'マップを通報'} />
         {renderPdfAction(state.row, compare ? '当時のマップのPDF' : 'わたしマップをPDF保存',
           reportId ? `${monthLabel(month)}に保存したマップ` : currentPdfSubtitle)}
         {compare && currentComparison ? <>
           <Text style={[styles.sectionTitle, { color: ink }]} accessibilityRole="header">現在</Text>
           {renderMap(currentComparison)}
-          <ModerationActions ownerId={owner} targetType="watashi_map" targetId={currentComparison.id} reportLabel="現在のマップを通報" />
           {renderPdfAction(currentComparison, '現在のマップのPDF', currentPdfSubtitle)}
         </> : null}
         {reportId && !compare ? <Text style={[styles.meta, { color: ink }]}>{monthLabel(month)}に保存した当時のマップ</Text> : null}

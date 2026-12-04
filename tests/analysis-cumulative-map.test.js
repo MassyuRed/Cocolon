@@ -78,7 +78,7 @@ function harness(get, premiumUiEnabled = true, pdfBridge = null, fileSystem = nu
         if(target.endsWith('/lib/supabase.js')||target.endsWith('/lib/user.js'))return {};
         if(target.endsWith('/ui/applyTypographyTokens.js'))return {applyTypographyTokens:x=>x};
         if(target.endsWith('/screens/analysisReport/KokoroWeatherTimeline.js'))return ()=>null;
-        if(target.endsWith('/components/CocolonBackButton.js')||target.endsWith('/components/ModerationActions.js'))return ()=>null;
+        if(target.endsWith('/components/CocolonBackButton.js'))return ()=>null;
         if(target.endsWith('/components/CocolonPressable.js'))return 'Pressable';
         if(target.endsWith('/components/CocolonButton.js'))return props=>React.createElement('TouchableOpacity',
           {...props,disabled:!!props.disabled||!!props.loading},React.createElement('Text',null,props.children??props.title));

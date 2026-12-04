@@ -119,7 +119,7 @@ export default function AccountScreen({ navigation, route, viewedUserId }) {
             isFollowRequested={followState.isFollowRequested}
             followActionLoading={followState.followActionLoading}
             targetUserId={targetUserId}
-            moderationEnabled={!isTutorialMode}
+            moderationEnabled={!isTutorialMode && profile.targetConfirmed}
             onBlocked={() => navigation?.goBack?.()}
             openNameEdit={profile.openNameEdit}
             onCopyShareCode={profile.onCopyShareCode}
