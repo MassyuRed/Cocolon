@@ -2954,3 +2954,13 @@ Pro華恋の指摘に沿い、通常稼働していた `4f57a42` から、Free�
 - **Premiumのわたしマップ（PR-02・04・09）。** Plusの時点で反例が見つかり非表示になった現在版を、Premiumへの切り替え時にも同じ根拠で判定する。隔離DBで現在版・状態表示、保存した月次版の本文・図、Emlisの参照可否に使う印を照合した。承認済みのSupabase移行 `20261204142649` を本番適用し、読み取り関数の定義と実行権限を再照合した。 [移行SQL](https://github.com/MassyuRed/mashos-api/blob/0a13c8c129a962889a6d9f76b92aa0f35b4986b6/supabase/migrations/20261204142649_analysis_retained_disproven_paid_plans.sql)
 - **Premiumのもしもルート（PR-06・07）。** 「案内紙を手渡す」「案内紙を手渡しする」など、同じ物・場所・時点の手渡しは言い換えとして扱う。棚に置く案、渡す時点、渡す物が異なる案の保存・再読を確認した。既に保存した候補と意向の原文も読み直せた。
 - **検証と稼働。** Emlis732件、DeepInsight521件、Piece77件、わたしマップ8件、もしもルート191件が通過した。新規9B推論と両OSアプリのビルドは実施していない。本番API・ワーカー `0a13c8c` の稼働、APIのヘルスチェックと待ち行列の読み取りを確認した。 [サーバー修正](https://github.com/MassyuRed/mashos-api/commit/0a13c8c129a962889a6d9f76b92aa0f35b4986b6) · [本番API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc9ct4l9el5s73bc0qj0) · [ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc9ct249v7es739vcfn0)
+
+<a id="cmee-one-question-reflection-and-constraints-20261204"></a>
+
+## 12/4 JST　一問の形、条件付きの希望、ふりかえりの回答ともしもルートの制約
+
+- **わたしを知る問い（FP-09・PR-05）。** 「いつ知らせるか、誰に知らせるか、教えてもらえますか？」を一問に整え、発行、回答保存、問いIDと履歴の再読まで確認した。共通の判断基準を一つ尋ねる文はそのまま扱う。再整形しても二つの答えを求める場合は発行枠を消費しない。Premiumの「記録をふりかえる」でも確認した。
+- **Free・PlusのPiece（FP-06）。** 「もし受け取り時刻が決まったら」という条件付きの希望と、乾燥棚を条件にした否定を、本人の希望・否定としてプレビューし、保存後に同じ本文を再読した。他の人の言葉、過去の場面、条件を満たした事実と混同する出力は受領しない。
+- **Premiumのわたしマップ（PR-04・05）。** 「何を選んだのですか」「何を選んだのでしょうか」も、過去の選択を尋ねた問いとして扱う。隔離DBで、本人回答を保存し、本人が実際に選んだ便と理由を現在版の本文・図に反映した。詳細の同版、過去の月次版、Plusの共通の構造を読み直した。未来や仮定の問いへの回答は区別した。
+- **Premiumのもしもルート（PR-06・07）。** 「来場者の名前を書かない」と明示された場合、同じ対象に「名前を書く／書きます」とする新規AI案は保存せず確認へ戻す。受付の場所を書き、名前を記載しない案は保存・再読できる。既に保存済みの候補と意向は同じ本文で読み直せた。
+- **検証と稼働。** DeepInsight 527件、Pieceの通常保存11件、わたしマップ 159件、もしもルート200件が通過した。広いPieceの既存試験では6,115件通過・115件失敗。基準版と照合し、既存の期待値5件を更新した。新しい失敗は0件。検証は架空入力と模擬モデル応答を使用した。RenderのAPIとワーカーでJST 23:45に `a7dc0df` の稼働を確認した。APIのヘルスチェックと、ワーカーの起動および待ち行列の読み出しを確認した。本番Supabaseの変更、新規9B推論、両OSのアプリビルドは実施していない。 [サーバー修正](https://github.com/MassyuRed/mashos-api/commit/a7dc0dff81a50a95b5f1b4ae526121caaede37c3) · [本番API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc9d3h1ksfps73dpsca0) · [ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc9d3hd9el5s73bck770)
