@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { WebView } from "react-native-webview";
 
@@ -207,15 +207,14 @@ function ChartReportPractice({ colors, ui, styles, report, updateReport, onOpenP
   );
 }
 
-export default function EmlisTutorialResults({ stage, onAdvance, report, setReport }) {
+export default function EmlisTutorialResults({ stage, onAdvance, report, setReport, chart, setChart,
+  notificationPreview, setNotificationPreview }) {
   const { colors, themeName } = useTheme();
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => makeStyles(colors, ui), [colors, ui]);
-  const [notificationPreview, setNotificationPreview] = useState("unopened");
-  const [chartPeriod, setChartPeriod] = useState("today");
-  const [selectedDay, setSelectedDay] = useState(null);
+  const { period, selectedDay } = chart;
   const notificationsOpen = notificationPreview === "open";
-  const weekOpen = chartPeriod === "week";
+  const weekOpen = period === "week";
   const sampleDayOpened = selectedDay === SAMPLE_DATE;
   const updateReport = changes => setReport(current => ({ ...current, ...changes }));
 
@@ -325,15 +324,12 @@ export default function EmlisTutorialResults({ stage, onAdvance, report, setRepo
         <KokoroWeatherTimeline
           colors={colors}
           ui={ui}
-          period={chartPeriod}
-          onPeriodChange={(period) => {
-            setChartPeriod(period);
-            setSelectedDay(null);
-          }}
+          period={period}
+          onPeriodChange={(nextPeriod) => setChart({ period: nextPeriod, selectedDay: null })}
           selectedDate={selectedDay}
-          onDateSelect={setSelectedDay}
+          onDateSelect={(date) => setChart((current) => ({ ...current, selectedDay: date }))}
           requireDateSelection
-          sampleData={SAMPLE_CHART[chartPeriod]}
+          sampleData={SAMPLE_CHART[period]}
           testIDPrefix="emlis-tutorial-chart"
         />
         <CocolonButton testID="emlis-tutorial-open-report" disabled={!weekOpen || !sampleDayOpened}

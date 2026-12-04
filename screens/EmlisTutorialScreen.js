@@ -29,15 +29,11 @@ const SUMMARY = [
   ["わたしマップ", "複数の記録から、自分が何を大切にして選んでいるかを振り返れます。", "Plusプラン"],
 ];
 
-function TutorialRecord({ visible, onSave, colors, styles }) {
-  const [emotions, setEmotions] = useState([]);
-  const [categories, setCategories] = useState([]);
+function TutorialRecord({ onSave, colors, styles, emotions, setEmotions, categories, setCategories }) {
   const strengthRowRefs = useRef({});
   const selectedCalm = emotions.length === 1 && emotions[0].type === "平穏";
   const calmWeak = selectedCalm && emotions[0].strength === "weak";
   const ready = calmWeak && categories.length === 1 && categories.includes("仕事");
-
-  if (!visible) return null;
 
   const toggleEmotion = (type) => setEmotions((current) => {
     if (current.some((entry) => entry.type === type)) return current.filter((entry) => entry.type !== type);
@@ -115,13 +111,21 @@ export default function EmlisTutorialScreen({ navigation, route }) {
   );
   const firstVisit = route.params?.entry === "first";
   const [stageIndex, setStageIndex] = useState(0);
+  const [emotions, setEmotions] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [chart, setChart] = useState({ period: "today", selectedDay: null });
   const [report, setReport] = useState({ step: null, startDate: null, endDate: null, selecting: "start" });
+  const [notificationPreview, setNotificationPreview] = useState("unopened");
   const [reduceMotion, setReduceMotion] = useState(true);
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
-  const scrollRef = useRef(null);
   const transition = useRef(new Animated.Value(1)).current;
   const stage = STAGES[stageIndex];
+  // Native scroll position belongs to the explanation page. Practice selections
+  // stay on this screen when a page's scroll view is replaced.
+  let pageKey = stage;
+  if (stage === "chart" && report.step) pageKey = `chart:${report.step}`;
+  if (stage === "notifications") pageKey = notificationPreview === "open" ? "notifications" : "posts";
 
   useEffect(() => {
     let current = true;
@@ -140,7 +144,6 @@ export default function EmlisTutorialScreen({ navigation, route }) {
   }, []);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
     if (reduceMotion || stageIndex === 0) {
       transition.setValue(1);
       return undefined;
@@ -162,7 +165,6 @@ export default function EmlisTutorialScreen({ navigation, route }) {
   const back = useCallback(() => {
     if (stage === "chart" && report.step) {
       setReport((current) => ({ ...current, step: null }));
-      scrollRef.current?.scrollTo({ y: 0, animated: false });
       return;
     }
     if (stageIndex === 0) return;
@@ -235,7 +237,7 @@ export default function EmlisTutorialScreen({ navigation, route }) {
       )}
 
       <ScrollView
-        ref={scrollRef}
+        key={pageKey}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.scroll, stage === "welcome" && styles.welcome]}
       >
@@ -265,7 +267,10 @@ export default function EmlisTutorialScreen({ navigation, route }) {
             </>
           )}
 
-          <TutorialRecord visible={stage === "record"} onSave={advance} colors={colors} styles={styles} />
+          {stage === "record" && (
+            <TutorialRecord onSave={advance} colors={colors} styles={styles}
+              emotions={emotions} setEmotions={setEmotions} categories={categories} setCategories={setCategories} />
+          )}
 
           {stage === "reply" && (
             <>
@@ -280,7 +285,8 @@ export default function EmlisTutorialScreen({ navigation, route }) {
             </>
           )}
 
-          <EmlisTutorialResults stage={stage} onAdvance={advance} report={report} setReport={setReport} />
+          <EmlisTutorialResults stage={stage} onAdvance={advance} report={report} setReport={setReport}
+            chart={chart} setChart={setChart} notificationPreview={notificationPreview} setNotificationPreview={setNotificationPreview} />
 
           {stage === "summary" && (
             <>

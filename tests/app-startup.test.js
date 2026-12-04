@@ -112,9 +112,13 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
     interpolate({ outputRange }) { return outputRange[1]; }
     setValue() {}
   }
-  const ScrollView = React.forwardRef(({ children }, ref) => {
-    React.useImperativeHandle(ref, () => ({ scrollTo: no }), []);
-    return React.createElement('ScrollView', null, children);
+  const ScrollView = React.forwardRef(({ children, contentOffset }, ref) => {
+    const offset = React.useRef(contentOffset?.y ?? 0);
+    React.useImperativeHandle(ref, () => ({ scrollTo: ({ y }) => { offset.current = y; } }), []);
+    return React.createElement('TutorialScrollView', {
+      readOffset: () => offset.current,
+      changeOffset: (y) => { offset.current = y; },
+    }, children);
   });
   const Screen = load('screens/EmlisTutorialScreen.js', {
     'react-native': {
@@ -408,6 +412,82 @@ test('repeating the tutorial post returns to the posts tab with one local sample
   const ownPosts = byId('emlis-tutorial-post-feed').findAllByType('Text').filter(({ props }) => props.children === textBody);
   assert.equal(ownPosts.length, 1);
   assert.deepEqual(calls, []);
+});
+
+test('each tutorial explanation starts at the top while controls within a page keep its scroll', async t => {
+  const input = {};
+  let view;
+  await act(async () => { view = renderTutorial('replay', [], { width: 320, height: 568, fontScale: 1.6 }, input); });
+  t.after(async () => { await act(async () => view.unmount()); });
+  const { button, byId, choice, press } = tutorialControls(view);
+  const scroll = () => view.root.findByType('TutorialScrollView').props;
+  const heading = () => view.root.findByProps({ accessibilityRole: 'header' }).props.children;
+  const expectAtTop = (title) => {
+    assert.equal(heading(), title);
+    assert.equal(scroll().readOffset(), 0, title);
+  };
+  const changePage = async (action, title) => {
+    scroll().changeOffset(320);
+    await action();
+    expectAtTop(title);
+  };
+  const openPage = (control, title) => changePage(() => press(control), title);
+  const stayOnPage = async (control) => {
+    scroll().changeOffset(180);
+    await press(control);
+    assert.equal(scroll().readOffset(), 180, control.props.testID ?? control.props.accessibilityLabel);
+  };
+  const back = (title) => openPage(view.root.findByType('TutorialBack'), title);
+  const date = (day) => byId(`kokoro-report-calendar-date-2026-11-${day}`);
+
+  expectAtTop('はじめに');
+  await openPage(button('はじめる'), 'ホームで記録する');
+  await stayOnPage(choice('平穏'));
+  await stayOnPage(choice('平穏の強さ：弱'));
+  await stayOnPage(choice('仕事カテゴリを選択する'));
+  await openPage(button('この内容でOK'), 'Emlisからの応答');
+  await back('ホームで記録する');
+  await openPage(button('この内容でOK'), 'Emlisからの応答');
+  await openPage(button('こころグラフを見る'), 'こころグラフ');
+  await stayOnPage(byId('emlis-tutorial-chart-period-week'));
+  await stayOnPage(byId('emlis-tutorial-chart-day-26'));
+
+  await openPage(byId('emlis-tutorial-open-report'), 'こころグラフのレポート');
+  await stayOnPage(date(24));
+  await stayOnPage(date(24));
+  await openPage(byId('emlis-tutorial-report-preview'), 'こころグラフのレポート');
+  assert.ok(byId('emlis-tutorial-report-sample'));
+  await openPage(button('期間を選び直す'), 'こころグラフのレポート');
+  assert.ok(!byId('emlis-tutorial-report-sample'));
+  await stayOnPage(date(23));
+  await stayOnPage(date(26));
+  await openPage(byId('emlis-tutorial-report-preview'), 'こころグラフのレポート');
+  assert.ok(byId('emlis-tutorial-report-sample'));
+  assert.ok(!button('期間を選び直す'));
+  await openPage(byId('emlis-tutorial-open-piece'), 'ピースの作成');
+  await changePage(() => act(async () => { assert.equal(input.back(), true); }), 'こころグラフのレポート');
+  assert.ok(byId('emlis-tutorial-report-sample'));
+  await back('こころグラフ');
+  await openPage(byId('emlis-tutorial-open-report'), 'こころグラフのレポート');
+  await openPage(byId('emlis-tutorial-report-preview'), 'こころグラフのレポート');
+
+  await openPage(byId('emlis-tutorial-open-piece'), 'ピースの作成');
+  await openPage(byId('emlis-tutorial-practice-post'), 'ピース');
+  assert.ok(byId('emlis-tutorial-post-feed'));
+  await stayOnPage(byId('emlis-tutorial-tab-posts'));
+  await openPage(byId('emlis-tutorial-tab-notifications'), 'ピース');
+  assert.ok(byId('emlis-tutorial-notification-feed'));
+  await stayOnPage(byId('emlis-tutorial-tab-notifications'));
+  await openPage(byId('emlis-tutorial-tab-posts'), 'ピース');
+  assert.ok(byId('emlis-tutorial-post-feed'));
+  await openPage(byId('emlis-tutorial-tab-notifications'), 'ピース');
+  await openPage(byId('emlis-tutorial-open-summary'), 'Emlisの使い方');
+  await back('ピース');
+  assert.ok(byId('emlis-tutorial-notification-feed'));
+  await back('ピースの作成');
+  await openPage(byId('emlis-tutorial-practice-post'), 'ピース');
+  assert.ok(byId('emlis-tutorial-post-feed'));
+  assert.ok(byId('emlis-tutorial-open-summary').props.disabled);
 });
 
 test('signup opens the existing legal documents without submitting or clearing the form', async () => {
