@@ -246,13 +246,19 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
     return (
       <View style={styles.stage}>
         <Text accessibilityRole="header" style={styles.title}>ピース</Text>
-        <Text accessibilityLiveRegion="polite" style={styles.instruction}>
-          {notificationsOpen
-            ? "かれんがあなたへの公開を許可し、あなたも受け取りをオンにしているので、かれんの感情通知が届きました。"
-            : notificationPreview === "unopened"
-              ? "「投稿」には、練習で投稿したピースと、フォロー中のかれんが公開したピースが並びます。次に「感情通知」を開いてみましょう。"
+        {notificationPreview === "unopened" ? (
+          <Text accessibilityLiveRegion="polite" style={styles.instruction}>
+            {"ピース画面の「投稿」では、自分が投稿したピースと、自分がフォローしている人のピースを読めます。\n\n"}
+            <Text style={{ fontWeight: "700" }}>あなたが投稿したピースを読めるのは、あなた自身と、あなたのフォロワーだけです。あなたをフォローしていない人には表示されません。</Text>
+            {"\n\nこのチュートリアルでは、先ほど練習で投稿したピースと、架空のユーザー「かれん」の投稿を表示しています。\n\n次に「感情通知」を開いてみましょう。"}
+          </Text>
+        ) : (
+          <Text accessibilityLiveRegion="polite" style={styles.instruction}>
+            {notificationsOpen
+              ? "かれんがあなたへの公開を許可し、あなたも受け取りをオンにしているので、かれんの感情通知が届きました。"
               : "「投稿」に戻りました。自分の投稿と、かれんが公開したピースを読み返せます。"}
-        </Text>
+          </Text>
+        )}
         <View style={styles.feedTabs}>
           {TUTORIAL_FEED_TABS.map(({ id, label }) => {
             const opensNotifications = id === "notifications";

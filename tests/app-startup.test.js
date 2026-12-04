@@ -329,6 +329,13 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.ok(!button('フォローする'));
   assert.ok(byId('emlis-tutorial-open-summary').props.disabled);
   assert.equal(byId('emlis-tutorial-tab-posts').props.accessibilityState.selected, true);
+  assert.ok(includesText('ピース画面の「投稿」では、自分が投稿したピースと、自分がフォローしている人のピースを読めます。'));
+  const postAudience = view.root.findAllByType('Text').find(({ props }) => (
+    props.children === 'あなたが投稿したピースを読めるのは、あなた自身と、あなたのフォロワーだけです。あなたをフォローしていない人には表示されません。'
+  ));
+  assert.equal(postAudience?.props.style.fontWeight, '700');
+  assert.ok(includesText('このチュートリアルでは、先ほど練習で投稿したピースと、架空のユーザー「かれん」の投稿を表示しています。'));
+  assert.ok(includesText('次に「感情通知」を開いてみましょう。'));
   assert.ok(includesText('かれん'));
   assert.ok(includesText('少しだけ早く起きて'));
   assert.ok(includesText('自分'));
