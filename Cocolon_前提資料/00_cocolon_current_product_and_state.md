@@ -8,7 +8,7 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
-**12/4 JST・CMEEの通常反映。** API・ワーカー `a559ce4`。Plusの初回は、過去の別の選択を「にしました」の一致だけで参照しない。長文Pieceでは本人が明示した否定・希望・検討中の段落を残す。PremiumのEmlisは、わたしマップで比較が増えても、当回に合う一組を原文で確かめて返事に使う。もしもルートでは行動の手段と明示期限を生成へ渡し、本人の意向の語尾だけを変えた案を保存しない。 [今回の検証と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-choices-history-map-and-route-method-20261204) · [直前の9B試験と反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-supported-joy-and-retrospective-choices-20261204)
+**12/4 JST・CMEEの通常反映。** API・ワーカー `f0d5ef7`。Plusは当回だけで書いたことを確認した応答を、使わなかった履歴の編集・削除後も再読できる。ふりかえりから作るPieceは本人の回答段落を保ち、わたしマップは明示された仮定の回答を実行済みの根拠にしない。もしもルートは通知の手順が「終了前」と相いれない場合に確認へ戻す。 [実9B・保存再読・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-retained-replies-reflections-and-notice-cutoffs-20261204) · [直前の改善](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-choices-history-map-and-route-method-20261204)
 
 **12/4 JST・CMEEの通常反映。** API・ワーカー `1a8ff8d`。Plusの初回応答では他者の喜びと本人が選んだ感情を分け、わたしマップは条件の文体差を照合する。長文Pieceでは明示した条件付きの意向を残す。Premiumでは本人の選択を友だちの選択と分け、同じ選択の理由を記録の別欄に書いていた場合は聞き直さない。もしもルートは意向・制約の表記だけを変えた案と、明示した期限を過ぎて始まる案を除く。 [検証と配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-speakers-vouchers-and-route-conditions-20261204)
 
