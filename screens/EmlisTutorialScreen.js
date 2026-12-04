@@ -262,8 +262,10 @@ export default function EmlisTutorialScreen({ navigation, route }) {
           {stage === "welcome" && (
             <>
               <Text accessibilityRole="header" style={styles.title}>はじめに</Text>
-              <Text style={styles.body}>Emlis（エムリス）では、日々の気持ちを言葉にして残し、あとから振り返れます。</Text>
-              <Text style={styles.body}>仕事で少しほっとした日を例に、気持ちを残すところから試してみましょう。練習には架空の記録を使います。</Text>
+              <Text style={styles.body}>Emlis（エムリス）は、日々の気持ちや考えを、自分の言葉で入力して残すアプリです。</Text>
+              <Text style={[styles.body, { fontWeight: "700" }]}>Emlisに入力した文章を読めるのは、あなただけです。</Text>
+              <Text style={styles.body}>誰かの目を気にせず、感じたことや考えたことを、あなた自身のために残してください。</Text>
+              <Text style={styles.body}>それでは、言葉の入力方法からご案内します。</Text>
               <CocolonButton title="はじめる" onPress={advance} disabled={closing} />
               <CocolonButton
                 title={firstVisit ? "あとで" : "閉じる"}

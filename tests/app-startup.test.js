@@ -225,10 +225,18 @@ test('Emlis tutorial takes one local record through response, graph and PDF, ima
   t.after(async () => { await act(async () => view.unmount()); });
   const { includesText, button, byId, choice, press } = tutorialControls(view);
 
-  assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'はじめに');
-  for (const phrase of ['Emlis（エムリス）', '日々の気持ちを言葉にして', 'あとから振り返れます', '仕事で少しほっとした日', '練習には架空の記録']) {
-    assert.ok(includesText(phrase), phrase);
-  }
+  const welcomeText = view.root.findAllByType('Text');
+  const welcomeHeader = view.root.findByProps({ accessibilityRole: 'header' });
+  assert.equal(welcomeHeader.props.children, 'はじめに');
+  const firstParagraph = welcomeText.indexOf(welcomeHeader) + 1;
+  const paragraphs = welcomeText.slice(firstParagraph, firstParagraph + 4);
+  assert.deepEqual(paragraphs.map(({ props }) => props.children), [
+    'Emlis（エムリス）は、日々の気持ちや考えを、自分の言葉で入力して残すアプリです。',
+    'Emlisに入力した文章を読めるのは、あなただけです。',
+    '誰かの目を気にせず、感じたことや考えたことを、あなた自身のために残してください。',
+    'それでは、言葉の入力方法からご案内します。',
+  ]);
+  assert.equal(Object.assign({}, ...paragraphs[1].props.style).fontWeight, '700');
   assert.ok(!includesText('ホームで記録する'));
   assert.ok(!includesText('Free'));
   assert.ok(!includesText('Plus'));
