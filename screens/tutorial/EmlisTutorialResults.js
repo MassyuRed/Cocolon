@@ -1,11 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Ionicons from "react-native-vector-icons/Ionicons";
 import { WebView } from "react-native-webview";
 
 import CocolonButton from "../../components/CocolonButton";
 import CocolonPressable from "../../components/CocolonPressable";
-import CocolonSwitch from "../../components/CocolonSwitch";
 import {
   buildKokoroGraphReport, buildKokoroGraphReportHtml, formatKokoroReportDate, isKokoroReportRange,
 } from "../../features/analysis/kokoroGraphPdf";
@@ -38,12 +36,17 @@ const TUTORIAL_FEED_TABS = [
   { id: "notifications", label: "感情通知" },
 ];
 const SAMPLE_EMOTION_LOG = {
-  items: [{
-    id: "tutorial-followed-emotion",
+  items: [
+    { timeLabel: "11/26 08:10", items: [{ type: "平穏", strength: "medium" }] },
+    { timeLabel: "11/25 18:30", items: [{ type: "喜び", strength: "strong" }, { type: "平穏", strength: "weak" }] },
+    { timeLabel: "11/25 12:20", items: [{ type: "不安", strength: "medium" }] },
+    { timeLabel: "11/24 17:45", items: [{ type: "悲しみ", strength: "weak" }, { type: "怒り", strength: "medium" }] },
+    { timeLabel: "11/24 08:30", items: [{ type: "喜び", strength: "medium" }] },
+  ].map((notice, index) => ({
+    ...notice,
+    id: `tutorial-followed-emotion-${index + 1}`,
     ownerName: FOLLOWED_PERSON,
-    timeLabel: "11/26 08:10",
-    items: [{ type: "平穏", strength: "medium" }],
-  }],
+  })),
 };
 
 const SAMPLE_DATE = "2026-11-26";
@@ -216,8 +219,6 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
   const weekOpen = chartPeriod === "week";
   const sampleDayOpened = selectedDay === SAMPLE_DATE;
   const [report, setReport] = useState({ step: null, startDate: null, endDate: null, selecting: "start" });
-  const [recipientSettingOpen, setRecipientSettingOpen] = useState(false);
-  const [recipientAllowed, setRecipientAllowed] = useState(null);
   const updateReport = changes => setReport(current => ({ ...current, ...changes }));
 
   if (stage === "pieceCreate") {
@@ -252,11 +253,15 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
             <Text style={{ fontWeight: "700" }}>あなたが投稿したピースを読めるのは、あなた自身と、あなたのフォロワーだけです。あなたをフォローしていない人には表示されません。</Text>
             {"\n\nこのチュートリアルでは、先ほど練習で投稿したピースと、架空のユーザー「かれん」の投稿を表示しています。\n\n次に「感情通知」を開いてみましょう。"}
           </Text>
+        ) : notificationsOpen ? (
+          <Text accessibilityLiveRegion="polite" style={styles.instruction}>
+            {"あなたがフォローしている人がホームで文章を入力すると、"}
+            <Text style={{ fontWeight: "700" }}>その人が選んだ感情とその強さだけが通知で届きます。</Text>
+            {" 届いた内容は、この「感情通知」で確認できます。"}
+          </Text>
         ) : (
           <Text accessibilityLiveRegion="polite" style={styles.instruction}>
-            {notificationsOpen
-              ? "かれんがあなたへの公開を許可し、あなたも受け取りをオンにしているので、かれんの感情通知が届きました。"
-              : "「投稿」に戻りました。自分の投稿と、かれんが公開したピースを読み返せます。"}
+            「投稿」に戻りました。自分の投稿と、かれんが公開したピースを読み返せます。
           </Text>
         )}
         <View style={styles.feedTabs}>
@@ -286,31 +291,6 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
               <NexusEmotionLogSection emotionLogState={SAMPLE_EMOTION_LOG} styles={styles} colors={colors} ui={ui} />
             </View>
             <Text style={styles.body}>通知で届くのは、感情とその強さ、記録した時刻です。書いた文章は、本人だけが読み返せます。</Text>
-            <View style={styles.card}>
-              <Text style={styles.heading}>自分の感情通知を届ける</Text>
-              <Text style={styles.body}>自分の通知を誰に公開するかは、フォローリストの「フォロワー」で相手ごとに選べます。練習では、かれんもあなたをフォローしています。</Text>
-              <CocolonPressable style={styles.postHistoryRow} testID="emlis-tutorial-open-recipient-setting"
-                accessibilityLabel="かれんのフォロー設定" accessibilityState={{ expanded: recipientSettingOpen }}
-                onPress={() => setRecipientSettingOpen(open => !open)}>
-                <Text style={[styles.label, styles.rowText]}>{FOLLOWED_PERSON}</Text>
-                <Ionicons name="settings-outline" size={20} color={colors.TITLE_GOLD} accessible={false} />
-              </CocolonPressable>
-              {recipientSettingOpen && (
-                <View style={styles.recipientSetting}>
-                  <View style={styles.rowText}>
-                    <Text style={styles.label}>感情通知</Text>
-                    <Text style={styles.caption}>{recipientAllowed ? "公開" : "非公開"}</Text>
-                  </View>
-                  <CocolonSwitch testID="emlis-tutorial-send-permission" value={recipientAllowed === true}
-                    accessibilityLabel="かれんへの感情通知の公開" onValueChange={setRecipientAllowed} />
-                </View>
-              )}
-              {recipientAllowed !== null && (
-                <Text style={styles.caption} accessibilityLiveRegion="polite">
-                  公開を許可し、受け取る設定もオンにしている相手に届きます。ホームの「今回だけ感情通知を送らない」で、その記録の通知を止められます。
-                </Text>
-              )}
-            </View>
           </>
         ) : (
           <View testID="emlis-tutorial-post-feed">
@@ -379,17 +359,10 @@ function makeStyles(colors, ui) {
       borderLeftColor: colors.TITLE_GOLD, paddingVertical: 6, paddingLeft: 12,
     },
     caption: { ...ui.typography.description, color: colors.TEXT_SUBTLE, flexShrink: 1 },
-    heading: { ...ui.typography.sectionTitle, color: colors.TITLE_GOLD, flexShrink: 1 },
     label: { ...ui.typography.button, color: colors.TEXT_ON_LIGHT, flexShrink: 1 },
     card: {
       gap: 12, padding: 16, borderWidth: 1, borderRadius: ui.radius.card,
       borderColor: colors.CARD_BORDER, backgroundColor: colors.FIELD_BG,
-    },
-    rowText: { flex: 1 },
-    postHistoryRow: {
-      flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, padding: 14,
-      borderWidth: 1, borderColor: colors.CARD_BORDER, borderRadius: ui.radius.lg,
-      backgroundColor: colors.FIELD_BG,
     },
     feedTabs: {
       flexDirection: "row", gap: 4, padding: 4, borderWidth: 1,
@@ -411,7 +384,6 @@ function makeStyles(colors, ui) {
       height: 490, overflow: "hidden", borderWidth: 1, borderColor: colors.CARD_BORDER, borderRadius: ui.radius.md,
     },
     reportDocument: { backgroundColor: "#FFFFFF" },
-    recipientSetting: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
     emotionLogRow: { gap: 10, paddingTop: 12, borderTopWidth: 1, borderColor: colors.CARD_BORDER },
     emotionLogHeaderRow: { gap: 4 },
     emotionLogName: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT },

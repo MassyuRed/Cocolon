@@ -122,7 +122,6 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
       useWindowDimensions: () => dimensions,
       ScrollView,
       TextInput: 'TextInput',
-      Switch: 'TutorialSwitch',
       Platform: { OS: 'ios' },
       Modal: ({ visible, children }) => visible ? React.createElement('Modal', null, children) : null,
       StyleSheet: { create: (styles) => styles, hairlineWidth: 1, flatten: (style) => (
@@ -342,17 +341,25 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.ok(includesText(textBody));
   await press(byId('emlis-tutorial-tab-notifications'));
   assert.equal(byId('emlis-tutorial-tab-notifications').props.accessibilityState.selected, true);
-  assert.ok(byId('emlis-tutorial-notification-feed'));
-  assert.ok(includesText('11/26 08:10'));
-  assert.ok(includesText('平穏（中）'));
+  assert.ok(includesText('あなたがフォローしている人がホームで文章を入力すると、'));
+  const notificationCopy = view.root.findAllByType('Text').find(({ props }) => (
+    props.children === 'その人が選んだ感情とその強さだけが通知で届きます。'
+  ));
+  assert.equal(notificationCopy?.props.style.fontWeight, '700');
+  assert.ok(includesText('届いた内容は、この「感情通知」で確認できます。'));
+  const noticeRows = byId('emlis-tutorial-notification-feed').findAllByType('View')
+    .filter(({ props }) => typeof props.onLayout === 'function');
+  assert.deepEqual(noticeRows.map(row => row.findAllByType('Text').map(({ props }) => React.Children.toArray(props.children).join(''))), [
+    ['かれん', '11/26 08:10', '平穏（中）'],
+    ['かれん', '11/25 18:30', '喜び（強）', '平穏（弱）'],
+    ['かれん', '11/25 12:20', '不安（中）'],
+    ['かれん', '11/24 17:45', '悲しみ（弱）', '怒り（中）'],
+    ['かれん', '11/24 08:30', '喜び（中）'],
+  ]);
   assert.ok(includesText('感情とその強さ、記録した時刻'));
   assert.ok(!byId('emlis-tutorial-open-summary').props.disabled);
   assert.ok(!includesText('少しだけ早く起きて'));
-  await press(byId('emlis-tutorial-open-recipient-setting'));
-  const sendPermission = byId('emlis-tutorial-send-permission');
-  assert.ok(sendPermission);
-  await act(async () => sendPermission.props.onValueChange(true));
-  assert.ok(includesText('今回だけ感情通知を送らない'));
+  assert.ok(!includesText('自分の感情通知を届ける'));
   assert.deepEqual(calls, []);
   await press(byId('emlis-tutorial-open-summary'));
   assert.ok(includesText('Emlisの使い方'));
