@@ -8,6 +8,8 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
+**12/4 JST・CMEEの通常反映。** API・ワーカー `202b8c9`、アプリソース `b974473`。製本教室を題材に既存9Bから取得した7応答で、褒め言葉、展示への誘い、片づけの依頼を別々に受け止める。Plusは同じ出来事を記した直近の履歴を取り、Premiumは三つの問いに対応する本人回答と、履歴・こころグラフ・わたしマップの根拠を保つ。わたしマップは回答間の「その箱」を同一対象と誤認せず、本人が実際の選択で優先したことを根拠から説明する。ふりかえりの回答がもしもルートの条件に届くことを確認した。Pieceは投稿履歴から画像準備を中止できる。 [検証と反映記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-bookbinding-three-receptions-20261204)
+
 **12/4 JST・CMEEの通常反映。** Emlisは二つの場面で本人が明記した理由と未確認の理由を区別し、発行済みの問いに答えた場面を読み直す。わたしマップは思考欄に明記した実際の選択も扱い、Pieceは長文後半で指定した希望を保持する。DeepInsightは別々の答えの詰め込みと同じ記録からの聞き直しを防ぎ、もしもルートは複数手順でも本人の期限を照合する。次回ビルド用のアプリでは、プラン変更時の返事、候補と意向の一覧、記録が更新されたときのこころグラフPDFの再読を修正した。 [今回の実出力、保存・再読と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-two-scenes-written-choices-and-reread-20261204)
 
 **12/4 JST・CMEEの通常反映。** API・ワーカー `d5e1251`。Plusのホームでは、同じ欄に書いた理由でも、本人が撤回した場合や他者・別の時点の理由である場合は、当回の説明が済んだ扱いにしない。回答または見送りから同じ記録を再読できる。Premiumの「記録をふりかえる」では、同じ記録のホームで表示中・回答済み・見送り済みの問いを引用付きで再発行しない。 [今回の検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-withdrawn-reasons-and-record-question-reuse-20261204)
