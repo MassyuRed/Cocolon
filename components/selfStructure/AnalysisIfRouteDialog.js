@@ -151,9 +151,11 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
   const show = state.scope === scope ? state : { panel: mode === 'saved' ? 'saved_intent' : 'form' };
   const recovery = show.recovery || (pendingOperation ? { context: pendingOperation[0], method: pendingOperation[1].method } : null);
   const formLocked = busy || !!recovery;
-  const scenarioChoices = useOwnChoices ? ownChoices.slice(0, count).map(choice => choice.trim()) : [];
+  const scenarioChoices = useOwnChoices ? ownChoices.slice(0, count).map(choice => choice.trim()).filter(Boolean) : [];
   const distinctChoices = new Set(scenarioChoices.map(choice => choice.replace(/[\s。．.!！?？、,，]+/g, '')));
-  const ownChoicesReady = !useOwnChoices || (!distinctChoices.has('') && distinctChoices.size === count);
+  const ownChoicesReady = !useOwnChoices || (
+    scenarioChoices.length > 0 && !distinctChoices.has('') && distinctChoices.size === scenarioChoices.length
+  );
   const result = show.result;
   const resetForm = () => update({ panel: 'form', result: null, detail: null, items: [], error: null, message: null, question: null, recovery: null });
   const restartDifferent = () => {
@@ -190,6 +192,9 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
             <View style={styles.switchRow}><Text style={[styles.text, { flex: 1 }]}>自分で考えた案を入力する</Text>
               <Switch testID="analysis-if-use-own-choices" accessibilityLabel="自分で考えた案を入力する"
                 trackColor={switchTrackColor} value={useOwnChoices} onValueChange={setUseOwnChoices} disabled={formLocked} /></View>
+            {useOwnChoices && count > 1
+              ? <Text style={styles.meta}>1案以上入力してください。空欄の分はAIが考えます。</Text>
+              : null}
             {useOwnChoices && ownChoices.slice(0, count).map((choice, index) => <View key={index}>
               <Text style={styles.label}>{`${index + 1}つ目の案`}</Text>
               <TextInput testID={`analysis-if-own-choice-${index + 1}`} accessibilityLabel={`${index + 1}つ目の案`}

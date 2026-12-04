@@ -189,6 +189,30 @@ test('the form sends the user’s own alternatives separately from the intention
   await act(async () => view.unmount());
 });
 
+test('a partially filled form leaves open positions for AI candidates', async () => {
+  const h = harness(async () => candidate(2));
+  const Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Dialog, props())); });
+  await fill(view);
+  const field = testID => view.root.findByProps({ testID });
+  await act(async () => field('analysis-if-use-own-choices').props.onValueChange(true));
+  assert.equal(field('analysis-if-create').props.disabled, true);
+  await act(async () => field('analysis-if-own-choice-1').props.onChangeText('。'));
+  assert.equal(field('analysis-if-create').props.disabled, true);
+  await act(async () => {
+    field('analysis-if-own-choice-1').props.onChangeText(' 資料の確認だけを引き受ける。 ');
+    field('analysis-if-own-choice-2').props.onChangeText('　');
+  });
+  assert.equal(field('analysis-if-create').props.disabled, false);
+  await act(async () => field('analysis-if-create').props.onPress());
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0].parsedBody.requested_candidate_count, 2);
+  assert.deepEqual(h.calls[0].parsedBody.scenario_choice_texts, ['資料の確認だけを引き受ける。']);
+  assert(JSON.stringify(view.toJSON()).includes('架空の選択肢2'));
+  await act(async () => view.unmount());
+});
+
 test('a rejected IF candidate preserves the form and taking a new action uses a new request', async () => {
   const set = candidate(), selection = saved();
   let creates = 0;
