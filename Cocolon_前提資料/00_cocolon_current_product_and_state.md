@@ -8,7 +8,7 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
-**12/4 JST・CMEEの通常反映。** API・ワーカー `cd4e0e4`。Freeは今朝の不安を夜の別の行動へつなげず、本人が書いた行動を保持する。Free・PlusのPieceは「場合は」「場合には」と書いた条件を保持する。Premiumでは、ふりかえりの回答に今後の希望が続いても実際の選択をマップに使い、もしもルートでは過去の行動の原文をそのまま仮の手順にした案は確認へ戻す。 [今回の再生・保存再読・通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-morning-feeling-written-conditions-and-past-anchors-20261204) · [直前の9B試験](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-retained-replies-reflections-and-notice-cutoffs-20261204)
+**12/4 JST・CMEEの通常反映。** API・ワーカー `0a13c8c`。Plusは材料の選択と別欄の行動を独立して受け取る。「テーマから考える」は同じ場面での「選ぶ基準」「決める基準」の言い換えを照合する。Premiumでも、Plusで反例が確認されたマップは根拠を照合し、もしもルートは手渡し手順の語尾の違いを一つの案として扱う。 [反映・検証結果](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-choice-sources-paid-map-and-equivalent-questions-20261204) · [直前の改善](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-morning-feeling-written-conditions-and-past-anchors-20261204)
 
 **12/4 JST・CMEEの通常反映。** API・ワーカー `1a8ff8d`。Plusの初回応答では他者の喜びと本人が選んだ感情を分け、わたしマップは条件の文体差を照合する。長文Pieceでは明示した条件付きの意向を残す。Premiumでは本人の選択を友だちの選択と分け、同じ選択の理由を記録の別欄に書いていた場合は聞き直さない。もしもルートは意向・制約の表記だけを変えた案と、明示した期限を過ぎて始まる案を除く。 [検証と配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-speakers-vouchers-and-route-conditions-20261204)
 
