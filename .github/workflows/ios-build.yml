@@ -18,7 +18,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          ref: 'ee65e0f2d66e83f88f65128ad4fc316cb07073cc'
+          ref: '3bbdadaef17f0595333e4ff21bdf4d48e542fdaf'
 
       - name: Check Xcode and iOS SDK
         run: |
