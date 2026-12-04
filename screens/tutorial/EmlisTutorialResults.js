@@ -146,7 +146,7 @@ function sampleReportPreview(startDate, endDate) {
   };
 }
 
-function ChartReportPractice({ colors, ui, styles, report, updateReport, onAdvance }) {
+function ChartReportPractice({ colors, ui, styles, report, updateReport, onOpenPiece }) {
   const { step, startDate, endDate, selecting } = report;
   const canPreview = isKokoroReportRange(report, SAMPLE_REPORT_AVAILABILITY);
   const chooseDate = (date) => {
@@ -177,7 +177,7 @@ function ChartReportPractice({ colors, ui, styles, report, updateReport, onAdvan
           {!preview.hasRecords && <CocolonButton variant="secondary" onPress={() => updateReport({ step: "range", selecting: "start" })}>
             期間を選び直す
           </CocolonButton>}
-          <CocolonButton testID="emlis-tutorial-return-to-response" onPress={onAdvance}>Emlisの応答に戻る</CocolonButton>
+          <CocolonButton testID="emlis-tutorial-open-piece" onPress={onOpenPiece}>ピースの作成</CocolonButton>
         </>
       ) : (
         <>
@@ -327,12 +327,16 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
     const isImagePractice = stage === "pieceImage";
     return (
       <View style={styles.stage}>
-        <Text accessibilityRole="header" style={styles.title}>ピースの文章</Text>
-        <Text style={styles.instruction}>
-          {isImagePractice
-            ? "記録からピースができました。まず、画像にして端末の写真に残したり、ほかのアプリで共有したりする方法を試しましょう。"
-            : "Emlisに投稿すると、アプリの中でピースを分け合えます。同じピースで、どこに載るか確かめましょう。"}
-        </Text>
+        <Text accessibilityRole="header" style={styles.title}>{isImagePractice ? "ピースの作成" : "ピースの文章"}</Text>
+        {isImagePractice ? (
+          <Text style={styles.instruction}>
+            {"ホームで文章を入力したあと、「ピースの作成」を押すと、その文章をもとにピースを作れます。\n\n"}
+            <Text style={{ fontWeight: "700" }}>あなたが誰かに見せたいと思った文章だけを、自分の欠片（ピース）としてEmlisに投稿したり、画像にしたりできます。</Text>
+            {"\n\n下に表示しているのは、先ほど入力した文章から作ったピースです。まずは、ピースを画像にする方法をご案内します。"}
+          </Text>
+        ) : (
+          <Text style={styles.instruction}>Emlisに投稿すると、アプリの中でピースを分け合えます。同じピースで、どこに載るか確かめましょう。</Text>
+        )}
         <View testID="emlis-tutorial-piece-body">
           <NexusPieceCard draft item={{ ...OWN_POST, body: pieceText }} />
         </View>
@@ -342,7 +346,7 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
               setPaletteOpen(false);
               setImageStep("edit");
             }}>
-              画像化する
+              画像化
             </CocolonButton>
             <CocolonButton variant="secondary" testID="emlis-tutorial-skip-image-practice" onPress={onAdvance}>
               投稿の説明へ進む
@@ -493,7 +497,10 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
   if (stage === "chart") {
     if (report.step) {
       return <ChartReportPractice colors={colors} ui={ui} styles={styles} report={report}
-        updateReport={updateReport} onAdvance={onAdvance} />;
+        updateReport={updateReport} onOpenPiece={() => {
+          setImageStep(null);
+          onAdvance();
+        }} />;
     }
     return (
       <View style={styles.stage}>

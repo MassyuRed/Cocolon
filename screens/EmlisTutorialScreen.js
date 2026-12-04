@@ -15,7 +15,7 @@ import { SELF_INSIGHT } from "./input/inputOptions";
 import EmlisTutorialResults from "./tutorial/EmlisTutorialResults";
 
 const STAGES = [
-  "welcome", "record", "reply", "chart", "replyAfterChart", "pieceImage", "piecePost", "notifications", "summary",
+  "welcome", "record", "reply", "chart", "pieceImage", "piecePost", "notifications", "summary",
 ];
 const RECORD_FIELDS = [
   { id: "thought", label: "考えたこと・感じたこと", value: "少しほっとした。" },
@@ -276,27 +276,16 @@ export default function EmlisTutorialScreen({ navigation, route }) {
 
           <TutorialRecord visible={stage === "record"} onSave={advance} colors={colors} styles={styles} />
 
-          {(stage === "reply" || stage === "replyAfterChart") && (
+          {stage === "reply" && (
             <>
               <Text accessibilityRole="header" style={styles.title}>Emlisからの応答</Text>
-              {stage === "reply" && (
-                <Text style={styles.instruction}>気持ちを記録できました。ホームで記録を保存すると、内容に沿った応答がEmlisAIから届きます。</Text>
-              )}
+              <Text style={styles.instruction}>気持ちを記録できました。ホームで記録を保存すると、内容に沿った応答がEmlisAIから届きます。</Text>
               <View style={styles.card}>
                 <Text style={styles.body}>先に約束していた提出に間に合うよう、同僚の資料の確認だけ引き受けたんですね。</Text>
                 <Text style={styles.body}>「少しほっとした」と聞かせてくださって、Emlisもうれしいです。</Text>
               </View>
-              {stage === "reply" ? (
-                <>
-                  <Text style={styles.instruction}>記録を重ねると、こころグラフで感情の移り変わりを振り返れます。分析の画面を見てみましょう。</Text>
-                  <CocolonButton title="こころグラフを見る" onPress={advance} />
-                </>
-              ) : (
-                <>
-                  <Text style={styles.instruction}>記録を残したあとの応答画面に戻りました。残しておきたい言葉は「ピース」という作品にまとめられます。ピースは画像にして手元に残したり、Emlisに投稿したりできます。「ピースの作成」で、今の記録から作ってみましょう。</Text>
-                  <CocolonButton title="ピースの作成" onPress={advance} />
-                </>
-              )}
+              <Text style={styles.instruction}>記録を重ねると、こころグラフで感情の移り変わりを振り返れます。分析の画面を見てみましょう。</Text>
+              <CocolonButton title="こころグラフを見る" onPress={advance} />
             </>
           )}
 

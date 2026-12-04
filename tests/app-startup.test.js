@@ -213,8 +213,7 @@ async function enterTutorialPiece({ button, byId, press }) {
   await press(byId('emlis-tutorial-chart-period-week'));
   await press(byId('emlis-tutorial-chart-day-26'));
   await selectSampleReportRange({ byId, press });
-  await press(byId('emlis-tutorial-return-to-response'));
-  await press(button('ピースの作成'));
+  await press(byId('emlis-tutorial-open-piece'));
 }
 
 test('Emlis tutorial takes one local record through response, graph and PDF, image sharing, posting, and emotion notifications in order', async t => {
@@ -304,21 +303,27 @@ test('Emlis tutorial takes one local record through response, graph and PDF, ima
   const reportRow = html.match(/<tr><td>[^<]*11月26日<\/td>\s*<td><time>10:00<\/time><\/td><td>(.*?)<\/td><\/tr>/s);
   assert.ok(reportRow?.[1].includes('平穏・弱'));
   assert.equal(reportView.props.javaScriptEnabled, false);
-  await press(byId('emlis-tutorial-return-to-response'));
-  assert.ok(includesText('Emlisからの応答'));
-  assert.ok(includesText('残しておきたい言葉は「ピース」という作品にまとめられます'));
-  assert.ok(includesText('資料の確認だけ引き受けた'));
-  assert.ok(!button('こころグラフを見る'));
-
-  await press(view.root.findByType('TutorialBack'));
-  assert.ok(byId('emlis-tutorial-report-sample'));
-  await press(byId('emlis-tutorial-return-to-response'));
+  assert.ok(!button('Emlisの応答に戻る'));
   await press(button('ピースの作成'));
-  assert.ok(includesText('ピースの文章'));
+  assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'ピースの作成');
+  assert.ok(!includesText('Emlisからの応答'));
+  assert.ok(includesText('ホームで文章を入力したあと、「ピースの作成」を押すと、その文章をもとにピースを作れます。'));
+  const piecePrivacy = view.root.findAllByType('Text').find(({ props }) => (
+    props.children === 'あなたが誰かに見せたいと思った文章だけを、自分の欠片（ピース）としてEmlisに投稿したり、画像にしたりできます。'
+  ));
+  assert.equal(piecePrivacy?.props.style.fontWeight, '700');
+  assert.ok(includesText('下に表示しているのは、先ほど入力した文章から作ったピースです。まずは、ピースを画像にする方法をご案内します。'));
+  assert.ok(includesText('資料の確認だけ引き受けた'));
   assert.ok(!byId('emlis-tutorial-piece-preview'));
   const textBody = byId('piece-canonical-text').props.children;
   assert.ok(!byId('emlis-tutorial-open-post'));
-  await press(button('画像化する'));
+  await press(button('画像化'));
+  assert.ok(includesText('画像の見た目'));
+  await press(view.root.findByType('TutorialBack'));
+  assert.ok(byId('emlis-tutorial-report-sample'));
+  await press(button('ピースの作成'));
+  assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'ピースの作成');
+  await press(button('画像化'));
   assert.ok(includesText('画像の見た目'));
   const color = () => byId('emlis-tutorial-piece-preview').props.style[1].backgroundColor;
   const startingColor = color();
