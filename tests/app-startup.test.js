@@ -309,7 +309,7 @@ test('Emlis tutorial takes one local record through response, graph and PDF, ima
   assert.ok(!includesText('Emlisからの応答'));
   assert.ok(includesText('ホームで文章を入力したあと、「ピースの作成」を押すと、その文章をもとにピースを作れます。'));
   const piecePrivacy = view.root.findAllByType('Text').find(({ props }) => (
-    props.children === 'あなたが誰かに見せたいと思った文章だけを、自分の欠片（ピース）としてEmlisに投稿したり、画像にしたりできます。'
+    props.children === 'あなたが誰かに見せたいと思った文章だけを、自分の欠片（ピース）としてEmlisに投稿したり、画像にして保存や共有したりできます。'
   ));
   assert.equal(piecePrivacy?.props.style.fontWeight, '700');
   assert.ok(includesText('下に表示しているのは、先ほど入力した文章から作ったピースです。まずは、ピースを画像にする方法をご案内します。'));

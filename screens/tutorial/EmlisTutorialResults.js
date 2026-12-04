@@ -331,7 +331,7 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
         {isImagePractice ? (
           <Text style={styles.instruction}>
             {"ホームで文章を入力したあと、「ピースの作成」を押すと、その文章をもとにピースを作れます。\n\n"}
-            <Text style={{ fontWeight: "700" }}>あなたが誰かに見せたいと思った文章だけを、自分の欠片（ピース）としてEmlisに投稿したり、画像にしたりできます。</Text>
+            <Text style={{ fontWeight: "700" }}>あなたが誰かに見せたいと思った文章だけを、自分の欠片（ピース）としてEmlisに投稿したり、画像にして保存や共有したりできます。</Text>
             {"\n\n下に表示しているのは、先ほど入力した文章から作ったピースです。まずは、ピースを画像にする方法をご案内します。"}
           </Text>
         ) : (
