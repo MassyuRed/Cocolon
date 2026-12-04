@@ -2879,3 +2879,11 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 - **対象ソース。** 前回のiOS 10501に収録した `da0f047` から31コミット進んだ統合版 `095cbc3` を指定した。チュートリアル、ピースの作成・履歴・画像編集・共有、わたしマップの有料案内、他者アカウントの通報・ブロックと、こころグラフのPDF・Emlisの応答・わたしを知る問いに関する修正を含む。ビルド起動用コミットは `7d728fd`。 [ソースの比較](https://github.com/MassyuRed/Cocolon/compare/da0f0476676139d413fc4656dcbde678a216a91f...095cbc37426090b437b9bf0da848ca20f90121e0)
 - **iOSビルド。** GitHub Actions #106で `1.0 (10601)` をビルドした。iOS 27シミュレーターでの起動確認、署名、アーカイブの構成検査、IPAの書き出しが成功した。 [ビルド実行](https://github.com/MassyuRed/Cocolon/actions/runs/47280307990)
 - **App Store Connect。** 15:53:21 JSTにGitHub ActionsのAppleアップロード工程が成功した。 [送信結果](https://github.com/MassyuRed/Cocolon/actions/runs/47280307990/job/144864016782)
+
+<a id="ios-ui-followup-build-and-upload-20261204"></a>
+
+## 12/4 JST　iOS 1.0（10701）のUI修正版とApp Store Connect送信
+
+- **対象ソース。** 前回のiOS 10601に収録した `095cbc3` から2コミット進んだ統合版 `ee65e0f` を指定した。ピースの共有後に旧詳細画面を開く経路の削除、投稿と履歴の自分のピースの開閉ボタン、ログイン日数に代わるアカウント作成日の表示、チュートリアルの見本文章の常時表示と全説明画面の最上部表示を含む。 [ソースの比較](https://github.com/MassyuRed/Cocolon/compare/095cbc37426090b437b9bf0da848ca20f90121e0...ee65e0f2d66e83f88f65128ad4fc316cb07073cc)
+- **iOSビルド。** GitHub Actions #107で iOS `1.0 (10701)` をビルドした。iOS 27シミュレーターでの起動確認、署名、アーカイブの構成検査、IPAの書き出しが成功した。 [ビルド実行](https://github.com/MassyuRed/Cocolon/actions/runs/47292289327)
+- **App Store Connect。** 17:29:49 JSTにGitHub ActionsのAppleアップロード工程が成功した。 [送信結果](https://github.com/MassyuRed/Cocolon/actions/runs/47292289327/job/144903327139)

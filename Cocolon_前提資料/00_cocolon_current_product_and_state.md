@@ -52,6 +52,8 @@
 
 **12/3 JST・CMEEの通常反映。** API・ワーカー `b33d5f9` では、Plusで感情についての最初の問いを見送っても、本人が書いた程度に沿う返事を保存する。DeepInsightは、選んだ箇所とその理由を同時に求める候補を、判断の手がかりだけを聞く一問へ直してから発行する。わたしマップは「ので」と「から」で同じ理由・選択を繰り返した記録があっても、別の根拠がある判断条件を本文と図に残せる。アプリ `4c4381b` では、PDF作成中にわたしマップを離れた場合、作成結果が後で返っても前の操作でPDFを共有・保存しない。次回ビルド用のソースに反映済み。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-single-answer-skip-and-pdf-focus-20261203)
 
+**12/4 JST・iOSのUI修正版。** `10601` に収録した `095cbc3` から2コミット進んだ `ee65e0f` を使用した。ピースの作成・共有、アカウント作成日の表示、チュートリアルの表示を更新した。iOS `1.0 (10701)` をビルドした。iOS 27シミュレーターでの起動確認、署名、IPAの書き出しを通過し、17:29:49 JSTにApp Store Connectへの送信が成功した。 [ビルドと送信の記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#ios-ui-followup-build-and-upload-20261204)
+
 **12/4 JST・iOSのテストビルド。** 前回のiOSのソース `da0f047` から31コミット進んだ `095cbc3` で `1.0 (10601)` をビルドした。iOS 27シミュレーターでの起動確認、署名、IPAの書き出しを通過し、15:53:21 JSTにApp Store Connectへの送信が成功した。 [ビルドと送信の記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#ios-10601-build-and-upload-20261204)
 
 **12/3 JST・両OSのテストビルド。** 前回の両OSのソース `6534e66` から52コミット進んだ同じアプリ版 `da0f047` を使用した。iOS `1.0 (10501)` はiOS 27シミュレーターでの起動、署名、IPAの書き出しを通過し、12:18:46 JSTにApp Store Connectへの送信が成功した。Android `1.0.0 (9307)` は署名付きAABの生成と版番号、署名、64ビットの26ライブラリの16 KB整列を照合した。Play Consoleの認証済みセッションを開けなかったため、クローズドテストの審査申請は未完了。Mashの確認では以前の `9305` は公開準備が完了した変更に残っていない。 [iOS送信](https://github.com/MassyuRed/Cocolon/actions/runs/47020421018) · [Androidビルド](https://github.com/MassyuRed/Cocolon/actions/runs/47020421053)
