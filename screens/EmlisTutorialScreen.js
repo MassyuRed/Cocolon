@@ -32,14 +32,13 @@ const SUMMARY = [
 ];
 
 function TutorialRecord({ visible, onSave, colors, styles }) {
-  const [field, setField] = useState(null);
-  const [thoughtOpened, setThoughtOpened] = useState(false);
+  const [collapsedFields, setCollapsedFields] = useState([]);
   const [emotions, setEmotions] = useState([]);
   const [categories, setCategories] = useState([]);
   const strengthRowRefs = useRef({});
   const selectedCalm = emotions.length === 1 && emotions[0].type === "平穏";
   const calmWeak = selectedCalm && emotions[0].strength === "weak";
-  const ready = thoughtOpened && calmWeak && categories.length === 1 && categories.includes("仕事");
+  const ready = calmWeak && categories.length === 1 && categories.includes("仕事");
 
   if (!visible) return null;
 
@@ -59,50 +58,49 @@ function TutorialRecord({ visible, onSave, colors, styles }) {
     <>
       <Text accessibilityRole="header" style={styles.title}>ホームで記録する</Text>
       <Text style={styles.instruction}>
-        ホームは、そのときの気持ちを言葉にして残す場所です。
-        {!thoughtOpened && "今回は、同僚の資料の確認を引き受けたことと、少しほっとした気持ちを残します。「考えたこと・感じたこと」を開くと、書き方の見本が表示されます。"}
+        ホームでは、考えたことや感じたことを、あなたの言葉で入力して残せます。
+        {"\n"}
+        このチュートリアルでは、見本の文章が入力された状態から始めます。
       </Text>
       <View style={styles.card}>
         <Text style={styles.label}>言葉にしてみる</Text>
-        {RECORD_FIELDS.map(({ id, label, value }) => (
-          <View key={id}>
-            <CocolonPressable
-              testID={`emlis-tutorial-record-${id}`}
-              style={styles.field}
-              accessibilityLabel={label}
-              accessibilityState={{ expanded: field === id }}
-              onPress={() => {
-                setField((current) => current === id ? null : id);
-                if (id === "thought") setThoughtOpened(true);
-              }}
-            >
-              <Text style={[styles.body, styles.fieldLabel]}>{label}</Text>
-              <Ionicons name={field === id ? "chevron-up" : "chevron-down"} size={18} color={colors.TITLE_GOLD} accessible={false} />
-            </CocolonPressable>
-            {field === id && <Text style={styles.example} accessibilityLiveRegion="polite">{value}</Text>}
-          </View>
-        ))}
+        {RECORD_FIELDS.map(({ id, label, value }) => {
+          const expanded = !collapsedFields.includes(id);
+          return (
+            <View key={id}>
+              <CocolonPressable
+                testID={`emlis-tutorial-record-${id}`}
+                style={styles.field}
+                accessibilityLabel={label}
+                accessibilityState={{ expanded }}
+                onPress={() => setCollapsedFields((current) => (
+                  current.includes(id) ? current.filter((field) => field !== id) : [...current, id]
+                ))}
+              >
+                <Text style={[styles.body, styles.fieldLabel]}>{label}</Text>
+                <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={colors.TITLE_GOLD} accessible={false} />
+              </CocolonPressable>
+              {expanded && <Text style={styles.example} accessibilityLiveRegion="polite">{value}</Text>}
+            </View>
+          );
+        })}
         <Text style={styles.body}>「出来事・行動」には、きっかけや自分がしたことも添えられます。書いた文章は、自分だけが読み返せます。</Text>
       </View>
-      {thoughtOpened && (
-        <>
-          <Text accessibilityLiveRegion="polite" style={styles.instruction}>
-            {selectedCalm
-              ? (calmWeak ? "「平穏・弱」を選べました。" : "少しほっとした場面なので、平穏の強さを「弱」にしましょう。")
-              : "次に「今の気持ち」で、ほっとした気持ちに近い「平穏」を選びましょう。選んだ感情は、もう一度押すと外せます。"}
-          </Text>
-          <InputEmotionSection
-            selectedEmotions={emotions}
-            isSelfInsightSelected={emotions.some((entry) => entry.type === SELF_INSIGHT)}
-            toggleEmotion={toggleEmotion}
-            changeStrength={changeStrength}
-            strengthRowRefs={strengthRowRefs}
-            colors={colors}
-            styles={styles}
-          />
-        </>
-      )}
-      {thoughtOpened && calmWeak && (
+      <Text accessibilityLiveRegion="polite" style={styles.instruction}>
+        {selectedCalm
+          ? (calmWeak ? "「平穏・弱」を選べました。" : "少しほっとした場面なので、平穏の強さを「弱」にしましょう。")
+          : "次に「今の気持ち」で、ほっとした気持ちに近い「平穏」を選びましょう。選んだ感情は、もう一度押すと外せます。"}
+      </Text>
+      <InputEmotionSection
+        selectedEmotions={emotions}
+        isSelfInsightSelected={emotions.some((entry) => entry.type === SELF_INSIGHT)}
+        toggleEmotion={toggleEmotion}
+        changeStrength={changeStrength}
+        strengthRowRefs={strengthRowRefs}
+        colors={colors}
+        styles={styles}
+      />
+      {calmWeak && (
         <>
           <Text accessibilityLiveRegion="polite" style={styles.instruction}>
             {ready

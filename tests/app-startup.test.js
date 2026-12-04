@@ -193,9 +193,8 @@ function tutorialControls(view) {
   return { includesText, button, byId, choice, press };
 }
 
-async function enterSampleRecord({ button, byId, choice, press }) {
+async function enterSampleRecord({ button, choice, press }) {
   await press(button('はじめる'));
-  await press(byId('emlis-tutorial-record-thought'));
   await press(choice('平穏'));
   await press(choice('平穏の強さ：弱'));
   await press(choice('仕事カテゴリを選択する'));
@@ -242,18 +241,21 @@ test('Emlis tutorial takes one local record through response, graph and PDF, ima
   assert.ok(!includesText('Plus'));
   await press(button('はじめる'));
   assert.ok(!includesText('Emlis（エムリス）'));
-  assert.ok(includesText('ホームは、そのときの気持ちを言葉にして残す場所です'));
-  assert.ok(includesText('同僚の資料の確認を引き受けたことと、少しほっとした気持ちを残します'));
-  assert.ok(includesText('「考えたこと・感じたこと」を開くと、書き方の見本が表示されます'));
+  assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'ホームで記録する');
+  assert.ok(includesText('ホームでは、考えたことや感じたことを、あなたの言葉で入力して残せます。'));
+  assert.ok(includesText('このチュートリアルでは、見本の文章が入力された状態から始めます。'));
   assert.ok(includesText('自分だけが読み返せます'));
+  assert.ok(includesText('少しほっとした。'));
+  assert.ok(includesText('先に約束していた提出に間に合うよう、同僚の資料の確認だけ引き受けた。'));
+  assert.ok(includesText('次に「今の気持ち」で、ほっとした気持ちに近い「平穏」を選びましょう。'));
+  assert.ok(choice('平穏'));
   assert.ok(button('この内容でOK').props.disabled);
+  await press(byId('emlis-tutorial-record-action'));
   assert.ok(!includesText('資料の確認だけ引き受けた。'));
+  assert.ok(includesText('少しほっとした。'));
+  assert.ok(choice('平穏'));
   await press(byId('emlis-tutorial-record-action'));
   assert.ok(includesText('資料の確認だけ引き受けた。'));
-  assert.ok(!choice('平穏'));
-  assert.ok(button('この内容でOK').props.disabled);
-  await press(byId('emlis-tutorial-record-thought'));
-  assert.ok(includesText('少しほっとした。'));
   await press(choice('喜び'));
   assert.ok(choice('喜び').props.accessibilityState.selected);
   assert.ok(button('この内容でOK').props.disabled);
@@ -640,7 +642,6 @@ test('replaying Emlis can backtrack at large text and start a Piece from the ori
     await act(async () => { await node.props.onPress(); });
   };
   await press(button('はじめる'));
-  await press(control('考えたこと・感じたこと'));
   await press(control('平穏'));
   await press(control('平穏の強さ：弱'));
   await press(control('仕事カテゴリを選択する'));
