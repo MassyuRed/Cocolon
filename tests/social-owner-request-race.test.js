@@ -3315,6 +3315,69 @@ test('DeepInsight first record auto-issue is preserved without repeating it on r
   assert.match(JSON.stringify(h.root.toJSON()), /記録からの問い/);
 });
 
+for (const previousNotification of [false, true]) test(`DeepInsight returns to the saved ${previousNotification ? 'older notified' : 'current'} record answer by ID`, async t => {
+  const question = { id: 'covered-record', lane: 'records', question_text: 'どの行程を残したいですか？',
+    issued_on: '2026-12-01', answered_at: null };
+  const saved = { ...question, answered_at: '2026-12-02T07:00:00Z', answer_text: '見返しを折ったところです。' };
+  const data = deepInsightReturnData('以前の回答');
+  const cache = { snapshot: null, foregroundRevision: 0 };
+  const confirmedOwners = [];
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    tier: 'premium', premiumUiEnabled: true, returnCache: cache, notifiedQuestion: question,
+    deepInsightState: { ...data, records: previousNotification ? null : question },
+    screenParams: { notification: { lane: 'records', questionId: question.id } },
+    screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
+  });
+  const draft = '糸の色を選びました。';
+  await act(async () => { h.find('TextInput').props.onChangeText(draft); });
+  await h.navigationEvent('blur');
+  h.control.notifiedQuestion = saved;
+  if (previousNotification) await h.reopen();
+  else await h.navigationEvent('focus');
+  assert.equal(h.root.root.findAllByType('TextInput').length, 0);
+  assert.equal(h.root.root.findAllByType('Text').filter(node => node.props.children === saved.answer_text).length, 1);
+  assert.equal(h.control.storage[`cocolon.deepInsightDraft.v1:A:${question.id}`], draft);
+  assert.deepEqual(cache.snapshot.notifiedQuestion, saved);
+  if (!previousNotification) assert.deepEqual(cache.snapshot.data.records, saved);
+  await h.reopen();
+  const idPath = '/deep-insight/questions/covered-record';
+  assert.deepEqual(h.calls.map(call => [call.options.method, call.path, call.owner]),
+    ['/deep-insight', ...(previousNotification ? [idPath] : []), idPath].map(path => ['GET', path, 'A']));
+  assert.deepEqual(confirmedOwners, []);
+});
+
+for (const accountChange of [false, true]) test(`DeepInsight fences the record focus reply after ${accountChange ? 'an account switch' : 'a concurrent local save'}`, async t => {
+  const question = { id: 'current-record', lane: 'records', question_text: '何を先に選びますか？', answered_at: null };
+  const saved = { ...question, answered_at: '2026-12-02T07:00:00Z', answer_text: '先に紙を選びます。' };
+  const cache = { snapshot: null, foregroundRevision: 0 };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    tier: 'premium', premiumUiEnabled: true, returnCache: cache,
+    deepInsightState: { ...deepInsightReturnData('Aの回答'), records: question },
+    writeResponse: path => path === '/deep-insight/answers' ? { question: saved } : null,
+  });
+  h.control.holdRead = call => call.path === '/deep-insight/questions/current-record';
+  await h.navigationEvent('blur');
+  await h.navigationEvent('focus');
+  const pending = h.calls.at(-1);
+  assert.equal(typeof pending.resolve, 'function');
+  await h.navigationEvent('blur');
+  await h.navigationEvent('focus');
+  assert.equal(h.calls.at(-1), pending);
+  if (accountChange) {
+    h.control.deepInsightState = deepInsightReturnData('Bの回答');
+    await h.switchTo('B');
+  } else {
+    await act(async () => { h.find('TextInput').props.onChangeText(saved.answer_text); });
+    const save = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === '回答を保存する');
+    await act(async () => { await save.props.onPress(); });
+  }
+  await h.resolve(pending, { ...saved, answer_text: '遅れて届いた回答' });
+  const display = JSON.stringify(h.root.toJSON());
+  assert.doesNotMatch(display, /遅れて届いた回答/);
+  assert.ok(display.includes(accountChange ? 'Bの回答' : saved.answer_text));
+  assert.equal(cache.snapshot.data.records?.answer_text, accountChange ? undefined : saved.answer_text);
+});
+
 test('launch DeepInsight leaves the theme path available and neither loads nor issues a record question', async t => {
   const record = { id: 'older-record', lane: 'records', question_text: '記録由来の非表示の問い',
     issued_on: '2026-11-28', answered_at: '2026-11-28T01:00:00Z', answer_text: '記録由来の非表示の回答' };

@@ -16,11 +16,11 @@ const packet = (value, status = 200) => ({ status, json: async () => value });
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const flags = { piece_v2_owner_read_enabled: true, piece_v2_visibility_toggle_enabled: true,
   piece_v2_public_write_enabled: true, piece_v2_delete_enabled: true };
-function record(extra = {}) {
+function record(extra = {}, format = 'quote') {
   // Reuse the established synthetic artifact, not a private user example.
   const source = fs.readFileSync(path.join(__dirname, 'piece-v2-contracts.test.js'), 'utf8').split("test('B10 API owner exists")[0];
   const context = vm.createContext({ require, __dirname });
-  vm.runInContext(source + '\nglobalThis.sample = preview("quote");', context);
+  vm.runInContext(source + '\nglobalThis.sample = preview(' + JSON.stringify(format) + ');', context);
   const value = copy(context.sample);
   for (const k of ['preview_id', 'preview_revision', 'expires_at', 'eligible_formats', 'quota', 'plan_capabilities']) delete value[k];
   return { ...value, export_contract_version: 'piece.export_contract.v1', render_interface_version: 'piece.render_interface.v1',
@@ -850,6 +850,37 @@ async function prepareImageFromEditor(host) {
   await imageEditorModal(host).props.onSaveImage();
   await tick();
 }
+
+test('closing an image editor during its initial read keeps the saved body and ignores the late result', async () => {
+  const saved = record();
+  let finishRead, reads = 0;
+  const first = new Promise(resolve => { finishRead = resolve; });
+  const h = harness({ send: url => {
+    if (!url.endsWith('/appearance')) return packet(saved);
+    const caps = packet({ piece_id: PID, row_version: saved.row_version, plan_capabilities: {
+      format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
+      aspect_ratios: ['4:5'], branding_modes: ['required_subtle'] } });
+    return ++reads === 1 ? first.then(() => caps) : caps;
+  } });
+  const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
+  host.componentDidMount(); await tick();
+  const displayed = host.controller.getView().record;
+  const pending = button(host, '画像化して共有する').props.onPress();
+  await tick();
+  const old = imageEditorModal(host);
+  assert.equal(old.props.savedAppearance.busy, true);
+  await old.props.onClose();
+  assert.equal(old.props.savedAppearance.abort.signal.aborted, true);
+  assert.equal(imageEditorModal(host), undefined);
+  assert.equal(host.controller.getView().record, displayed);
+  await button(host, '画像化して共有する').props.onPress();
+  const current = imageEditorModal(host).props.savedAppearance;
+  finishRead(); await pending;
+  assert.equal(imageEditorModal(host).props.savedAppearance, current);
+  assert.equal(host.exportAttempt, null);
+  assert.ok(current.capabilities);
+  host.componentWillUnmount();
+});
 
 for (const stoppedMethod of ['GET', 'PATCH']) {
   test(`the saved Piece keeps its body and posting controls when appearance ${stoppedMethod} stops`, async () => {
@@ -1993,6 +2024,81 @@ test('normal detail export is explicit, defaults OFF, fetches a fresh record and
   assert.ok(texts(u.host.render()).includes('写真に保存しました。'));assert.equal(u.host.controller.getView().record,displayed);
   u.host.componentWillUnmount();
 });
+for (const os of ['ios', 'android']) for (const [tier, ratio] of [
+  ['Plus', '4:5'], ['Free', '9:16'], ['Premium', '9:16'],
+]) {
+  test(`a saved ${tier} ${ratio} Piece can stop waiting, cancel its preparation, and share again on ${os}`, async () => {
+    const saved = record({ visibility_scope: 'public' }, tier === 'Free' ? 'short_essay' : 'quote');
+    saved.visual_recipe.aspect_ratio = ratio;
+    const caps = { format_selection: { Free: 'fixed', Plus: 'automatic', Premium: 'eligible_choice' }[tier],
+      theme_ids: tier === 'Free' ? ['soft_paper'] : ['soft_paper', 'quiet_night'], aspect_ratios: [ratio],
+      branding_modes: { Free: ['required_small'], Plus: ['required_subtle'], Premium: ['required_subtle', 'off'] }[tier] };
+    let releaseFirst;
+    const firstRead = new Promise(resolve => { releaseFirst = resolve; });
+    let preparations = 0;
+    const h = harness({ os, send: url => url.endsWith('/appearance')
+      ? packet({ piece_id: PID, row_version: saved.row_version, plan_capabilities: caps })
+      : url.includes('/history') ? packet(page([saved])) : packet(saved),
+    exportPrepare: async () => {
+      if (++preparations === 1) await firstRead;
+      return native.prepare();
+    } });
+    saved.visual_recipe_hash = h.pieceVisualRecipeHash(saved.visual_recipe);
+    const native = exportAssetHarness(saved, true, os);
+    const host = ownerHost(h, null, { postedOnly: true, flags: { ...flags, piece_v2_export_enabled: true } });
+    host.componentDidMount(); await tick();
+    await button(host, '詳細を開く').props.onPress();
+    const displayed = host.controller.getView().record;
+    const open = button(host, '画像化して共有する').props.onPress;
+    await open();
+    assert.deepEqual(copy(imageEditorModal(host).props.savedAppearance.capabilities), caps);
+    await imageEditorModal(host).props.onSaveImage(); await tick();
+    const waiting = host.exportAttempt;
+    const stop = button(host, '画像の準備をやめる');
+    assert.ok(stop, 'the owner can return to the saved body during the initial read');
+    assert.equal(stop.props.disabled, false);
+    await open();
+    assert.equal(imageEditorModal(host), undefined);
+    stop.props.onPress();
+    assert.equal(waiting.abort.signal.aborted, true);
+    releaseFirst(); await tick();
+    assert.equal(host.exportAttempt, null);
+    assert.equal(host.controller.getView().record, displayed);
+
+    await prepareImageFromEditor(host);
+    const next = host.exportAttempt;
+    next.onTarget(native.target(), null);
+    selectImageDestination(h, host, 'キャンセル');
+    const lateChoice = h.alerts.at(-1)[2].find(item => item.text === '写真に保存').onPress;
+    assert.equal(host.exportAttempt, next);
+    button(host, '画像の準備をやめる').props.onPress();
+    await lateChoice();
+    assert.equal(host.exportAttempt, null);
+    assert.ok(texts(host.render()).includes(saved.piece_text));
+    assert.equal(nodes(host.render()).some(n => n.type === 'PieceExportCanvas'), false);
+    assert.equal(native.calls.filter(([kind]) => ['capture', 'image-use', 'share', 'photo'].includes(kind)).length, 0);
+
+    await prepareImageFromEditor(host);
+    host.exportAttempt.onTarget(native.target(), null);
+    const staleStop = button(host, '画像の準備をやめる').props.onPress;
+    let closeShare;
+    native.state.shareWait = { promise: new Promise(resolve => { closeShare = resolve; }) };
+    native.state.shareResult = { success: false };
+    const sharing = selectImageDestination(h, host, '共有メニューを開く');
+    await tick();
+    assert.equal(native.calls.filter(([kind]) => kind === 'share').length, 1);
+    assert.equal(button(host, '画像の準備をやめる').props.disabled, true);
+    staleStop(); await open();
+    assert.equal(host.exportOperation.phase, 'running');
+    assert.equal(imageEditorModal(host), undefined);
+    closeShare(); await sharing;
+    assert.ok(texts(host.render()).includes('共有をキャンセルしました。'));
+    assert.equal(host.controller.getView().record, displayed);
+    assert.deepEqual(Array.from(native.calls, ([kind]) => kind).filter(kind => ['capture', 'image-use', 'share', 'photo'].includes(kind)),
+      ['capture', 'image-use', 'share']);
+    host.componentWillUnmount();
+  });
+}
 test('the common finish offers native sharing without saving a copy to Photos', async () => {
   const u = exportHost({ result: { outcome: 'share_result_returned' } });
   await u.ready();

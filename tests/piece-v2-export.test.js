@@ -17,10 +17,13 @@ function pngChunk(type, data = Buffer.alloc(0)) {
   result.writeUInt32BE(data.length); payload.copy(result, 4); result.writeUInt32BE(crc32(payload), result.length - 4);
   return result;
 }
-const width = 1080, height = 1350;
-const header = Buffer.alloc(13); header.writeUInt32BE(width); header.writeUInt32BE(height, 4); header[8] = 8;
-const legacyPng = Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]), pngChunk('IHDR', header),
-  pngChunk('IDAT', deflateSync(Buffer.alloc((width + 1) * height))), pngChunk('IEND')]);
+function grayscalePng(height) {
+  const width = 1080, header = Buffer.alloc(13);
+  header.writeUInt32BE(width); header.writeUInt32BE(height, 4); header[8] = 8;
+  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]), pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(Buffer.alloc((width + 1) * height))), pngChunk('IEND')]);
+}
+const legacyPng = grayscalePng(1350);
 function fixture() {
   const context = vm.createContext({require, __dirname});
   const prefix = fs.readFileSync(path.join(__dirname, 'piece-v2-preview-display.test.js'), 'utf8').split('function deferredPieceResponse')[0];
@@ -34,7 +37,7 @@ function fixture() {
 }
 function harness({os='ios', version=35, record=fixture(), confirmImageUse=false} = {}) {
   const calls = [], files = new Map(), modified = new Map(), contents = new Map();
-  const state = {current:true, canvas:true, png:legacyPng, validPng:true, hash:'a'.repeat(64), granted:true, now:Date.now()};
+  const state = {current:true, canvas:true, png:record.visual_recipe.aspect_ratio === '9:16' ? grayscalePng(1920) : legacyPng, validPng:true, hash:'a'.repeat(64), granted:true, now:Date.now()};
   const FileSystem = {
     exists: async p => files.has(p),
     mkdir: async p => {calls.push(['mkdir',p]); if(files.has(p)) throw Error('EEXIST');

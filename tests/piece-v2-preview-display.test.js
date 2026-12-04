@@ -205,6 +205,17 @@ function dismissPiecePreview(u) {
 }
 const receivedView = value => ({ phase: 'received', preview: value, canSave: true, canExport: true, hashVerified: true });
 
+test('the saved image editor allows closing while reading options and waits for an appearance write', () => {
+  const u = previewUiHarness();
+  for (const needsRefresh of [false, true]) {
+    const modal = u.renderModal({ visible: true, savedAppearance: { busy: true, needsRefresh },
+      display: { phase: 'loading' }, onClose() {} });
+    const buttons = u.nodes(modal).filter(node => node.type === 'Button');
+    assert.equal(buttons.find(node => node.props.title === '閉じる').props.disabled, needsRefresh);
+    assert.equal(buttons.find(node => node.props.title === '共有へ').props.disabled, true);
+  }
+});
+
 test('a stale saved appearance shows a detail reread action in place of sharing', () => {
   const u = previewUiHarness();
   let rereads = 0;

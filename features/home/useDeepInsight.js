@@ -57,6 +57,18 @@ function updateHistoryAnswer(history, saved) {
     : [saved, ...answers];
 }
 
+function withSavedAnswer(previous, saved) {
+  return {
+    ...previous,
+    notifiedQuestion: previous.notifiedQuestion?.id === saved.id ? saved : previous.notifiedQuestion,
+    data: {
+      ...previous.data,
+      [saved.lane]: previous.data[saved.lane]?.id === saved.id ? saved : previous.data[saved.lane],
+      history: updateHistoryAnswer(previous.data.history, saved),
+    },
+  };
+}
+
 const invalidateRead = (previous) => ({ ...previous, stamp: null });
 
 function reusableSnapshot(cache, accessKey, notification, expiresAt) {
@@ -121,6 +133,24 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     }
     if (confirmed) answerSaved.current?.(request.ownerId);
   }, []);
+
+  const recheckRecordAnswer = useCallback(async (request, question) => {
+    if (request.recordReads.has(question.id)) return;
+    request.recordReads.add(question.id);
+    try {
+      const saved = await getDeepInsightQuestion(question.id, request.options);
+      const latest = request.view;
+      if (!isCurrent(request) || !isSavedAnswer(saved, question)
+          || ![latest?.data?.records, latest?.notifiedQuestion].some(item => item?.id === saved.id && isUnanswered(item))) return;
+      changeData(request, previous => withSavedAnswer(previous, saved));
+      confirmSavedAnswers(request, [saved]);
+    } catch (error) {
+      if (paidPlanRequired(error)) denyAccess(request);
+      // A transient read failure leaves the draft available until the next focus.
+    } finally {
+      request.recordReads.delete(question.id);
+    }
+  }, [changeData, confirmSavedAnswers, denyAccess, isCurrent]);
 
   const confirmThemeState = useCallback(async (request, error) => {
     if (!saveMayHaveCompleted(error) || !isCurrent(request) || request.view?.accessDenied) throw error;
@@ -352,6 +382,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       view: initial,
       lanes: new Set(),
       answers: new Set(),
+      recordReads: new Set(),
       pendingAnswers: cache.answerScope.pending,
       writes: 0,
     };
@@ -397,9 +428,14 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       const data = request.view?.data;
       const hasOpenTheme = onFocus && (isUnanswered(data?.theme)
         || data?.history?.some((question) => question.lane === "theme" && isUnanswered(question)));
+      const openRecords = onFocus === true && PREMIUM_UI_ENABLED
+        ? [data?.records, request.view?.notifiedQuestion].filter(isUnanswered) : [];
       if (request.view?.stamp !== readStamp(request) || hasOpenTheme) void load(request);
-      else if (themeUnlockDue(request.view)) void load(request, true);
-      else issueIfAvailable(request);
+      else if (themeUnlockDue(request.view)) void load(request, !openRecords.length);
+      else {
+        for (const question of openRecords) void recheckRecordAnswer(request, question);
+        issueIfAvailable(request);
+      }
     };
     const unsubscribe = subscribeEmotionRecordChanges(refresh);
     let previousState = AppState.currentState;
@@ -417,7 +453,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       unsubscribe();
       appState.remove();
     };
-  }, [accessKey, cache, expiresAt, isCurrent, issueIfAvailable, load, notification, publish, returnCache]));
+  }, [accessKey, cache, expiresAt, isCurrent, issueIfAvailable, load, notification, publish, recheckRecordAnswer, returnCache]));
 
   const savedView = view?.notification === notification ? view : null;
   const data = savedView?.data;
@@ -473,15 +509,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         },
       );
       if (!isCurrent(request) || request.view?.accessDenied) return;
-      changeData(request, (previous) => ({
-        ...previous,
-        notifiedQuestion: previous.notifiedQuestion?.id === saved.id ? saved : previous.notifiedQuestion,
-        data: {
-          ...previous.data,
-          [saved.lane]: previous.data[saved.lane]?.id === saved.id ? saved : previous.data[saved.lane],
-          history: updateHistoryAnswer(previous.data.history, saved),
-        },
-      }));
+      changeData(request, previous => withSavedAnswer(previous, saved));
       confirmSavedAnswers(request, [saved]);
       return saved;
     } catch (error) {

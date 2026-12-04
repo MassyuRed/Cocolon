@@ -424,7 +424,8 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const actionItem = (label, child, width = Math.ceil(30 + Array.from(label).length * ui.typography.button.fontSize * textScale)) =>
     element(View, { key: label, style: { width: Math.max(44, width) } }, child);
   const close = element(Button, { variant: 'secondary', style: { ...actionSize, borderWidth: 0, backgroundColor: colors.BG_SILVER },
-    title: '閉じる', onPress: onClose, disabled: savedAppearance?.busy === true, accessibilityLabel: 'Pieceの画面を閉じる' },
+    title: '閉じる', onPress: onClose, disabled: savedAppearance?.busy === true && savedAppearance.needsRefresh === true,
+    accessibilityLabel: 'Pieceの画面を閉じる' },
     element(Text, { allowFontScaling: false, accessible: false,
       style: { fontSize: 26, lineHeight: 26, color: colors.TEXT_ON_LIGHT } }, '×'));
   const save = canSave ? element(Button, { variant: 'primary', style: actionSize,

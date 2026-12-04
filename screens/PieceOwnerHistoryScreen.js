@@ -205,10 +205,15 @@ export class PieceOwnerHistoryHost extends React.Component {
     const editor = this.imageEditor; this.imageEditor = null;
     editor?.abort.abort();
   }
+  canStartImagePreparation(record) {
+    const view = this.controller?.getView();
+    return this.current() && this.presentationActive() && view?.phase === 'detail' && view.record === record &&
+      this.props.flags?.piece_v2_export_enabled === true && canRenderPieceSavedImage(record.renderer_version) &&
+      !this.exportAttempt?.busy && this.exportOperationFor(record)?.phase !== 'running' &&
+      this.exportStopStamp !== this.stamp() && !(this.exportMessage?.displayed === record && this.exportMessage.needsReread);
+  }
   async openImageEditor(record) {
-    if (!this.current() || this.imageEditor || this.controller?.getView().record !== record ||
-        this.props.flags?.piece_v2_export_enabled !== true || this.exportStopStamp === this.stamp() ||
-        !canRenderPieceSavedImage(record.renderer_version)) return;
+    if (this.imageEditor || !this.canStartImagePreparation(record)) return;
     this.cancelExport();
     const editor = { anchor: record, record, stamp: this.stamp(), busy: true, capabilities: null,
       abort: new AbortController(), needsRefresh: false, message: '', draft: null, fit: null, unfittedRecipes: new Set() };
@@ -326,7 +331,7 @@ export class PieceOwnerHistoryHost extends React.Component {
     }
   }
   async closeImageEditor(editor, prepare = false) {
-    if (!this.imageEditorCurrent(editor) || editor.busy ||
+    if (!this.imageEditorCurrent(editor) || (editor.busy && (prepare || editor.needsRefresh)) ||
         (prepare && (editor.needsRefresh && !editor.capabilities ||
           editor.unfittedRecipes.has((editor.draft ?? editor.record).visual_recipe_hash)))) return;
     if (prepare && editor.draft && !await this.applyImageAppearance(editor)) return;
@@ -387,12 +392,7 @@ export class PieceOwnerHistoryHost extends React.Component {
     return this.act('openDetail', record.piece_id);
   }
   async prepareExport(record) {
-    if (!this.current() || this.props.flags?.piece_v2_export_enabled !== true ||
-        this.controller?.getView().phase !== 'detail' || this.controller.getView().record !== record ||
-        !canRenderPieceSavedImage(record.renderer_version) || this.exportAttempt?.busy ||
-        this.exportStopStamp === this.stamp() ||
-        (this.exportMessage?.displayed === record && this.exportMessage?.needsReread === true) ||
-        this.exportOperationFor(record)?.phase === 'running') return;
+    if (!this.canStartImagePreparation(record)) return;
     this.exportOperation = null;
     this.cancelExport();
     const attempt = { displayed: record, stamp: this.stamp(), abort: new AbortController(), serial: ++this.exportSerial, busy: true };
@@ -603,9 +603,10 @@ export class PieceOwnerHistoryHost extends React.Component {
             h(PieceExportCanvas, { key: attempt.serial, savedRecord: attempt.job.record, onCaptureTargetChange: attempt.onTarget, onCaptureUnavailable: attempt.onUnavailable })) : null,
           attempt?.job ? h(Button, { variant: 'primary', style: { marginTop: 12 }, title: '共有する', disabled: exporting || !exportReady,
             onPress: () => this.chooseImageDestination(attempt) }) : null,
-          exportOwnsArtwork ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '画像の準備をやめる', disabled: exporting,
+          attempt ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '画像の準備をやめる',
+            disabled: !!attempt.job && attempt.busy,
             onPress: () => {
-              if (this.exportCurrent(attempt) && !attempt.busy) {
+              if (this.exportCurrent(attempt) && !(attempt.job && attempt.busy)) {
                 this.cancelExport(); this.setState(s => ({ revision: s.revision + 1 }));
               }
             } }) : null,
