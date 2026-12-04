@@ -165,7 +165,8 @@ export default function InputScreen({ navigation, route, onInitialInputSettled, 
   const feedbackOwner = useRef({ id: currentUserId, epoch: 0 });
   if (feedbackOwner.current.id !== currentUserId) feedbackOwner.current = { id: currentUserId, epoch: feedbackOwner.current.epoch + 1 };
   useEffect(() => () => { feedbackOwner.current = { id: "", epoch: feedbackOwner.current.epoch + 1 }; }, []);
-  const emlisThread = useEmlisThread({ userId: currentUserId, enabled: isFeatureEnabled("emlis_threads_enabled", false) && !isTutorialMode });
+  const emlisThread = useEmlisThread({ userId: currentUserId, subscriptionTier,
+    enabled: isFeatureEnabled("emlis_threads_enabled", false) && !isTutorialMode });
   // Piece keeps only a saved ID/key, not the input or Emlis body. A render-time
   // owner/tutorial boundary conceals a previous selection before effect cleanup.
   const pieceInputLifetime = useRef(null);

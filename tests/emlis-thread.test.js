@@ -178,7 +178,7 @@ async function mountPollingReader(t, api, initialUser = 'owner', { subscriptionT
   t.after(async () => { await act(async () => root.unmount()); });
   return { root, get value() { return value; },
     async appState(next) { await act(async () => { native.AppState.currentState = next; for (const fn of listeners) fn(next); }); },
-    async user(userId) { await act(async () => root.update(React.createElement(Harness, { userId }))); } };
+    async user(userId, tier) { await act(async () => root.update(React.createElement(Harness, { userId, tier }))); } };
 }
 
 test('natural reply waits with GET only, preserves paragraphs and reopens saved text', async t => {
@@ -416,17 +416,46 @@ test('input writes bind the payload owner to the same session that supplies auth
   }
 });
 
-async function mount(api, enabled = true) {
+async function mount(api, enabled = true, subscriptionTier = "plus") {
   const { useEmlisThread } = load('screens/input/useEmlisThread.js', {
     '../../lib/api/emlisThreadApi': { emlisThreadApi: api },
     '../../AppRuntimeContext': { useAppRuntime: () => ({ isFeatureEnabled: () => false }) },
   });
   let value, root;
-  function Harness({ userId }) { value = useEmlisThread({ userId, api, enabled }); return null; }
+  function Harness({ userId, tier = subscriptionTier }) { value = useEmlisThread({ userId, api, enabled, subscriptionTier: tier }); return null; }
   await act(async () => { root = Renderer.create(React.createElement(Harness, { userId: 'owner' })); });
   return { get value() { return value; }, root,
-    async user(userId) { await act(async () => root.update(React.createElement(Harness, { userId }))); } };
+    async user(userId, tier) { await act(async () => root.update(React.createElement(Harness, { userId, tier }))); } };
 }
+
+test('plan changes release the open observation and reject a late reply until the same input is reopened', async () => {
+  let completeRead, reads = 0;
+  const paid = { ...initial, current_observation: { ...initial.current_observation, text: '前回のマップを踏まえた返事' } };
+  const basic = { ...completed, current_observation: { ...completed.current_observation, text: '今回の記録への返事' } };
+  const h = await mount({ get: async () => {
+    reads += 1;
+    if (reads === 2) return new Promise(resolve => { completeRead = resolve; });
+    return reads === 1 ? paid : basic;
+  }, answer: () => assert.fail('stale answer submitted') }, true, 'premium');
+  await act(async () => h.value.open('same-input'));
+  await act(async () => h.value.setDraft('前の問いへの下書き'));
+  const previous = h.value;
+  assert.equal(previous.dto.current_observation.text, paid.current_observation.text);
+  let pending;
+  await act(async () => { pending = h.value.refresh(); });
+  await h.user('owner', 'free');
+  assert.equal(h.value.visible, false);
+  assert.equal(h.value.dto, null);
+  assert.equal(h.value.draft, '');
+  await act(async () => { completeRead(paid); await pending; });
+  assert.equal(h.value.dto, null);
+  await act(async () => h.value.open('same-input'));
+  await act(async () => { previous.close(); previous.setDraft('古い質問'); await previous.sendAnswer(); });
+  assert.equal(h.value.dto.current_observation.text, basic.current_observation.text);
+  assert.equal(h.value.draft, '');
+  assert.equal(reads, 3);
+  await act(async () => h.root.unmount());
+});
 
 test('close and reopen read the saved question without skip or generation', async () => {
   let reads = 0;

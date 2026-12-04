@@ -102,11 +102,15 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
     const token = ++sequence.current, controller = new AbortController(); controllers.current.add(controller);
     inFlight.current = token;
     const previous = append && state.panel === kind ? state.items || [] : [];
-    update({ panel: kind, busy: true, error: null, question: null, result: null, detail: null, recovery: null });
+    update({
+      panel: kind, busy: true, error: null, question: null, result: null, detail: null,
+      deleting: null, recovery: null, message: null,
+      ...(state.panel !== kind ? { items: null, more: false } : {}),
+    });
     try {
       const result = await analysisIfRouteApi.list(kind, { ...options(controller), offset: previous.length });
       if (active(token)) update({ busy: false, items: [...new Map([...previous, ...result.items].map(item => [item.id, item])).values()], more: result.items.length === result.limit });
-    } catch { if (active(token)) update({ busy: false, error: '保存した内容を取得できませんでした。', listFailed: true }); }
+    } catch { if (active(token)) update({ busy: false, error: '保存した内容を取得できませんでした。' }); }
     finally { controllers.current.delete(controller); if (inFlight.current === token) inFlight.current = null; }
   };
 
@@ -245,7 +249,7 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
               {item.kind === 'saved_intent' && item.projection.visible_note ? <Text style={styles.text}>{item.projection.visible_note}</Text> : null}
               <CocolonButton variant="secondary" title="保存した内容を開く" onPress={() => openDetail(item.kind, item.id)} disabled={busy} />
             </View>)}
-            {!busy && show.items?.length === 0 ? <Text style={styles.text}>保存した内容はまだありません。</Text> : null}
+            {!busy && !show.error && show.items?.length === 0 ? <Text style={styles.text}>保存した内容はまだありません。</Text> : null}
             {show.more ? <CocolonButton variant="secondary" title="さらに読む" onPress={() => loadList(show.panel, true)} disabled={busy} /> : null}
             <CocolonButton variant="secondary" title="一覧を再取得" onPress={() => loadList(show.panel)} disabled={busy} />
           </> : null}

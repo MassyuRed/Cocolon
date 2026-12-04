@@ -492,6 +492,48 @@ test('deleted Saved confirmations do not mark a reread candidate set', async () 
   }
 });
 
+for (const platform of ['ios', 'android']) {
+  test(`switching route histories clears the previous list and its deletion confirmation on ${platform}`, async () => {
+    const set = candidate(), intent = saved(), wait = deferred();
+    let attempts = 0;
+    const h = harness(async url => {
+      if (url.includes(`/${set.id}`)) return set;
+      if (url.includes('saved-route-intents')) {
+        if (++attempts === 1) return wait.promise;
+        return { status: 'ok', items: [intent], limit: 60, offset: 0 };
+      }
+      return { status: 'ok', items: [set], limit: 1, offset: 0 };
+    }, platform);
+    const Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(Dialog, props())); });
+    const click = title => byTitle(view, title).props.onPress();
+    await act(async () => click('考えた選択肢'));
+    await act(async () => click('保存した内容を開く'));
+    await act(async () => click('この保存を削除'));
+    assert(byTitle(view, '削除する'));
+    let pending;
+    await act(async () => { pending = click('保存した方向'); });
+    const onlyNewHistory = () => {
+      assert(!JSON.stringify(view.toJSON()).includes('架空の選択肢1'));
+      for (const title of ['保存した内容を開く', '削除する', 'さらに読む']) {
+        assert.equal(byTitle(view, title), undefined, title);
+      }
+      assert(!JSON.stringify(view.toJSON()).includes('保存した内容はまだありません。'));
+    };
+    onlyNewHistory();
+    await act(async () => { wait.resolve({ ok: false, status: 503 }); await pending; });
+    onlyNewHistory();
+    assert(JSON.stringify(view.toJSON()).includes('保存した内容を取得できませんでした。'));
+    await act(async () => click('一覧を再取得'));
+    assert(JSON.stringify(view.toJSON()).includes(intent.projection.visible_note));
+    assert(!JSON.stringify(view.toJSON()).includes('架空の選択肢1'));
+    assert.equal(byTitle(view, '削除する'), undefined);
+    assert(h.calls.every(call => call.method === 'GET'));
+    await act(async () => view.unmount());
+  });
+}
+
 test('Saved history opens and deletes without any current map or new generation', async () => {
   const h = harness(async (url, options) => options.method === 'DELETE' ? { deleted: true, id: saved().id }
     : url.includes(`/${saved().id}`) ? saved() : { status: 'ok', items: [saved()], limit: 60, offset: 0 });

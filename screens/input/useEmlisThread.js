@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { emlisThreadApi } from "../../lib/api/emlisThreadApi";
 import { hasUserText } from "../../lib/userText";
 
@@ -12,38 +12,42 @@ function operationKey() {
 }
 
 // Drafts and in-flight payloads exist only in component memory. Each response is
-// bound to the requesting account and open window; a late response cannot reopen it.
-export function useEmlisThread({ userId, enabled: explicitEnabled, api = emlisThreadApi }) {
+// bound to the requesting account, subscription tier and open window.
+export function useEmlisThread({ userId, subscriptionTier, enabled: explicitEnabled, api = emlisThreadApi }) {
   const { isFeatureEnabled } = useAppRuntime();
   const enabled = explicitEnabled ?? isFeatureEnabled("emlis_threads_enabled", false);
   const [state, setState] = useState(empty);
-  const context = useRef({ userId, epoch: 0, inputId: null, busy: false, pending: null, controller: null });
-  const owner = useRef(userId);
-  owner.current = userId;
+  const scope = useMemo(() => ({ userId, subscriptionTier, enabled }), [userId, subscriptionTier, enabled]);
+  const currentScope = useRef(scope);
+  currentScope.current = scope;
+  const context = useRef({ scope, epoch: 0, inputId: null, busy: false, pending: null, controller: null });
+
+  const isCurrentReader = () => context.current.scope === scope && currentScope.current === scope;
 
   function reset() {
+    if (currentScope.current !== scope) return;
     const c = context.current;
     c.controller?.abort();
-    context.current = { userId: owner.current, epoch: c.epoch + 1, inputId: null, busy: false, pending: null, controller: null };
+    context.current = { scope, epoch: c.epoch + 1, inputId: null, busy: false, pending: null, controller: null };
     setState(empty());
   }
   useEffect(() => {
     reset();
     return () => { context.current.epoch += 1; context.current.controller?.abort(); };
-  }, [userId, enabled]);
+  }, [scope]);
 
   async function perform(method, body) {
     const c = context.current;
-    if (!enabled || !userId || owner.current !== c.userId || c.userId !== userId || c.busy || !c.inputId) return false;
+    if (!enabled || !userId || !isCurrentReader() || c.busy || !c.inputId) return false;
     c.busy = true;
     c.controller = new AbortController();
     const epoch = c.epoch;
-    const active = () => context.current === c && c.epoch === epoch && owner.current === c.userId;
+    const active = () => context.current === c && c.epoch === epoch && currentScope.current === scope;
     setState(s => ({ ...s, busy: true, error: "" }));
     try {
       const dto = method === "get"
-        ? await api.get(c.inputId, c.controller.signal, c.userId)
-        : await api[method](body.threadId, body.payload, c.controller.signal, c.userId);
+        ? await api.get(c.inputId, c.controller.signal, userId)
+        : await api[method](body.threadId, body.payload, c.controller.signal, userId);
       if (!active()) return false;
       // A GET that still sees an unanswered question cannot prove that a timed
       // out admission rolled back. Keep the original payload/key for a replay.
@@ -81,12 +85,12 @@ export function useEmlisThread({ userId, enabled: explicitEnabled, api = emlisTh
   }
 
   async function open(inputId, { showNotCreated = false, waitForInitial = false } = {}) {
-    if (!enabled || !userId || !inputId || owner.current !== userId) return false;
+    if (!enabled || !userId || !inputId || currentScope.current !== scope) return false;
     reset();
     context.current.inputId = String(inputId);
     setState({ ...empty(), visible: true, waitForInitial });
     const result = await perform("get");
-    if (context.current.inputId !== String(inputId) || owner.current !== userId) return false;
+    if (context.current.inputId !== String(inputId) || currentScope.current !== scope) return false;
     if (result?.state === "NOT_CREATED" && !showNotCreated) {
       reset();
       return false;
@@ -96,7 +100,7 @@ export function useEmlisThread({ userId, enabled: explicitEnabled, api = emlisTh
   }
   async function sendAnswer() {
     const c = context.current;
-    if (c.userId !== userId || owner.current !== userId) return false;
+    if (!isCurrentReader()) return false;
     const dto = state.dto;
     if (dto?.can_write === false || state.rejected || (c.pending && !state.reconciled)) return;
     if (!dto?.pending_question || !hasUserText(state.draft) || [...state.draft].length > 2000 || c.busy) return;
@@ -109,7 +113,7 @@ export function useEmlisThread({ userId, enabled: explicitEnabled, api = emlisTh
   }
   async function action(actionName) {
     const c = context.current;
-    if (c.userId !== userId || owner.current !== userId) return false;
+    if (!isCurrentReader()) return false;
     const dto = state.dto;
     if (!dto || dto.can_write === false || state.rejected || c.busy || c.pending) return;
     const available = actionName === "retry_response" ? dto.can_retry
@@ -124,7 +128,7 @@ export function useEmlisThread({ userId, enabled: explicitEnabled, api = emlisTh
   }
   async function updateFrame(frame, status, correctionText) {
     const c = context.current;
-    if (c.userId !== userId || owner.current !== userId) return false;
+    if (!isCurrentReader()) return false;
     if (!state.dto || state.dto.can_write === false || state.rejected || c.busy || c.pending) return false;
     c.pending = { method: "frame", threadId: state.dto.thread_id, payload: {
       expected_revision: state.dto.revision, idempotency_key: operationKey(),
@@ -135,7 +139,7 @@ export function useEmlisThread({ userId, enabled: explicitEnabled, api = emlisTh
   async function correctInterpretation(target, targetText, explanation, revision) {
     const c = context.current;
     const dto = state.dto;
-    if (c.userId !== userId || owner.current !== userId || !dto?.can_correct
+    if (!isCurrentReader() || !dto?.can_correct
         || dto.can_write === false || state.rejected || c.busy || c.pending
         || dto.revision !== revision || (dto.current_observation || dto.correction_target)?.event_id !== target?.event_id
         || !targetText.trim() || !explanation.trim()
@@ -146,7 +150,7 @@ export function useEmlisThread({ userId, enabled: explicitEnabled, api = emlisTh
     } };
     return perform("correction", c.pending);
   }
-  const safeState = context.current.userId === userId && enabled ? state : empty();
+  const safeState = context.current.scope === scope && enabled ? state : empty();
   const pending = context.current.pending;
   const awaitingReplySubmission = safeState.busy && (pending?.method === "answer" ||
     (pending?.method === "action" && ["skip", "retry_response"].includes(pending.payload.action)));
@@ -155,8 +159,8 @@ export function useEmlisThread({ userId, enabled: explicitEnabled, api = emlisTh
     pendingAction: Boolean(pending && pending.method !== "answer"),
     replayPending: () => {
       const pending = context.current.pending;
-      if (context.current.userId === userId && owner.current === userId && pending && state.reconciled && state.dto?.can_write !== false) return perform(pending.method, pending);
+      if (isCurrentReader() && pending && state.reconciled && state.dto?.can_write !== false) return perform(pending.method, pending);
     },
-    setDraft: draft => { if (context.current.userId === userId && owner.current === userId && !context.current.pending && !context.current.busy) setState(s => ({ ...s, draft })); },
+    setDraft: draft => { if (isCurrentReader() && !context.current.pending && !context.current.busy) setState(s => ({ ...s, draft })); },
   };
 }

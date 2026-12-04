@@ -231,7 +231,7 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
   const canApply = useCallback(() => currentReadScope.current === readScope && isOwnerCurrent(ownerRequest),
     [readScope, ownerRequest, isOwnerCurrent]);
   const { isFeatureEnabled } = useAppRuntime();
-  const emlisThread = useEmlisThread({ userId: session?.user?.id || "" });
+  const emlisThread = useEmlisThread({ userId: ownerId || "", subscriptionTier });
   const [query, setQuery] = useState(""); // 入力中（未実行でも変わる）
   const [executedQuery, setExecutedQuery] = useState(""); // 最後に実行した検索語
   const [secretFilter, setSecretFilter] = useState("all"); // all | public | secret
@@ -506,7 +506,6 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
     const previousScope = initialReadScope.current;
     initialReadScope.current = readScope;
     if (previousScope && historyReadSnapshot) historyReadSnapshot.current = null;
-    if (previousScope && previousScope.subscriptionTier !== subscriptionTier) emlisThread.reset();
     if (!ownerRequest.owner || !ownerRequest.foreground) return;
     setRows([]);
     setHasMore(false);
