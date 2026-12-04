@@ -14,7 +14,7 @@ recorder: "華恋"
 
 Mashの指示で報告会を開始し、11/21の前回報告会後から11/28の確認時点までの作業と成果を記録する。日付と時刻はJST。
 
-**12/4の追記。** [手話サークルの自己理解・Piece、漆器のわたしマップ、DeepInsight・もしもルートの通常反映](#cmee-sign-language-self-understanding-and-route-conditions-20261204)
+**12/4の追記。** [手話サークルの自己理解・Piece、漆器のわたしマップ、DeepInsight・もしもルートの通常反映](#cmee-sign-language-self-understanding-and-route-conditions-20261204) · [夜のCMEE通常反映](#cmee-speakers-vouchers-and-route-conditions-20261204)
 
 <a id="first-release-free-plus-premium-deferred-20261130"></a>
 
@@ -2887,3 +2887,16 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 - **対象ソース。** 前回のiOS 10601に収録した `095cbc3` から2コミット進んだ統合版 `ee65e0f` を指定した。ピースの共有後に旧詳細画面を開く経路の削除、投稿と履歴の自分のピースの開閉ボタン、ログイン日数に代わるアカウント作成日の表示、チュートリアルの見本文章の常時表示と全説明画面の最上部表示を含む。 [ソースの比較](https://github.com/MassyuRed/Cocolon/compare/095cbc37426090b437b9bf0da848ca20f90121e0...ee65e0f2d66e83f88f65128ad4fc316cb07073cc)
 - **iOSビルド。** GitHub Actions #107で iOS `1.0 (10701)` をビルドした。iOS 27シミュレーターでの起動確認、署名、アーカイブの構成検査、IPAの書き出しが成功した。 [ビルド実行](https://github.com/MassyuRed/Cocolon/actions/runs/47292289327)
 - **App Store Connect。** 17:29:49 JSTにGitHub ActionsのAppleアップロード工程が成功した。 [送信結果](https://github.com/MassyuRed/Cocolon/actions/runs/47292289327/job/144903327139)
+
+<a id="cmee-speakers-vouchers-and-route-conditions-20261204"></a>
+
+## 12/4 JST　観測応答の話者、マップの条件、本人の意向と選択肢
+
+Pro華恋の指摘に沿い、通常稼働していた `4f57a42` から、Free・PlusとPremiumの改善を並行した。Premiumの体験と受入れは既存の[理論本文§4.2](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#premium-cmee-experience-20261203)と[補助設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)に記載済み。初版の対象はFree・Plus。
+
+- **EmlisAI・こころグラフ（FP-01・03）。** 「田中さんは」「先生は」と記した喜びが、先行の不安との比較から本人への「一緒に喜んでいます」に付け替わるのを防いだ。店員が本人に万年筆を返してくれたことへの喜びは比較付きで表示する。返事の保存・同じ版の再読と、比較元の非公開化後に比較だけが外れることを隔離SQLで照合した。
+- **Piece（FP-06・10、PR-08）。** 長文の独立した段落で「今回の記録に残したいのは」と書いた条件付きの予定を扱う。「貸さないつもりだ、ということ」の間も保持する。従来の焦点が適格な場合はその焦点を優先する。プレビュー・外観変更・保存・再読で本文が一致した。元記録と後日回答を使う長文で、行動欄にも独立した記載がある場合の扱いは残る。
+- **わたしマップ（FP-07、PR-04）。** 「引換券が使えた／使えました」は同じ条件として扱う。「使えませんでした」や引換券を使える範囲の違いは本文・対比線に残る。Premiumの構造間の説明では、友だちが翌朝便を選んだ場合と、本人が友だちの提案した翌朝便を選んだ場合を区別した。後者の関係を保存し、現在版・月次版・詳細から同版を再読した。
+- **記録をふりかえる（PR-05）。** 同じ記録の思考欄と行動欄に同じ本人の選択が書かれ、片方でその理由を明示している場合は聞き直さない。別の話者・記録・時点、撤回された理由と区別する。通常APIでは、書いていた理由を取り除いた対照で発行と同じ問いの再読を確認した。
+- **もしもルート（PR-06）。** 意向・制約の読点だけを変えた文を別案に数えない。「譲渡会が終わるまでに済ませる」と制約欄に明記した場合は、その譲渡会の終了後に始まるAI案を採用しない。別の行事の終了や、期限内に始めた案の後続手順は区別する。適格な案を保存し、同じ候補を再読した。
+- **検証と稼働。** 架空入力、取得済みのモデル応答の再生、模擬モデル、隔離DBで確認した。22:01 JSTに本番APIとワーカーが `1a8ff8d` で稼働。APIのヘルスチェックと、新ワーカーによる待ち行列の読み取りが成功した。今回の入力での新規9B生成と両OSの実機確認は今後の確認項目。 [サーバー修正](https://github.com/MassyuRed/mashos-api/commit/1a8ff8df9c71d0d272dcdeaa9423afc3cb304649) · [本番API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc9bik7avr4c73cljh4g) · [ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc9bik6tlv9c73en4rcg)
