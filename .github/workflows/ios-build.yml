@@ -1,7 +1,8 @@
 name: iOS TestFlight Build
 
 on:
-  workflow_dispatch:
+  push:
+    branches: ['agent/emlis-ios-build-20261204']
 
 jobs:
   build:
@@ -16,6 +17,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: '095cbc37426090b437b9bf0da848ca20f90121e0'
 
       - name: Check Xcode and iOS SDK
         run: |
