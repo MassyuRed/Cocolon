@@ -65,7 +65,6 @@ function TutorialRecord({ onSave, colors, styles, emotions, setEmotions, categor
             <Text style={styles.example}>{value}</Text>
           </View>
         ))}
-        <Text style={styles.body}>「出来事・行動」には、きっかけや自分がしたことも添えられます。書いた文章は、自分だけが読み返せます。</Text>
       </View>
       <Text accessibilityLiveRegion="polite" style={styles.instruction}>
         {selectedCalm

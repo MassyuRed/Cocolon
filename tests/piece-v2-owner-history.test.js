@@ -2175,7 +2175,7 @@ function exportHost({prepareWait, fresh, captureWait, send=ownerSend, result={ou
     host.exportAttempt?.onTarget(target,null);return host.exportAttempt;};
   return {h,host,events,asset,target,ready};
 }
-test('image editor share is explicit, waits for iOS dismissal and opens the native sheet once the current canvas is ready', async () => {
+test('image editor prepares the checked canvas during iOS dismissal and opens the native sheet once', async () => {
   const h=harness(),host=ownerHost(h);host.componentDidMount();await tick();
   assert.equal(canOpenCheckedImage(host), false);host.componentWillUnmount();
   const u=exportHost({ result: { outcome: 'share_result_returned' } });
@@ -2185,18 +2185,21 @@ test('image editor share is explicit, waits for iOS dismissal and opens the nati
   const editor = imageEditorModal(u.host);
   await editor.props.onSaveImage();
   await editor.props.onSaveImage();
-  assert.equal(u.events.length, 0);
+  assert.equal(u.events.length, 1);
+  assert.equal(u.events[0][1].pieceId, PID);
+  assert.equal(u.events[0][1].expectedUserId, OWNER);
   const dismissal = imageEditorModal(u.host);
   assert.equal(dismissal.props.visible, false);
   assert.equal(dismissal.props.retainDismiss, true);
   assert.equal(dismissal.props.savedAppearance, undefined);
-  await dismissal.props.onDismiss(); await dismissal.props.onDismiss(); await tick();
-  assert.equal(u.events.length,1);assert.equal(u.events[0][1].pieceId,PID);assert.equal(u.events[0][1].expectedUserId,OWNER);
   assert.equal(button(u.host, '共有する'), undefined);
-  assert.equal(u.host.exportAttempt.onTarget({ isCurrent: () => false }, null), undefined);
+  const canvas = nodes(u.host.render()).find(node => node.type === 'PieceExportCanvas');
+  assert.equal(canvas.props.savedRecord, displayed);
+  await canvas.props.onCaptureTargetChange(u.target, null);
   assert.equal(u.events.length, 1);
   const attempt = u.host.exportAttempt;
-  const share = attempt.onTarget(u.target, null);
+  const share = dismissal.props.onDismiss();
+  await dismissal.props.onDismiss();
   attempt.onTarget(u.target, null);
   await share;
   assert.equal(u.events.filter(event => event === 'share').length, 1);
@@ -2205,6 +2208,92 @@ test('image editor share is explicit, waits for iOS dismissal and opens the nati
   assert.equal(u.host.controller.getView().record, displayed);
   u.host.componentWillUnmount();
 });
+test('a ready export canvas and dismissed iOS editor still wait for the authorized export read', async () => {
+  let ready;
+  const prepareWait = new Promise(resolve => { ready = resolve; });
+  const u = exportHost({ prepareWait, result: { outcome: 'share_result_returned' } });
+  u.host.componentDidMount(); await tick();
+  await openCheckedImage(u.host);
+  await imageEditorModal(u.host).props.onSaveImage();
+  const canvas = nodes(u.host.render()).find(node => node.type === 'PieceExportCanvas');
+  await canvas.props.onCaptureTargetChange(u.target, null);
+  await imageEditorModal(u.host).props.onDismiss();
+  assert.deepEqual(u.events.map(event => event[0]), ['prepare']);
+  ready(); await tick();
+  assert.deepEqual(u.events.map(event => Array.isArray(event) ? event[0] : event), ['prepare', 'capture', 'share', 'dispose']);
+  u.host.componentWillUnmount();
+});
+test('an early iOS export canvas failure preserves the authorized export read failure', async () => {
+  let rejectPrepare, refreshes = 0;
+  const h = harness({ send: ownerSend, exportPrepare: () => new Promise((resolve, reject) => { rejectPrepare = reject; }) });
+  const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true },
+    refreshRuntime: () => { refreshes++; } });
+  host.componentDidMount(); await tick();
+  await openCheckedImage(host);
+  await imageEditorModal(host).props.onSaveImage();
+  const canvas = nodes(host.render()).find(node => node.type === 'PieceExportCanvas');
+  canvas.props.onCaptureUnavailable();
+  assert.equal(host.exportAttempt.abort.signal.aborted, false);
+  await imageEditorModal(host).props.onDismiss();
+  rejectPrepare({ code: 'PIECE_FEATURE_DISABLED' }); await tick();
+  assert.equal(host.exportAttempt, null);
+  assert.equal(refreshes, 1);
+  assert.ok(texts(host.render()).includes('画像の保存・共有は現在利用できません。'));
+  host.componentWillUnmount();
+});
+for (const dismissFirst of [true, false]) {
+  test(`the edited image reread overlaps iOS dismissal (dismiss first: ${dismissFirst})`, async () => {
+    let fresh = record(), reads = 0, finishReread;
+    const pendingReread = new Promise(resolve => { finishReread = resolve; });
+    const events = [];
+    const h = harness({ send: async (url, init) => {
+      if (url.endsWith('/appearance') && init.method === 'GET') {
+        return packet({ piece_id: PID, row_version: fresh.row_version, plan_capabilities: {
+          format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
+          aspect_ratios: ['4:5'], branding_modes: ['required_subtle'],
+        } });
+      }
+      if (url.endsWith('/appearance')) {
+        const recipe = h.pieceRecipeWithSelection(fresh.visual_recipe, JSON.parse(init.body).visual_selection);
+        fresh = { ...fresh, row_version: fresh.row_version + 1, visual_recipe: recipe,
+          visual_recipe_hash: h.pieceVisualRecipeHash(recipe) };
+        return packet({ piece_id: PID, row_version: fresh.row_version, visual_recipe_hash: fresh.visual_recipe_hash });
+      }
+      if (++reads === 3) await pendingReread;
+      return packet(fresh);
+    }, exportPrepare: async () => {
+      events.push('prepare');
+      return { record: fresh, capture: async () => ({ dispose: async () => {}, openShare: async () => {
+        events.push('share'); return { outcome: 'share_result_returned' };
+      } }) };
+    } });
+    const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
+    host.componentDidMount(); await tick();
+    await openCheckedImage(host);
+    const modal = imageEditorModal(host);
+    modal.props.onVisualChange({ theme_id: 'quiet_night', aspect_ratio: '4:5', branding_mode: 'required_subtle' });
+    const editor = modal.props.savedAppearance;
+    editor.onFit({ key: h.preparePieceNativeSavedDisplay(editor.draft).key, isCurrent: () => true }, null);
+    await modal.props.onSaveImage(); await tick();
+    const dismissal = imageEditorModal(host);
+    assert.equal(dismissal.props.visible, false);
+    assert.equal(reads, 3);
+    assert.deepEqual(events, []);
+    if (dismissFirst) {
+      await dismissal.props.onDismiss();
+      assert.deepEqual(events, []);
+    }
+    finishReread(); await tick();
+    assert.equal(host.controller.getView().record.visual_recipe.theme.theme_id, 'quiet_night');
+    await host.exportAttempt.onTarget({ isCurrent: () => true }, null);
+    if (!dismissFirst) {
+      assert.deepEqual(events, ['prepare']);
+      await dismissal.props.onDismiss();
+    }
+    assert.deepEqual(events, ['prepare', 'share']);
+    host.componentWillUnmount();
+  });
+}
 test('an action-only iOS share returns to its list after native completion across backgrounding', async () => {
   const saved = record({ visibility_scope: 'public' });
   const finished = [];
@@ -2223,7 +2312,8 @@ test('an action-only iOS share returns to its list after native completion acros
   await imageEditorModal(u.host).props.onSaveImage();
   const dismissal = imageEditorModal(u.host);
   assert.equal(dismissal.props.visible, false);
-  assert.equal(u.events.length, 0);
+  assert.equal(u.events.length, 1);
+  assert.equal(u.events[0][0], 'prepare');
   await dismissal.props.onDismiss(); await tick();
   const shared = u.host.exportAttempt.onTarget(u.target, null); await tick();
   u.h.background('background'); u.h.background('active'); await tick();
@@ -2246,7 +2336,9 @@ test('a late iOS editor dismissal cannot share after leaving the Piece', async (
   host.props = { ...props, enabled: false }; host.componentDidUpdate();
   host.props = props; host.componentDidUpdate();
   await oldDismissal();
-  assert.equal(events.length, 0);
+  assert.equal(events.length, 1);
+  assert.equal(events[0][0], 'prepare');
+  assert.equal(events[0][1].signal.aborted, true);
   assert.equal(host.exportAttempt, null);
   host.componentWillUnmount();
 });

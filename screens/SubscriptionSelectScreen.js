@@ -410,6 +410,7 @@ function PlusPlanDetails({ styles, colors }) {
 }
 
 export default function SubscriptionSelectScreen({ navigation, renderSettings }) {
+  const embeddedInSettings = typeof renderSettings === "function";
   const { colors, themeName } = useTheme();
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
@@ -421,6 +422,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
 
   const {
     tier: ctxTier,
+    ownerId: subscriptionOwnerId,
     loading: ctxLoading,
     expiresAt,
     autoRenew,
@@ -433,14 +435,16 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
     subscriptionBootstrap,
     subscriptionBootstrapLoading,
   } = useSubscription();
-  const loading = !!ctxLoading || ctxTier === "unknown";
-  const tier = loading ? "free" : normalizeSubscriptionTier(ctxTier);
+  const needsCurrentPlan = ctxTier === "unknown" || subscriptionOwnerId !== (user?.id || null);
+  const tier = needsCurrentPlan ? "free" : normalizeSubscriptionTier(ctxTier);
 
   const [iapReady, setIapReady] = useState(false);
   const [purchaseBusyPlan, setPurchaseBusyPlan] = useState("");
   const [restoreRequest, setRestoreRequest] = useState(null);
   const restoreLoading = restoreRequest === restoreScope;
   const [returningFromStore, setReturningFromStore] = useState(false);
+  const [checkingStoreReturn, setCheckingStoreReturn] = useState(false);
+  const loading = !!ctxLoading || needsCurrentPlan || checkingStoreReturn;
 
   const bootstrap = subscriptionBootstrap || {};
   const links = useMemo(() => resolveSubscriptionLinks(bootstrap.links), [bootstrap.links]);
@@ -477,6 +481,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   );
 
   useEffect(() => {
+    if (embeddedInSettings) return undefined;
     let cancelled = false;
 
     (async () => {
@@ -495,10 +500,10 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [embeddedInSettings]);
 
   useEffect(() => {
-    refreshScreenState({ force: true }).catch(() => null);
+    refreshScreenState().catch(() => null);
   }, [refreshScreenState]);
 
   useEffect(() => {
@@ -506,7 +511,8 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") {
         setReturningFromStore(false);
-        refreshTier({ force: true }).catch(() => null);
+        setCheckingStoreReturn(true);
+        refreshTier({ force: true }).catch(() => null).finally(() => setCheckingStoreReturn(false));
       }
     });
     return () => subscription.remove();
@@ -551,6 +557,9 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   const manageEnabled = !loading && tier !== "free" && !canDowngradeToFree && policy?.manage_enabled !== false;
 
   const actionBusy = !!purchaseBusyPlan || restoreLoading;
+  // A passive revalidation can keep the current owner's confirmed plan visible.
+  // Store actions and owner changes require a fresh confirmation.
+  const currentPlanLoading = needsCurrentPlan || actionBusy || checkingStoreReturn;
 
   const plusNoteLines = asStringArray(plusPlan?.note_lines, []).filter(canShowPlanText);
   const resolvedPlusNoteLines = plusNoteLines;
@@ -933,9 +942,9 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
 
   const premiumFeatures = asStringArray(premiumPlan?.features, []);
 
-  if (typeof renderSettings === "function") {
+  if (embeddedInSettings) {
     return renderSettings({
-      loading, tier: tier === "premium" && !PREMIUM_UI_ENABLED ? null : tier, currentLabel,
+      loading: currentPlanLoading, tier: tier === "premium" && !PREMIUM_UI_ENABLED ? null : tier, currentLabel,
       actionBusy, restoreLoading,
       restoreEnabled: policy?.restore_enabled !== false,
       manageEnabled,
@@ -973,7 +982,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
 
           <View style={styles.card}>
             <Text style={styles.sectionLabel}>現在のプラン</Text>
-            {loading ? (
+            {currentPlanLoading ? (
               <ActivityIndicator color={colors.TITLE_GOLD} accessibilityLabel="現在のプランを確認中" />
             ) : (
               <View style={styles.currentRow}>
@@ -1007,7 +1016,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
               price="無料"
               heading="日々の気持ちを、残して振り返る。"
               subtitle="気持ちを記録すると、Emlisから返事が届きます。こころグラフで振り返ったり、残したい言葉をピースにしたりできます。"
-              isCurrent={!loading && tier === "free"}
+              isCurrent={!currentPlanLoading && tier === "free"}
               onPress={onSelectFree}
               ctaDisabled={loading || restoreLoading || (purchaseBusyPlan !== "" && purchaseBusyPlan !== "free")}
               ctaLoading={purchaseBusyPlan === "free"}
@@ -1024,7 +1033,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
                 subtitle="関係する過去の記録も踏まえたEmlisの返事が届きます。わたしを知る問いやわたしマップで振り返り、ピースは書体や背景の柄まで選べます。"
                 details={<PlusPlanDetails styles={styles} colors={colors} />}
                 noteLines={resolvedPlusNoteLines}
-                isCurrent={tier === "plus"}
+                isCurrent={!currentPlanLoading && tier === "plus"}
                 recommended={plusPlan?.recommended !== false && tier !== "premium"}
                 onPress={onSelectPlus}
                 ctaDisabled={
@@ -1048,7 +1057,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
                 subtitle={asStringOrNull(premiumPlan?.subtitle)}
                 features={premiumFeatures}
                 noteLines={resolvedPremiumNoteLines}
-                isCurrent={tier === "premium"}
+                isCurrent={!currentPlanLoading && tier === "premium"}
                 recommended={!!premiumPlan?.recommended}
                 onPress={onSelectPremium}
                 ctaDisabled={

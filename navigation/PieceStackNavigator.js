@@ -19,13 +19,14 @@ const PieceStack = createNativeStackNavigator();
 
 export default function PieceStackNavigator({ linkPayload, onConsumeLinkPayload, onEmotionLogDisplayed, saveRecovery,
   pieceUnreadStatus, onPieceRead, emotionLogUnreadStatus, resonanceUnreadStatus, onResonanceHistoryRead,
-  onResonanceChanged }) {
+  onResonanceChanged, preloadPieceLists }) {
   return (
     <PieceStack.Navigator initialRouteName="Piece" screenOptions={{ headerShown: false }}>
       <PieceStack.Screen name="Piece">
         {(navProps) => (
           <PieceEntryScreen
             {...navProps}
+            preloadPieceLists={preloadPieceLists}
             linkPayload={linkPayload}
             onConsumeLinkPayload={onConsumeLinkPayload}
             pieceUnreadStatus={pieceUnreadStatus}

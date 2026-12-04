@@ -138,6 +138,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
         { AuthorizationStatus: { AUTHORIZED: 1, PROVISIONAL: 2 } },
       );
       if (name === '@react-navigation/native') return {
+        CommonActions: { preload: name => ({ type: 'PRELOAD', payload: { name } }) },
         StackActions: { popToTop: noop }, useNavigation: () => navigation, useIsFocused: () => true,
         useFocusEffect: effect => React.useEffect(() => {
           let cleanup = effect();
@@ -176,7 +177,8 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       if (target === 'lib/user.js') return { getCurrentUserId: async () => control.owner };
       if (target === 'lib/monitoring.js') return { captureApiError: noop };
       if (target === 'navigation/navigationRef.js') return {
-        navigationRef: { isReady: () => false },
+        navigationRef: { isReady: () => !!control.tabState, getRootState: () => control.tabState,
+          dispatch: action => events.push(['navigation', action]) },
         buildAnalysisRootNavigationParams: value => value,
         requestOpenRoute: value => routes.push(value),
       };
@@ -1033,18 +1035,18 @@ test('account status shows the creation date of the signed-in owner and omits lo
   });
   const hasText = value => h.root.root.findAllByType('Text').some(node => node.props.children === value);
   assert.ok(hasText('アカウント作成日'));
-  assert.ok(hasText('2026年12月4日'));
+  assert.ok(hasText('2026/12/04'));
   assert.ok(!hasText('ログイン日数'));
   assert.ok(!hasText('連続ログイン日数'));
 
   await h.updateParams({ viewedUserId: 'B' });
   assert.ok(!hasText('アカウント作成日'));
-  assert.ok(!hasText('2026年12月4日'));
+  assert.ok(!hasText('2026/12/04'));
   assert.ok(hasText('入力数'));
 
   await h.switchTo('B');
   assert.ok(hasText('アカウント作成日'));
-  assert.ok(!hasText('2026年12月4日'));
+  assert.ok(!hasText('2026/12/04'));
   assert.ok(hasText('—'));
 });
 
@@ -1148,6 +1150,39 @@ test('legacy followed Q&A heart can be removed using the established removal rou
   assert.equal(h.root.root.findByProps({ testID: 'nexus-piece-resonance-toggle' }).props.accessibilityState.selected, false);
 });
 
+test('a pending resonance renders immediately, then rolls back or shows the confirmed server count', async t => {
+  const piece = { source_type: 'piece_v2', q_instance_id: 'piece:followed', owner: { user_id: 'C' },
+    viewer_state: { is_resonated: false, can_resonate: true }, metrics: { resonances: 5 } };
+  const receipts = [];
+  const h = await harness(t, 'screens/NexusScreen.js', undefined, { realFeedCards: true,
+    pieceFeedItems: [piece], holdWrite: call => call.options.method === 'PUT',
+    screenProps: { onResonanceChanged: (...args) => receipts.push(args) },
+  });
+  const toggle = () => h.root.root.findByProps({ testID: 'nexus-piece-resonance-toggle' }).props;
+  const check = (selected, busy, count) => {
+    assert.deepEqual(toggle().accessibilityState, { selected, busy });
+    assert.equal(h.root.root.findByProps({ testID: 'nexus-piece-resonance-count' }).props.children, count);
+  };
+  let first;
+  await act(async () => { first = toggle().onPress(); await tick(); });
+  check(true, true, 6);
+  assert.deepEqual(receipts, []);
+  await act(async () => { await toggle().onPress(); });
+  assert.equal(h.mutations().length, 1);
+  await h.resolve(h.mutations()[0], { detail: 'Temporarily unavailable' }, 503);
+  await first;
+  check(false, false, 5);
+  assert.deepEqual(receipts, []);
+
+  let second;
+  await act(async () => { second = toggle().onPress(); await tick(); });
+  check(true, true, 6);
+  await h.resolve(h.mutations()[1], { q_instance_id: piece.q_instance_id, resonated: true, resonances: 8 });
+  await second;
+  check(true, false, 8);
+  assert.deepEqual(receipts, [[piece.q_instance_id, true]]);
+});
+
 test('each earlier Nexus history read rechecks for resonances confirmed during it', async t => {
   const piece = { source_type: 'piece_v2', q_instance_id: 'piece:recent', owner: { user_id: 'C' },
     viewer_state: { can_resonate: true, is_resonated: false }, metrics: { resonances: 0 } };
@@ -1194,6 +1229,50 @@ const nexusRowIds = (h, tab) => {
   const { section, state, rows } = nexusLists[tab];
   return h.find(section).props[state][rows].map(row => row.q_instance_id ?? row.qInstanceId ?? row.id);
 };
+
+test('preloading the real Nexus lists makes both results visible without starting a new read on open', async t => {
+  let focused = false;
+  const h = await harness(t, 'screens/NexusScreen.js', undefined, {
+    noticeNavigation: { isFocused: () => focused }, screenProps: { preloadPieceLists: true },
+    holdRead: ({ path }) => path === '/nexus/pieces' || path === '/nexus/history/resonances',
+  });
+  assert.deepEqual(nexusReadCounts(h), [1, 0, 0], 'the feed starts on the unfocused screen');
+  const feed = h.calls.find(call => call.path === '/nexus/pieces');
+  await h.resolve(feed, { items: [{ ...nexusItem('prefetched-post'), viewer_state: { is_new: true } }] });
+  assert.deepEqual(nexusReadCounts(h), [1, 0, 1], 'the resonance history starts after the feed settles');
+  const history = h.calls.find(call => call.path === '/nexus/history/resonances');
+  await h.resolve(history, { items: [nexusItem('prefetched-resonance')] });
+  await act(async () => {
+    h.find('ScrollView').props.onLayout({ nativeEvent: { layout: { height: 500 } } });
+    h.find('NexusPieceFeedSection').props.onPieceLayout('prefetched-post', { y: 50, height: 200 });
+  });
+  await h.fireTimers();
+  assert.equal(h.mutations().length, 0, 'preloading never writes a read receipt');
+  focused = true;
+  await h.navigationEvent('focus');
+  assert.deepEqual(nexusRowIds(h, 'piece'), ['prefetched-post']);
+  await selectNexusTab(h, 'history');
+  assert.deepEqual(nexusRowIds(h, 'history'), ['prefetched-resonance']);
+  assert.deepEqual(nexusReadCounts(h), [1, 0, 1]);
+});
+
+test('a follow change discards an in-flight preloaded Piece feed before first focus', async t => {
+  let focused = false;
+  const h = await harness(t, 'screens/NexusScreen.js', undefined, {
+    noticeNavigation: { isFocused: () => focused }, screenProps: { preloadPieceLists: true },
+    holdRead: ({ path }) => path === '/nexus/pieces',
+  });
+  const obsolete = h.calls.find(call => call.path === '/nexus/pieces');
+  await h.publishFollowChange({ owner: 'A', generation: 0, target: 'C', kind: 'moderation', blocked: true });
+  await h.resolve(obsolete, { items: [nexusItem('revoked-post')] });
+  assert.deepEqual(nexusRowIds(h, 'piece'), []);
+  focused = true;
+  await h.navigationEvent('focus');
+  const current = h.calls.findLast(call => call.path === '/nexus/pieces');
+  assert.notEqual(current, obsolete);
+  await h.resolve(current, { items: [nexusItem('still-allowed-post')] });
+  assert.deepEqual(nexusRowIds(h, 'piece'), ['still-allowed-post']);
+});
 
 test('Nexus keeps each settled list on return and tab switching without reading the public aggregate', async t => {
   const h = await harness(t, 'screens/NexusScreen.js', undefined, {
@@ -1722,11 +1801,21 @@ test('Nexus leaves an unread card pending on background or a superseded feed lay
   assert.equal(h.mutations().filter(call => call.path.endsWith('/read')).length, 0);
 });
 
-test('MainTabs prefetches existing Piece data without requesting recommended users', async t => {
-  const h = await harness(t, 'navigation/MainTabs.js');
+test('MainTabs preloads the Piece tab after Home startup without loading the legacy Piece Library', async t => {
+  const tabState = { key: 'tabs', index: 0, preloadedRouteKeys: [], routes: [
+    { key: 'input', name: 'Input' }, { key: 'piece', name: 'Piece' },
+  ] };
+  const h = await harness(t, 'navigation/MainTabs.js', undefined, { tabState });
+  await h.fireTimers();
+  assert.ok(!h.events.some(([kind]) => kind === 'navigation'));
+  await act(async () => { h.find('InputStackNavigator').props.onInitialInputSettled('A'); await tick(); });
+  assert.equal(h.find('PieceStackNavigator').props.preloadPieceLists, true);
   await h.fireTimers();
   await h.flush();
-  assert.ok(h.events.some(([kind, scope, key]) => kind === 'prefetch' && scope === 'Piece' && key.startsWith('qnaList:')));
+  assert.deepEqual(h.events.filter(([kind]) => kind === 'navigation'), [
+    ['navigation', { type: 'PRELOAD', payload: { name: 'Piece' }, target: 'tabs' }],
+  ]);
+  assert.ok(!h.events.some(([kind, scope]) => kind === 'prefetch' && scope === 'Piece'));
   assert.ok(!h.calls.some(call => call.path === '/nexus/recommend/users'));
 });
 

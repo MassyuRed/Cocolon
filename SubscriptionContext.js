@@ -147,10 +147,11 @@ export function SubscriptionProvider({ children }) {
   const refreshSubscriptionBootstrap = useCallback(
     async ({ force = false } = {}) => {
       const now = Date.now();
+      const lastFetchedAt = lastBootstrapFetchedAtRef.current;
       if (
         !force &&
-        subscriptionBootstrapLoaded &&
-        now - (Number(lastBootstrapFetchedAtRef.current || 0) || 0) < BOOTSTRAP_REFRESH_TTL_MS
+        lastFetchedAt > 0 &&
+        now - lastFetchedAt < BOOTSTRAP_REFRESH_TTL_MS
       ) {
         return bootstrapRef.current;
       }
@@ -189,7 +190,7 @@ export function SubscriptionProvider({ children }) {
         bootstrapInFlightRef.current = null;
       }
     },
-    [applyBootstrap, subscriptionBootstrapLoaded]
+    [applyBootstrap]
   );
 
   const refreshTierState = useCallback(

@@ -1,5 +1,5 @@
 import React from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { ScreenUnreadBadge } from "../../components/UnreadBadge";
 import { emotionTint } from "../../ui/emotionColors";
@@ -20,11 +20,11 @@ export default function NexusEmotionLogSection({ emotionLogState, unreadRows, on
       {emotionLogState.items.map((row, rowIndex) => (
         <React.Fragment key={row.id}>
           <View style={styles.emotionLogRow} onLayout={event => onRowLayout?.(row.id, event.nativeEvent.layout)}>
-            <View style={styles.emotionLogHeaderRow}>
-              <Text style={styles.emotionLogName}>{row.ownerName}</Text>
-              <View style={styles.emotionLogTimeRow}>
-                <Text style={styles.emotionLogTime}>{row.timeLabel}</Text>
+            <View style={headerStyles.row}>
+              <Text style={[styles.emotionLogName, headerStyles.name]}>{row.ownerName}</Text>
+              <View style={headerStyles.timeRow}>
                 <ScreenUnreadBadge visible={unreadRows?.has(row.id) === true} />
+                <Text style={[styles.emotionLogTime, headerStyles.time]}>{row.timeLabel}</Text>
               </View>
             </View>
             <View style={styles.emotionLogBadgeArea}>
@@ -55,3 +55,10 @@ export default function NexusEmotionLogSection({ emotionLogState, unreadRows, on
     </View>
   );
 }
+
+const headerStyles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  name: { flex: 1, minWidth: 0 },
+  timeRow: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "60%" },
+  time: { flexShrink: 1, textAlign: "right" },
+});

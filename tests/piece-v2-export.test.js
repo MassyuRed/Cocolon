@@ -11,6 +11,7 @@ const { crc32, deflateSync } = require('node:zlib');
 const ROOT = path.resolve(__dirname, '..');
 const clone = x => JSON.parse(JSON.stringify(x));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return {promise, resolve}; };
+const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 function pngChunk(type, data = Buffer.alloc(0)) {
   const payload = Buffer.concat([Buffer.from(type), data]);
   const result = Buffer.alloc(12 + data.length);
@@ -37,7 +38,7 @@ function fixture() {
 }
 function harness({os='ios', version=35, record=fixture(), confirmImageUse=false} = {}) {
   const calls = [], files = new Map(), modified = new Map(), contents = new Map();
-  const state = {current:true, canvas:true, png:record.visual_recipe.aspect_ratio === '9:16' ? grayscalePng(1920) : legacyPng, validPng:true, hash:'a'.repeat(64), granted:true, now:Date.now()};
+  const state = {current:true, canvas:true, png:record.visual_recipe.aspect_ratio === '9:16' ? grayscalePng(1920) : legacyPng, validPng:true, granted:true, now:Date.now()};
   const FileSystem = {
     exists: async p => files.has(p),
     mkdir: async p => {calls.push(['mkdir',p]); if(files.has(p)) throw Error('EEXIST');
@@ -59,7 +60,7 @@ function harness({os='ios', version=35, record=fixture(), confirmImageUse=false}
     writeFile: async (p, data) => {files.set(p, 'file');contents.set(p, data);modified.set(p, state.now);},
     readFile: async p => contents.get(p),
     readFileChunk: async (p, offset, length) => state.validPng ? state.png.subarray(offset, offset + length).toString('base64') : 'bad',
-    hash: async () => { if(state.hashWait) await state.hashWait.promise; return state.hash; },
+    hash: async () => { calls.push(['hash']); if(state.hashWait) await state.hashWait.promise; return state.hash ?? sha256(state.png); },
   };
   const openNativeShare = async options => {
     calls.push(['share',clone(options)]);
@@ -229,7 +230,7 @@ test('fresh owner detail, verified saved canvas, exact PNG and body-free identit
   assert.equal(h.calls[0][1],'export'); assert.equal(h.calls[0][3].expectedUserId,'owner');
   const capture=h.calls.find(c=>c[0]==='capture')[1]; assert.equal(capture.cocolonPieceCache,true);
   assert.deepEqual([capture.width,capture.height],[1080,1350]);
-  assert.equal(asset.candidate.piece_id,h.record.public_id); assert.equal(asset.candidate.asset_sha256,'a'.repeat(64));
+  assert.equal(asset.candidate.piece_id,h.record.public_id); assert.equal(asset.candidate.asset_sha256,sha256(h.state.png));
   assert.equal(JSON.stringify(asset.candidate).includes(h.record.piece_text),false);
   assert.equal(asset.candidate.layout_state,undefined);
   const filename=h.calls.find(c=>c[0]==='cp')[2];
@@ -341,6 +342,32 @@ test('invalid pixels and changed bytes cannot reach either OS action',async()=>{
   const changed=harness(),asset=await image(changed);changed.state.hash='b'.repeat(64);
   await failure(asset.openShare());assert.equal(count(changed,'share'),0);
   assert.ok(changed.calls.some(c=>c[0]==='unlink'&&c[1].startsWith('/cache/piece-export/')));
+});
+test('directory preparation runs while the authorized export read is in flight', async () => {
+  const h = harness();
+  h.state.exportWait = deferred();
+  const preparing = h.prepare();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(count(h, 'detail'), 1);
+  assert.equal(rawLists(h), 1);
+  assert.equal(count(h, 'capture'), 0);
+  h.state.exportWait.resolve();
+  await preparing;
+});
+test('a changed PNG during the final owner read cannot be charged or shared', async () => {
+  const h = harness({ confirmImageUse: true, record: { ...fixture(), renderer_version: receiptRenderer } });
+  h.state.receiptSupported = true;
+  const asset = await (await h.prepare()).capture(bitmapTarget(h));
+  h.state.exportWait = deferred();
+  const share = asset.openShare();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(count(h, 'detail'), 2);
+  h.state.png = legacyPng.subarray(0, legacyPng.length - 12);
+  h.state.exportWait.resolve();
+  await failure(share);
+  assert.equal(count(h, 'profile'), 1);
+  assert.equal(count(h, 'hash'), 2);
+  assert.equal(count(h, 'receipt') + count(h, 'image-use') + count(h, 'share'), 0);
 });
 test('share reserves one action before asynchronous verification and retains handed-off bytes',async()=>{
   const h=harness({os:'android'}),asset=await image(h);h.state.hashWait=deferred();h.state.shareResult={success:true};
@@ -601,7 +628,7 @@ test('receipt acknowledgement precedes OS handoff, and a lost response retries t
   assert.equal(payload.output_profile,'png_1080x1350_srgb_v1');
   assert.equal(payload.piece_id,h.record.public_id);
   assert.equal(payload.expected_row_version,h.record.row_version);
-  assert.equal(payload.asset_sha256,'a'.repeat(64));
+  assert.equal(payload.asset_sha256,sha256(h.state.png));
   assert.equal(payload.renderer_version,receiptRenderer);
   assert.equal(payload.persistent_server_asset,false);
   assert.equal(payload.body_free,true);
@@ -609,7 +636,8 @@ test('receipt acknowledgement precedes OS handoff, and a lost response retries t
   assert.doesNotMatch(JSON.stringify(receipts), /\/cache\/|file:\/\/|recipient|outcome|piece_text":/);
   assert.ok(h.calls.lastIndexOf(receipts[1]) < h.calls.findIndex(call=>call[0]==='photo'));
   assert.equal(count(h,'photo'),1);
-  assert.equal(count(h,'profile'),3);
+  assert.equal(count(h,'profile'),1);
+  assert.equal(count(h,'hash'),3);
 });
 
 test('a missing saved Piece at receipt confirmation remains identifiable without native handoff', async () => {
@@ -641,7 +669,8 @@ for (const action of ['saveToPhotos', 'openShare']) {
     const result = await asset[action]();
     assert.equal(result.outcome, action === 'saveToPhotos' ? 'saved_to_photos' : 'share_result_returned');
     assert.equal(count(h, 'detail'), 3);
-    assert.equal(count(h, 'profile'), 3);
+    assert.equal(count(h, 'profile'), 1);
+    assert.equal(count(h, 'hash'), 3);
     assert.equal(count(h, 'receipt'), 1);
     assert.equal(count(h, 'capture'), 1);
     const uses = h.calls.filter(call => call[0] === 'image-use');

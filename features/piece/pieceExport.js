@@ -48,12 +48,16 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
         ...(Platform.OS === 'ios' ? { onExportReceiptSupport: value => { receipt = value === true; } } : {}) }));
     return { record, receipt: receipt && IOS_RECEIPT_RENDERERS.includes(record.renderer_version) };
   };
-  const { record, receipt: requireReceipt } = await readExportRecord();
+  const pendingRecord = readExportRecord();
+  // Directory cleanup does not read or write this Piece. Run it alongside the
+  // owner read, whose failure still takes precedence over a cache failure.
+  const pendingDirs = preparePieceExportCache().catch(() => null);
+  const { record, receipt: requireReceipt } = await pendingRecord;
   current();
   const input = preparePieceNativeSavedDisplay(record);
   if (!input) throw failed();
-  let dirs;
-  try { dirs = await preparePieceExportCache(); } catch { throw failed(); }
+  const dirs = await pendingDirs;
+  if (!dirs) throw failed();
   current();
   const androidBitmap = record.renderer_version === PIECE_ANDROID_BITMAP_RENDERER_VERSION;
   let busy = false, captured = false;
@@ -121,7 +125,10 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
           throw new PieceApiError('PIECE_CONFLICT');
         }
         if (receiptSupported !== requireReceipt) throw failed();
-        if (await pngIdentity(path, input.width, input.height, requireReceipt) !== assetHash) throw failed();
+        // The first pass verifies PNG structure, dimensions and the required
+        // color profile. A fresh hash checks those same bytes after the owner
+        // reread without doing a second full PNG parse.
+        if (await FileSystem.hash(path, 'SHA-256') !== assetHash) throw failed();
         check(); if (disposed) throw failed();
         if (receipt && !receiptAcknowledged) {
           try {

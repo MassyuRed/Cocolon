@@ -9,7 +9,7 @@ const flush = async () => { for (let i = 0; i < 12; i += 1) await Promise.resolv
 // Run the real provider with deterministic hook/store/network doubles. No
 // second implementation of the owner or asynchronous request logic is used.
 function provider(initialOwner = null, initialReader = null) {
-  const slots = [], effects = [], timers = [], requests = [], downgrades = [];
+  const slots = [], effects = [], timers = [], requests = [], downgrades = [], bootstraps = [];
   let cursor = 0, session = initialOwner ? { user: { id: initialOwner }, access_token: 'synthetic-' + initialOwner } : null, auth, sessionRead = initialReader;
   const slot = initial => { const i = cursor++; if (!(i in slots)) slots[i] = initial(); return i; };
   const bindings = {
@@ -21,7 +21,7 @@ function provider(initialOwner = null, initialReader = null) {
     AppState: { addEventListener: () => ({ remove() {} }) },
     supabase: { auth: { getSession: () => sessionRead ? sessionRead() : Promise.resolve({ data: { session } }), onAuthStateChange: fn => { auth = fn; return { data: { subscription: { unsubscribe() {} } } }; } } },
     buildFallbackSubscriptionBootstrap: () => ({}), clearSubscriptionRuntimeCatalog() {}, hydrateSubscriptionRuntimeCatalog: x => x,
-    getSubscriptionBootstrap: async () => ({}),
+    getSubscriptionBootstrap: async () => { const snapshot = {}; bootstraps.push(snapshot); return snapshot; },
     getSubscriptionMe: opts => { const d = deferred(); requests.push({ ...d, opts }); return d.promise; },
     postSubscriptionDowngradeToFree: opts => { const d = deferred(); downgrades.push({ ...d, opts }); return d.promise; },
     readAllowedSelfStructureModes: json => json.modes || [],
@@ -36,7 +36,7 @@ function provider(initialOwner = null, initialReader = null) {
   const render = () => { cursor = 0; return Component({ children: null }); };
   const switchTo = id => { session = id ? { user: { id }, access_token: 'synthetic-' + id } : null; auth('SIGNED_IN', session); };
   render(); effects.forEach(fn => fn());
-  return { render, requests, downgrades, switchTo, timers, setSessionReader: fn => { sessionRead = fn; }, async drain() { while (timers.length) timers.shift()(); await flush(); } };
+  return { render, requests, downgrades, bootstraps, switchTo, timers, setSessionReader: fn => { sessionRead = fn; }, async drain() { while (timers.length) timers.shift()(); await flush(); } };
 }
 
 const paid = { subscription_tier: 'premium', plan_code: 'premium', entitlement_status: 'active', expires_at: '2030-01-01', auto_renew: true, store: 'ios', product_id: 'test-premium', modes: ['deep'] };
@@ -51,6 +51,20 @@ test('initial session discovery permits the authenticated paid owner', async () 
   p.requests[0].resolve(paid);
   assert.equal(await allowed, true);
   assert.equal(await premium, true);
+});
+
+test('a passive Settings refresh reuses both current snapshots without another API read', async () => {
+  const p = provider('A');
+  await flush();
+  p.requests[0].resolve(paid);
+  await flush();
+
+  const state = p.render();
+  assert.equal(await state.refreshSubscriptionBootstrap(), p.bootstraps[0]);
+  assert.equal(await state.refreshTier(), 'premium');
+  assert.equal(p.bootstraps.length, 1);
+  assert.equal(p.requests.length, 1);
+  assert.equal(p.render().loading, false);
 });
 
 test('a temporary status refresh failure preserves the same owner’s confirmed Plus details', async () => {

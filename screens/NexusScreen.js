@@ -95,6 +95,7 @@ const NEXUS_FRESHNESS_MS = 2 * 60 * 1000;
 const PIECE_VISIBLE_DWELL_MS = 350;
 const VISIBLE_READ_RETRY_MS = 10 * 1000;
 const FOLLOW_DEPENDENT_READS = ["piece", "emotion_log", "history", "owners"];
+const NO_PENDING_RESONANCES = Object.freeze({});
 const CONTENT_MAX_WIDTH = 680;
 const CONTENT_HORIZONTAL_PADDING = 20;
 const TAB_GAP = 8;
@@ -117,6 +118,21 @@ function isPublishedPieceUnavailable(error) {
   return error?.status === 404 && error?.body?.detail === "Piece not found";
 }
 
+function displayPendingResonances(items, pendingById) {
+  if (pendingById === NO_PENDING_RESONANCES) return items;
+  return items.map(item => {
+    const id = resolvePieceQInstanceId(item);
+    if (!Object.prototype.hasOwnProperty.call(pendingById, id)) return item;
+    const pending = pendingById[id];
+    if (isPieceResonated(item) === pending.resonated) return item;
+    const count = normalizeDetailResonanceCount(item?.metrics?.resonances ?? item?.resonances);
+    return applyPieceResonanceReceipt(item, {
+      resonated: pending.resonated,
+      resonances: item?.metrics?.resonances === null ? null : Math.max(0, count + (pending.resonated ? 1 : -1)),
+    });
+  });
+}
+
 function isSavedPieceId(id) {
   return typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) &&
     id !== "00000000-0000-0000-0000-000000000000";
@@ -130,7 +146,7 @@ function savedPieceIdFromPost(item) {
 }
 
 export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPieceRead, emotionLogUnreadStatus,
-  onEmotionLogDisplayed, resonanceUnreadStatus, onResonanceHistoryRead, onResonanceChanged }) {
+  onEmotionLogDisplayed, resonanceUnreadStatus, onResonanceHistoryRead, onResonanceChanged, preloadPieceLists }) {
   const { colors, themeName } = useTheme();
   const { getFeatureUnread } = useUnread();
   const { user, initializing: authInitializing, authOwnerGeneration } = useAuth();
@@ -351,10 +367,18 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
   const [refreshing, setRefreshing] = useState(false);
   const [focusRevision, setFocusRevision] = useState(0);
 
-  const [resonanceSubmittingIds, setResonanceSubmittingIds] = useState({});
+  const [resonanceSubmission, setResonanceSubmission] = useState(null);
+  const resonanceSubmittingIds = resonanceSubmission?.activity === resonanceActivity
+    ? resonanceSubmission.pendingById : NO_PENDING_RESONANCES;
+  const displayPieceState = useMemo(() => ({
+    ...pieceState, items: displayPendingResonances(pieceState.items, resonanceSubmittingIds),
+  }), [pieceState, resonanceSubmittingIds]);
+  const displayHistoryState = useMemo(() => ({
+    ...historyState, resonances: displayPendingResonances(historyState.resonances, resonanceSubmittingIds),
+  }), [historyState, resonanceSubmittingIds]);
   const [pieceDeleteSubmittingIds, setPieceDeleteSubmittingIds] = useState({});
   useEffect(() => {
-    setResonanceSubmittingIds({});
+    setResonanceSubmission(null);
     setPieceDeleteSubmittingIds({});
   }, [ownerRequest]);
 
@@ -802,6 +826,23 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
     if (navigation?.isFocused?.() !== false) void loadActiveTab?.();
   }, [focusRevision, loadActiveTab, navigation]);
 
+  const listWarmup = useMemo(() => ({ feedStarted: false, historyStarted: false }), [ownerRequest]);
+  useEffect(() => {
+    if (!preloadPieceLists || authInitializing || isTutorialMode || !isOwnerCurrent(ownerRequest) ||
+        activeTab !== "piece" || ownerFilterMode !== OWNER_FILTER_ALL || pieceOrder !== PIECE_ORDER_LATEST) return;
+    if (!listWarmup.feedStarted) {
+      listWarmup.feedStarted = true;
+      if (pieceReadScope.settledAt === undefined) void loadPieces();
+    }
+    // Start the second list after the feed so the initially visible tab goes first.
+    if (!listWarmup.historyStarted && pieceResult?.scope === pieceReadScope && !pieceResult.loading &&
+        historyOrder === HISTORY_ORDER_LATEST && historyReadScope.settledAt === undefined) {
+      listWarmup.historyStarted = true;
+      void loadHistory();
+    }
+  }, [activeTab, authInitializing, historyOrder, historyReadScope, isOwnerCurrent, isTutorialMode, listWarmup,
+    loadHistory, loadPieces, ownerFilterMode, ownerRequest, pieceOrder, pieceReadScope, pieceResult, preloadPieceLists]);
+
   useEffect(() => {
     if (navigation?.isFocused?.() === false) return;
     void loadOwnerOptions();
@@ -827,17 +868,14 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
       ownerFilterMode === OWNER_FILTER_ALL && pieceOrder === PIECE_ORDER_LATEST && unreadPieceIds.length > 0;
     if ((newPiecePost || newPieceUnread || clearedElsewhere) && (pieceReadScope.settledAt != null || pieceReadScope.pending)) {
       pieceReadScope.settledAt = null;
-      if (activeTab === "piece" && navigation?.isFocused?.() !== false) {
-        if (pieceReadScope.pending) pieceReadScope.reloadAfterRead = true;
-        else void loadPieces(true);
-      }
+      if (pieceReadScope.pending) pieceReadScope.reloadAfterRead = true;
+      else if (activeTab === "piece" && navigation?.isFocused?.() !== false) void loadPieces(true);
     }
     const refreshChangedHead = (changed, readScope, tab, load) => {
       if (!changed || (readScope.settledAt == null && !readScope.pending)) return;
       readScope.settledAt = null;
-      if (activeTab !== tab || navigation?.isFocused?.() === false) return;
       if (readScope.pending) readScope.reloadAfterRead = true;
-      else void load(true);
+      else if (activeTab === tab && navigation?.isFocused?.() !== false) void load(true);
     };
     const newEmotionHead = emotionLogHead !== undefined && emotionLogHead !== previousEmotionHead &&
       emotionLogHead !== emotionLogReadScope.headAtStart;
@@ -998,7 +1036,13 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
       const published = isPieceV2Post(item);
       const requestedResonance = !isPieceResonated(item);
       resonanceActivity.submitting.add(qInstanceId);
-      setResonanceSubmittingIds((previous) => ({ ...previous, [qInstanceId]: true }));
+      setResonanceSubmission(previous => ({
+        activity: resonanceActivity,
+        pendingById: {
+          ...(previous?.activity === resonanceActivity ? previous.pendingById : NO_PENDING_RESONANCES),
+          [qInstanceId]: { resonated: requestedResonance },
+        },
+      }));
 
       try {
         const result = published
@@ -1069,10 +1113,11 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
       } finally {
         resonanceActivity.submitting.delete(qInstanceId);
         if (isOwnerCurrent(ownerRequest)) {
-          setResonanceSubmittingIds((previous) => {
-            const next = { ...previous };
-            delete next[qInstanceId];
-            return next;
+          setResonanceSubmission(previous => {
+            if (previous?.activity !== resonanceActivity) return previous;
+            const pendingById = { ...previous.pendingById };
+            delete pendingById[qInstanceId];
+            return Object.keys(pendingById).length ? { activity: resonanceActivity, pendingById } : null;
           });
         }
       }
@@ -1325,7 +1370,7 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
         return (
           <NexusHistorySection
             isTutorialMode={isTutorialMode}
-            historyState={historyState}
+            historyState={displayHistoryState}
             viewerUserId={viewerUserId}
             historyOrder={historyOrder}
             historyLoadedModeKey={historyLoadedModeKey}
@@ -1357,7 +1402,7 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
             setOwnerPickerVisible={setOwnerPickerVisible}
             pieceOrder={pieceOrder}
             handleSetPieceOrder={handleSetPieceOrder}
-            pieceState={pieceState}
+            pieceState={displayPieceState}
             pieceEmptyText={pieceEmptyText}
             viewerUserId={viewerUserId}
             canResonatePiece={canResonatePiece}
@@ -1626,21 +1671,8 @@ function createStyles(COLORS, ui) {
       paddingVertical: 20,
       paddingHorizontal: 20,
     },
-        emotionLogHeaderRow: {
-      flexDirection: 'column',
-      alignItems: 'stretch',
-      justifyContent: "space-between",
-      gap: 6,
-    },
         emotionLogName: {
-      minWidth: 0,
-      paddingRight: 0,
       color: COLORS.TEXT_ON_LIGHT,
-    },
-        emotionLogTimeRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
     },
         emotionLogBadgeArea: {
       marginTop: 12,
@@ -1669,7 +1701,6 @@ function createStyles(COLORS, ui) {
     },
         emotionLogTime: {
       color: text.description ?? COLORS.TEXT_SUBTLE,
-      textAlign: 'left',
     },
         emotionLogSeparator: {
       height: 1,

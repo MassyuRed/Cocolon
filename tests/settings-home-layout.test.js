@@ -49,14 +49,24 @@ test('Plus purchase waits for a current sales decision while restore stays avail
     } };
   const closed = { ...open, client_sales_enabled: false };
   const actions = [];
+  const refreshes = [];
   let result = open;
   let account = 'A';
-  const subscription = { tier: 'free', loading: false,
+  let signedIn = 'A';
+  let iapConnections = 0;
+  let checkingStoreTier;
+  const appStateListeners = new Set();
+  const subscription = { tier: 'free', ownerId: 'A', loading: false,
     subscriptionBootstrap: open, subscriptionBootstrapLoading: true,
-    refreshSubscriptionBootstrap: async () => { actions.push('refresh'); return result; },
-    refreshTier: async () => null };
+    refreshSubscriptionBootstrap: async options => { refreshes.push(['catalog', options]); actions.push('refresh'); return result; },
+    refreshTier: async options => { refreshes.push(['tier', options]); return options.force && checkingStoreTier ? checkingStoreTier : null; } };
   const native = { View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity',
     ScrollView: 'ScrollView', StatusBar: 'StatusBar', ActivityIndicator: 'Spinner',
+    Linking: { openURL: async () => {} },
+    AppState: { currentState: 'active', addEventListener: (_event, listener) => {
+      appStateListeners.add(listener);
+      return { remove: () => appStateListeners.delete(listener) };
+    } },
     Alert: { alert: title => actions.push(title) }, Platform: { OS: 'ios' }, StyleSheet: { create: x => x } };
   const previousDev = global.__DEV__;
   global.__DEV__ = false;
@@ -69,13 +79,13 @@ test('Plus purchase waits for a current sales decision while restore stays avail
     if (name.endsWith('/ThemeContext')) return { useTheme: () => ({ colors, themeName: 'light' }) };
     if (name === '../theme/subscriptionThemes') return loadSource('theme/subscriptionThemes.js', dependencies);
     if (name.endsWith('/SubscriptionContext')) return { useSubscription: () => subscription };
-    if (name.endsWith('/AuthContext')) return { useAuth: () => ({ user: { id: 'A' } }) };
+    if (name.endsWith('/AuthContext')) return { useAuth: () => ({ user: { id: signedIn } }) };
     if (name.endsWith('/AppRuntimeContext')) return { useAppRuntime: () => ({ isFeatureEnabled: () => true }) };
     if (name === '../hooks/useOwnerRequestScope') return loadSource('hooks/useOwnerRequestScope.js', dependencies);
     if (name.endsWith('/subscriptionUiAvailability')) return { PREMIUM_UI_ENABLED: false };
     if (name.endsWith('/uiTokens')) return { makeUiTokens: () => ui };
     if (name.endsWith('/applyTypographyTokens')) return { applyTypographyTokens: styles => styles };
-    if (name.endsWith('/iapService')) return { ensureIapConnection: async () => {},
+    if (name.endsWith('/iapService')) return { ensureIapConnection: async () => { iapConnections++; },
       requestSubscriptionForPlan: async (plan, options) => {
         actions.push([plan, options.expectedUserId]);
         return {};
@@ -100,6 +110,70 @@ test('Plus purchase waits for a current sales decision while restore stays avail
   await Renderer.act(async () => { root = Renderer.create(render()); });
   const buttonByText = title => root.root.findAllByType('TouchableOpacity').find(button =>
     button.findAllByType('Text').some(label => label.props.children === title));
+
+  await t.test('the Settings card displays a confirmed plan during a passive read without preparing purchases', async t => {
+    subscription.tier = 'plus';
+    subscription.loading = true;
+    const summarize = () => React.createElement(Screen, { navigation: navigate,
+      renderSettings: summary => React.createElement('SettingsPlan', summary) });
+    let settings;
+    t.after(() => {
+      if (settings) Renderer.act(() => settings.unmount());
+      subscription.tier = 'free';
+      subscription.ownerId = signedIn = 'A';
+      subscription.loading = false;
+    });
+    const existingConnections = iapConnections;
+    const checkedFrom = refreshes.length;
+    await Renderer.act(async () => { settings = Renderer.create(summarize()); });
+    const plan = () => settings.root.findByType('SettingsPlan').props;
+    assert.equal(plan().loading, false);
+    assert.equal(plan().currentLabel, 'Plusプラン');
+    assert.equal(iapConnections, existingConnections);
+    assert.deepEqual(refreshes.slice(checkedFrom).map(([name, options]) => [name, options.force]),
+      [['catalog', false], ['tier', false]]);
+
+    signedIn = 'B';
+    await Renderer.act(async () => settings.update(summarize()));
+    assert.equal(plan().loading, true, 'a cached plan cannot clear the next owner’s wait');
+    assert.notEqual(plan().currentLabel, 'Plusプラン');
+
+    subscription.ownerId = 'B';
+    subscription.tier = 'free';
+    subscription.loading = false;
+    await Renderer.act(async () => settings.update(summarize()));
+    assert.equal(plan().loading, false);
+    assert.equal(plan().currentLabel, 'Freeプラン');
+  });
+
+  await t.test('returning from store management still checks for a plan change before displaying it', async t => {
+    subscription.tier = 'plus';
+    let completeVerification;
+    checkingStoreTier = new Promise(resolve => { completeVerification = resolve; });
+    const summarize = () => React.createElement(Screen, { navigation: navigate,
+      renderSettings: summary => React.createElement('SettingsPlan', summary) });
+    let settings;
+    t.after(() => {
+      completeVerification(null);
+      if (settings) Renderer.act(() => settings.unmount());
+      checkingStoreTier = null;
+      subscription.tier = 'free';
+    });
+    await Renderer.act(async () => { settings = Renderer.create(summarize()); });
+    const plan = () => settings.root.findByType('SettingsPlan').props;
+    assert.equal(plan().manageEnabled, true);
+    await Renderer.act(async () => { await plan().onOpenManageSubscription(); });
+    await Renderer.act(async () => { for (const listener of appStateListeners) listener('active'); });
+    assert.deepEqual(refreshes.at(-1), ['tier', { force: true }]);
+    assert.equal(plan().loading, true);
+    await Renderer.act(async () => {
+      subscription.tier = 'free';
+      settings.update(summarize());
+      completeVerification('free');
+    });
+    assert.equal(plan().loading, false);
+    assert.equal(plan().currentLabel, 'Freeプラン');
+  });
 
   await t.test('only the Plus card has expandable details between its summary and current badge', async () => {
     const visibleText = () => JSON.stringify(root.toJSON());

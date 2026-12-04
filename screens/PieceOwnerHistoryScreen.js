@@ -273,12 +273,12 @@ export class PieceOwnerHistoryHost extends React.Component {
     this.imageEditorDismissal = null;
     editor?.abort.abort();
   }
-  canStartImagePreparation(record) {
+  canStartImagePreparation(record, dismissal = null) {
     const view = this.controller?.getView();
     return this.current() && this.presentationActive() && view?.phase === 'detail' && view.record === record &&
       this.canUseActionRecord(record) &&
       this.props.flags?.piece_v2_export_enabled === true && canRenderPieceSavedImage(record.renderer_version) &&
-      !this.imageEditor && !this.imageEditorDismissal && !this.exportAttempt?.busy &&
+      !this.imageEditor && this.imageEditorDismissal === dismissal && !this.exportAttempt?.busy &&
       this.exportOperationFor(record)?.phase !== 'running' &&
       this.exportStopStamp !== this.stamp() && !(this.exportMessage?.displayed === record && this.exportMessage.needsReread);
   }
@@ -414,33 +414,53 @@ export class PieceOwnerHistoryHost extends React.Component {
     const dismissal = { pieceId: editor.anchor.piece_id, stamp: editor.stamp, needsRefresh: editor.needsRefresh, prepare,
       identity: this.exportIdentity(editor.record) };
     this.cancelImageEditor();
-    // Wait for the native modal dismissal before handing off or reopening the editor on iOS.
-    if ((prepare || this.props.actionOnly && reload) && Platform.OS === 'ios' && this.current() && this.presentationActive() &&
-        this.stamp() === dismissal.stamp && !this.imageEditor) this.imageEditorDismissal = dismissal;
+    // iOS can prepare the image as the editor closes. Keep native sharing and
+    // reopening the editor behind the dismissal acknowledgement.
+    const waitsForDismissal = (prepare || this.props.actionOnly && reload) && Platform.OS === 'ios' &&
+      this.current() && this.presentationActive() && this.stamp() === dismissal.stamp && !this.imageEditor;
+    if (waitsForDismissal) {
+      dismissal.preparing = prepare;
+      this.imageEditorDismissal = dismissal;
+    }
     this.setState(s => ({ revision: s.revision + 1 }));
-    if (this.imageEditorDismissal !== dismissal) return this.finishImageEditorClose(dismissal, prepare);
+    if (!waitsForDismissal) return this.finishImageEditorClose(dismissal);
+    if (prepare && this.imageEditorDismissal === dismissal) void this.finishImageEditorClose(dismissal);
   }
   async imageEditorDismissed(dismissal) {
-    if (this.imageEditorDismissal !== dismissal) return;
-    this.imageEditorDismissal = null;
+    if (this.imageEditorDismissal !== dismissal || dismissal.dismissed) return;
+    dismissal.dismissed = true;
+    if (!dismissal.preparing) this.imageEditorDismissal = null;
     if (!this.mounted) return;
     this.setState(s => ({ revision: s.revision + 1 }));
-    return this.finishImageEditorClose(dismissal, dismissal.prepare);
+    if (dismissal.prepare) return this.startPreparedExport(this.exportAttempt);
+    return this.finishImageEditorClose(dismissal);
   }
-  async finishImageEditorClose({ pieceId, stamp, needsRefresh, identity }, prepare) {
-    if (!this.current() || !this.presentationActive() || this.stamp() !== stamp ||
-        this.controller?.getView().record?.piece_id !== pieceId) return;
-    if (needsRefresh) await this.act('openDetail', pieceId);
-    const record = this.controller?.getView().record;
-    if (!prepare || this.imageEditor || this.imageEditorDismissal || !this.current() ||
-        this.stamp() !== stamp || record?.piece_id !== pieceId) return;
-    if (this.exportIdentity(record) === identity) {
-      void this.prepareExport(record, 'openShare');
-      return;
+  async finishImageEditorClose(dismissal) {
+    const { pieceId, stamp, needsRefresh, identity, prepare } = dismissal;
+    const waitingFor = this.imageEditorDismissal === dismissal ? dismissal : null;
+    try {
+      if (!this.current() || !this.presentationActive() || this.stamp() !== stamp ||
+          this.controller?.getView().record?.piece_id !== pieceId) return;
+      if (needsRefresh) await this.act('openDetail', pieceId);
+      const record = this.controller?.getView().record;
+      if (!prepare || this.imageEditor || this.imageEditorDismissal !== waitingFor || !this.current() ||
+          this.stamp() !== stamp || record?.piece_id !== pieceId) return;
+      if (this.exportIdentity(record) === identity) {
+        void this.prepareExport(record, 'openShare', waitingFor);
+        return;
+      }
+      this.exportMessage = { text: '保存済みのピースが更新されました。最新の画像設定を確認してから、もう一度お試しください。',
+        displayed: record, stamp };
+      this.setState(s => ({ revision: s.revision + 1 }));
+    } finally {
+      if (waitingFor && this.imageEditorDismissal === dismissal) {
+        dismissal.preparing = false;
+        if (dismissal.dismissed) {
+          this.imageEditorDismissal = null;
+          this.setState(s => ({ revision: s.revision + 1 }));
+        }
+      }
     }
-    this.exportMessage = { text: '保存済みのピースが更新されました。最新の画像設定を確認してから、もう一度お試しください。',
-      displayed: record, stamp };
-    this.setState(s => ({ revision: s.revision + 1 }));
   }
   cancelExport() {
     const old = this.exportAttempt; this.exportAttempt = null; this.exportMessage = null;
@@ -483,12 +503,36 @@ export class PieceOwnerHistoryHost extends React.Component {
         this.exportMessage.stamp !== this.stamp()) return;
     return this.act('openDetail', record.piece_id);
   }
-  async prepareExport(record, action) {
-    if (!this.canStartImagePreparation(record)) return;
+  startPreparedExport(attempt) {
+    if (!this.exportCurrent(attempt) || this.imageEditorDismissal || !attempt.action || attempt.started ||
+        attempt.busy || !attempt.job || !attempt.target?.isCurrent()) return;
+    attempt.started = true;
+    return this.exportImage(attempt, attempt.action);
+  }
+  async prepareExport(record, action, dismissal = null) {
+    if (!this.canStartImagePreparation(record, dismissal)) return;
     this.exportOperation = null;
     this.cancelExport();
     const attempt = { displayed: record, stamp: this.stamp(), abort: new AbortController(), serial: ++this.exportSerial, busy: true,
       action, started: false };
+    attempt.onTarget = (target, previous) => {
+      if (!this.exportCurrent(attempt)) return;
+      if (target) attempt.target = target;
+      else if (!previous || attempt.target === previous) attempt.target = null;
+      const pending = this.startPreparedExport(attempt);
+      if (pending) return pending;
+      this.setState(s => ({ revision: s.revision + 1 }));
+    };
+    attempt.onUnavailable = () => {
+      if (!this.exportCurrent(attempt)) return;
+      // Let a failed owner read take precedence over local layout failure.
+      if (!attempt.job) {
+        attempt.canvasUnavailable = true;
+        return;
+      }
+      this.cancelExport(); this.exportMessage = {text:'画像を準備できませんでした。もう一度お試しください。',displayed:attempt.displayed,stamp:attempt.stamp};
+      this.setState(s => ({ revision: s.revision + 1 }));
+    };
     this.exportAttempt = attempt;
     this.setState(s => ({ revision: s.revision + 1 }));
     try {
@@ -501,22 +545,8 @@ export class PieceOwnerHistoryHost extends React.Component {
         throw new Error('PIECE_TEMPORARILY_UNAVAILABLE');
       }
       attempt.job = job; attempt.busy = false;
-      attempt.onTarget = (target, previous) => {
-        if (!this.exportCurrent(attempt)) return;
-        if (target) attempt.target = target;
-        else if (!previous || attempt.target === previous) attempt.target = null;
-        if (attempt.action && !attempt.started && attempt.target?.isCurrent()) {
-          attempt.started = true;
-          return this.exportImage(attempt, attempt.action);
-        }
-        this.setState(s => ({ revision: s.revision + 1 }));
-      };
-      attempt.onUnavailable = () => {
-        if (this.exportCurrent(attempt)) {
-          this.cancelExport(); this.exportMessage = {text:'画像を準備できませんでした。もう一度お試しください。',displayed:attempt.displayed,stamp:attempt.stamp};
-          this.setState(s => ({ revision: s.revision + 1 }));
-        }
-      };
+      if (attempt.canvasUnavailable) return attempt.onUnavailable();
+      void this.startPreparedExport(attempt);
       this.setState(s => ({ revision: s.revision + 1 }));
     } catch (error) {
       if (error?.code === 'PIECE_FEATURE_DISABLED' && this.stopExport(attempt)) return;
@@ -532,7 +562,7 @@ export class PieceOwnerHistoryHost extends React.Component {
     }
   }
   async exportImage(attempt, action) {
-    if (!this.exportCurrent(attempt) || attempt.busy || !attempt.job ||
+    if (!this.exportCurrent(attempt) || this.imageEditorDismissal || attempt.busy || !attempt.job ||
         !['saveToPhotos', 'openShare'].includes(action) || !attempt.target?.isCurrent()) return;
     attempt.busy = true; this.setState(s => ({ revision: s.revision + 1 }));
     let operation;
@@ -650,7 +680,7 @@ export class PieceOwnerHistoryHost extends React.Component {
     const exporting = !!attempt?.busy || pendingOperation, exportReady = !!attempt?.target?.isCurrent();
     // A tall styled backdrop and the exporter share the native raster budget.
     // Keep one artwork canvas mounted while preparing and using the export.
-    const exportOwnsArtwork = !!attempt?.job && record.visual_recipe.aspect_ratio === '9:16' &&
+    const exportOwnsArtwork = !!attempt && record.visual_recipe.aspect_ratio === '9:16' &&
       isPieceExpandedAppearance(record.visual_recipe.theme);
     const exportMessage = operation?.phase === 'complete' ? this.exportOutcomeMessage(operation.outcome, operation.action)
       : exportStopped ? '画像の保存・共有は現在利用できません。'
@@ -695,10 +725,10 @@ export class PieceOwnerHistoryHost extends React.Component {
             '保存・共有した画像は、Cocolonで削除・非公開にしても回収できません。') : null,
           needsReread ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '同じPieceを読み込み直す',
             onPress: () => actionOnly ? this.retrySavedAction() : this.rereadExportRecord(record) }) : null,
-          attempt?.job ? h(View, { pointerEvents: 'none', accessible: false,
+          attempt ? h(View, { pointerEvents: 'none', accessible: false,
             accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants',
             style: { position: 'absolute', left: -10000, top: 0, width: 1080 } },
-            h(PieceExportCanvas, { key: attempt.serial, savedRecord: attempt.job.record, onCaptureTargetChange: attempt.onTarget, onCaptureUnavailable: attempt.onUnavailable })) : null,
+            h(PieceExportCanvas, { key: attempt.serial, savedRecord: attempt.displayed, onCaptureTargetChange: attempt.onTarget, onCaptureUnavailable: attempt.onUnavailable })) : null,
            attempt?.started && !exporting ? h(Button, { variant: 'primary',
              style: { marginTop: 12 }, title: attempt.action === 'saveToPhotos' ? '写真への保存を再試行' : '共有を再試行',
              disabled: !exportReady, onPress: () => this.exportImage(attempt, attempt.action) }) : null,
@@ -750,7 +780,7 @@ export class PieceOwnerHistoryHost extends React.Component {
         onSaveImage: rereadBeforeExport || imageFitFailed ? null : () => this.closeImageEditor(imageEditor, true),
         onReloadSavedAppearance: rereadBeforeExport ? () => this.closeImageEditor(imageEditor, false, true) : null,
         onVisualChange: !imageEditor.busy ? selection => this.chooseImageAppearance(imageEditor, selection) : null }) :
-      dismissal ? h(PiecePreviewModal, { visible: false, retainDismiss: true,
+      dismissal && !dismissal.dismissed ? h(PiecePreviewModal, { visible: false, retainDismiss: true,
         onDismiss: () => this.imageEditorDismissed(dismissal) }) : null;
     return h(View, null, content, editor);
   }

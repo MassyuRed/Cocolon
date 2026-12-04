@@ -3,7 +3,6 @@ export const MAIN_TAB_ROUTES = new Set(["Input", "Analysis", "Piece", "Settings"
 
 export const SELF_STRUCTURE_LATEST_STATUS_POLL_MS = 20 * 1000;
 export const SELF_STRUCTURE_BANNER_AUTO_HIDE_MS = 4500;
-export const SCREEN_PREFETCH_MIN_INTERVAL_MS = 2 * 60 * 1000;
 export const SCREEN_PREFETCH_DEFER_MS = 1200;
 export const UNREAD_PREFETCH_MIN_INTERVAL_MS = 15 * 1000;
 export const EMOTION_LOG_UNREAD_POLL_MS = 30 * 1000;

@@ -246,7 +246,8 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'ホームで記録する');
   assert.ok(includesText('ホームでは、考えたことや感じたことを、あなたの言葉で入力して残せます。'));
   assert.ok(includesText('このチュートリアルでは、見本の文章が入力された状態から始めます。'));
-  assert.ok(includesText('自分だけが読み返せます'));
+  assert.ok(!includesText('きっかけや自分がしたことも添えられます'));
+  assert.ok(!includesText('自分だけが読み返せます'));
   assert.ok(includesText('少しほっとした。'));
   assert.ok(includesText('先に約束していた提出に間に合うよう、同僚の資料の確認だけ引き受けた。'));
   assert.ok(includesText('次に「今の気持ち」で、ほっとした気持ちに近い「平穏」を選びましょう。'));
@@ -370,6 +371,13 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
     ['かれん', '11/24 17:45', '悲しみ（弱）', '怒り（中）'],
     ['かれん', '11/24 08:30', '喜び（中）'],
   ]);
+  for (const row of noticeRows) {
+    const [name, timestamp] = row.findAllByType('Text');
+    assert.equal(name.parent, timestamp.parent.parent);
+    assert.equal(name.parent.props.style.flexDirection, 'row');
+    assert.equal(name.parent.props.style.justifyContent, 'space-between');
+    assert.equal(Object.assign({}, ...timestamp.props.style).textAlign, 'right');
+  }
   assert.ok(includesText('感情とその強さ、記録した時刻'));
   assert.ok(!byId('emlis-tutorial-open-summary').props.disabled);
   assert.ok(!includesText('少しだけ早く起きて'));

@@ -379,7 +379,6 @@ function makeStyles(colors, ui) {
     },
     reportDocument: { backgroundColor: "#FFFFFF" },
     emotionLogRow: { gap: 10, paddingTop: 12, borderTopWidth: 1, borderColor: colors.CARD_BORDER },
-    emotionLogHeaderRow: { gap: 4 },
     emotionLogName: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT },
     emotionLogTime: { ...ui.typography.meta, color: colors.TEXT_SUBTLE },
     emotionLogBadgeRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
