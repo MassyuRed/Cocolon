@@ -23,12 +23,12 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
   const [intent, setIntent] = useState(''), [constraint, setConstraint] = useState('');
   const [useOwnChoices, setUseOwnChoices] = useState(false);
   const [ownChoices, setOwnChoices] = useState(['', '', '']);
-  const [noConstraints, setNoConstraints] = useState(false), [count, setCount] = useState(2), [note, setNote] = useState('');
+  const [noConstraints, setNoConstraints] = useState(false), [count, setCount] = useState(2);
   const abortAll = () => { sequence.current += 1; inFlight.current = null; controllers.current.forEach(controller => controller.abort()); controllers.current.clear(); };
   useEffect(() => {
     abortAll();
     setState({ scope, panel: mode === 'saved' ? 'saved_intent' : 'form' });
-    setIntent(''); setConstraint(''); setNoConstraints(false); setCount(2); setNote('');
+    setIntent(''); setConstraint(''); setNoConstraints(false); setCount(2);
     setUseOwnChoices(false); setOwnChoices(['', '', '']);
     return abortAll;
   }, [scope]);
@@ -75,8 +75,12 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
       } else if (result.status === 'SEPARATE_SAFETY') {
         update({ busy: false, recovery: null, question: null, error: 'この内容は、ここで選択肢として扱えませんでした。' });
       } else if (operation.method === 'save') {
-        update(previous => ({ busy: false, recovery: null, message: '関心の方向を保存しました。',
-          confirmedSaved: [...(previous.confirmedSaved || []).filter(item => item.id !== result.id), result] }));
+        update(previous => {
+          const notes = { ...previous.notes };
+          delete notes[result.projection.source_scenario_set_ref];
+          return { busy: false, recovery: null, message: '関心の方向を保存しました。', notes,
+            confirmedSaved: [...(previous.confirmedSaved || []).filter(item => item.id !== result.id), result] };
+        });
       } else {
         update({ busy: false, recovery: null, question: null, result, detail: null });
       }
@@ -161,6 +165,8 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
     scenarioChoices.length > 0 && !distinctChoices.has('') && distinctChoices.size === scenarioChoices.length
   );
   const result = show.result;
+  const setRef = result?.scenario_set_ref;
+  const note = show.notes?.[setRef] ?? '';
   const resetForm = () => update({ panel: 'form', result: null, detail: null, items: [], error: null, message: null, question: null, recovery: null });
   const restartDifferent = () => {
     abortAll();
@@ -233,13 +239,14 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
                   {scenario[field].length ? scenario[field].map((item, index) => <Text key={index} style={styles.text}>{item}</Text>) : <Text style={styles.meta}>この候補では、まだ具体的に挙げられていません。</Text>}
                 </View>)}
               <CocolonButton testID={`analysis-if-save-${scenario.scenario_ref}`} title="この方向を保存" disabled={busy || !!recovery}
-                onPress={() => mutation(`save:${scope}:${scenario.scenario_ref}`, 'save', {
+                onPress={() => mutation(`save:${scope}:${setRef}:${scenario.scenario_ref}`, 'save', {
                   source_scenario_set_ref: result.scenario_set_ref, selected_scenario_ref: scenario.scenario_ref,
                   user_note: note.trim() || null })} />
             </View>)}
             <Text style={styles.label}>保存する方向に添えるメモ（任意）</Text>
             <TextInput testID="analysis-if-note" accessibilityLabel="保存する方向に添えるメモ" multiline maxLength={2000}
-              style={styles.input} value={note} onChangeText={setNote} editable={!busy && !recovery} />
+              style={styles.input} value={note} editable={!busy && !recovery}
+              onChangeText={value => update(previous => ({ notes: { ...previous.notes, [setRef]: value } }))} />
             <Text style={styles.meta}>保存しても、実行した・達成したという記録には変わりません。</Text>
             {baseMapRef && branchPointId ? <CocolonButton variant="secondary" title="入力から考え直す" onPress={resetForm} disabled={busy || !!recovery} /> : null}
           </> : null}

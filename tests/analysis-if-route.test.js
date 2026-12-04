@@ -406,6 +406,59 @@ test('a new set with reused scenario refs does not inherit confirmed markers', a
   await act(async () => view.unmount());
 });
 
+for (const platform of ['ios', 'android']) test(`route notes stay with their original candidate set through retry and save on ${platform}`, async () => {
+  const first = candidate(), second = candidate();
+  second.id = '00000000-0000-0000-0000-000000000075';
+  second.artifact_ref = second.projection.projection_of = `artifact:${second.id.replace(/-/g, '')}@1`;
+  second.scenario_set_ref = 'scenario-set:second@1';
+  const secondNote = '今回は帰りの時刻を先に確認したい。';
+  const note = 'この回は字幕を見られる席を選びたい。';
+  let creates = 0, saves = 0;
+  const h = harness(async (url, options) => {
+    if (options.method === 'POST' && url.includes('saved-route-intents')) {
+      if (++saves === 1) return { ok: false, status: 503 };
+      const body = JSON.parse(options.body);
+      const set = body.source_scenario_set_ref === first.scenario_set_ref ? first : second;
+      const result = savedFor(set, set.projection.scenarios.findIndex(s => s.scenario_ref === body.selected_scenario_ref));
+      result.projection.visible_note = body.user_note;
+      return result;
+    }
+    if (options.method === 'POST') return ++creates === 1 ? first : second;
+    if (url.includes(`/${first.id}`)) return first;
+    return { status: 'ok', items: [first], limit: 60, offset: 0 };
+  }, platform);
+  const Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Dialog, props())); });
+  await fill(view);
+  const press = testID => act(async () => view.root.findByProps({ testID }).props.onPress());
+  const button = title => act(async () => byTitle(view, title).props.onPress());
+  const field = () => view.root.findByProps({ testID: 'analysis-if-note' }).props;
+  await press('analysis-if-create');
+  await act(async () => field().onChangeText(note));
+  await button('入力から考え直す');
+  await press('analysis-if-create');
+  assert.equal(field().value, '');
+  await act(async () => field().onChangeText(secondNote));
+  await press('analysis-if-save-analysis-if-scenario:choice1@1');
+  assert.equal(field().value, secondNote);
+  await press('analysis-if-retry-same');
+  assert.equal(field().value, '');
+  await button('考えた選択肢');
+  await button('保存した内容を開く');
+  assert.equal(field().value, note);
+  await press('analysis-if-save-analysis-if-scenario:choice2@1');
+  assert.equal(field().value, '');
+  await press('analysis-if-save-analysis-if-scenario:choice1@1');
+  const writes = h.calls.filter(c => c.method === 'POST' && c.url.includes('saved-route-intents'));
+  assert.deepEqual(writes.map(c => [c.parsedBody.source_scenario_set_ref, c.parsedBody.user_note]), [
+    [second.scenario_set_ref, secondNote], [second.scenario_set_ref, secondNote],
+    [first.scenario_set_ref, note], [first.scenario_set_ref, null],
+  ]);
+  assert.equal(writes[0].body, writes[1].body);
+  await act(async () => view.unmount());
+});
+
 test('failed or mismatched save receipts never create a confirmed marker', async () => {
   for (const outcome of ['failed', 'other-set', 'other-scenario']) {
     const set = candidate(); let saves = 0;
