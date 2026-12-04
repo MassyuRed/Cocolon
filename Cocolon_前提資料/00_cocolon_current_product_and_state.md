@@ -56,7 +56,7 @@
 
 **12/3 JST・CMEEの通常反映。** API・ワーカー `b33d5f9` では、Plusで感情についての最初の問いを見送っても、本人が書いた程度に沿う返事を保存する。DeepInsightは、選んだ箇所とその理由を同時に求める候補を、判断の手がかりだけを聞く一問へ直してから発行する。わたしマップは「ので」と「から」で同じ理由・選択を繰り返した記録があっても、別の根拠がある判断条件を本文と図に残せる。アプリ `4c4381b` では、PDF作成中にわたしマップを離れた場合、作成結果が後で返っても前の操作でPDFを共有・保存しない。次回ビルド用のソースに反映済み。 [検証・配備記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-single-answer-skip-and-pdf-focus-20261203)
 
-**12/4 JST・iOSのUI修正版。** `10601` に収録した `095cbc3` から2コミット進んだ `ee65e0f` を使用した。ピースの作成・共有、アカウント作成日の表示、チュートリアルの表示を更新した。iOS `1.0 (10701)` をビルドした。iOS 27シミュレーターでの起動確認、署名、IPAの書き出しを通過し、17:29:49 JSTにApp Store Connectへの送信が成功した。 [ビルドと送信の記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#ios-ui-followup-build-and-upload-20261204)
+**12/5 JST・iOSのPiece表示・共有修正版。** `10701` から1コミット進んだ `3bbdadae` を使用した。Pieceの一覧先読み、共鳴の即時表示、プラン表示、iOSの共有用画像の準備を改善した。iOS `1.0 (10801)` はシミュレーター起動、署名とIPAの書き出しを通過し、00:22:13 JSTにApp Store Connectへの送信が成功した。 [ビルドと送信の記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#ios-piece-speed-build-and-upload-20261205)
 
 **12/4 JST・iOSのテストビルド。** 前回のiOSのソース `da0f047` から31コミット進んだ `095cbc3` で `1.0 (10601)` をビルドした。iOS 27シミュレーターでの起動確認、署名、IPAの書き出しを通過し、15:53:21 JSTにApp Store Connectへの送信が成功した。 [ビルドと送信の記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#ios-10601-build-and-upload-20261204)
 

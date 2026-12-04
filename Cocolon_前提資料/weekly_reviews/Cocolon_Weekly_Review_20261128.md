@@ -2964,3 +2964,11 @@ Pro華恋の指摘に沿い、通常稼働していた `4f57a42` から、Free�
 - **Premiumのわたしマップ（PR-04・05）。** 「何を選んだのですか」「何を選んだのでしょうか」も、過去の選択を尋ねた問いとして扱う。隔離DBで、本人回答を保存し、本人が実際に選んだ便と理由を現在版の本文・図に反映した。詳細の同版、過去の月次版、Plusの共通の構造を読み直した。未来や仮定の問いへの回答は区別した。
 - **Premiumのもしもルート（PR-06・07）。** 「来場者の名前を書かない」と明示された場合、同じ対象に「名前を書く／書きます」とする新規AI案は保存せず確認へ戻す。受付の場所を書き、名前を記載しない案は保存・再読できる。既に保存済みの候補と意向は同じ本文で読み直せた。
 - **検証と稼働。** DeepInsight 527件、Pieceの通常保存11件、わたしマップ 159件、もしもルート200件が通過した。広いPieceの既存試験では6,115件通過・115件失敗。基準版と照合し、既存の期待値5件を更新した。新しい失敗は0件。検証は架空入力と模擬モデル応答を使用した。RenderのAPIとワーカーでJST 23:45に `a7dc0df` の稼働を確認した。APIのヘルスチェックと、ワーカーの起動および待ち行列の読み出しを確認した。本番Supabaseの変更、新規9B推論、両OSのアプリビルドは実施していない。 [サーバー修正](https://github.com/MassyuRed/mashos-api/commit/a7dc0dff81a50a95b5f1b4ae526121caaede37c3) · [本番API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc9d3h1ksfps73dpsca0) · [ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc9d3hd9el5s73bck770)
+
+<a id="ios-piece-speed-build-and-upload-20261205"></a>
+
+## 12/5 JST　iOS 1.0（10801）のPiece表示・共有修正版とApp Store Connect送信
+
+- **対象ソース。** 前回のiOS 10701の `ee65e0f` から1コミット進んだ統合版 `3bbdadae` を指定した。Pieceの一覧を先読みし、共鳴の表示をすぐ更新する。プランには確認済みの情報を表示する。iOSでは編集画面を閉じる間に共有用画像の準備を進め、画面が閉じてから共有メニューを開く。 [ソースの差分](https://github.com/MassyuRed/Cocolon/compare/ee65e0f2d66e83f88f65128ad4fc316cb07073cc...3bbdadaef17f0595333e4ff21bdf4d48e542fdaf)
+- **iOSビルド。** iOS 27シミュレーターでの起動、署名付きアーカイブと構成検査、IPAの書き出しが成功した。 [GitHub Actions #108](https://github.com/MassyuRed/Cocolon/actions/runs/47358735765)
+- **App Store Connect。** 00:22:13 JSTにAppleのアップロードが成功した。Mashの指定に従って送信までを確認し、Apple側の処理完了とTestFlightの配布操作は対象外。Androidのビルドは実施していない。 [送信結果](https://github.com/MassyuRed/Cocolon/actions/runs/47358735765/job/145130183352)
