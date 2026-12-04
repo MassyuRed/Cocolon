@@ -117,6 +117,18 @@ function isPublishedPieceUnavailable(error) {
   return error?.status === 404 && error?.body?.detail === "Piece not found";
 }
 
+function isSavedPieceId(id) {
+  return typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) &&
+    id !== "00000000-0000-0000-0000-000000000000";
+}
+
+function savedPieceIdFromPost(item) {
+  if (!isPieceV2Post(item)) return null;
+  const publicId = resolvePieceQInstanceId(item);
+  const id = publicId.startsWith("piece:") ? publicId.slice(6) : null;
+  return isSavedPieceId(id) ? id : null;
+}
+
 export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead, emotionLogUnreadStatus,
   onEmotionLogDisplayed, resonanceUnreadStatus, onResonanceHistoryRead, onResonanceChanged }) {
   const { colors, themeName } = useTheme();
@@ -150,6 +162,14 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
   const { scope: ownerRequest, isCurrent: isOwnerCurrent } = useOwnerRequestScope(viewerUserId, authOwnerGeneration);
   const canReadOwnPieces = !authInitializing && !!viewerUserId && !isTutorialMode &&
     isFeatureEnabled("piece_v2_owner_read_enabled", false) === true;
+  const canEditOwnPieceImage = canReadOwnPieces && isFeatureEnabled("piece_v2_export_enabled", false) === true;
+  const canDeleteOwnSavedPiece = canReadOwnPieces && isFeatureEnabled("piece_v2_delete_enabled", false) === true;
+  const ownPieceActionScope = useMemo(() => ({}), [viewerUserId, authOwnerGeneration, canEditOwnPieceImage, canDeleteOwnSavedPiece]);
+  const ownPieceActionScopeRef = useRef(ownPieceActionScope);
+  ownPieceActionScopeRef.current = ownPieceActionScope;
+  const ownPieceActionSerial = useRef(0);
+  const [ownPieceAction, setOwnPieceAction] = useState(null);
+  const activeOwnPieceAction = ownPieceAction?.scope === ownPieceActionScope ? ownPieceAction : null;
   const ownerHistoryScope = useMemo(() => ({}), [viewerUserId, authOwnerGeneration, authInitializing, isTutorialMode]);
   const ownerHistoryEntry = useRef(null);
   if (ownerHistoryEntry.current?.scope !== ownerHistoryScope ||
@@ -276,6 +296,35 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
   const [pieceResult, setPieceState] = useState(null);
   const pieceState = pieceResult?.scope === pieceReadScope ? pieceResult
     : authInitializing || viewerUserId ? LOADING_PIECES : EMPTY_PIECES;
+  const publishedHistoryScope = useMemo(() => ({ requested: false }), [ownerRequest, canReadOwnPieces, access, revisions.piece]);
+  const publishedHistoryScopeRef = useRef(publishedHistoryScope);
+  publishedHistoryScopeRef.current = publishedHistoryScope;
+  const [publishedHistoryPosts, setPublishedHistoryPosts] = useState(null);
+  useEffect(() => {
+    if (activeTab !== "posted_history" || !canReadOwnPieces || !isOwnerCurrent(ownerRequest) || publishedHistoryScope.requested) return;
+    publishedHistoryScope.requested = true;
+    void getNexusPieces({ user_id: viewerUserId, sort: PIECE_ORDER_LATEST, limit: 100,
+      include_piece_v2: true, include_piece_v2_resonance: true }, ownerRequest.options).then(result => {
+      if (isOwnerCurrent(ownerRequest) && publishedHistoryScopeRef.current === publishedHistoryScope) {
+        const items = Array.isArray(result?.items) ? result.items.filter(item => (
+          savedPieceIdFromPost(item) && resolvePieceOwnerUserId(item) === viewerUserId
+        )) : [];
+        setPublishedHistoryPosts({ scope: publishedHistoryScope, items });
+      }
+    }).catch(() => {
+      publishedHistoryScope.requested = false;
+    });
+  }, [activeTab, canReadOwnPieces, isOwnerCurrent, ownerRequest, publishedHistoryScope, viewerUserId]);
+  const ownPublishedPieces = useMemo(() => {
+    const fromHistory = publishedHistoryPosts?.scope === publishedHistoryScope ? publishedHistoryPosts.items : [];
+    const byId = new Map(fromHistory.map(item => [resolvePieceQInstanceId(item), item]));
+    for (const item of pieceState.items) {
+      if (savedPieceIdFromPost(item) && resolvePieceOwnerUserId(item) === viewerUserId) {
+        byId.set(resolvePieceQInstanceId(item), item);
+      }
+    }
+    return [...byId.values()];
+  }, [pieceState.items, publishedHistoryPosts, publishedHistoryScope, viewerUserId]);
   const [emotionLogResult, setEmotionLogState] = useState(null);
   const emotionLogState = emotionLogResult?.scope === emotionLogReadScope
     ? emotionLogResult
@@ -795,11 +844,14 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
     setRefreshing(true);
     try {
       if (loadActiveTab) await loadActiveTab(true);
-      else await ownerHistoryRef.current?.act("loadHistory");
+      else {
+        invalidateReads(["piece"]);
+        await ownerHistoryRef.current?.act("loadHistory");
+      }
     } finally {
       setRefreshing(false);
     }
-  }, [loadActiveTab, navigation, refreshing]);
+  }, [invalidateReads, loadActiveTab, navigation, refreshing]);
 
   const handlePressGuide = useCallback(() => {
     try {
@@ -1015,13 +1067,47 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
     [canResonatePiece, ownerRequest, isOwnerCurrent, invalidateReads, resonanceActivity, onResonanceChanged]
   );
 
+  const startOwnPieceAction = useCallback((pieceId, initialAction) => {
+    if (!isSavedPieceId(pieceId) || !isOwnerCurrent(ownerRequest) || navigation?.isFocused?.() === false ||
+        ownPieceActionScopeRef.current !== ownPieceActionScope ||
+        !["piece", "posted_history"].includes(activeTabRef.current) ||
+        !(initialAction === "image" && canEditOwnPieceImage || initialAction === "delete" && canDeleteOwnSavedPiece)) return;
+    const serial = ++ownPieceActionSerial.current;
+    setOwnPieceAction(current => current?.scope === ownPieceActionScope ? current : {
+      scope: ownPieceActionScope,
+      serial,
+      savedPiece: { pieceId, expectedUserId: viewerUserId, initialAction },
+    });
+  }, [canDeleteOwnSavedPiece, canEditOwnPieceImage, isOwnerCurrent, navigation, ownPieceActionScope, ownerRequest, viewerUserId]);
+
+  const finishOwnPieceAction = useCallback((deletedPieceId) => {
+    if (!activeOwnPieceAction || ownPieceActionScopeRef.current !== activeOwnPieceAction.scope) return;
+    setOwnPieceAction(current => current === activeOwnPieceAction ? null : current);
+    if (deletedPieceId === activeOwnPieceAction.savedPiece.pieceId) {
+      ownerHistoryRef.current?.refreshPublishedHistory?.();
+    }
+  }, [activeOwnPieceAction]);
+
+  const canOpenPieceImage = item => canEditOwnPieceImage && !!savedPieceIdFromPost(item) &&
+    resolvePieceOwnerUserId(item) === viewerUserId;
+  const canDeletePiece = item => !isTutorialMode && !!viewerUserId && !!resolvePieceQInstanceId(item) &&
+    resolvePieceOwnerUserId(item) === viewerUserId &&
+    (!isPieceV2Post(item) || canDeleteOwnSavedPiece && !!savedPieceIdFromPost(item));
+  const handleOpenPieceImage = item => {
+    if (canOpenPieceImage(item) && activeTabRef.current === "piece") startOwnPieceAction(savedPieceIdFromPost(item), "image");
+  };
+
   const handlePressPieceDelete = useCallback(
     (item) => {
-      if (isTutorialMode || isPieceV2Post(item) || !isOwnerCurrent(ownerRequest)) return;
+      if (isTutorialMode || !isOwnerCurrent(ownerRequest)) return;
 
       const qInstanceId = resolvePieceQInstanceId(item);
       const ownerUserId = resolvePieceOwnerUserId(item);
       if (!qInstanceId || !viewerUserId || ownerUserId !== viewerUserId) {
+        return;
+      }
+      if (isPieceV2Post(item)) {
+        if (activeTabRef.current === "piece") startOwnPieceAction(savedPieceIdFromPost(item), "delete");
         return;
       }
       if (pieceDeleteSubmittingIds[qInstanceId]) return;
@@ -1070,7 +1156,7 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
         ]
       );
     },
-    [isTutorialMode, pieceDeleteSubmittingIds, viewerUserId, ownerRequest, isOwnerCurrent, invalidateReads]
+    [isTutorialMode, pieceDeleteSubmittingIds, viewerUserId, ownerRequest, isOwnerCurrent, invalidateReads, startOwnPieceAction]
   );
 
   const getTutorialTargetRef = useCallback(() => {
@@ -1266,6 +1352,9 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
             handlePressPieceResonance={handlePressPieceResonance}
             pieceDeleteSubmittingIds={pieceDeleteSubmittingIds}
             handlePressPieceDelete={handlePressPieceDelete}
+            canDeletePiece={canDeletePiece}
+            canOpenPieceImage={canOpenPieceImage}
+            handleOpenPieceImage={handleOpenPieceImage}
             onPieceLayout={handleVisibleRowLayout}
           />
         );
@@ -1324,11 +1413,24 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
               expectedUserId={viewerUserId}
               historyRef={ownerHistoryRef}
               scrollToHistoryTop={scrollToHistoryTop}
+              publishedPieces={ownPublishedPieces}
+              onOwnPieceAction={startOwnPieceAction}
             />
           ) : null}
         </View>
         <CocolonButton variant="secondary" style={styles.guideFooter} title="ピースについて" onPress={handlePressGuide} />
       </ScrollView>
+
+      {activeOwnPieceAction ? (
+        <PieceOwnerHistoryScreen
+          key={activeOwnPieceAction.serial}
+          inline
+          actionOnly
+          expectedUserId={viewerUserId}
+          savedPiece={activeOwnPieceAction.savedPiece}
+          onActionFinished={finishOwnPieceAction}
+        />
+      ) : null}
 
       <NexusOwnerPickerModal
         visible={ownerPickerVisible && showPieceControls}

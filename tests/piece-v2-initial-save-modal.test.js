@@ -83,12 +83,12 @@ function button(tree, title) { return nodes(tree).find(node => node.type?.compon
 async function editor(display, props = {}, viewport = { width: 366, height: 420 }, window = { width: 390, height: 844, fontScale: 1 }) {
   const context = await renderPromise;
   const states = [];
-  const { premiumUiEnabled = true, appBackground = '#F7F1F8', ...screenProps } = props;
+  const { premiumUiEnabled = true, appBackground = '#F7F1F8', appTitleColor = '#800020', ...screenProps } = props;
   const componentProps = { visible: true, display, onSave() {}, ...screenProps };
   function draw() {
     let index = 0;
     context.PREMIUM_UI_ENABLED = premiumUiEnabled;
-    context.useTheme = () => ({ colors: { BG_SILVER: appBackground, TEXT_ON_LIGHT: '#312436', TEXT_SUBTLE: '#6B5D6E' } });
+    context.useTheme = () => ({ colors: { BG_SILVER: appBackground, TITLE_GOLD: appTitleColor, TEXT_ON_LIGHT: '#312436', TEXT_SUBTLE: '#6B5D6E' } });
     context.useWindowDimensions = () => window;
     context.React.useState = initial => {
       const slot = index++;
@@ -563,9 +563,15 @@ test('new and saved image editors use the same neutral surround across app theme
   const display = fixture();
   const record = { ...display.preview, preview_id: undefined, piece_id: display.preview.preview_id };
   const savedAppearance = { record, capabilities: display.preview.plan_capabilities };
-  for (const appBackground of ['#182237', '#FAEFF3']) {
-    const draft = await editor(display, { appBackground });
-    const saved = await editor({ phase: 'received' }, { appBackground, savedAppearance });
+  for (const [appBackground, appTitleColor] of [['#182237', '#829AD6'], ['#FAEFF3', '#800020']]) {
+    const draft = await editor(display, { appBackground, appTitleColor });
+    const saved = await editor({ phase: 'received' }, { appBackground, appTitleColor, savedAppearance });
+    const title = nodes(saved.draw()).find(node => node.props.accessibilityRole === 'header');
+    assert.equal(title.props.accessibilityLabel, '画像編集');
+    assert.equal(title.children[0], '画像編集');
+    const { color, fontSize, lineHeight, fontWeight } = title.props.style;
+    assert.deepEqual({ color, fontSize, lineHeight, fontWeight },
+      { color: appTitleColor, fontSize: 26, lineHeight: 34, fontWeight: '600' });
     for (const [surface, sourceProp, artworkSource] of [
       [draft, 'display', display],
       [saved, 'savedRecord', record],

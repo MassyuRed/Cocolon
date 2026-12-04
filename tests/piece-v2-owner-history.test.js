@@ -50,11 +50,13 @@ function harness({ send, session, random, exportPrepare, os = 'ios', pieceTextMe
     AppState: { currentState: 'active', addEventListener: (event, fn) => { appListeners.add(fn); return { remove: () => appListeners.delete(fn) }; } },
     require: name => {assert.equal(name,'../features/piece/pieceExport');return {preparePieceExportPrototype:exportPrepare || (async()=>{throw Error('disabled');})};},
     PieceExportCanvas: 'PieceExportCanvas', PieceVisualCard: 'PieceVisualCard', PiecePreviewModal: 'PiecePreviewModal',
+    NexusPieceCard: 'NexusPieceCard',
     View: 'View', Text: 'Text', ScrollView: 'ScrollView', Button: 'Button', SafeAreaView: 'SafeAreaView', ActivityIndicator: 'ActivityIndicator',
   });
   // Each ESM module retains a distinct scope, as in the application bundle.
   const exports = [
     ['lib/nexusFeedChanges.js', ['subscribeNexusFeedChanges', 'notifyNexusFeedChange']],
+    ['screens/nexus/nexusHistoryModel.js', ['isPieceV2Post', 'resolvePieceOwnerUserId', 'resolvePieceQInstanceId']],
     ['features/piece/piecePalette.js', ['PIECE_THEME_COLORS', 'PIECE_PLUS_THEME_IDS', 'PIECE_PLUS_TEXT_SIZES', 'PIECE_PLUS_TEXT_ALIGNMENTS', 'PIECE_PLUS_BACKGROUND_STYLES', 'PIECE_THEME_LABELS', 'PIECE_LEGACY_THEME_IDS', 'PIECE_THEME_IDS', 'PIECE_STYLE_THEME_IDS', 'PIECE_BACKGROUND_STYLES', 'PIECE_APPEARANCE_BACKGROUND_STYLES', 'PIECE_THEME_APPEARANCE_DEFAULTS', 'PIECE_FRAME_STYLES', 'PIECE_ACCENT_STYLES', 'isPieceExpandedAppearance', 'pieceAppearanceBackdrop', 'PIECE_FONT_STYLE_IDS', 'PIECE_TEXT_ALIGNMENTS', 'PIECE_TEXT_COLOR_IDS', 'PIECE_TEXT_SIZES', 'PIECE_LAYOUT_EDIT_IDS', 'PIECE_LAYOUT_EDIT_DEFAULTS', 'PIECE_SERIF_FONT', 'pieceBackgroundGradient', 'pieceDefaultTextAlignment', 'pieceNeutralInk', 'PIECE_VISUAL_CATALOG_V1', 'pieceRecipeWithSelection', 'resolvePieceThemeColors', 'PIECE_CUSTOM_COLOR_FIELDS', 'normalizePieceHexColor']],
     ['features/piece/pieceApi.js', ['PieceApiError', 'hasPiecePlusEditorOptions', 'readPiecePreviewSnapshot', 'preparePiecePreviewRequest', 'requestPieceOwner', 'readPieceOwnerSnapshot', 'isPieceHistoryRecordOlder', 'supportsPieceVisualStyle', 'supportsPieceGradientBackdrop', 'supportsPieceAppearanceBackdrop']],
     ['features/piece/piecePreviewModel.js', ['verifyPieceArtifactHashes', 'pieceVisualRecipeHash']],
@@ -818,6 +820,60 @@ const ownerHost = (h, savedPiece = savedEntry(), extra = {}) => new h.PieceOwner
 });
 const button = (host, title) => nodes(host.render()).find(n => n.type === 'Button' && n.props.title === title);
 const imageEditorModal = host => nodes(host.render()).find(n => n.type === 'PiecePreviewModal');
+
+test('a posted Piece image action reads the saved version and opens the editor without detail UI', async () => {
+  const saved = record({ visibility_scope: 'public' });
+  const finished = [];
+  const h = harness({ send: url => url.endsWith('/appearance') ? packet({ piece_id: PID, row_version: saved.row_version,
+    plan_capabilities: { format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
+      aspect_ratios: ['4:5'], branding_modes: ['required_subtle'] } }) : packet(saved) });
+  const host = ownerHost(h, { ...savedEntry(), initialAction: 'image' }, { inline: true, actionOnly: true,
+    flags: { ...flags, piece_v2_export_enabled: true }, onActionFinished: deletedId => finished.push(deletedId) });
+  host.componentDidMount(); await tick();
+  assert.deepEqual(h.calls.map(([url]) => url), [`/emotion/piece/${PID}`, `/emotion/piece/${PID}/appearance`]);
+  const editor = imageEditorModal(host);
+  assert.equal(editor.props.savedAppearance.record.piece_id, PID);
+  assert.ok(editor.props.savedAppearance.capabilities);
+  assert.ok(!nodes(host.render()).some(n => n.props.testID === 'piece-owner-card'));
+  assert.equal(button(host, '画像化して共有する'), undefined);
+  await editor.props.onClose();
+  assert.deepEqual(finished, [undefined]);
+  assert.equal(host.render(), null);
+  host.componentWillUnmount();
+});
+
+for (const confirm of [false, true]) test(`a posted Piece delete action waits for confirmation (${confirm ? 'delete' : 'cancel'})`, async () => {
+  const saved = record({ visibility_scope: 'public' });
+  const finished = [];
+  const h = harness({ send: (_url, init) => init.method === 'DELETE'
+    ? packet({ piece_id: PID, receipt_id: RID, outcome: 'succeeded', idempotency_replayed: false }) : packet(saved) });
+  const host = ownerHost(h, { ...savedEntry(), initialAction: 'delete' }, { inline: true, actionOnly: true, flags,
+    onActionFinished: deletedId => finished.push(deletedId) });
+  host.componentDidMount(); await tick();
+  assert.deepEqual(h.calls.map(([, init]) => init.method), ['GET']);
+  assert.equal(h.alerts.length, 1);
+  assert.ok(!nodes(host.render()).some(n => n.props.testID === 'piece-owner-card'));
+  const [, , actions] = h.alerts[0];
+  await actions[confirm ? 1 : 0].onPress(); await tick();
+  assert.deepEqual(finished, [confirm ? PID : undefined]);
+  assert.deepEqual(h.calls.map(([, init]) => init.method), confirm ? ['GET', 'DELETE'] : ['GET']);
+  if (confirm) assert.deepEqual(JSON.parse(h.calls[1][1].body), { expected_row_version: saved.row_version });
+  assert.deepEqual(h.feedChanges, confirm ? [[OWNER, ['piece']]] : []);
+  host.componentWillUnmount();
+});
+
+test('a posted Piece delete confirmation cannot survive an app background round trip', async () => {
+  const h = harness({ send: () => packet(record({ visibility_scope: 'public' })) });
+  const host = ownerHost(h, { ...savedEntry(), initialAction: 'delete' }, { inline: true, actionOnly: true, flags });
+  host.componentDidMount(); await tick();
+  const confirmed = h.alerts[0][2][1].onPress;
+  h.background('background'); h.background('active'); await tick();
+  await confirmed();
+  assert.deepEqual(h.calls.map(([, init]) => init.method), ['GET']);
+  assert.equal(h.alerts.length, 1);
+  assert.equal(host.controller.getView().record, null);
+  host.componentWillUnmount();
+});
 
 test('publication approval only works once for the authenticated saved body', async () => {
   let saved = record({ visibility_scope: 'private' });
@@ -1797,26 +1853,35 @@ test('Piece history tab lists current posts inline with its dedicated read and r
   assert.deepEqual(n.routes, []);
   const posted = record({ visibility_scope: 'public' });
   const h = harness({ send: url => packet(url.includes('/history') ? page([posted]) : posted) });
-  const host = ownerHost(h, null, { postedOnly: true, ...history.props });
+  const historyActions = [];
+  const ownDisplay = { q_instance_id: posted.public_id, source_type: 'piece_v2',
+    owner: { user_id: OWNER, display_name: '本人' }, created_at: '2026-10-11T01:00:00+00:00', metrics: { resonances: 3 } };
+  const host = ownerHost(h, null, { postedOnly: true, ...history.props, publishedPieces: [ownDisplay],
+    flags: { ...flags, piece_v2_export_enabled: true }, onOwnPieceAction: (...args) => historyActions.push(args) });
   host.componentDidMount(); await tick();
   assert.equal(h.calls.length, 1); assert.equal(h.calls[0][0], '/emotion/piece/history?limit=20&posted_only=1');
   assert.equal(h.calls[0][1].expectedUserId, OWNER);
   assert.equal(host.controller.getView().items.length, 1);
   assert.ok(!nodes(host.render()).some(node => node.type === 'ScrollView' || node.type === 'SafeAreaView'));
   n.tab('piece');
-  host.props = { ...host.props, ...n.find('PieceOwnerHistoryScreen').props };
+  host.props = { ...host.props, visible: n.find('PieceOwnerHistoryScreen').props.visible };
   host.componentDidUpdate();
   assert.equal(host.render(), null);
   n.tab('posted_history');
-  host.props = { ...host.props, ...n.find('PieceOwnerHistoryScreen').props };
+  host.props = { ...host.props, visible: n.find('PieceOwnerHistoryScreen').props.visible };
   host.componentDidUpdate();
   assert.equal(host.controller.getView().items.length, 1);
   assert.equal(h.calls.length, 1);
-  await button(host, '詳細を開く').props.onPress();
-  assert.equal(host.controller.getView().record.piece_id, posted.piece_id);
-  await button(host, '投稿履歴に戻る').props.onPress();
-  assert.equal(host.controller.getView().items.length, 1);
-  assert.equal(h.calls.at(-1)[0], '/emotion/piece/history?limit=20&posted_only=1');
+  assert.equal(button(host, '詳細を開く'), undefined);
+  const card = nodes(host.render()).find(n => n.type === 'NexusPieceCard');
+  assert.equal(card.props.item.body, posted.piece_text);
+  assert.equal(card.props.item.created_at, ownDisplay.created_at);
+  assert.equal(card.props.item.owner.display_name, '本人');
+  assert.equal(card.props.item.metrics.resonances, 3);
+  assert.equal(card.props.canResonate, undefined);
+  card.props.onOpenImage(); card.props.onPressDelete();
+  assert.deepEqual(historyActions, [[PID, 'image'], [PID, 'delete']]);
+  assert.equal(h.calls.length, 1);
   host.componentWillUnmount(); n.dispose();
 });
 
@@ -2007,7 +2072,10 @@ test('owner entry remains available independently of public and resonance loadin
     if (tab === 'history') assert.equal(n.find('NexusHistorySection').props.historyState.error, 'feed unavailable');
   }
   n.entry().props.onPress(); n.render(); assert.equal(n.find('PieceOwnerHistoryScreen').props.visible, true);
-  assert.ok(!n.legacyCalls.some(([, args]) => args.some(arg => arg?.user_id === OWNER)));
+  const metrics = n.legacyCalls.filter(([name, [params]]) => name === 'getNexusPieces' && params.user_id === OWNER);
+  assert.equal(metrics.length, 1);
+  assert.equal(metrics[0][1][0].include_piece_v2_resonance, true);
+  assert.equal(n.find('PieceOwnerHistoryScreen').props.publishedPieces.length, 0);
   n.dispose();
 });
 
@@ -2051,6 +2119,37 @@ test('image editor share is explicit, waits for iOS dismissal and opens the nati
   assert.equal(u.h.alerts.length, 0);
   assert.ok(texts(u.host.render()).includes('共有画面を閉じました。'));
   assert.equal(u.host.controller.getView().record, displayed);
+  u.host.componentWillUnmount();
+});
+test('an action-only iOS share returns to its list after native completion across backgrounding', async () => {
+  const saved = record({ visibility_scope: 'public' });
+  const finished = [];
+  const u = exportHost({ fresh: saved, send: url => url.endsWith('/appearance')
+    ? packet({ piece_id: PID, row_version: saved.row_version, plan_capabilities: {
+      format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
+      aspect_ratios: ['4:5'], branding_modes: ['required_subtle'] } }) : packet(saved) });
+  u.host.props = { ...u.host.props, inline: true, actionOnly: true, savedPiece: { ...savedEntry(), initialAction: 'image' },
+    onActionFinished: id => finished.push(id) };
+  let finishShare;
+  u.asset.openShare = () => {
+    u.events.push('share');
+    return new Promise(resolve => { finishShare = resolve; });
+  };
+  u.host.componentDidMount(); await tick();
+  await imageEditorModal(u.host).props.onSaveImage();
+  const dismissal = imageEditorModal(u.host);
+  assert.equal(dismissal.props.visible, false);
+  assert.equal(u.events.length, 0);
+  await dismissal.props.onDismiss(); await tick();
+  const shared = u.host.exportAttempt.onTarget(u.target, null); await tick();
+  u.h.background('background'); u.h.background('active'); await tick();
+  assert.equal(u.h.calls.length, 2);
+  assert.equal(imageEditorModal(u.host), undefined);
+  assert.ok(!texts(u.host.render()).includes(saved.piece_text));
+  finishShare({ outcome: 'share_result_returned' }); await shared;
+  assert.deepEqual(finished, [undefined]);
+  assert.equal(u.events.filter(event => event === 'share').length, 1);
+  assert.equal(u.host.render(), null);
   u.host.componentWillUnmount();
 });
 test('a late iOS editor dismissal cannot share after leaving the Piece', async () => {

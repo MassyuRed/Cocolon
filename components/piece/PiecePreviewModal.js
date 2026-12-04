@@ -438,8 +438,10 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const save = canSave ? element(Button, { variant: 'primary', style: actionSize,
     testID: 'piece-initial-save', title: 'Pieceを保存', accessibilityLabel: 'このPieceを自分用に保存',
     onPress: () => onSave(saveIdentity, saveToken), children: '保存' }) : null;
-  const headerTitle = savedAppearance ? '画像の見た目' : saving ? 'Pieceの保存' : display.visualEdit || display.loadingKind === 'visual'
+  const headerTitle = savedAppearance ? '画像編集' : saving ? 'Pieceの保存' : display.visualEdit || display.loadingKind === 'visual'
     ? '画像設定を反映中' : 'Pieceのプレビュー';
+  const headerTypography = savedAppearance ? ui.typography.screenTitle : ui.typography.sectionTitle;
+  const headerColor = savedAppearance ? colors.TITLE_GOLD : colors.TEXT_ON_LIGHT;
   return element(Modal, {
     supportedOrientations: MODAL_ORIENTATIONS,
     visible: true, animationType: 'slide', presentationStyle: 'fullScreen', onRequestClose: onClose, onDismiss,
@@ -449,7 +451,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     element(editorBody, { ...keyboardAvoidance, style: { flex: 1, padding: 12, width: '100%', maxWidth: 680, alignSelf: 'center' }, accessibilityViewIsModal: true },
       element(Text, { accessibilityRole: 'header', accessibilityLiveRegion: 'polite', accessibilityLabel: headerTitle,
         numberOfLines: 1,
-        style: { ...ui.typography.sectionTitle, color: colors.TEXT_ON_LIGHT, textAlign: 'center', marginBottom: 8 } },
+        style: { ...headerTypography, color: headerColor, textAlign: 'center', marginBottom: 8 } },
         headerTitle),
       preview ? element(View, { style: { flex: 1, minHeight: 0, flexDirection: sideBySide ? 'row' : 'column' } },
         element(View, { testID: 'piece-artwork-viewport', onLayout: updateStageBounds,

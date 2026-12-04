@@ -161,7 +161,9 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       if (target === 'AppRuntimeContext.js') return { useAppRuntime: () => ({
         isFeatureEnabled: name => (name === 'follower_sharing_enabled' && !!control.followerSharingEnabled) ||
           (name === 'piece_v2_preview_enabled' && !!control.piecePreviewEnabled) ||
-          (name === 'piece_v2_owner_read_enabled' && !!control.pieceOwnerHistoryEnabled),
+          (name === 'piece_v2_owner_read_enabled' && !!control.pieceOwnerHistoryEnabled) ||
+          (name === 'piece_v2_export_enabled' && !!control.pieceImageEnabled) ||
+          (name === 'piece_v2_delete_enabled' && !!control.pieceDeleteEnabled),
       }) };
       if (target === 'tutorial/tutorialScenarioData.js') return { TUTORIAL_TOTAL_STEPS: 16, TUTORIAL_PIECES: [] };
       if (target === 'theme/ThemeContext.js') return { useTheme: () => ({ colors: options.colors ?? {}, themeName: options.themeName ?? 'light' }) };
@@ -756,6 +758,43 @@ test('the opt-in post feed renders new Piece text, preserves old Q&A, and refres
   assert.deepEqual(nexusReadCounts(h), [2, 0, 0]);
 });
 
+test('the Piece tabs dispatch the same verified owner actions and keep the posted history counts owner-bound', async t => {
+  const pieceId = 'f1fcf08d-4baf-422e-8faa-fab45f23e54e';
+  const ownerPost = { source_type: 'piece_v2', q_instance_id: `piece:${pieceId}`,
+    owner: { user_id: 'A', display_name: '本人' }, body: '本人の保存済み本文', metrics: { resonances: 3 } };
+  const otherPost = { ...ownerPost, q_instance_id: 'piece:9a5cbbd3-5580-48a3-b145-2ca674350e55',
+    owner: { user_id: 'C' }, body: '他の人の投稿' };
+  const h = await harness(t, 'screens/NexusScreen.js', undefined, {
+    realFeedCards: true, pieceFeedItems: [ownerPost, otherPost],
+    pieceOwnerHistoryEnabled: true, pieceImageEnabled: true, pieceDeleteEnabled: true,
+  });
+  const host = () => h.root.root.findAllByType('PieceOwnerHistoryScreen').find(node => node.props.actionOnly);
+  const click = async (id) => act(async () => h.root.root.findAllByProps({ testID: id }).at(-1).props.onPress());
+  assert.equal(h.root.root.findAllByProps({ testID: 'nexus-piece-actions-toggle' }).length, 1);
+  await click('nexus-piece-actions-toggle');
+  await click('nexus-piece-image-action');
+  assert.deepEqual(host().props.savedPiece, { pieceId, expectedUserId: 'A', initialAction: 'image' });
+  assert.deepEqual(h.routes, []);
+  await act(async () => host().props.onActionFinished());
+  await click('nexus-piece-delete-action');
+  assert.deepEqual(host().props.savedPiece, { pieceId, expectedUserId: 'A', initialAction: 'delete' });
+  assert.deepEqual(h.alerts, []);
+  assert.equal(h.mutations().length, 0);
+  await act(async () => host().props.onActionFinished());
+
+  await selectNexusTab(h, 'posted_history');
+  const history = h.root.root.findAllByType('PieceOwnerHistoryScreen').find(node => !node.props.actionOnly);
+  assert.deepEqual(history.props.publishedPieces.map(item => [item.q_instance_id, item.metrics.resonances]), [[`piece:${pieceId}`, 3]]);
+  assert.ok(h.calls.some(call => call.path === '/nexus/pieces' && new URL(call.url).searchParams.get('user_id') === 'A'));
+  const oldAction = history.props.onOwnPieceAction;
+  await act(async () => oldAction(pieceId, 'image'));
+  assert.deepEqual(host().props.savedPiece, { pieceId, expectedUserId: 'A', initialAction: 'image' });
+  await h.switchTo('B');
+  await act(async () => oldAction(pieceId, 'delete'));
+  assert.equal(host(), undefined);
+  assert.equal(h.mutations().length, 0);
+});
+
 test('the Piece draft card shows the author and exact text without a timestamp, unread badge or share action', async t => {
   const item = {
     owner: { user_id: 'A', display_name: '書き手' },
@@ -763,7 +802,8 @@ test('the Piece draft card shows the author and exact text without a timestamp, 
     created_at: '2026-12-03T01:00:00Z',
   };
   const h = await harness(t, 'screens/nexus/NexusPieceCard.js', undefined, {
-    screenProps: { draft: true, item, isUnread: true },
+    screenProps: { draft: true, item, isUnread: true, viewerUserId: 'A',
+      canOpenImage: true, canDelete: true, onOpenImage: () => {}, onPressDelete: () => {} },
   });
   const header = h.root.root.findByProps({ testID: 'nexus-piece-card-header' });
   assert.deepEqual(header.findAllByType('Text').map(node => node.props.children), ['書き手']);
@@ -772,6 +812,65 @@ test('the Piece draft card shows the author and exact text without a timestamp, 
   assert.equal(body.props.selectable, true);
   assert.equal(h.root.root.findAllByType('UnreadBadge').length, 0);
   assert.equal(h.root.root.findAllByType('CocolonPressable').length, 0);
+});
+
+test('the Piece card keeps owner actions folded, distinguishes an unavailable count, and fences stale ownership', async t => {
+  const actions = [];
+  const screenProps = {
+    item: { source_type: 'piece_v2', q_instance_id: 'piece:own', owner: { user_id: 'A' },
+      body: '本人の投稿', metrics: { resonances: null } },
+    viewerUserId: 'A', canResonate: true, canOpenImage: true, canDelete: true,
+    onOpenImage: () => actions.push('image'), onPressDelete: () => actions.push('delete'),
+  };
+  const h = await harness(t, 'screens/nexus/NexusPieceCard.js', undefined, { screenProps });
+  const matching = id => h.root.root.findAllByProps({ testID: `nexus-piece-${id}` });
+  const toggle = () => matching('actions-toggle')[0];
+  assert.equal(matching('resonance-count')[0].props.children, '—');
+  assert.equal(matching('resonance-toggle').length, 0);
+  assert.equal(toggle().props.accessibilityState.expanded, false);
+  assert.equal(matching('image-action').length, 0);
+  assert.equal(matching('delete-action').length, 0);
+
+  await act(async () => toggle().props.onPress());
+  assert.equal(toggle().props.accessibilityState.expanded, true);
+  assert.equal(matching('image-action')[0].findByType('Text').props.children, '画像化');
+  assert.equal(matching('delete-action')[0].findByType('Text').props.children, '削除');
+  await act(async () => { matching('image-action')[0].props.onPress(); matching('delete-action')[0].props.onPress(); });
+  assert.deepEqual(actions, ['image', 'delete']);
+  await act(async () => toggle().props.onPress());
+  assert.equal(matching('image-action').length, 0);
+  assert.equal(matching('delete-action').length, 0);
+  await act(async () => toggle().props.onPress());
+
+  screenProps.imageSubmitting = true;
+  await h.update();
+  assert.equal(matching('image-action')[0].props.accessibilityState.busy, true);
+  assert.equal(matching('delete-action')[0].props.disabled, true);
+  screenProps.viewerUserId = 'B';
+  await h.update();
+  assert.equal(matching('actions-toggle').length, 0);
+  assert.equal(matching('image-action').length, 0);
+  assert.equal(matching('delete-action').length, 0);
+});
+
+test('the Piece feed discloses one own post and invokes its actions with that post only', async t => {
+  const actions = [];
+  const posts = ['A', 'A', 'C'].map((owner, index) => ({ source_type: 'piece_v2',
+    q_instance_id: `piece:${index}`, owner: { user_id: owner }, body: `投稿${index}` }));
+  const h = await harness(t, 'screens/nexus/NexusPieceFeedSection.js', undefined, { realFeedCards: true, screenProps: {
+    pieceState: { items: posts }, viewerUserId: 'A', canResonatePiece: () => false,
+    resonanceSubmittingIds: {}, pieceDeleteSubmittingIds: {}, canOpenPieceImage: () => true,
+    handleOpenPieceImage: item => actions.push(['image', item]),
+    canDeletePiece: () => true, handlePressPieceDelete: item => actions.push(['delete', item]),
+  } });
+  const matching = id => h.root.root.findAllByProps({ testID: `nexus-piece-${id}` });
+  assert.equal(matching('actions-toggle').length, 2);
+  await act(async () => matching('actions-toggle')[1].props.onPress());
+  assert.deepEqual(matching('actions-toggle').map(toggle => toggle.props.accessibilityState.expanded), [false, true]);
+  assert.equal(matching('image-action').length, 1);
+  assert.equal(matching('delete-action').length, 1);
+  await act(async () => { matching('image-action')[0].props.onPress(); matching('delete-action')[0].props.onPress(); });
+  assert.deepEqual(actions, [['image', posts[1]], ['delete', posts[1]]]);
 });
 
 test('public Piece hearts show zero for the writer and persist a followed post in the resonance list until removed', async t => {

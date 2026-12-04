@@ -119,6 +119,10 @@ export default function NexusPieceFeedSection({
   canResonatePiece,
   resonanceSubmittingIds,
   handlePressPieceResonance,
+  canOpenPieceImage,
+  handleOpenPieceImage,
+  pieceImageSubmittingIds,
+  canDeletePiece,
   pieceDeleteSubmittingIds,
   handlePressPieceDelete,
   onPieceLayout,
@@ -160,7 +164,7 @@ export default function NexusPieceFeedSection({
     content = pieceState.items.map((item) => {
       const qInstanceId = resolvePieceQInstanceId(item);
       const ownerUserId = resolvePieceOwnerUserId(item);
-      const canDeletePiece = !isPieceV2Post(item) && !!qInstanceId && !!viewerUserId && ownerUserId === viewerUserId;
+      const ownsPiece = !!qInstanceId && !!viewerUserId && ownerUserId === viewerUserId;
       return (
         <NexusPieceCard
           key={String(qInstanceId || Math.random())}
@@ -171,7 +175,10 @@ export default function NexusPieceFeedSection({
           canResonate={canResonatePiece(item)}
           resonanceSubmitting={!!resonanceSubmittingIds[qInstanceId]}
           onPressResonance={() => handlePressPieceResonance(item)}
-          canDelete={canDeletePiece}
+          canOpenImage={ownsPiece && canOpenPieceImage?.(item) === true}
+          imageSubmitting={!!pieceImageSubmittingIds?.[qInstanceId]}
+          onOpenImage={handleOpenPieceImage ? () => handleOpenPieceImage(item) : undefined}
+          canDelete={ownsPiece && (canDeletePiece ? canDeletePiece(item) : !isPieceV2Post(item))}
           deleteSubmitting={!!pieceDeleteSubmittingIds[qInstanceId]}
           onPressDelete={() => handlePressPieceDelete(item)}
         />
