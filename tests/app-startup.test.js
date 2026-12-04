@@ -291,8 +291,14 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.ok(includesText('不安・中'));
   await press(byId('emlis-tutorial-chart-day-26'));
   assert.ok(includesText('平穏・弱'));
+  await press(byId('emlis-tutorial-open-report'));
+  assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'こころグラフのレポート');
+  assert.ok(!button('グラフに戻る'));
+  await press(view.root.findByType('TutorialBack'));
+  assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'こころグラフ');
   await selectSampleReportRange({ byId, press });
   assert.ok(includesText('PDF'));
+  assert.ok(!button('グラフに戻る'));
   assert.ok(!includesText('Free'));
   const reportView = byId('emlis-tutorial-report-sample').findByType('WebView');
   const { html } = reportView.props.source;
@@ -317,6 +323,10 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.ok(!button('画像化'));
   await press(view.root.findByType('TutorialBack'));
   assert.ok(byId('emlis-tutorial-report-sample'));
+  await press(view.root.findByType('TutorialBack'));
+  assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'こころグラフ');
+  await press(byId('emlis-tutorial-open-report'));
+  await press(byId('emlis-tutorial-report-preview'));
   await press(button('ピースの作成'));
   assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'ピースの作成');
   await press(button('ピースとして投稿'));
@@ -639,6 +649,10 @@ test('replaying Emlis can backtrack at large text and start a Piece from the ori
   assert.ok(view.root.findAllByType('Text').every(({ props }) => (
     typeof props.children !== 'string' || !props.children.includes('先の約束も、同僚を手伝いたい気持ちも')
   )));
+  await act(async () => { assert.equal(input.back(), true); });
+  assert.ok(tutorialControls(view).byId('emlis-tutorial-report-sample'));
+  await act(async () => { assert.equal(input.back(), true); });
+  assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'こころグラフ');
   assert.deepEqual(calls, []);
   await act(async () => view.unmount());
 });

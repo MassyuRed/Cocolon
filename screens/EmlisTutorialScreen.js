@@ -130,6 +130,7 @@ export default function EmlisTutorialScreen({ navigation, route }) {
   );
   const firstVisit = route.params?.entry === "first";
   const [stageIndex, setStageIndex] = useState(0);
+  const [report, setReport] = useState({ step: null, startDate: null, endDate: null, selecting: "start" });
   const [reduceMotion, setReduceMotion] = useState(true);
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
@@ -174,9 +175,14 @@ export default function EmlisTutorialScreen({ navigation, route }) {
   };
 
   const back = useCallback(() => {
+    if (stage === "chart" && report.step) {
+      setReport((current) => ({ ...current, step: null }));
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+      return;
+    }
     if (stageIndex === 0) return;
     setStageIndex((current) => current === stageIndex ? current - 1 : current);
-  }, [stageIndex]);
+  }, [stage, stageIndex, report.step]);
 
   const exit = useCallback(async (completed) => {
     if (closingRef.current) return;
@@ -289,7 +295,7 @@ export default function EmlisTutorialScreen({ navigation, route }) {
             </>
           )}
 
-          <EmlisTutorialResults stage={stage} onAdvance={advance} />
+          <EmlisTutorialResults stage={stage} onAdvance={advance} report={report} setReport={setReport} />
 
           {stage === "summary" && (
             <>

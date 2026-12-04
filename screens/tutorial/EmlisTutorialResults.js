@@ -203,12 +203,11 @@ function ChartReportPractice({ colors, ui, styles, report, updateReport, onOpenP
           </CocolonButton>
         </>
       )}
-      <CocolonButton variant="secondary" testID="emlis-tutorial-close-report" onPress={() => updateReport({ step: null })}>グラフに戻る</CocolonButton>
     </View>
   );
 }
 
-export default function EmlisTutorialResults({ stage, onAdvance }) {
+export default function EmlisTutorialResults({ stage, onAdvance, report, setReport }) {
   const { colors, themeName } = useTheme();
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => makeStyles(colors, ui), [colors, ui]);
@@ -218,7 +217,6 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
   const notificationsOpen = notificationPreview === "open";
   const weekOpen = chartPeriod === "week";
   const sampleDayOpened = selectedDay === SAMPLE_DATE;
-  const [report, setReport] = useState({ step: null, startDate: null, endDate: null, selecting: "start" });
   const updateReport = changes => setReport(current => ({ ...current, ...changes }));
 
   if (stage === "pieceCreate") {
