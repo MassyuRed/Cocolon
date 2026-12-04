@@ -3346,6 +3346,34 @@ for (const previousNotification of [false, true]) test(`DeepInsight returns to t
   assert.deepEqual(confirmedOwners, []);
 });
 
+test('DeepInsight checks only the two open record IDs when a different older notification is visible', async t => {
+  const current = { id: 'today', lane: 'records', question_text: '今の問い', answered_at: null };
+  const older = { ...current, id: 'notified', question_text: '以前の通知の問い' };
+  const other = { ...current, id: 'history', question_text: '履歴の別の問い' };
+  const cache = { snapshot: null, foregroundRevision: 0 };
+  const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
+    tier: 'premium', premiumUiEnabled: true, returnCache: cache, notifiedQuestion: older,
+    deepInsightState: { ...deepInsightReturnData('別の回答'), records: current, history: [other] },
+    screenParams: { notification: { lane: 'records', questionId: older.id } },
+  });
+  await h.navigationEvent('blur');
+  h.control.holdRead = call => call.path.startsWith('/deep-insight/questions/');
+  await h.navigationEvent('focus');
+  const held = h.calls.filter(call => call.resolve);
+  assert.deepEqual(held.map(call => [call.path, call.owner]), [
+    ['/deep-insight/questions/today', 'A'], ['/deep-insight/questions/notified', 'A'],
+  ]);
+  const saved = { ...current, answered_at: '2026-12-03', answer_text: '今の問いへの回答' };
+  await h.resolve(held[0], saved);
+  await h.resolve(held[1], { ...older, answered_at: '2026-12-02', answer_text: '以前の通知への回答' });
+  const display = JSON.stringify(h.root.toJSON());
+  assert.match(display, /今の問いへの回答/);
+  assert.match(display, /以前の通知への回答/);
+  assert.deepEqual(cache.snapshot.data.history, [saved, other]);
+  assert.equal(h.calls.filter(call => call.path === '/deep-insight').length, 1);
+  assert.deepEqual(h.mutations(), []);
+});
+
 for (const accountChange of [false, true]) test(`DeepInsight fences the record focus reply after ${accountChange ? 'an account switch' : 'a concurrent local save'}`, async t => {
   const question = { id: 'current-record', lane: 'records', question_text: '何を先に選びますか？', answered_at: null };
   const saved = { ...question, answered_at: '2026-12-02T07:00:00Z', answer_text: '先に紙を選びます。' };

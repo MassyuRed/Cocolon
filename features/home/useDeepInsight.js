@@ -50,21 +50,22 @@ function isSavedAnswer(saved, question) {
     && typeof saved.answer_text === "string" && Boolean(saved.answer_text.trim());
 }
 
-function updateHistoryAnswer(history, saved) {
+function updateHistoryAnswer(history, saved, addMissing = true) {
   const answers = history || [];
-  return answers.some((item) => item.id === saved.id)
-    ? answers.map((item) => item.id === saved.id ? saved : item)
-    : [saved, ...answers];
+  if (answers.some((item) => item.id === saved.id)) {
+    return answers.map((item) => item.id === saved.id ? saved : item);
+  }
+  return addMissing ? [saved, ...answers] : answers;
 }
 
-function withSavedAnswer(previous, saved) {
+function withSavedAnswer(previous, saved, addToHistory = true) {
   return {
     ...previous,
     notifiedQuestion: previous.notifiedQuestion?.id === saved.id ? saved : previous.notifiedQuestion,
     data: {
       ...previous.data,
       [saved.lane]: previous.data[saved.lane]?.id === saved.id ? saved : previous.data[saved.lane],
-      history: updateHistoryAnswer(previous.data.history, saved),
+      history: updateHistoryAnswer(previous.data.history, saved, addToHistory),
     },
   };
 }
@@ -139,10 +140,12 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     request.recordReads.add(question.id);
     try {
       const saved = await getDeepInsightQuestion(question.id, request.options);
+      if (!isCurrent(request) || !isSavedAnswer(saved, question)) return;
       const latest = request.view;
-      if (!isCurrent(request) || !isSavedAnswer(saved, question)
-          || ![latest?.data?.records, latest?.notifiedQuestion].some(item => item?.id === saved.id && isUnanswered(item))) return;
-      changeData(request, previous => withSavedAnswer(previous, saved));
+      const stillOpen = (item) => item?.id === saved.id && isUnanswered(item);
+      if (!stillOpen(latest?.data?.records) && !stillOpen(latest?.notifiedQuestion)) return;
+      // An older notification can be outside all loaded history pages.
+      changeData(request, previous => withSavedAnswer(previous, saved, previous.data.records?.id === saved.id));
       confirmSavedAnswers(request, [saved]);
     } catch (error) {
       if (paidPlanRequired(error)) denyAccess(request);
@@ -431,7 +434,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       const openRecords = onFocus === true && PREMIUM_UI_ENABLED
         ? [data?.records, request.view?.notifiedQuestion].filter(isUnanswered) : [];
       if (request.view?.stamp !== readStamp(request) || hasOpenTheme) void load(request);
-      else if (themeUnlockDue(request.view)) void load(request, !openRecords.length);
+      else if (themeUnlockDue(request.view)) void load(request, openRecords.length === 0);
       else {
         for (const question of openRecords) void recheckRecordAnswer(request, question);
         issueIfAvailable(request);

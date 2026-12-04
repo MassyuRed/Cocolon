@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { createRequire } = require('node:module');
 const path = require('node:path');
 const React = require('react');
 const Renderer = require('react-test-renderer');
@@ -24,14 +25,14 @@ function loadModal(native = {}) {
     plugins: [require.resolve('@babel/plugin-transform-modules-commonjs')],
   }).code;
   const module = { exports: {} };
+  const requireFromModal = createRequire(filename);
   Function('require', 'module', 'exports', code)(name => {
     if (name === 'react-native') return { StyleSheet: { create: x => x }, ...native };
     if (name === '../../ui/uiTokens') return { MODAL_ORIENTATIONS: ['portrait'] };
-    if (name === '../../runtime/interpretationCorrectionUi') return require('../runtime/interpretationCorrectionUi');
     if (name === '../../components/CocolonButton') return p => React.createElement('Button', p, p.children);
     if (name === '../../components/ModerationActions') return () => null;
     if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView' };
-    return require(name);
+    return requireFromModal(name);
   }, module, module.exports);
   return module.exports;
 }
