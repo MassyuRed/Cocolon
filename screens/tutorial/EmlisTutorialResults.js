@@ -9,11 +9,6 @@ import CocolonSwitch from "../../components/CocolonSwitch";
 import {
   buildKokoroGraphReport, buildKokoroGraphReportHtml, formatKokoroReportDate, isKokoroReportRange,
 } from "../../features/analysis/kokoroGraphPdf";
-import {
-  PIECE_LEGACY_THEME_IDS,
-  PIECE_THEME_COLORS,
-  PIECE_THEME_LABELS,
-} from "../../features/piece/piecePalette";
 import { useTheme } from "../../theme/ThemeContext";
 import { makeUiTokens } from "../../ui/uiTokens";
 import { EMOTION_COLORS as WEATHER_EMOTIONS } from "../../ui/emotionColors";
@@ -22,14 +17,12 @@ import KokoroWeatherTimeline from "../analysisReport/KokoroWeatherTimeline";
 import NexusEmotionLogSection from "../nexus/NexusEmotionLogSection";
 import NexusPieceCard from "../nexus/NexusPieceCard";
 
-const DEFAULT_PIECE_THEME = PIECE_LEGACY_THEME_IDS[0];
-const RECORD_PIECE_TEXT = "先に約束していた提出に間に合うよう、同僚の資料の確認だけ引き受けた。少しほっとした。";
 const FOLLOWED_POST_TEXT = "朝に窓を開けると、空気がひんやりしていました。少しだけ早く起きて、ゆっくりお茶を飲みました。";
 const FOLLOWED_PERSON = "かれん";
-const PIECE_LABEL = "資料の確認だけを引き受けた日";
 const OWN_POST = {
   source_type: "piece_v2",
   owner: { display_name: "自分" },
+  body: "先に約束していた提出に間に合うよう、同僚の資料の確認だけ引き受けた。少しほっとした。",
   created_at: "2026-11-26T10:00:00+09:00",
   metrics: { resonances: 0 },
 };
@@ -212,36 +205,13 @@ function ChartReportPractice({ colors, ui, styles, report, updateReport, onOpenP
   );
 }
 
-function PieceImagePreview({ themeId, text, styles }) {
-  const palette = PIECE_THEME_COLORS[themeId];
-  return (
-    <View
-      testID="emlis-tutorial-piece-preview"
-      style={[styles.pieceCanvas, { backgroundColor: palette.canvas, borderColor: palette.border }]}
-    >
-      <View style={[styles.pieceSheet, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-        <Text style={[styles.pieceText, { color: palette.text }]}>{text}</Text>
-        <Text style={[styles.pieceBrand, { color: palette.branding }]}>Emlis</Text>
-      </View>
-    </View>
-  );
-}
-
 export default function EmlisTutorialResults({ stage, onAdvance }) {
   const { colors, themeName } = useTheme();
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => makeStyles(colors, ui), [colors, ui]);
-  const [pieceTheme, setPieceTheme] = useState(DEFAULT_PIECE_THEME);
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  const [postedText, setPostedText] = useState(null);
-  const [historyScreen, setHistoryScreen] = useState(null);
-  const [imageStep, setImageStep] = useState(null);
-  const [postConfirmationOpen, setPostConfirmationOpen] = useState(false);
   const [notificationPreview, setNotificationPreview] = useState("unopened");
   const [chartPeriod, setChartPeriod] = useState("today");
   const [selectedDay, setSelectedDay] = useState(null);
-  const pieceText = RECORD_PIECE_TEXT;
-  const differentTheme = pieceTheme !== DEFAULT_PIECE_THEME;
   const notificationsOpen = notificationPreview === "open";
   const weekOpen = chartPeriod === "week";
   const sampleDayOpened = selectedDay === SAMPLE_DATE;
@@ -250,165 +220,24 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
   const [recipientAllowed, setRecipientAllowed] = useState(null);
   const updateReport = changes => setReport(current => ({ ...current, ...changes }));
 
-  if (stage === "pieceImage" && imageStep) {
-    const imageInstructions = {
-      edit: differentTheme
-        ? `画像が「${PIECE_THEME_LABELS[pieceTheme]}」の配色になりました。「共有」を押して、この見た目で共有画面へ進みましょう。`
-        : "ピースが画像の見本になりました。「配色」を開くと、色を変えられます。",
-      destination: "「共有」を押すと、端末の共有画面が開きます。普段はここから画像を渡すアプリや、端末で利用できる保存先を選びます。",
-      savedPhoto: "写真に残す操作を試せました。普段は保存すると、端末の写真から画像を見返せます。",
-      readyToShare: "画像を渡すアプリを選ぶ練習ができました。",
-    };
+  if (stage === "pieceCreate") {
     return (
       <View style={styles.stage}>
-        <Text accessibilityRole="header" style={styles.title}>{imageStep === "edit" ? "画像の見た目" : "共有画面の例"}</Text>
-        <Text accessibilityLiveRegion="polite" style={styles.instruction}>{imageInstructions[imageStep]}</Text>
-        {imageStep === "edit" ? (
-          <CocolonButton
-            variant="secondary"
-            onPress={() => setPaletteOpen(!paletteOpen)}
-            accessibilityState={{ expanded: paletteOpen }}
-            testID="emlis-tutorial-open-palette"
-          >
-            配色
-          </CocolonButton>
-        ) : null}
-        {imageStep === "edit" && paletteOpen ? (
-          <View style={styles.swatchRow}>
-            {PIECE_LEGACY_THEME_IDS.map((themeId) => {
-              const selected = pieceTheme === themeId;
-              return (
-                <CocolonPressable
-                  key={themeId}
-                  containerStyle={styles.swatchContainer}
-                  style={[styles.swatch, selected && styles.selectedSwatch]}
-                  accessibilityRole="radio"
-                  accessibilityLabel={PIECE_THEME_LABELS[themeId]}
-                  accessibilityState={{ checked: selected }}
-                  onPress={() => setPieceTheme(themeId)}
-                  testID={`emlis-tutorial-piece-theme-${themeId}`}
-                >
-                  <View style={[
-                    styles.swatchDot,
-                    { backgroundColor: PIECE_THEME_COLORS[themeId].surface, borderColor: colors.CARD_BORDER },
-                  ]} />
-                  <Text style={styles.label}>{PIECE_THEME_LABELS[themeId]}</Text>
-                </CocolonPressable>
-              );
-            })}
-          </View>
-        ) : null}
-        <PieceImagePreview themeId={pieceTheme} text={pieceText} styles={styles} />
-        {imageStep === "edit" ? (
-          <CocolonButton testID="emlis-tutorial-open-image-share" onPress={() => setImageStep("destination")}>
-            共有
-          </CocolonButton>
-        ) : imageStep === "destination" ? (
-          <View style={styles.card} testID="emlis-tutorial-image-share-options">
-            <CocolonButton testID="emlis-tutorial-share-image" onPress={() => setImageStep("readyToShare")}>
-              共有先のアプリを選ぶ
-            </CocolonButton>
-            <CocolonButton variant="secondary" testID="emlis-tutorial-save-image" onPress={() => setImageStep("savedPhoto")}>
-              写真に保存
-            </CocolonButton>
-          </View>
-        ) : null}
-        {imageStep === "savedPhoto" || imageStep === "readyToShare" ? (
-          <CocolonButton testID="emlis-tutorial-finish-image" onPress={onAdvance}>投稿の説明へ</CocolonButton>
-        ) : null}
-        <CocolonButton variant="secondary" testID="emlis-tutorial-back-to-piece-text" onPress={() => setImageStep(null)}>
-          ピースの文章に戻る
-        </CocolonButton>
-      </View>
-    );
-  }
-
-  if (stage === "pieceImage" || (stage === "piecePost" && !historyScreen)) {
-    const isImagePractice = stage === "pieceImage";
-    return (
-      <View style={styles.stage}>
-        <Text accessibilityRole="header" style={styles.title}>{isImagePractice ? "ピースの作成" : "ピースの文章"}</Text>
-        {isImagePractice ? (
-          <Text style={styles.instruction}>
-            {"ホームで文章を入力したあと、「ピースの作成」を押すと、その文章をもとにピースを作れます。\n\n"}
-            <Text style={{ fontWeight: "700" }}>あなたが誰かに見せたいと思った文章だけを、自分の欠片（ピース）としてEmlisに投稿したり、画像にして保存や共有したりできます。</Text>
-            {"\n\n下に表示しているのは、先ほど入力した文章から作ったピースです。まずは、ピースを画像にする方法をご案内します。"}
-          </Text>
-        ) : (
-          <Text style={styles.instruction}>Emlisに投稿すると、アプリの中でピースを分け合えます。同じピースで、どこに載るか確かめましょう。</Text>
-        )}
+        <Text accessibilityRole="header" style={styles.title}>ピースの作成</Text>
+        <Text style={styles.instruction}>
+          {"ホームで文章を入力したあと、「ピースの作成」を押すと、その文章をもとにピースを作れます。\n\n"}
+          <Text style={{ fontWeight: "700" }}>あなたが誰かに見せたいと思った文章だけを、自分の欠片（ピース）としてEmlisに投稿したり、画像にして保存や共有したりできます。</Text>
+          {"\n\n下に表示しているのは、先ほど入力した文章から作ったピースです。チュートリアルでは投稿の説明のみご案内します。"}
+        </Text>
         <View testID="emlis-tutorial-piece-body">
-          <NexusPieceCard draft item={{ ...OWN_POST, body: pieceText }} />
+          <NexusPieceCard draft item={OWN_POST} />
         </View>
-        {isImagePractice ? (
-          <>
-            <CocolonButton testID="emlis-tutorial-open-image" onPress={() => {
-              setPaletteOpen(false);
-              setImageStep("edit");
-            }}>
-              画像化
-            </CocolonButton>
-            <CocolonButton variant="secondary" testID="emlis-tutorial-skip-image-practice" onPress={onAdvance}>
-              投稿の説明へ進む
-            </CocolonButton>
-          </>
-        ) : postConfirmationOpen ? (
-          <View style={styles.card} testID="emlis-tutorial-post-confirmation">
-            <Text accessibilityRole="header" style={styles.heading}>Emlisに投稿しますか？</Text>
-            <Text style={styles.body}>投稿先はEmlisのピース画面です。自分と、ピースの公開を許可したフォロワーが読めます。</Text>
-            <CocolonButton testID="emlis-tutorial-practice-post" onPress={() => {
-              setPostedText(pieceText);
-              setHistoryScreen("entry");
-              setPostConfirmationOpen(false);
-            }}>
-              投稿する
-            </CocolonButton>
-            <CocolonButton variant="secondary" onPress={() => setPostConfirmationOpen(false)}>キャンセル</CocolonButton>
-          </View>
-        ) : (
-          <CocolonButton testID="emlis-tutorial-open-post" onPress={() => setPostConfirmationOpen(true)}>
-            Emlisに投稿
-          </CocolonButton>
-        )}
-      </View>
-    );
-  }
-
-  if (stage === "piecePost" && historyScreen) {
-    return (
-      <View style={styles.stage}>
-        <Text accessibilityRole="header" style={styles.title}>投稿したピース</Text>
-        {historyScreen === "entry" ? (
-          <>
-            <Text style={styles.instruction}>練習で投稿したピースは、自分の「履歴」で読み返せます。ピース画面では、タブを横にスライドすると右端に「履歴」があります。</Text>
-            <CocolonButton testID="emlis-tutorial-open-post-history" onPress={() => setHistoryScreen("list")}>
-              履歴
-            </CocolonButton>
-          </>
-        ) : historyScreen === "list" ? (
-          <>
-            <Text style={styles.instruction}>いま投稿したピースを開きましょう。</Text>
-            <CocolonPressable
-              style={styles.postHistoryRow}
-              onPress={() => setHistoryScreen("detail")}
-              testID="emlis-tutorial-open-posted-piece"
-            >
-              <Ionicons name="document-text-outline" size={24} color={colors.TITLE_GOLD} accessible={false} />
-              <View style={styles.rowText}>
-                <Text style={styles.heading}>{PIECE_LABEL}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.TITLE_GOLD} accessible={false} />
-            </CocolonPressable>
-          </>
-        ) : (
-          <>
-            <View style={styles.card} testID="emlis-tutorial-posted-piece">
-              <Text style={styles.body}>{postedText}</Text>
-            </View>
-            <Text style={styles.instruction}>「投稿を取り下げる」で公開を取り消すと、投稿履歴からも外れます。</Text>
-          </>
-        )}
-        <CocolonButton testID="emlis-tutorial-finish-post" onPress={onAdvance}>投稿と感情通知を見る</CocolonButton>
+        <CocolonButton testID="emlis-tutorial-practice-post" onPress={() => {
+          setNotificationPreview("unopened");
+          onAdvance();
+        }}>
+          ピースとして投稿
+        </CocolonButton>
       </View>
     );
   }
@@ -479,7 +308,7 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
           </>
         ) : (
           <View testID="emlis-tutorial-post-feed">
-            {postedText ? <NexusPieceCard item={{ ...OWN_POST, body: postedText }} /> : null}
+            <NexusPieceCard item={OWN_POST} />
             <NexusPieceCard item={FOLLOWED_POST} />
           </View>
         )}
@@ -497,10 +326,7 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
   if (stage === "chart") {
     if (report.step) {
       return <ChartReportPractice colors={colors} ui={ui} styles={styles} report={report}
-        updateReport={updateReport} onOpenPiece={() => {
-          setImageStep(null);
-          onAdvance();
-        }} />;
+        updateReport={updateReport} onOpenPiece={onAdvance} />;
     }
     return (
       <View style={styles.stage}>
@@ -553,19 +379,6 @@ function makeStyles(colors, ui) {
       gap: 12, padding: 16, borderWidth: 1, borderRadius: ui.radius.card,
       borderColor: colors.CARD_BORDER, backgroundColor: colors.FIELD_BG,
     },
-    pieceCanvas: { width: "100%", alignSelf: "center", maxWidth: 382, borderWidth: 1, borderRadius: 22, padding: 14 },
-    pieceSheet: { minHeight: 180, justifyContent: "space-between", borderWidth: 1, borderRadius: 15, padding: 20, gap: 18 },
-    pieceText: { ...ui.typography.body },
-    pieceBrand: { ...ui.typography.sectionTitle },
-    swatchRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    swatchContainer: { flexGrow: 1, flexBasis: 124 },
-    swatch: {
-      flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, padding: 8,
-      borderWidth: 1, borderColor: colors.CARD_BORDER, borderRadius: ui.radius.md,
-      backgroundColor: colors.FIELD_BG,
-    },
-    selectedSwatch: { borderColor: colors.TITLE_GOLD, backgroundColor: colors.SURFACE_TONAL },
-    swatchDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1 },
     rowText: { flex: 1 },
     postHistoryRow: {
       flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, padding: 14,

@@ -216,7 +216,7 @@ async function enterTutorialPiece({ button, byId, press }) {
   await press(byId('emlis-tutorial-open-piece'));
 }
 
-test('Emlis tutorial takes one local record through response, graph and PDF, image sharing, posting, and emotion notifications in order', async t => {
+test('Emlis tutorial takes one local record through response, graph and PDF, posting, and emotion notifications in order', async t => {
   const calls = [];
   let view;
   await act(async () => { view = renderTutorial('first', calls); });
@@ -312,47 +312,19 @@ test('Emlis tutorial takes one local record through response, graph and PDF, ima
     props.children === 'あなたが誰かに見せたいと思った文章だけを、自分の欠片（ピース）としてEmlisに投稿したり、画像にして保存や共有したりできます。'
   ));
   assert.equal(piecePrivacy?.props.style.fontWeight, '700');
-  assert.ok(includesText('下に表示しているのは、先ほど入力した文章から作ったピースです。まずは、ピースを画像にする方法をご案内します。'));
+  assert.ok(includesText('下に表示しているのは、先ほど入力した文章から作ったピースです。チュートリアルでは投稿の説明のみご案内します。'));
   assert.ok(includesText('資料の確認だけ引き受けた'));
-  assert.ok(!byId('emlis-tutorial-piece-preview'));
   const textBody = byId('piece-canonical-text').props.children;
-  assert.ok(!byId('emlis-tutorial-open-post'));
-  await press(button('画像化'));
-  assert.ok(includesText('画像の見た目'));
+  assert.ok(!button('画像化'));
   await press(view.root.findByType('TutorialBack'));
   assert.ok(byId('emlis-tutorial-report-sample'));
   await press(button('ピースの作成'));
   assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'ピースの作成');
-  await press(button('画像化'));
-  assert.ok(includesText('画像の見た目'));
-  const color = () => byId('emlis-tutorial-piece-preview').props.style[1].backgroundColor;
-  const startingColor = color();
-  await press(byId('emlis-tutorial-open-palette'));
-  await press(byId('emlis-tutorial-piece-theme-quiet_night'));
-  const selectedColor = color();
-  assert.notEqual(startingColor, selectedColor);
-  await press(button('共有'));
-  assert.ok(byId('emlis-tutorial-image-share-options'));
-  assert.equal(color(), selectedColor);
-  assert.ok(button('写真に保存'));
-  await press(byId('emlis-tutorial-share-image'));
-  assert.ok(includesText('画像を渡すアプリを選ぶ練習ができました'));
-  await press(byId('emlis-tutorial-finish-image'));
-
-  assert.equal(byId('piece-canonical-text').props.children, textBody);
-  assert.ok(!byId('emlis-tutorial-open-image'));
-  await press(byId('emlis-tutorial-open-post'));
-  assert.ok(byId('emlis-tutorial-post-confirmation'));
-  assert.ok(!byId('emlis-tutorial-post-feed'));
-  await press(button('キャンセル'));
-  assert.ok(!byId('emlis-tutorial-post-confirmation'));
-  await press(byId('emlis-tutorial-open-post'));
-  await press(byId('emlis-tutorial-practice-post'));
-  await press(byId('emlis-tutorial-open-post-history'));
-  await press(byId('emlis-tutorial-open-posted-piece'));
-  assert.equal(byId('emlis-tutorial-posted-piece').findByType('Text').props.children, textBody);
-  assert.ok(includesText('投稿履歴からも外れます。'));
-  await press(byId('emlis-tutorial-finish-post'));
+  await press(button('ピースとして投稿'));
+  assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'ピース');
+  const feed = byId('emlis-tutorial-post-feed');
+  const postBodies = feed.findAllByType('Text').map(({ props }) => props.children);
+  assert.equal(postBodies.filter(body => body === textBody).length, 1);
   assert.ok(!byId('emlis-tutorial-search-id'));
   assert.ok(!button('フォローする'));
   assert.ok(byId('emlis-tutorial-open-summary').props.disabled);
@@ -392,36 +364,27 @@ test('Emlis tutorial takes one local record through response, graph and PDF, ima
   assert.deepEqual(calls, ['complete', 'home']);
 });
 
-for (const action of ['photo', 'skip-image']) {
-  test(`Emlis tutorial still explains posting after choosing ${action}`, async t => {
-    const calls = [];
-    let view;
-    await act(async () => { view = renderTutorial('first', calls); });
-    t.after(async () => { await act(async () => view.unmount()); });
-    const controls = tutorialControls(view);
-    const { includesText, byId, press } = controls;
-    await enterSampleRecord(controls);
-    await enterTutorialPiece(controls);
-    assert.ok(!byId('emlis-tutorial-piece-preview'));
-    await press(byId('emlis-tutorial-open-image'));
-    if (action === 'photo') {
-      await press(byId('emlis-tutorial-open-image-share'));
-      await press(byId('emlis-tutorial-save-image'));
-      assert.ok(includesText('端末の写真から画像を見返せます'));
-      await press(byId('emlis-tutorial-finish-image'));
-    } else {
-      await press(byId('emlis-tutorial-back-to-piece-text'));
-      await press(byId('emlis-tutorial-skip-image-practice'));
-    }
-    assert.ok(byId('emlis-tutorial-open-post'));
-    assert.ok(!byId('emlis-tutorial-open-image'));
-    assert.ok(!byId('emlis-tutorial-open-post-history'));
-    await press(view.root.findByType('TutorialBack'));
-    assert.ok(byId(action === 'photo' ? 'emlis-tutorial-finish-image' : 'emlis-tutorial-open-image'));
-    assert.ok(!byId('emlis-tutorial-posted-piece'));
-    assert.deepEqual(calls, []);
-  });
-}
+test('repeating the tutorial post returns to the posts tab with one local sample', async t => {
+  const calls = [];
+  let view;
+  await act(async () => { view = renderTutorial('first', calls); });
+  t.after(async () => { await act(async () => view.unmount()); });
+  const controls = tutorialControls(view);
+  const { button, byId, press } = controls;
+  await enterSampleRecord(controls);
+  await enterTutorialPiece(controls);
+  const textBody = byId('piece-canonical-text').props.children;
+  await press(button('ピースとして投稿'));
+  await press(byId('emlis-tutorial-tab-notifications'));
+  await press(view.root.findByType('TutorialBack'));
+  assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'ピースの作成');
+  await press(button('ピースとして投稿'));
+  assert.equal(byId('emlis-tutorial-tab-posts').props.accessibilityState.selected, true);
+  assert.ok(byId('emlis-tutorial-open-summary').props.disabled);
+  const ownPosts = byId('emlis-tutorial-post-feed').findAllByType('Text').filter(({ props }) => props.children === textBody);
+  assert.equal(ownPosts.length, 1);
+  assert.deepEqual(calls, []);
+});
 
 test('signup opens the existing legal documents without submitting or clearing the form', async () => {
   const configuredPrivacy = 'https://example.com/privacy';
