@@ -473,13 +473,13 @@ export default class InputPieceActionArea extends React.Component {
     // Its old ACK cannot release a later outside-button action. A save-only
     // publication may preserve an open preview as a new presentation.
     this.setState(previous => ({ open: keepOpen && previous.open,
-      modalRetained: keepOpen && previous.open && Platform?.OS === 'ios',
+      modalRetained: keepOpen && previous.open && !this.props.creationMode && Platform?.OS === 'ios',
       modalEpoch: previous.modalEpoch + 1 }));
   }
 
   openPreview() {
     this.pendingSavedNavigation = null;
-    this.setState(previous => ({ open: true, modalRetained: Platform?.OS === 'ios',
+    this.setState(previous => ({ open: true, modalRetained: !this.props.creationMode && Platform?.OS === 'ios',
       modalEpoch: previous.open ? previous.modalEpoch : previous.modalEpoch + 1 }));
   }
 
@@ -817,7 +817,7 @@ export default class InputPieceActionArea extends React.Component {
       ? () => this.openSavedPiece(view.savedReceipt) : null;
     const saveRetryLabel = textFirst ? '操作の結果を確認' :
       display.saveQuotaRejected === true ? '保存枠を確認して再試行' : '同じ保存要求で結果を確認';
-    const openPieceLabel = textFirst ? 'ピースの文章を開く' : '保存したPieceを確認';
+    const openPieceLabel = textFirst ? '保存したピースを確認' : '保存したPieceを確認';
     if (this.savedMode && this.sourcePhase !== 'ready' && !display.previewRestartToken &&
         !['cancel', 'save'].includes(display.retryKind)) {
       const unavailable = this.sourcePhase === 'unavailable';
@@ -836,7 +836,8 @@ export default class InputPieceActionArea extends React.Component {
       );
     }
     if (display.phase === 'hidden') return null;
-    return element(View, { testID: 'piece-input-action-area', style: this.state.open ? undefined : statusStyle },
+    return element(View, { testID: 'piece-input-action-area', style: this.state.open
+      ? this.props.creationMode ? { flex: 1 } : undefined : statusStyle },
       display.phase === 'idle' ? element(Button, {
         title: this.props.creationMode ? 'ピースを作成' : 'この入力をPieceにする', onPress: this.start,
         accessibilityLabel: this.props.creationMode ? 'ピースを作成' : 'この入力をPieceにする',
@@ -859,7 +860,8 @@ export default class InputPieceActionArea extends React.Component {
       !this.state.open && onOpenSaved ? element(Button, { title: openPieceLabel, accessibilityLabel: openPieceLabel, onPress: onOpenSaved }) : null,
       element(PiecePreviewModal, { key: this.state.modalEpoch, visible: this.state.open,
         retainDismiss: this.state.modalRetained, onDismiss: () => this.previewDismissed(modalEpoch),
-        display, textFirst, onClose: this.close, onOpenSaved, onPost, onSaveImage,
+        display, textFirst, inline: this.props.creationMode, displayName: this.props.displayName,
+        onClose: this.props.onCloseScreen ?? this.close, onOpenSaved, onPost, onSaveImage,
         onRetry: this.retry, onRefreshSource: this.savedMode ? this.refreshSavedInput : null,
         onRestartExpired: this.restartExpired, onVisualChange: this.changeVisual, onFormatChange: this.changeFormat, onReturnToFormat: this.returnToFormat, onCancel: this.cancelPreview, onSave,
         renderReport: previewId => element(ModerationActions, {

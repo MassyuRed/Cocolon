@@ -253,16 +253,15 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
   if (stage === "pieceImage" && imageStep) {
     const imageInstructions = {
       edit: differentTheme
-        ? `画像が「${PIECE_THEME_LABELS[pieceTheme]}」の配色になりました。「共有へ」を押すと、この見た目で確認に進みます。`
+        ? `画像が「${PIECE_THEME_LABELS[pieceTheme]}」の配色になりました。「共有」を押して、この見た目で共有画面へ進みましょう。`
         : "ピースが画像の見本になりました。「配色」を開くと、色を変えられます。",
-      ready: "画像の見た目を確認できました。「共有する」で、画像の行き先を選べます。",
-      destination: "「写真に保存」では端末の写真に残せます。「共有メニューを開く」と、画像を渡すアプリを選べます。",
-      savedPhoto: "「写真に保存」を選べました。普段は、端末の写真から画像を見返せます。",
-      readyToShare: "共有メニューに進む練習ができました。普段は、ここから渡したいアプリを選びます。",
+      destination: "「共有」を押すと、端末の共有画面が開きます。普段はここから画像を渡すアプリや、端末で利用できる保存先を選びます。",
+      savedPhoto: "写真に残す操作を試せました。普段は保存すると、端末の写真から画像を見返せます。",
+      readyToShare: "画像を渡すアプリを選ぶ練習ができました。",
     };
     return (
       <View style={styles.stage}>
-        <Text accessibilityRole="header" style={styles.title}>画像化して共有する</Text>
+        <Text accessibilityRole="header" style={styles.title}>{imageStep === "edit" ? "画像の見た目" : "共有画面の例"}</Text>
         <Text accessibilityLiveRegion="polite" style={styles.instruction}>{imageInstructions[imageStep]}</Text>
         {imageStep === "edit" ? (
           <CocolonButton
@@ -301,18 +300,13 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
         ) : null}
         <PieceImagePreview themeId={pieceTheme} text={pieceText} styles={styles} />
         {imageStep === "edit" ? (
-          <CocolonButton testID="emlis-tutorial-image-destination" onPress={() => setImageStep("ready")}>
-            共有へ
-          </CocolonButton>
-        ) : imageStep === "ready" ? (
           <CocolonButton testID="emlis-tutorial-open-image-share" onPress={() => setImageStep("destination")}>
-            共有する
+            共有
           </CocolonButton>
         ) : imageStep === "destination" ? (
           <View style={styles.card} testID="emlis-tutorial-image-share-options">
-            <Text accessibilityRole="header" style={styles.heading}>共有画面の例</Text>
             <CocolonButton testID="emlis-tutorial-share-image" onPress={() => setImageStep("readyToShare")}>
-              共有メニューを開く
+              共有先のアプリを選ぶ
             </CocolonButton>
             <CocolonButton variant="secondary" testID="emlis-tutorial-save-image" onPress={() => setImageStep("savedPhoto")}>
               写真に保存
@@ -323,7 +317,7 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
           <CocolonButton testID="emlis-tutorial-finish-image" onPress={onAdvance}>投稿の説明へ</CocolonButton>
         ) : null}
         <CocolonButton variant="secondary" testID="emlis-tutorial-back-to-piece-text" onPress={() => setImageStep(null)}>
-          ピースの本文に戻る
+          ピースの文章に戻る
         </CocolonButton>
       </View>
     );
@@ -333,14 +327,14 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
     const isImagePractice = stage === "pieceImage";
     return (
       <View style={styles.stage}>
-        <Text accessibilityRole="header" style={styles.title}>ピースの作成</Text>
+        <Text accessibilityRole="header" style={styles.title}>ピースの文章</Text>
         <Text style={styles.instruction}>
           {isImagePractice
             ? "記録からピースができました。まず、画像にして端末の写真に残したり、ほかのアプリで共有したりする方法を試しましょう。"
             : "Emlisに投稿すると、アプリの中でピースを分け合えます。同じピースで、どこに載るか確かめましょう。"}
         </Text>
-        <View style={styles.card} testID="emlis-tutorial-piece-body">
-          <Text style={styles.body}>{pieceText}</Text>
+        <View testID="emlis-tutorial-piece-body">
+          <NexusPieceCard draft item={{ ...OWN_POST, body: pieceText }} />
         </View>
         {isImagePractice ? (
           <>
@@ -348,7 +342,7 @@ export default function EmlisTutorialResults({ stage, onAdvance }) {
               setPaletteOpen(false);
               setImageStep("edit");
             }}>
-              画像化して共有する
+              画像化する
             </CocolonButton>
             <CocolonButton variant="secondary" testID="emlis-tutorial-skip-image-practice" onPress={onAdvance}>
               投稿の説明へ進む

@@ -26,6 +26,7 @@ const renderPromise = Promise.resolve((() => {
     "import { Alert, KeyboardAvoidingView, Modal, Platform, View, Text, TextInput, ScrollView, Pressable, ActivityIndicator, useWindowDimensions } from 'react-native';",
     "import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';",
     "import PieceVisualCard from './PieceVisualCard';",
+    "import NexusPieceCard from '../../screens/nexus/NexusPieceCard';",
     "import Button from '../CocolonButton';",
     "import { useTheme } from '../../theme/ThemeContext';",
     "import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';",
@@ -39,7 +40,7 @@ const renderPromise = Promise.resolve((() => {
     Platform: { OS: 'ios' },
     React: { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) },
     ...Object.fromEntries(['KeyboardAvoidingView', 'Modal', 'View', 'Text', 'TextInput', 'ScrollView', 'Button', 'Pressable', 'ActivityIndicator',
-      'SafeAreaProvider', 'SafeAreaView', 'PieceVisualCard'].map(name => [name, marker(name)])),
+      'SafeAreaProvider', 'SafeAreaView', 'PieceVisualCard', 'NexusPieceCard'].map(name => [name, marker(name)])),
   });
   const executable = source.replace(/^import .*;$/gm, '').replace(/^export default /gm, '');
   const palette = fs.readFileSync(path.join(root, 'features/piece/piecePalette.js'), 'utf8')
@@ -148,16 +149,20 @@ test('every visible state uses its own modal safe area for both the header and f
 
 test('text preview shows the authored paragraphs and two equally presented destinations without an image or a save step', async () => {
   const display = fixture(), actions = [];
-  const tree = await render(display, { textFirst: true,
+  const tree = await render(display, { textFirst: true, inline: true, displayName: 'テスト利用者',
     onSave: () => assert.fail(), onPost: (...args) => actions.push(['post', ...args]),
     onSaveImage: (...args) => actions.push(['image', ...args]) });
-  assert.match(text(tree), /テスト用の本文です。\n順番を変えずに保持します。/);
+  const postCard = nodes(tree).find(node => node.type?.component === 'NexusPieceCard');
+  assert.equal(postCard.props.draft, true);
+  assert.equal(postCard.props.item.body, display.preview.piece_text);
+  assert.equal(postCard.props.item.owner.display_name, 'テスト利用者');
+  assert.ok(!nodes(tree).some(node => node.type?.component === 'Modal'));
   assert.ok(!nodes(tree).some(node => node.type?.component === 'PieceVisualCard'));
   assert.ok(!button(tree, 'アプリ内に投稿する'));
   assert.ok(!button(tree, '画像を保存'));
   assert.ok(!button(tree, '自分のピースに保存'));
   assert.equal(initial(tree).length, 0);
-  for (const title of ['Emlisに投稿', '画像化して共有する']) {
+  for (const title of ['Emlisに投稿', '画像化する']) {
     const item = button(tree, title);
     assert.equal(item.props.variant, 'secondary');
     item.props.onPress();
@@ -613,12 +618,19 @@ test('saved image fit failure reports the displayed recipe and disables continui
   const appearance = { record, capabilities: preview.plan_capabilities, busy: false,
     onUnfitted: candidate => failures.push(candidate) };
   const surface = await editor({ phase: 'received' }, { savedAppearance: appearance, onSaveImage() {} });
+  const initial = surface.draw();
+  const share = button(initial, '共有');
+  const widthSlot = nodes(initial).find(node => node.children.includes(share));
+  const footer = nodes(initial).find(node => node.children.includes(widthSlot));
+  assert.equal(widthSlot.props.style.flex, 1);
+  assert.equal(widthSlot.props.style.minWidth, 0);
+  assert.equal(footer.props.style.flexDirection, 'row');
   nodes(surface.draw()).find(node => node.type?.component === 'PieceVisualCard').props.onCaptureUnavailable();
   surface.update({ savedAppearance: { ...appearance, draft }, onSaveImage: null });
   nodes(surface.draw()).find(node => node.type?.component === 'PieceVisualCard').props.onCaptureUnavailable();
   assert.equal(failures[0], record);
   assert.equal(failures[1], draft);
-  assert.equal(button(surface.draw(), '共有へ').props.disabled, true);
+  assert.equal(button(surface.draw(), '共有').props.disabled, true);
 });
 
 test('close remains independent of save and retry', async () => {

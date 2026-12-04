@@ -106,6 +106,7 @@ function previewUiHarness({ send, currentState = 'active', admitSave = false, pl
     KeyboardAvoidingView: 'KeyboardAvoidingView', Modal: 'Modal', View: 'View', Text: 'Text', TextInput: 'TextInput',
     ScrollView: 'ScrollView', Button: 'Button', Pressable: 'Pressable', ModerationActions: 'ModerationActions',
     ActivityIndicator: 'ActivityIndicator', SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView',
+    NexusPieceCard: ({ item }) => React.createElement('Text', { testID: 'piece-canonical-text' }, item.body),
     NativeModules: { PieceTextMetrics: pieceTextMetrics }, Platform: { OS: platform }, findNodeHandle: () => null,
     UIManager: { getViewManagerConfig: name => bitmapCanvasAvailable && name === 'PieceBitmapCanvas' ? {} : null },
     requireNativeComponent: () => assert.fail('capability check cannot register a native component'),
@@ -212,7 +213,7 @@ test('the saved image editor allows closing while reading options and waits for 
       display: { phase: 'loading' }, onClose() {} });
     const buttons = u.nodes(modal).filter(node => node.type === 'Button');
     assert.equal(buttons.find(node => node.props.title === '閉じる').props.disabled, needsRefresh);
-    assert.equal(buttons.find(node => node.props.title === '共有へ').props.disabled, true);
+    assert.equal(buttons.find(node => node.props.title === '共有').props.disabled, true);
   }
 });
 
@@ -222,7 +223,7 @@ test('a stale saved appearance shows a detail reread action in place of sharing'
   const buttons = u.nodes(u.renderModal({ visible: true, savedAppearance: { busy: false },
     display: { phase: 'unavailable', message: 'ピースが更新されました。' },
     onReloadSavedAppearance: () => { rereads++; } })).filter(n => n.type === 'Button');
-  assert.equal(buttons.some(n => n.props.title === '共有へ'), false);
+  assert.equal(buttons.some(n => n.props.title === '共有'), false);
   const reload = buttons.find(n => n.props.title === '詳細を読み直す');
   assert.equal(reload.props.disabled, false);
   reload.props.onPress();
@@ -1237,7 +1238,7 @@ for (const platform of ['ios', 'android']) for (const tall of [false, true]) {
     }
     const u = previewUiHarness({ platform, pieceTextMetrics: iosBitmapMethods, send: async (url, init) => pieceHttp(
       init.method === 'GET' ? source : url.endsWith('/save') ? uiSaveReceipt({ consumption_id: null }) : candidate) });
-    u.host.props = { textFirst: true, savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
+    u.host.props = { textFirst: true, creationMode: true, savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
       idempotencyKey: 'text-first-without-image' }, navigation: { getParent: () => ({ navigate: (...args) => navigations.push(args) }) } };
     u.host.context = { runtime: {}, isFeatureEnabled: name => ['piece_v2_preview_enabled', 'piece_v2_save_enabled',
       'piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled', 'piece_v2_public_write_enabled',
@@ -1247,7 +1248,8 @@ for (const platform of ['ios', 'android']) for (const tall of [false, true]) {
       await u.host.createFromSavedInput(); await pieceTick();
       const text = u.nodes(u.tree()).find(node => node.props.testID === 'piece-canonical-text');
       assert.equal(text.children[0], candidate.piece_text);
-      const image = uiButton(u, '画像化して共有する');
+      assert.ok(!u.nodes(u.tree()).some(node => node.type === 'Modal'));
+      const image = uiButton(u, '画像化する');
       assert.equal(image.props.disabled, true);
       assert.equal(image.props.onPress, undefined);
       assert.equal(u.calls.length, 2, 'source GET and preview do not start a save or image use');
@@ -1260,7 +1262,6 @@ for (const platform of ['ios', 'android']) for (const tall of [false, true]) {
       assert.deepEqual(u.calls.map(([url]) => url), ['/emotion/piece/source-ref/' + source.source_input_id,
         '/emotion/piece/preview', '/emotion/piece/save']);
       assert.equal(JSON.parse(u.calls[2][1].body).defer_image_quota, true);
-      if (platform === 'ios') dismissPiecePreview(u);
       assert.equal(navigations.length, 1);
       assert.equal(navigations[0][1].params.savedPiece.initialAction, 'post');
     } finally { u.host.componentWillUnmount(); }
@@ -1285,7 +1286,7 @@ for (const initialAction of ['post', 'image']) {
       'piece_v2_export_enabled'].includes(name) };
     u.mount(); await u.host.resolveSavedInput(); u.host.start(); await pieceTick();
     assert.equal(uiButton(u, '自分のピースに保存'), undefined);
-    const press = uiButton(u, initialAction === 'post' ? 'Emlisに投稿' : '画像化して共有する').props.onPress;
+    const press = uiButton(u, initialAction === 'post' ? 'Emlisに投稿' : '画像化する').props.onPress;
     press();
     if (initialAction === 'post') {
       assert.match(u.alerts[0][1], /フォロワー/);
@@ -1338,9 +1339,12 @@ for (const reopen of [false, true]) test(`measured overflow binds the shorter dr
     await pieceTick();
     const before = u.host.controller.getView().visualToken;
     const maxCharacters = [...fitted.piece_text].length;
-    assert.ok(u.nodes(u.tree()).some(node => node.props.testID === 'piece-text-image-preview'));
+    const measurement = u.nodes(u.tree()).find(node => node.props.testID === 'piece-text-image-measurement');
+    assert.equal(measurement.props.style.opacity, 0);
+    assert.equal(measurement.props.style.position, 'absolute');
+    assert.equal(measurement.props.accessibilityElementsHidden, true);
     assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, true);
-    assert.equal(uiButton(u, '画像化して共有する').props.disabled, true);
+    assert.equal(uiButton(u, '画像化する').props.disabled, true);
     const overflow = u.host.render().children.find(child => child?.props?.onLayoutFitResult)?.props.onLayoutFitResult;
     assert.equal(typeof overflow, 'function');
     overflow(visualIdentity(candidate), before, maxCharacters);
@@ -1374,13 +1378,13 @@ for (const reopen of [false, true]) test(`measured overflow binds the shorter dr
     assert.equal(u.nodes(u.tree()).find(node => node.props.testID === 'piece-canonical-text').children[0], fitted.piece_text);
     assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, true);
     u.host.receiveSaveFit({ isCurrent: (_preview, token) => token === before }, null);
-    assert.equal(uiButton(u, '画像化して共有する').props.disabled, true);
+    assert.equal(uiButton(u, '画像化する').props.disabled, true);
     overflow(visualIdentity(candidate), before, maxCharacters);
     assert.equal(fitRequests, reopen ? 3 : 2);
     const newToken = u.host.controller.getView().visualToken;
     u.host.receiveSaveFit({ isCurrent: (preview, token) => preview.preview_id === fitted.preview_id && token === newToken }, null);
     assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, false);
-    uiButton(u, '画像化して共有する').props.onPress();
+    uiButton(u, '画像化する').props.onPress();
     await pieceTick();
     const saved = JSON.parse(u.calls.at(-1)[1].body);
     assert.equal(saved.preview_id, fitted.preview_id);
@@ -1433,7 +1437,7 @@ test('terminal native measurement keeps the checked body available for posting',
     assert.equal(u.host.controller.getView().visualToken, initial.visualToken);
     assert.equal(u.nodes(u.tree()).find(node => node.props.testID === 'piece-canonical-text').children[0], candidate.piece_text);
     assert.equal(u.calls.length, 2, 'with no measurable budget, just the source read and the original preview POST');
-    assert.equal(uiButton(u, '画像化して共有する').props.disabled, true);
+    assert.equal(uiButton(u, '画像化する').props.disabled, true);
     assert.equal(uiButton(u, 'Emlisに投稿').props.disabled, false, 'a terminal image measurement may not block checked text publication');
     uiButton(u, 'Emlisに投稿').props.onPress();
     assert.equal(u.alerts.length, 1);
@@ -1537,7 +1541,7 @@ for (const scenario of ['declines', 'runs out', 'declines after reopening', 'dec
       assert.equal(fitRequests, 2, 'a failed read must never restart fitting');
     }
     assert.equal(u.nodes(u.tree()).find(node => node.props.testID === 'piece-canonical-text').children[0], published.piece_text);
-    assert.equal(uiButton(u, '画像化して共有する').props.disabled, true);
+    assert.equal(uiButton(u, '画像化する').props.disabled, true);
     u.host.chooseTextDestination(visualIdentity(published), u.host.controller.getView().visualToken, 'image');
     assert.equal(saveRequests, 0);
     const post = uiButton(u, 'Emlisに投稿');

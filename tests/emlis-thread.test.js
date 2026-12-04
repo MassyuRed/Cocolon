@@ -1723,6 +1723,8 @@ for (const [os, viewConfig] of [['android', {}], ['ios', null]]) test(`Piece cre
     navigation: { goBack() {} },
   })); });
   assert.equal(root.root.findByType('PieceHost').props.textFirst, true);
+  assert.equal(root.root.findByType('PieceHost').props.creationMode, true);
+  assert.deepEqual(root.root.findAllByProps({ accessibilityRole: 'header' }).map(header => header.props.children), ['ピースの文章']);
   assert.deepEqual(calls, [savedInput]);
   await act(async () => root.unmount());
 });

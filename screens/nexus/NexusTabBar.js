@@ -16,6 +16,7 @@ export default function NexusTabBar({
   emotionLogTabUnread,
   resonanceTabUnread,
   showPostedHistory,
+  tabWidth,
   styles,
 }) {
   return (
@@ -26,34 +27,28 @@ export default function NexusTabBar({
       contentContainerStyle={styles.tabBarContent}
       renderTab={(tab) => {
         const isActive = activeTab === tab.key;
+        const isUnread =
+          (tab.key === "piece" && pieceTabUnread) ||
+          (tab.key === "emotion_log" && emotionLogTabUnread) ||
+          (tab.key === "history" && resonanceTabUnread);
         return (
           <View
             key={tab.key}
             ref={tab.key === "piece" ? pieceTabRef : undefined}
             collapsable={false}
-            style={styles.tabItemWrap}
+            style={{ width: tabWidth }}
           >
             <CocolonPressable
               style={[styles.tabItem, isActive && styles.tabItemActive]}
               onPress={() => setActiveTab(tab.key)}
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
+              accessibilityValue={isUnread ? { text: "未読あり" } : undefined}
             >
-              <View style={styles.tabLabelWrap}>
-                <View style={styles.tabLabelRow}>
-                  <Text style={[styles.tabLabelText, isActive && styles.tabLabelTextActive]}>
-                    {tab.label}
-                  </Text>
-                  <ScreenUnreadBadge
-                    visible={
-                      (tab.key === "piece" && pieceTabUnread) ||
-                      (tab.key === "emotion_log" && emotionLogTabUnread) ||
-                      (tab.key === "history" && resonanceTabUnread)
-                    }
-                    style={styles.tabUnreadBadge}
-                  />
-                </View>
-              </View>
+              <Text style={[styles.tabLabelText, isActive && styles.tabLabelTextActive]}>
+                {tab.label}
+              </Text>
+              <ScreenUnreadBadge visible={isUnread} />
             </CocolonPressable>
           </View>
         );

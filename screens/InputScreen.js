@@ -1278,7 +1278,7 @@ ${String(error?.message || error)}`
                 <View testID="piece-saved-input-entry" style={showSavedPieceInput ? styles.section : undefined}>
                   {showSavedPieceInput ? <Text style={styles.sectionLabel}>直前に保存した入力</Text> : null}
                   <InputPieceActionArea colors={colors} ui={ui} savedInput={savedPieceInput.savedInput} navigation={navigation}
-                    saveRecovery={saveRecovery} textFirst />
+                    saveRecovery={saveRecovery} textFirst displayName={accountDisplayName} />
                 </View>
               ) : null}
 

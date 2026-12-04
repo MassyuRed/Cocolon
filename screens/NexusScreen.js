@@ -95,6 +95,10 @@ const NEXUS_FRESHNESS_MS = 2 * 60 * 1000;
 const PIECE_VISIBLE_DWELL_MS = 350;
 const VISIBLE_READ_RETRY_MS = 10 * 1000;
 const FOLLOW_DEPENDENT_READS = ["piece", "emotion_log", "history", "owners"];
+const CONTENT_MAX_WIDTH = 680;
+const CONTENT_HORIZONTAL_PADDING = 20;
+const TAB_GAP = 8;
+const HISTORY_TAB_PEEK = 12;
 
 function isFreshRead(read) {
   return read.settledAt != null && Date.now() - read.settledAt < NEXUS_FRESHNESS_MS;
@@ -125,8 +129,12 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
   const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
   const isDark = themeName === "dark";
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const safeInsets = useSafeAreaInsets();
+  const tabRowWidth = Math.min(windowWidth - safeInsets.left - safeInsets.right, CONTENT_MAX_WIDTH)
+    - CONTENT_HORIZONTAL_PADDING * 2;
+  const widthWithHistoryPeek = (tabRowWidth - TAB_GAP * 3 - HISTORY_TAB_PEEK) / 3;
+  const tabWidth = Math.max(72, Math.min(98, Math.floor(widthWithHistoryPeek)));
   const {
     isTutorialMode,
     tutorialStep,
@@ -1299,6 +1307,7 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
           emotionLogTabUnread={emotionLogTabUnread}
           resonanceTabUnread={resonanceTabUnread}
           showPostedHistory={canReadOwnPieces || hasOpenedOwnerHistory}
+          tabWidth={tabWidth}
           styles={styles}
         />
 
@@ -1368,51 +1377,36 @@ function createStyles(COLORS, ui) {
         scrollContainer: {
       paddingTop: 16,
       paddingBottom: 24,
-      paddingHorizontal: 20,
+      paddingHorizontal: CONTENT_HORIZONTAL_PADDING,
       alignItems: "stretch",
       width: '100%',
-      maxWidth: 680,
+      maxWidth: CONTENT_MAX_WIDTH,
       alignSelf: 'center',
     },
         guideFooter: { marginTop: 16 },
         tabBar: {
       marginBottom: 16,
-      backgroundColor: COLORS.FIELD_BG,
-      borderRadius: 24,
-      borderWidth: 1,
-      borderColor: ui.sectionFrame.borderColor,
     },
         tabBarContent: {
-      padding: 4,
-    },
-        tabItemWrap: {
-      minWidth: 98,
+      gap: TAB_GAP,
     },
         tabItem: {
-      alignItems: "center",
-      justifyContent: "center",
-      paddingTop: 0,
-      paddingHorizontal: 0,
-      minHeight: 48,
-      paddingVertical: 0,
-      borderRadius: 20,
-      overflow: "hidden",
-    },
-        tabLabelWrap: {
-      alignItems: "center",
-      justifyContent: "center",
-      minHeight: 48,
-      paddingVertical: 10,
-      paddingHorizontal: 8,
-    },
-        tabLabelRow: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 4,
+      minHeight: 48,
+      paddingVertical: 10,
+      paddingHorizontal: 8,
+      backgroundColor: COLORS.FIELD_BG,
+      borderWidth: 1,
+      borderColor: ui.sectionFrame.borderColor,
+      borderRadius: ui.radius.button,
+      overflow: "hidden",
     },
         tabItemActive: {
       backgroundColor: COLORS.GOLD_BUTTON,
+      borderColor: COLORS.GOLD_BUTTON_BORDER,
     },
         tabLabelText: {
       color: COLORS.TEXT_ON_LIGHT,
@@ -1421,9 +1415,6 @@ function createStyles(COLORS, ui) {
     },
         tabLabelTextActive: {
       color: COLORS.ACCENT_TEXT,
-    },
-        tabUnreadBadge: {
-      marginLeft: 0,
     },
         tabContent: {
           marginTop: 2,

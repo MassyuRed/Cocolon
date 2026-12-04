@@ -180,7 +180,7 @@ export default function EmlisTutorialScreen({ navigation, route }) {
     setStageIndex((current) => current === stageIndex ? current - 1 : current);
   }, [stageIndex]);
 
-  const exit = useCallback(async (completed, openGuide = false) => {
+  const exit = useCallback(async (completed) => {
     if (closingRef.current) return;
     closingRef.current = true;
     setClosing(true);
@@ -194,9 +194,7 @@ export default function EmlisTutorialScreen({ navigation, route }) {
         navigation.goBack();
         navigation.getParent()?.navigate("Settings");
       } else {
-        const tabs = navigation.getParent();
         navigation.popToTop();
-        if (openGuide) tabs?.navigate("Settings", { screen: "CocolonGuide", initial: false });
       }
     } finally {
       closingRef.current = false;
@@ -318,8 +316,6 @@ export default function EmlisTutorialScreen({ navigation, route }) {
                   </View>
                 ))}
               </View>
-              <Text style={styles.body}>詳しい内容は「アプリの使い方」をご覧ください。</Text>
-              <CocolonButton title="アプリの使い方" variant="secondary" onPress={() => exit(true, true)} disabled={closing} />
               <CocolonButton title="自分の記録をはじめる" onPress={() => exit(true)} disabled={closing} />
             </>
           )}

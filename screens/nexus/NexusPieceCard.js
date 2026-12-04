@@ -14,6 +14,7 @@ import { formatDateLabel } from "./nexusNormalize";
 
 export default function NexusPieceCard({
   item,
+  draft = false,
   viewerUserId,
   isUnread,
   onLayout,
@@ -31,10 +32,10 @@ export default function NexusPieceCard({
 
   const postOwner = resolvePieceOwnerUserId(item);
   const postId = resolvePieceQInstanceId(item);
-  const viewerCanModerate = viewerUserId && postOwner && postOwner !== viewerUserId;
+  const viewerCanModerate = !draft && viewerUserId && postOwner && postOwner !== viewerUserId;
   const ownerName = String(item?.owner?.display_name || readShareCode(item?.owner, "") || "ユーザー").trim();
   const createdAt = formatDateLabel(item?.created_at);
-  const publishedPiece = isPieceV2Post(item);
+  const publishedPiece = draft || isPieceV2Post(item);
   const rawBody = String(item?.body || "");
   const body = publishedPiece ? rawBody : rawBody.trim();
   const title = String(item?.question?.title || "").trim();
@@ -71,10 +72,10 @@ export default function NexusPieceCard({
             <Text style={styles.ownerText}>{ownerName}</Text>
           </View>
         )}
-        <View style={styles.timeRow}>
+        {!draft ? <View style={styles.timeRow}>
           {createdAt ? <Text style={styles.timeText}>{createdAt}</Text> : null}
           <ScreenUnreadBadge visible={isNew} />
-        </View>
+        </View> : null}
       </View>
 
       {publishedPiece ? null : (
@@ -84,7 +85,7 @@ export default function NexusPieceCard({
           <Text style={styles.bodyLabel}>答え</Text>
         </>
       )}
-      <Text style={styles.bodyText}>{body || "—"}</Text>
+      <Text style={styles.bodyText} selectable={draft} testID={draft ? 'piece-canonical-text' : undefined}>{body || "—"}</Text>
 
       <View style={styles.metricsRow}>
         {canResonate ? (

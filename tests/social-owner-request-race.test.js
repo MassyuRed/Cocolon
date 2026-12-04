@@ -756,6 +756,24 @@ test('the opt-in post feed renders new Piece text, preserves old Q&A, and refres
   assert.deepEqual(nexusReadCounts(h), [2, 0, 0]);
 });
 
+test('the Piece draft card shows the author and exact text without a timestamp, unread badge or share action', async t => {
+  const item = {
+    owner: { user_id: 'A', display_name: '書き手' },
+    body: '　初めての投稿です。\n\n二段落目。　',
+    created_at: '2026-12-03T01:00:00Z',
+  };
+  const h = await harness(t, 'screens/nexus/NexusPieceCard.js', undefined, {
+    screenProps: { draft: true, item, isUnread: true },
+  });
+  const header = h.root.root.findByProps({ testID: 'nexus-piece-card-header' });
+  assert.deepEqual(header.findAllByType('Text').map(node => node.props.children), ['書き手']);
+  const body = h.root.root.findByProps({ testID: 'piece-canonical-text' });
+  assert.equal(body.props.children, item.body);
+  assert.equal(body.props.selectable, true);
+  assert.equal(h.root.root.findAllByType('UnreadBadge').length, 0);
+  assert.equal(h.root.root.findAllByType('CocolonPressable').length, 0);
+});
+
 test('public Piece hearts show zero for the writer and persist a followed post in the resonance list until removed', async t => {
   const own = { source_type: 'piece_v2', q_instance_id: 'piece:own', owner: { user_id: 'A', display_name: '自分' },
     body: '自分のピース本文', created_at: '2026-11-26T01:00:00Z', viewer_state: { can_resonate: true } };
@@ -1188,17 +1206,18 @@ test('Nexus confirmed resonance invalidates only the settled resonance list', as
   assert.deepEqual(nexusReadCounts(h), [1, 1, 2]);
 });
 
-test('Nexus tab group uses a full frame in each theme', async t => {
+test('Nexus frames individual tabs in each theme', async t => {
   for (const [themeName, sectionBorder] of [
     ['default', '#D7D2C9'], ['light', '#927C4D'], ['dark', '#7084AE'],
   ]) {
     const h = await harness(t, 'screens/NexusScreen.js', undefined, {
       themeName, colors: { SECTION_BORDER: sectionBorder },
     });
-    const { tabBar, emotionLogCard, simpleCard } = h.find('NexusTabBar').props.styles;
+    const { tabBar, tabItem, emotionLogCard, simpleCard } = h.find('NexusTabBar').props.styles;
+    assert.equal(tabBar.borderWidth, undefined);
     for (const edge of ['Top', 'Right', 'Bottom', 'Left']) {
-      assert.equal(tabBar[`border${edge}Width`] ?? tabBar.borderWidth, 1, `${themeName} ${edge}`);
-      assert.equal(tabBar[`border${edge}Color`] ?? tabBar.borderColor, sectionBorder, `${themeName} ${edge}`);
+      assert.equal(tabItem[`border${edge}Width`] ?? tabItem.borderWidth, 1, `${themeName} ${edge}`);
+      assert.equal(tabItem[`border${edge}Color`] ?? tabItem.borderColor, sectionBorder, `${themeName} ${edge}`);
     }
     assert.equal(emotionLogCard.borderColor, sectionBorder);
     assert.equal(simpleCard.borderColor, sectionBorder);
@@ -1219,7 +1238,7 @@ test('all four Nexus tab selections paint the same rounded native control', asyn
     assert.deepEqual(tabs().map(tab => tab.props.accessibilityState.selected),
       Array.from({ length: 4 }, (_, i) => i === index));
     assert.equal(selected.parent.props.collapsable, false);
-    assert.equal(selected.props.style[0].borderRadius, 20);
+    assert.ok(selected.props.style[0].borderRadius >= selected.props.style[0].minHeight / 2);
     assert.equal(selected.props.style[0].overflow, 'hidden');
     assert.equal(selected.props.style[1].backgroundColor, '#521425');
   }

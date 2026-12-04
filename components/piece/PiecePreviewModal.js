@@ -8,6 +8,7 @@ import React from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, View, Text, TextInput, ScrollView, Pressable, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import PieceVisualCard from './PieceVisualCard';
+import NexusPieceCard from '../../screens/nexus/NexusPieceCard';
 import Button from '../CocolonButton';
 import { useTheme } from '../../theme/ThemeContext';
 import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
@@ -38,7 +39,7 @@ const textSwatches = { '#111827': '墨色', '#FFFFFF': '白', '#334155': 'スレ
 const backgroundSwatches = { '#FFFFFF': '白', '#FAF1DF': 'アイボリー', '#F8E4E8': 'ローズ',
   '#EFE6FF': 'ラベンダー', '#E3F0FA': 'ミストブルー', '#E6F1E2': 'セージ', '#182745': 'ネイビー', '#102821': '深緑' };
 
-export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, onLayoutFitResult, renderReport }) {
+export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, inline = false, displayName, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, onLayoutFitResult, renderReport }) {
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
   const window = useWindowDimensions();
@@ -257,7 +258,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     : display.retryKind === 'cancel' ? '同じ候補の取消を再試行' :
     display.retryKind === 'recover' ? '最新のプレビューを取得' :
     display.retryKind === 'fit' ? '文章の調整を再試行' : '同じ要求で再試行';
-  const openPieceLabel = textFirst ? 'ピースの文章を開く' : '保存したPieceを確認';
+  const openPieceLabel = textFirst ? '保存したピースを確認' : '保存したPieceを確認';
   const recoveryActions = [
     display.phase === 'saved' && typeof onOpenSaved === 'function' ? element(Button, { variant: 'secondary', style: { marginTop: 8, minHeight: 44, paddingVertical: 10 },
       title: openPieceLabel, accessibilityLabel: openPieceLabel, onPress: onOpenSaved }) : null,
@@ -395,29 +396,35 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
       }))) : null;
   const actionSize = { minHeight: controlHeight, paddingHorizontal: 12, paddingVertical: 6, shadowOpacity: 0, elevation: 0 };
   if (textFirst) {
+    const textReview = element(View, { style: { flex: 1, minHeight: 0, gap: 16 } },
+      element(ScrollView, { style: { flex: 1 }, keyboardShouldPersistTaps: 'handled', removeClippedSubviews: false,
+        contentContainerStyle: { flexGrow: 1, justifyContent: 'center', gap: 8, paddingVertical: 8 } },
+        status,
+        received ? element(NexusPieceCard, { draft: true, item: { body: preview.piece_text, owner: { display_name: displayName } } }) : null,
+        received && preview.preview_id ? renderReport?.(preview.preview_id) : null,
+        recovery),
+      // Native fit still binds image export to this exact draft. Keep its
+      // drawing out of the post preview, accessibility tree and scroll extent.
+      received && typeof onLayoutFitResult === 'function' ? element(View, { testID: 'piece-text-image-measurement',
+        pointerEvents: 'none', accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants',
+        style: { position: 'absolute', top: 0, width: '100%', maxWidth: 264, opacity: 0 } },
+        element(PieceVisualCard, { display: baseDisplay, onSaveFitChange, onLayoutFitResult,
+          colors, ui, showInspectionLabels: false })) : null,
+      received ? element(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } },
+        ...[['Emlisに投稿', 'piece-post', onPost], ['画像化する', 'piece-save-image', onSaveImage]].map(([title, testID, press]) =>
+          element(View, { key: testID, style: { flexGrow: 1, flexBasis: 130 } },
+            element(Button, { variant: 'secondary', title, accessibilityLabel: title, testID, disabled: !canSave || typeof press !== 'function',
+              onPress: canSave && typeof press === 'function' ? () => press(saveIdentity, saveToken) : undefined })))) : null,
+      element(Button, { variant: 'secondary', title: '閉じる', onPress: onClose }));
+    if (inline) return textReview;
     return element(Modal, { supportedOrientations: MODAL_ORIENTATIONS,
       visible: true, animationType: 'slide', presentationStyle: 'fullScreen', onRequestClose: onClose, onDismiss },
     element(SafeAreaProvider, { style: { flex: 1, backgroundColor: colors.BG_SILVER } },
       element(SafeAreaView, { edges: ['top', 'right', 'bottom', 'left'], style: { flex: 1 } },
-        element(View, { style: { flex: 1, padding: 20, width: '100%', maxWidth: 680, alignSelf: 'center', gap: 16 } },
-          element(Text, { accessibilityRole: 'header', style: { ...ui.typography.sectionTitle, color: colors.TITLE_GOLD } }, 'ピースの文章'),
-          element(ScrollView, { style: { flex: 1 }, keyboardShouldPersistTaps: 'handled', removeClippedSubviews: false,
-            contentContainerStyle: { gap: 16, paddingBottom: 16 } },
-            status,
-            received ? element(Text, { testID: 'piece-canonical-text', selectable: true,
-              style: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT } }, preview.piece_text) : null,
-            received && typeof onLayoutFitResult === 'function' ? element(View, { testID: 'piece-text-image-preview',
-              style: { width: '100%', maxWidth: 264, alignSelf: 'center' } },
-              element(PieceVisualCard, { display: baseDisplay, onSaveFitChange, onLayoutFitResult,
-                colors, ui, showInspectionLabels: false })) : null,
-            received && preview.preview_id ? renderReport?.(preview.preview_id) : null,
-            recovery),
-          received ? element(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } },
-            ...[['Emlisに投稿', 'piece-post', onPost], ['画像化して共有する', 'piece-save-image', onSaveImage]].map(([title, testID, press]) =>
-              element(View, { key: testID, style: { flexGrow: 1, flexBasis: 130 } },
-                element(Button, { variant: 'secondary', title, accessibilityLabel: title, testID, disabled: !canSave || typeof press !== 'function',
-                  onPress: canSave && typeof press === 'function' ? () => press(saveIdentity, saveToken) : undefined })))) : null,
-          element(Button, { variant: 'secondary', title: '閉じる', onPress: onClose })))));
+        element(View, { style: { flex: 1, padding: 20, paddingTop: 16, width: '100%', maxWidth: 680, alignSelf: 'center', gap: 16 } },
+          element(Text, { accessibilityRole: 'header', style: { ...ui.typography.screenTitle,
+            minHeight: 44, textAlign: 'center', textAlignVertical: 'center', color: colors.TITLE_GOLD } }, 'ピースの文章'),
+          textReview))));
   }
   // Each CocolonButton press target fills its parent. Bound its item in the
   // horizontal row so the close button and all save actions stay reachable.
@@ -468,13 +475,14 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
       savedAppearance?.message && preview ? element(Text, { accessibilityLiveRegion: 'polite',
         style: { ...ui.typography.meta, color: colors.TEXT_SUBTLE } }, savedAppearance.message) : null,
       element(View, { style: { paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.CARD_BORDER,
-        flexDirection: 'row', alignItems: 'center', gap: 6, height: controlHeight + 8 } },
+        flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: controlHeight + 8 } },
         actionItem('閉じる', close, 50),
-        savedAppearance ? element(Button, { variant: 'primary', style: actionSize,
-          title: onReloadSavedAppearance ? '詳細を読み直す' : '共有へ',
-          disabled: savedAppearance.busy || (!onReloadSavedAppearance &&
-            (!onSaveImage || !!savedAppearance.draft && savedAppearance.fit?.isCurrent() !== true)),
-          onPress: onReloadSavedAppearance ?? onSaveImage }) :
+        savedAppearance ? element(View, { style: { flex: 1, minWidth: 0 } },
+          element(Button, { variant: 'primary', style: actionSize,
+            title: onReloadSavedAppearance ? '詳細を読み直す' : '共有',
+            disabled: savedAppearance.busy || (!onReloadSavedAppearance &&
+              (!onSaveImage || !!savedAppearance.draft && savedAppearance.fit?.isCurrent() !== true)),
+            onPress: onReloadSavedAppearance ?? onSaveImage })) :
           preview ? element(ScrollView, { horizontal: true, style: { flex: 1 },
           contentContainerStyle: { gap: 8, alignItems: 'center' } },
           save ? actionItem('保存', save) : null,

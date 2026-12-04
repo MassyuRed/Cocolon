@@ -304,24 +304,27 @@ test('Emlis tutorial takes one local record through response, graph and PDF, ima
   assert.ok(byId('emlis-tutorial-report-sample'));
   await press(byId('emlis-tutorial-return-to-response'));
   await press(button('ピースの作成'));
-  const textBody = byId('emlis-tutorial-piece-body').findByType('Text').props.children;
+  assert.ok(includesText('ピースの文章'));
+  assert.ok(!byId('emlis-tutorial-piece-preview'));
+  const textBody = byId('piece-canonical-text').props.children;
   assert.ok(!byId('emlis-tutorial-open-post'));
-  await press(byId('emlis-tutorial-open-image'));
+  await press(button('画像化する'));
+  assert.ok(includesText('画像の見た目'));
   const color = () => byId('emlis-tutorial-piece-preview').props.style[1].backgroundColor;
   const startingColor = color();
   await press(byId('emlis-tutorial-open-palette'));
   await press(byId('emlis-tutorial-piece-theme-quiet_night'));
   const selectedColor = color();
   assert.notEqual(startingColor, selectedColor);
-  await press(byId('emlis-tutorial-image-destination'));
+  await press(button('共有'));
+  assert.ok(byId('emlis-tutorial-image-share-options'));
   assert.equal(color(), selectedColor);
-  await press(byId('emlis-tutorial-open-image-share'));
   assert.ok(button('写真に保存'));
   await press(byId('emlis-tutorial-share-image'));
-  assert.ok(includesText('渡したいアプリを選びます'));
+  assert.ok(includesText('画像を渡すアプリを選ぶ練習ができました'));
   await press(byId('emlis-tutorial-finish-image'));
 
-  assert.equal(byId('emlis-tutorial-piece-body').findByType('Text').props.children, textBody);
+  assert.equal(byId('piece-canonical-text').props.children, textBody);
   assert.ok(!byId('emlis-tutorial-open-image'));
   await press(byId('emlis-tutorial-open-post'));
   assert.ok(byId('emlis-tutorial-post-confirmation'));
@@ -368,9 +371,10 @@ test('Emlis tutorial takes one local record through response, graph and PDF, ima
     'Plusプラン', 'Plusプラン', 'Plusプラン',
   ]);
   assert.ok(!includesText('サブスク会員限定'));
-  assert.ok(includesText('詳しい内容は「アプリの使い方」をご覧ください。'));
-  await press(button('アプリの使い方'));
-  assert.deepEqual(calls, ['complete', 'home', ['Settings', { screen: 'CocolonGuide', initial: false }]]);
+  assert.ok(!includesText('詳しい内容は「アプリの使い方」をご覧ください。'));
+  assert.ok(!button('アプリの使い方'));
+  await press(button('自分の記録をはじめる'));
+  assert.deepEqual(calls, ['complete', 'home']);
 });
 
 for (const action of ['photo', 'skip-image']) {
@@ -386,7 +390,6 @@ for (const action of ['photo', 'skip-image']) {
     assert.ok(!byId('emlis-tutorial-piece-preview'));
     await press(byId('emlis-tutorial-open-image'));
     if (action === 'photo') {
-      await press(byId('emlis-tutorial-image-destination'));
       await press(byId('emlis-tutorial-open-image-share'));
       await press(byId('emlis-tutorial-save-image'));
       assert.ok(includesText('端末の写真から画像を見返せます'));
