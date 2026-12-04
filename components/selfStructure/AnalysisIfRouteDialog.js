@@ -10,6 +10,23 @@ const originLabel = { OBSERVED_ANCHOR: '元のマップの読み取り', USER_CH
 const operationKey = () => `if-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 const unknownResult = error => !Number.isInteger(error?.status) || error.status >= 500;
 
+function ScenarioReading({ scenario, styles }) {
+  return <>
+    {scenario.nodes.map(node => <View key={node.node_ref} style={styles.node}>
+      <Text style={styles.meta}>{originLabel[node.origin]}</Text><Text style={styles.text}>{node.visible_label}</Text>
+    </View>)}
+    {scenario.edges.length ? <View style={styles.node}><Text style={styles.label}>仮に進むつながり</Text>
+      {scenario.edges.map(edge => <Text key={edge.edge_ref} style={styles.text}>
+        {scenario.nodes.find(node => node.node_ref === edge.from_ref)?.visible_label} → {scenario.nodes.find(node => node.node_ref === edge.to_ref)?.visible_label}
+        {edge.visible_condition_labels.length ? `（${edge.visible_condition_labels.join('／')}）` : ''}
+      </Text>)}</View> : null}
+    {[['required_conditions', 'この選択で必要になる条件'], ['frictions', '引っかかりそうなこと'], ['unmodelled_factors', 'まだ分からないこと']].map(([field, label]) =>
+      <View key={field} style={styles.node}><Text style={styles.label}>{label}</Text>
+        {scenario[field].length ? scenario[field].map((item, index) => <Text key={index} style={styles.text}>{item}</Text>) : <Text style={styles.meta}>この候補では、まだ具体的に挙げられていません。</Text>}
+      </View>)}
+  </>;
+}
+
 export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier, baseMapRef = null,
   branchPointId = null, branchLabel = '', mode = 'create', colors = {}, themeName = 'light' }) {
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
@@ -129,9 +146,26 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
     update({ busy: true, error: null, recovery: null });
     try {
       const detail = await analysisIfRouteApi.get(kind, id, options(controller));
-      if (active(token)) update({ busy: false, detail, result: kind === 'scenario_set' ? detail : null });
+      if (active(token)) update({ busy: false, detail, selectedReading: null, result: kind === 'scenario_set' ? detail : null });
     } catch { if (active(token)) update({ busy: false, error: '保存した内容を取得できませんでした。' }); }
     finally { controllers.current.delete(controller); if (inFlight.current === token) inFlight.current = null; }
+  };
+
+  const readSelectedScenario = async intent => {
+    if (busy || inFlight.current !== null || !current.current.visible) return;
+    const token = ++sequence.current, controller = new AbortController();
+    controllers.current.add(controller);
+    inFlight.current = token;
+    update({ busy: true, error: null });
+    try {
+      const scenario = await analysisIfRouteApi.readSelectedScenario(intent, options(controller));
+      if (active(token)) update({ busy: false, selectedReading: scenario });
+    } catch {
+      if (active(token)) update({ busy: false, error: 'この方向を選んだときの候補を取得できませんでした。' });
+    } finally {
+      controllers.current.delete(controller);
+      if (inFlight.current === token) inFlight.current = null;
+    }
   };
 
   const remove = async (kind, id) => {
@@ -226,18 +260,7 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
                 && item.projection.selected_scenario_ref === scenario.scenario_ref)
                 ? <Text testID={`analysis-if-saved-marker-${scenario.scenario_ref}`} style={styles.notice}
                   accessibilityLiveRegion="polite">保存した関心の方向</Text> : null}
-              {scenario.nodes.map(node => <View key={node.node_ref} style={styles.node}>
-                <Text style={styles.meta}>{originLabel[node.origin]}</Text><Text style={styles.text}>{node.visible_label}</Text>
-              </View>)}
-              {scenario.edges.length ? <View style={styles.node}><Text style={styles.label}>仮に進むつながり</Text>
-                {scenario.edges.map(edge => <Text key={edge.edge_ref} style={styles.text}>
-                  {scenario.nodes.find(node => node.node_ref === edge.from_ref)?.visible_label} → {scenario.nodes.find(node => node.node_ref === edge.to_ref)?.visible_label}
-                  {edge.visible_condition_labels.length ? `（${edge.visible_condition_labels.join('／')}）` : ''}
-                </Text>)}</View> : null}
-              {[['required_conditions', 'この選択で必要になる条件'], ['frictions', '引っかかりそうなこと'], ['unmodelled_factors', 'まだ分からないこと']].map(([field, label]) =>
-                <View key={field} style={styles.node}><Text style={styles.label}>{label}</Text>
-                  {scenario[field].length ? scenario[field].map((item, index) => <Text key={index} style={styles.text}>{item}</Text>) : <Text style={styles.meta}>この候補では、まだ具体的に挙げられていません。</Text>}
-                </View>)}
+              <ScenarioReading scenario={scenario} styles={styles} />
               <CocolonButton testID={`analysis-if-save-${scenario.scenario_ref}`} title="この方向を保存" disabled={busy || !!recovery}
                 onPress={() => mutation(`save:${scope}:${setRef}:${scenario.scenario_ref}`, 'save', {
                   source_scenario_set_ref: result.scenario_set_ref, selected_scenario_ref: scenario.scenario_ref,
@@ -265,6 +288,10 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
             {show.detail.projection.visible_note ? <Text style={styles.text}>{show.detail.projection.visible_note}</Text> : null}
             <Text style={styles.meta}>{new Date(show.detail.projection.saved_at).toLocaleString('ja-JP')}</Text>
             <Text style={styles.text}>この時に残した関心の方向です。実行や達成を示すものではありません。</Text>
+            {show.selectedReading
+              ? <ScenarioReading scenario={show.selectedReading} styles={styles} />
+              : <CocolonButton variant="secondary" title="この方向を選んだときの候補を見る" disabled={busy}
+                onPress={() => readSelectedScenario(show.detail)} />}
           </View> : null}
           {show.detail ? <>
             <CocolonButton variant="secondary" title="一覧へ戻る" onPress={() => update({ detail: null, result: null, deleting: null })} disabled={busy} />

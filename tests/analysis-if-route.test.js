@@ -587,6 +587,52 @@ for (const platform of ['ios', 'android']) {
   });
 }
 
+for (const platform of ['ios', 'android']) test(`a saved intent reopens only its original choice and conditions on ${platform}`, async () => {
+  const original = candidate(), intent = savedFor(original, 1);
+  original.projection.scenarios[0].required_conditions = ['別の案だけに必要な車'];
+  original.projection.scenarios[1].required_conditions = ['先に部屋の音を確かめる時間'];
+  original.projection.scenarios[1].frictions = ['開館前に着く負担'];
+  original.projection.scenarios[1].unmodelled_factors = ['開館時刻は未確認'];
+  const other = copy(original);
+  other.scenario_set_ref = 'scenario-set:newer@1';
+  other.projection.scenarios[1].required_conditions = ['後日の別の候補'];
+  let returned = other;
+  const h = harness(async url => {
+    if (url.includes('scenario-sets?')) return { status: 'ok', items: returned ? [returned] : [], limit: 1, offset: 0 };
+    if (url.includes(`/${intent.id}`)) return intent;
+    return { status: 'ok', items: [intent], limit: 60, offset: 0 };
+  }, platform);
+  const Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Dialog, { ...props(), mode: 'saved', baseMapRef: null })); });
+  const button = title => act(async () => byTitle(view, title).props.onPress());
+  const visible = () => JSON.stringify(view.toJSON());
+  await button('保存した内容を開く');
+  assert(visible().includes(intent.projection.visible_note));
+  for (const unavailable of [other, null]) {
+    returned = unavailable;
+    await button('この方向を選んだときの候補を見る');
+    assert(visible().includes('この方向を選んだときの候補を取得できませんでした。'));
+    assert(visible().includes(intent.projection.visible_note));
+    assert(!visible().includes('後日の別の候補'));
+  }
+  returned = original;
+  await button('この方向を選んだときの候補を見る');
+  for (const detail of ['先に部屋の音を確かめる時間', '開館前に着く負担', '開館時刻は未確認']) assert(visible().includes(detail));
+  assert(!visible().includes('別の案だけに必要な車'));
+  assert.equal(view.root.findAllByProps({ title: 'この方向を保存' }).length, 0);
+  const reads = h.calls.filter(call => call.url.includes('scenario-sets?'));
+  assert.equal(reads.length, 3);
+  for (const call of reads) {
+    const query = new URL(call.url, 'https://example.invalid').searchParams;
+    assert.equal(query.get('scenario_set_ref'), original.scenario_set_ref);
+    assert.equal(query.get('limit'), '1');
+    assert.equal(call.expectedUserId, owner);
+  }
+  assert(h.calls.every(call => call.method === 'GET'));
+  await act(async () => view.unmount());
+});
+
 test('Saved history opens and deletes without any current map or new generation', async () => {
   const h = harness(async (url, options) => options.method === 'DELETE' ? { deleted: true, id: saved().id }
     : url.includes(`/${saved().id}`) ? saved() : { status: 'ok', items: [saved()], limit: 60, offset: 0 });
