@@ -163,7 +163,11 @@ export function createPieceCreateController(configuration = {}) {
     }
     if (!disposed && enabled && saveIntent) {
       return Object.freeze({ ...view, phase: savePhase, preview: null,
-        loadingKind: 'save', retryKind: 'save', savedReceipt,
+        loadingKind: 'save', retryKind: 'save', savedReceipt, saveDestination: saveIntent.destination,
+        ...(savePhase === 'saved' && saveIntent.publicationToken ? { saveApproval: {
+          token: saveIntent.publicationToken, textHash: saveIntent.request.piece_text_hash,
+          contentHash: saveIntent.request.content_payload_hash,
+        } } : {}),
         saveQuotaRejected: savePhase === 'unavailable' && saveCode === 'PIECE_QUOTA_EXHAUSTED',
         canRetry: saveEnabled && savePhase === 'unavailable' && retryableSave(saveCode) &&
           canResumeSharedSave(saveEnabled),
@@ -875,7 +879,7 @@ export function createPieceCreateController(configuration = {}) {
     await runCancellation();
   }
 
-  async function commitPreview(identity, displayToken, idempotencyKey, isAdmitted, deferImageQuota = false, destination) {
+  async function commitPreview(identity, displayToken, idempotencyKey, isAdmitted, deferImageQuota = false, destination, publicationToken) {
     if (disposed || !enabled || !saveEnabled || !operation || boundaryCode || active ||
         visualRecovery || visualDraft || cancelIntent || saveIntent || !displayToken || displayToken !== state.ticket ||
         typeof idempotencyKey !== 'string' || !/^[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?$/.test(idempotencyKey)) return;
@@ -892,12 +896,16 @@ export function createPieceCreateController(configuration = {}) {
     if (disposed || !enabled || !saveEnabled || operation !== captured || boundaryCode || active ||
         saveIntent || cancelIntent || visualRecovery || visualDraft || state.ticket !== displayToken ||
         readPiecePreviewDisplay(getView(), clock()).phase !== 'received') return;
-    const intent = Object.freeze({ idempotencyKey, request: Object.freeze({
+    const request = Object.freeze({
       preview_id: preview.preview_id, expected_preview_revision: preview.preview_revision,
       piece_text_hash: preview.piece_text_hash, content_payload_hash: preview.content_payload_hash,
       visual_recipe_hash: preview.visual_recipe_hash, visibility_scope: 'private',
       ...(deferImageQuota ? { defer_image_quota: true } : {}),
-    }) });
+    });
+    // Recover the same action and approval without retaining the Piece text.
+    const confirmedPublicationToken = destination === 'post' && typeof publicationToken === 'string' &&
+      /^piece-publication-[0-9a-f]{32}$/.test(publicationToken) ? publicationToken : null;
+    const intent = Object.freeze({ idempotencyKey, request, destination, publicationToken: confirmedPublicationToken });
     const store = configuration.getSaveRecovery?.();
     if (store) {
       const entry = Object.freeze({ operation: captured, intent,
@@ -928,8 +936,8 @@ export function createPieceCreateController(configuration = {}) {
     return commitPreview(identity, displayToken, idempotencyKey, configuration.isSaveAdmitted);
   }
 
-  function saveTextPreview(identity, displayToken, idempotencyKey, destination) {
-    return commitPreview(identity, displayToken, idempotencyKey, configuration.isTextSaveAdmitted, true, destination);
+  function saveTextPreview(identity, displayToken, idempotencyKey, destination, publicationToken) {
+    return commitPreview(identity, displayToken, idempotencyKey, configuration.isTextSaveAdmitted, true, destination, publicationToken);
   }
 
   function restoreSaveRecovery({ savedInputId, expectedUserId, idempotencyKey, saveEnabled: allowSave,

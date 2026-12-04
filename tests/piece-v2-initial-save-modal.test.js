@@ -653,14 +653,15 @@ test('uncertain save outcome offers only the existing same-request recovery', as
   button(tree, '同じ保存要求で結果を確認').props.onPress();
   assert.deepEqual([retries, saves], [1, 0]);
 });
-test('saved outcome keeps the existing saved-detail action', async () => {
-  let opens = 0;
-  const tree = await render(fixture({ phase: 'saved', retryKind: 'save', preview: null }), { onOpenSaved() { opens++; } });
-  assert.equal(initial(tree).length, 0);
-  button(tree, '保存したPieceを確認').props.onPress();
-  assert.equal(opens, 1);
-  assert.ok(text(tree).includes('Pieceを保存しました。'));
-});
+for (const textFirst of [false, true]) {
+  test(`saved outcome has no generic saved-detail action (${textFirst ? 'text-first' : 'classic'})`, async () => {
+    const tree = await render(fixture({ phase: 'saved', retryKind: 'save', preview: null }), { textFirst });
+    assert.equal(initial(tree).length, 0);
+    assert.equal(button(tree, '保存したPieceを確認'), undefined);
+    assert.equal(button(tree, '保存したピースを確認'), undefined);
+    assert.equal(text(tree).includes('Pieceを保存しました。'), !textFirst);
+  });
+}
 test('saving spinner and message remain the existing save outcome UI', async () => {
   const tree = await render(fixture({ phase: 'loading', loadingKind: 'save', preview: null }));
   assert.equal(initial(tree).length, 0);

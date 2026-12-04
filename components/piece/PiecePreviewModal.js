@@ -39,7 +39,7 @@ const textSwatches = { '#111827': '墨色', '#FFFFFF': '白', '#334155': 'スレ
 const backgroundSwatches = { '#FFFFFF': '白', '#FAF1DF': 'アイボリー', '#F8E4E8': 'ローズ',
   '#EFE6FF': 'ラベンダー', '#E3F0FA': 'ミストブルー', '#E6F1E2': 'セージ', '#182745': 'ネイビー', '#102821': '深緑' };
 
-export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, inline = false, displayName, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onOpenSaved, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, onLayoutFitResult }) {
+export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, inline = false, displayName, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, onLayoutFitResult }) {
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
   const window = useWindowDimensions();
@@ -258,10 +258,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     : display.retryKind === 'cancel' ? '同じ候補の取消を再試行' :
     display.retryKind === 'recover' ? '最新のプレビューを取得' :
     display.retryKind === 'fit' ? '文章の調整を再試行' : '同じ要求で再試行';
-  const openPieceLabel = textFirst ? '保存したピースを確認' : '保存したPieceを確認';
   const recoveryActions = [
-    display.phase === 'saved' && typeof onOpenSaved === 'function' ? element(Button, { variant: 'secondary', style: { marginTop: 8, minHeight: 44, paddingVertical: 10 },
-      title: openPieceLabel, accessibilityLabel: openPieceLabel, onPress: onOpenSaved }) : null,
     display.canRetry === true ? element(Button, { variant: 'secondary', style: { marginTop: 8, minHeight: 44, paddingVertical: 10 },
       title: retryLabel, onPress: onRetry, accessibilityLabel: retryLabel }) : null,
     display.sourceRefreshToken && typeof onRefreshSource === 'function' ? element(Button, { variant: 'secondary', style: { marginTop: 8, minHeight: 44, paddingVertical: 10 },

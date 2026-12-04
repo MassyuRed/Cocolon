@@ -23,6 +23,7 @@ import { readShareCodePublic } from "../lib/compat/legacyWireContracts";
 
 import {
   PANEL_MIN_HEIGHT,
+  formatAccountCreationDate,
 } from "./account/accountModel";
 import { useAccountProfile } from "./account/useAccountProfile";
 import { useAccountFollowState } from "./account/useAccountFollowState";
@@ -196,6 +197,7 @@ export default function AccountScreen({ navigation, route, viewedUserId }) {
 
           <AccountStatusSection
             styles={styles}
+            creationDate={isSelf ? formatAccountCreationDate(user.created_at) : null}
             statusLoading={followState.statusLoading}
             statusError={followState.statusError}
             statusValue={followState.statusValue}

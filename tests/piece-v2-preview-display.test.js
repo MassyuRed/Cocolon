@@ -1182,19 +1182,34 @@ for (const kind of ['save', 'cancel']) {
   });
 }
 
-async function savedNavigationFixture(platform = 'ios', savedMode = false) {
+async function savedActionFixture(platform = 'ios', savedMode = false) {
   const navigations = []; let canRead = true;
+  const candidate = { ...response(), renderer_version: 'piece.rn_bitmap_renderer.ios.v2' };
   const u = previewUiHarness({ platform, admitSave: true, send: async (url, init) => pieceHttp(
-    init.method === 'GET' ? request().source_ref : url.endsWith('/save') ? uiSaveReceipt() : response()) });
+    init.method === 'GET' ? request().source_ref : url.endsWith('/save') ? uiSaveReceipt() : candidate) });
   u.host.props = { ...(savedMode ? { savedInput: { savedInputId: request().source_ref.source_input_id,
       expectedUserId: OWNER, idempotencyKey: 'saved-navigation-source-key' } } : { context: controllerInput({ saveEnabled: true }) }),
+    isSaveAdmitted: () => true,
     navigation: { getParent: () => ({ navigate: (...args) => navigations.push(args) }) } };
   u.host.context = { runtime: {}, isFeatureEnabled: (name, fallback) => name === 'piece_v2_owner_read_enabled' ? canRead
-    : ['piece_v2_preview_enabled', 'piece_v2_save_enabled'].includes(name) ? true : fallback };
+    : ['piece_v2_preview_enabled', 'piece_v2_save_enabled', 'piece_v2_visibility_toggle_enabled',
+      'piece_v2_public_write_enabled'].includes(name) ? true : fallback };
   u.mount(); if (savedMode) await u.host.resolveSavedInput();
-  u.host.start(); await pieceTick(); await startSyntheticSave(u);
+  u.host.start(); await pieceTick();
+  admitPreviewAction(u);
   return { ...u, navigations, allowRead: value => { canRead = value; } };
 }
+
+function admitPreviewAction(u) {
+  const displayToken = u.host.controller.getView().visualToken;
+  u.host.receiveSaveFit({ isCurrent: (_preview, token) => token === displayToken }, null);
+}
+
+function assertNoSavedDetailButton(u) {
+  assert.equal(uiButton(u, '保存したPieceを確認'), undefined);
+  assert.equal(uiButton(u, '保存したピースを確認'), undefined);
+}
+
 for (const [title, initialAction] of [['アプリ内に投稿する', 'post'], ['画像を保存', 'image']]) {
   test(`preview ${initialAction} privately saves once and hands off the exact same Piece`, async () => {
     const navigations = [], source = request().source_ref;
@@ -1208,8 +1223,7 @@ for (const [title, initialAction] of [['アプリ内に投稿する', 'post'], [
       'piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled', 'piece_v2_public_write_enabled',
       'piece_v2_export_enabled'].includes(name) };
     u.mount(); await u.host.resolveSavedInput(); u.host.start(); await pieceTick();
-    const displayToken = u.host.controller.getView().visualToken;
-    u.host.receiveSaveFit({ isCurrent: (_preview, token) => token === displayToken }, null);
+    admitPreviewAction(u);
     assert.ok(uiButton(u, 'アプリ内に投稿する'));
     assert.ok(uiButton(u, '画像を保存'));
     const press = uiButton(u, title).props.onPress;
@@ -1219,13 +1233,83 @@ for (const [title, initialAction] of [['アプリ内に投稿する', 'post'], [
     assert.equal(JSON.parse(u.calls[2][1].body).visibility_scope, 'private');
     assert.equal(navigations.length, 0);
     dismissPiecePreview(u);
-    assert.deepEqual(clone(navigations), [['Piece', { screen: 'PieceOwnerHistory', params: {
+    assert.deepEqual(clone(navigations), [['Piece', { screen: 'PieceSavedAction', params: {
       savedPiece: { pieceId: response().preview_id, expectedUserId: OWNER, initialAction },
     }, initial: false }]]);
     assert.equal(u.host.controller.getView().phase, 'saved');
     u.host.componentWillUnmount();
   });
 }
+
+const sourceInputId = request().source_ref.source_input_id;
+const answerId = '20000000-0000-4000-8000-000000000003';
+const observationId = '20000000-0000-4000-8000-000000000004';
+const questionId = '20000000-0000-4000-8000-000000000005';
+const corrected = { expectedObservationIdentity: observationId, expectedStage: 'corrected_observation' };
+const answered = { supplementalAnswerIdentity: answerId };
+const answerQuery = `?supplemental_answer_identity=${answerId}`;
+const answerRef = { question_need_decision_identity: 'checked-question-decision', supplemental_answer_identity: answerId };
+const correctionRef = { emlis_observation_stage: 'corrected_observation', emlis_observation_result_identity: observationId };
+const sourceRef = request().source_ref;
+
+for (const [entry, creationMode, selector, fixture, query] of [
+  ['Home', false, {}, sourceRef, ''],
+  ['original Emlis reply', true, {}, sourceRef, ''],
+  ['Emlis question and reply', true, {}, { ...sourceRef, emlis_observation_stage: 'pre_question_observation',
+    question_need_decision_identity: 'checked-question-decision' }, ''],
+  ['Emlis supplemental answer', true, answered, { ...sourceRef, ...answerRef, emlis_observation_stage: 'refined_observation' }, answerQuery],
+  ['Emlis corrected reply', true, corrected, { ...sourceRef, ...correctionRef }, ''],
+  ['Emlis corrected supplemental answer', true, { ...corrected, ...answered }, { ...sourceRef, ...correctionRef, ...answerRef }, answerQuery],
+  ['DeepInsight answer', true, { deepInsightQuestionId: questionId }, { source_kind: 'deep_insight_record_answer',
+    source_input_id: sourceInputId, deep_insight_question_id: questionId, source_commitment: 'sha256:' + 'b'.repeat(64) },
+    `?deep_insight_question_id=${questionId}`],
+]) for (const action of ['image', 'post']) {
+  test(`${entry} sends the confirmed text directly to the saved ${action} action`, async () => {
+    const navigations = [];
+    const candidate = { ...response(), renderer_version: 'piece.rn_bitmap_renderer.ios.v2' };
+    const u = previewUiHarness({ pieceTextMetrics: iosBitmapMethods, bitmapCanvasAvailable: true, send: async (url, init) => pieceHttp(
+      init.method === 'GET' ? fixture : url.endsWith('/save') ? uiSaveReceipt({ consumption_id: null }) : candidate) });
+    const navigate = (...args) => navigations.push(args);
+    u.host.props = { textFirst: true, creationMode, savedInput: { savedInputId: sourceInputId, expectedUserId: OWNER,
+      idempotencyKey: 'confirmed-source-action-key', ...selector },
+      navigation: creationMode ? { replace: navigate } : { getParent: () => ({ navigate }) } };
+    u.host.context = { runtime: {}, isFeatureEnabled: name => ['piece_v2_preview_enabled', 'piece_v2_save_enabled',
+      'piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled', 'piece_v2_public_write_enabled',
+      'piece_v2_export_enabled'].includes(name) };
+    u.mount();
+    try {
+      await u.host.createFromSavedInput(); await pieceTick();
+      assert.equal(u.nodes(u.tree()).find(node => node.props.testID === 'piece-canonical-text').children[0], candidate.piece_text);
+      assert.equal(u.calls[0][0], `/emotion/piece/source-ref/${sourceInputId}${query}`);
+      assert.deepEqual(JSON.parse(u.calls[1][1].body).source_ref, fixture);
+      uiButton(u, action === 'image' ? '画像化する' : 'Emlisに投稿').props.onPress();
+      if (action === 'post') {
+        assert.equal(u.calls.length, 2);
+        u.alerts[0][2].find(button => button.text === '投稿する').onPress();
+      }
+      await pieceTick();
+      assert.equal(u.calls.length, 3);
+      assert.equal(u.calls[2][0], '/emotion/piece/save');
+      assert.equal(JSON.parse(u.calls[2][1].body).visibility_scope, 'private');
+      assertNoSavedDetailButton(u);
+      if (!creationMode) {
+        assert.equal(navigations.length, 0);
+        dismissPiecePreview(u);
+      }
+      assert.equal(navigations.length, 1);
+      const [destination, params] = navigations[0];
+      if (creationMode) assert.equal(destination, 'PieceSavedAction');
+      else assert.deepEqual([destination, params.screen, params.initial], ['Piece', 'PieceSavedAction', false]);
+      const target = clone(creationMode ? params.savedPiece : params.params.savedPiece);
+      if (action === 'post') {
+        assert.match(target.publicationToken, /^piece-publication-[0-9a-f]{32}$/);
+        delete target.publicationToken;
+      }
+      assert.deepEqual(target, { pieceId: candidate.preview_id, expectedUserId: OWNER, initialAction: action });
+    } finally { u.host.componentWillUnmount(); }
+  });
+}
+
 for (const platform of ['ios', 'android']) for (const tall of [false, true]) {
   test(`text-first Piece on ${platform} can post a ${tall ? '9:16' : 'legacy'} draft without an image renderer`, async () => {
     const navigations = [], source = request().source_ref;
@@ -1239,7 +1323,7 @@ for (const platform of ['ios', 'android']) for (const tall of [false, true]) {
     const u = previewUiHarness({ platform, pieceTextMetrics: iosBitmapMethods, send: async (url, init) => pieceHttp(
       init.method === 'GET' ? source : url.endsWith('/save') ? uiSaveReceipt({ consumption_id: null }) : candidate) });
     u.host.props = { textFirst: true, creationMode: true, savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
-      idempotencyKey: 'text-first-without-image' }, navigation: { getParent: () => ({ navigate: (...args) => navigations.push(args) }) } };
+      idempotencyKey: 'text-first-without-image' }, navigation: { replace: (...args) => navigations.push(args) } };
     u.host.context = { runtime: {}, isFeatureEnabled: name => ['piece_v2_preview_enabled', 'piece_v2_save_enabled',
       'piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled', 'piece_v2_public_write_enabled',
       'piece_v2_export_enabled'].includes(name) };
@@ -1263,7 +1347,8 @@ for (const platform of ['ios', 'android']) for (const tall of [false, true]) {
         '/emotion/piece/preview', '/emotion/piece/save']);
       assert.equal(JSON.parse(u.calls[2][1].body).defer_image_quota, true);
       assert.equal(navigations.length, 1);
-      assert.equal(navigations[0][1].params.savedPiece.initialAction, 'post');
+      assert.equal(navigations[0][0], 'PieceSavedAction');
+      assert.equal(navigations[0][1].savedPiece.initialAction, 'post');
     } finally { u.host.componentWillUnmount(); }
   });
 }
@@ -1300,7 +1385,9 @@ for (const initialAction of ['post', 'image']) {
     assert.equal(JSON.parse(u.calls[3][1].body).visibility_scope, 'private');
     assert.equal(JSON.parse(u.calls[3][1].body).defer_image_quota, true);
     assert.ok(!u.calls.some(([url]) => url.endsWith('/image-use')));
+    assert.equal(navigations.length, 0);
     dismissPiecePreview(u);
+    assert.equal(navigations[0][1].screen, 'PieceSavedAction');
     const handoff = navigations[0][1].params.savedPiece;
     assert.equal(handoff.pieceId, candidate.preview_id);
     assert.equal(handoff.initialAction, initialAction);
@@ -1309,6 +1396,75 @@ for (const initialAction of ['post', 'image']) {
     u.host.componentWillUnmount();
   });
 }
+
+for (const boundary of ['background', 'remount']) for (const action of ['image', 'post']) {
+  test(`unknown text-first ${action} save resumes the same action after ${boundary}`, async () => {
+    const source = request().source_ref, navigations = [], saveRequests = [];
+    const candidate = { ...response(), renderer_version: 'piece.rn_bitmap_renderer.ios.v2' };
+    const saveRecovery = sourceRefreshSaveRecovery();
+    const creationMode = boundary === 'remount';
+    const navigate = (...args) => navigations.push(args);
+    const props = { textFirst: true, creationMode,
+      savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER, idempotencyKey: 'saved-route-recovery-key' },
+      navigation: creationMode ? { replace: navigate } : { getParent: () => ({ navigate }) }, saveRecovery };
+    const runtime = { runtime: {}, isFeatureEnabled: name => ['piece_v2_preview_enabled', 'piece_v2_save_enabled',
+      'piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled', 'piece_v2_public_write_enabled',
+      'piece_v2_export_enabled'].includes(name) };
+    const harness = () => {
+      const u = previewUiHarness({ pieceTextMetrics: iosBitmapMethods, bitmapCanvasAvailable: true, send: async (url, init) => {
+        if (!url.endsWith('/save')) return pieceHttp(init.method === 'GET' ? source : candidate);
+        saveRequests.push(init);
+        if (saveRequests.length === 1) throw Error('save ACK lost');
+        return pieceHttp(uiSaveReceipt({ consumption_id: null, idempotency_replayed: true }));
+      } });
+      u.host.props = props;
+      u.host.context = runtime;
+      u.mount();
+      return u;
+    };
+    let u = harness();
+    try {
+      await u.host.createFromSavedInput(); await pieceTick();
+      uiButton(u, action === 'image' ? '画像化する' : 'Emlisに投稿').props.onPress();
+      if (action === 'post') u.alerts[0][2].find(button => button.text === '投稿する').onPress();
+      await pieceTick();
+      assert.equal(saveRequests.length, 1);
+      const { intent } = saveRecovery.find(OWNER, source.source_input_id);
+      assert.equal(intent.destination, action);
+      assert.equal(intent.request.piece_text_hash, candidate.piece_text_hash);
+      assert.equal(intent.request.content_payload_hash, candidate.content_payload_hash);
+      assert.ok(!JSON.stringify(intent).includes(candidate.content_payload.body_blocks[0]));
+      if (creationMode) {
+        u.host.componentWillUnmount();
+        u = harness();
+        await u.host.createFromSavedInput(); await pieceTick();
+        assert.equal(u.calls.length, 0);
+      } else {
+        u.background('inactive'); u.background('active');
+        assert.equal(u.calls.length, 3);
+      }
+      assertNoSavedDetailButton(u);
+      assert.equal(navigations.length, 0);
+      uiButton(u, '操作の結果を確認').props.onPress(); await pieceTick();
+      assert.equal(saveRequests.length, 2);
+      assert.equal(saveRequests[1].body, saveRequests[0].body);
+      assert.equal(saveRequests[1].headers['Idempotency-Key'], saveRequests[0].headers['Idempotency-Key']);
+      assertNoSavedDetailButton(u);
+      if (!creationMode) {
+        assert.equal(navigations.length, 0);
+        dismissPiecePreview(u);
+      }
+      const savedPiece = { pieceId: candidate.preview_id, expectedUserId: OWNER, initialAction: action };
+      if (action === 'post') {
+        assert.match(intent.publicationToken, /^piece-publication-[0-9a-f]{32}$/);
+        savedPiece.publicationToken = intent.publicationToken;
+      }
+      assert.deepEqual(clone(navigations), creationMode ? [['PieceSavedAction', { savedPiece }]] :
+        [['Piece', { screen: 'PieceSavedAction', params: { savedPiece }, initial: false }]]);
+    } finally { u.host.componentWillUnmount(); }
+  });
+}
+
 for (const reopen of [false, true]) test(`measured overflow binds the shorter draft to its original recipe ${reopen ? 'after reopening' : 'on direct retry'}`, async () => {
   const source = request().source_ref, navigations = [];
   const candidate = changedVisual(response('quote'), { aspect_ratio: '9:16' }, 0);
@@ -1557,46 +1713,39 @@ for (const scenario of ['declines', 'runs out', 'declines after reopening', 'dec
   } finally { u.host.componentWillUnmount(); }
 });
 
-test('saved confirmation opens the existing owner screen with only piece ID and expected owner, including after close', async () => {
-  const u = await savedNavigationFixture();
-  const first = uiButton(u, '保存したPieceを確認'); assert.ok(first);
-  first.props.onPress(); assert.equal(u.host.state.open, false);
-  assert.equal(u.navigations.length, 0);
-  dismissPiecePreview(u);
-  assert.deepEqual(clone(u.navigations), [['Piece', { screen: 'PieceOwnerHistory', params: {
-    savedPiece: { pieceId: response().preview_id, expectedUserId: OWNER },
-  }, initial: false }]]);
-  assert.equal(u.calls.length, 2, 'navigation does not reread or save in the source host');
-  uiButton(u, '保存したPieceを確認').props.onPress(); assert.equal(u.navigations.length, 2);
-  assert.equal(u.host.controller.getView().phase, 'saved'); u.host.componentWillUnmount();
-});
-test('saved open waits through a prior ordinary close and consumes one native dismissal only', async () => {
-  const u = await savedNavigationFixture();
+test('a legacy private save is confirmed without exposing a generic saved-detail link', async () => {
+  const u = await savedActionFixture();
+  await startSyntheticSave(u);
+  assert.equal(u.host.controller.getView().phase, 'saved');
+  assert.match(JSON.stringify(u.tree()), /Pieceを保存しました。/);
+  assertNoSavedDetailButton(u);
   u.host.close();
-  const closedButton = uiButton(u, '保存したPieceを確認');
-  const dismiss = u.nodes(u.tree()).find(node => node.type === 'Modal').props.onDismiss;
-  closedButton.props.onPress(); closedButton.props.onPress();
+  dismissPiecePreview(u);
+  assertNoSavedDetailButton(u);
   assert.equal(u.navigations.length, 0);
-  assert.doesNotMatch(JSON.stringify(u.tree()), /piece_text|content_payload|visual_recipe|静かに/);
-  dismiss(); dismiss();
-  assert.equal(u.navigations.length, 1);
-  uiButton(u, '保存したPieceを確認').props.onPress();
-  assert.equal(u.navigations.length, 2, 'an already dismissed outside button opens immediately');
+  assert.equal(u.calls.length, 2);
   u.host.componentWillUnmount();
 });
-test('Android saved open retains its direct handoff without an iOS dismissal callback', async () => {
-  const u = await savedNavigationFixture('android');
-  uiButton(u, '保存したPieceを確認').props.onPress();
-  assert.equal(u.navigations.length, 1); assert.equal(u.host.state.modalRetained, false);
+
+test('Android sends the selected saved action directly without an iOS dismissal callback', async () => {
+  const u = await savedActionFixture('android');
+  uiButton(u, 'アプリ内に投稿する').props.onPress(); await pieceTick();
+  assert.equal(u.host.state.modalRetained, false);
   assert.equal(u.nodes(u.tree()).some(node => node.type === 'Modal'), false);
+  assert.deepEqual(clone(u.navigations), [['Piece', { screen: 'PieceSavedAction', params: {
+    savedPiece: { pieceId: response().preview_id, expectedUserId: OWNER, initialAction: 'post' },
+  }, initial: false }]]);
+  assertNoSavedDetailButton(u);
   u.host.componentWillUnmount();
 });
+
 for (const boundary of ['owner', 'source', 'runtime', 'navigation', 'background', 'owner-read', 'unmount', 'reopen']) {
-  test(`pending saved navigation is discarded across ${boundary}, including a late dismissal`, async () => {
-    const u = await savedNavigationFixture();
+  test(`pending saved action is discarded across ${boundary}, including a late dismissal`, async () => {
+    const u = await savedActionFixture();
     const props = u.host.props, runtime = u.host.context.runtime;
-    uiButton(u, '保存したPieceを確認').props.onPress();
+    uiButton(u, 'アプリ内に投稿する').props.onPress(); await pieceTick();
     const dismiss = u.nodes(u.tree()).find(node => node.type === 'Modal').props.onDismiss;
+    assert.equal(u.host.state.open, false);
     assert.equal(u.navigations.length, 0);
     if (boundary === 'owner') u.host.props = { ...props, context: controllerInput({ saveEnabled: true, expectedUserId: 'other-owner' }) };
     if (boundary === 'source') u.host.props = { ...props, context: controllerInput({ saveEnabled: true, idempotencyKey: 'changed-key' }) };
@@ -1612,74 +1761,49 @@ for (const boundary of ['owner', 'source', 'runtime', 'navigation', 'background'
     if (boundary === 'unmount') u.host.componentWillUnmount();
     if (boundary === 'reopen') u.host.openPreview();
     dismiss(); assert.equal(u.navigations.length, 0);
+    assertNoSavedDetailButton(u);
     if (boundary !== 'unmount') u.host.componentWillUnmount();
   });
 }
-for (const boundary of ['background', 'runtime', 'save-flag']) {
-  test(`a fresh saved open after abandoned ${boundary} does not wait for an unmounted modal ACK`, async () => {
-    const u = await savedNavigationFixture('ios', true), beforeEpoch = u.host.state.modalEpoch;
-    uiButton(u, '保存したPieceを確認').props.onPress();
-    const oldDismiss = u.nodes(u.tree()).find(node => node.type === 'Modal').props.onDismiss;
-    if (boundary === 'background') { u.background('inactive'); u.background('active'); }
-    if (boundary === 'runtime') {
-      u.host.context = { ...u.host.context, runtime: {} }; u.host.componentDidUpdate();
-    }
-    if (boundary === 'save-flag') {
-      const allowed = u.host.context.isFeatureEnabled;
-      u.host.context = { ...u.host.context, isFeatureEnabled: (name, fallback) => name === 'piece_v2_save_enabled' ? false : allowed(name, fallback) };
-      u.host.componentDidUpdate();
-      u.host.context = { ...u.host.context, isFeatureEnabled: allowed }; u.host.componentDidUpdate();
-    }
-    assert.equal(u.host.controller.getView().phase, 'saved');
-    assert.equal(u.host.state.modalRetained, false);
-    assert.ok(u.host.state.modalEpoch > beforeEpoch);
-    uiButton(u, '保存したPieceを確認').props.onPress();
-    assert.equal(u.navigations.length, 1);
-    assert.equal(u.host.pendingSavedNavigation, null);
-    oldDismiss(); assert.equal(u.navigations.length, 1);
-    u.host.componentWillUnmount();
-  });
-}
-test('an abandoned source presentation cannot hold the next explicit preview or its saved open', async () => {
-  const u = await savedNavigationFixture('ios', true), beforeEpoch = u.host.state.modalEpoch;
+
+test('the next saved action waits for its own dismissal after the previous source presentation is abandoned', async () => {
+  const u = await savedActionFixture('ios', true), beforeEpoch = u.host.state.modalEpoch;
+  uiButton(u, 'アプリ内に投稿する').props.onPress(); await pieceTick();
   const oldDismiss = u.nodes(u.tree()).find(node => node.type === 'Modal').props.onDismiss;
   u.host.props = { ...u.host.props, savedInput: { ...u.host.props.savedInput, idempotencyKey: 'new-source-key' } };
   u.host.componentDidUpdate();
   assert.equal(u.host.state.modalRetained, false); assert.ok(u.host.state.modalEpoch > beforeEpoch);
   assert.equal(u.host.pendingSavedNavigation, null);
-  oldDismiss(); assert.equal(u.navigations.length, 0);
   assert.equal(u.nodes(u.tree()).some(node => node.type === 'Modal'), false);
-  // A new source still requires the existing explicit GET/preview/save path.
-  await u.host.createFromSavedInput(); await pieceTick(); await startSyntheticSave(u);
+  await u.host.createFromSavedInput(); await pieceTick();
+  admitPreviewAction(u);
+  uiButton(u, 'アプリ内に投稿する').props.onPress(); await pieceTick();
   assert.equal(u.host.controller.getView().phase, 'saved');
-  uiButton(u, '保存したPieceを確認').props.onPress();
+  const newDismiss = u.nodes(u.tree()).find(node => node.type === 'Modal').props.onDismiss;
   oldDismiss(); assert.equal(u.navigations.length, 0);
-  dismissPiecePreview(u); assert.equal(u.navigations.length, 1);
+  newDismiss(); newDismiss();
+  assert.deepEqual(clone(u.navigations), [['Piece', { screen: 'PieceSavedAction', params: {
+    savedPiece: { pieceId: response().preview_id, expectedUserId: OWNER, initialAction: 'post' },
+  }, initial: false }]]);
   assert.equal(u.calls.length, 6);
   u.host.componentWillUnmount();
 });
-test('a hidden controller callback abandons the native presentation without retaining a stale ACK', async () => {
-  const u = await savedNavigationFixture();
+
+test('a hidden controller abandons the native presentation and the pending saved action', async () => {
+  const u = await savedActionFixture();
+  uiButton(u, 'アプリ内に投稿する').props.onPress(); await pieceTick();
+  const dismiss = u.nodes(u.tree()).find(node => node.type === 'Modal').props.onDismiss;
   const epoch = u.host.state.modalEpoch;
   u.host.controller.setContext({ enabled: false });
   assert.equal(u.host.state.modalRetained, false); assert.ok(u.host.state.modalEpoch > epoch);
   assert.equal(u.host.pendingSavedNavigation, null); assert.equal(u.tree(), null);
+  dismiss(); assert.equal(u.navigations.length, 0);
   u.host.componentWillUnmount();
 });
-test('a previous presentation dismissal cannot consume a newly queued saved open', async () => {
-  const u = await savedNavigationFixture();
-  uiButton(u, '保存したPieceを確認').props.onPress();
-  const oldDismiss = u.nodes(u.tree()).find(node => node.type === 'Modal').props.onDismiss;
-  u.host.openPreview(); u.host.close();
-  uiButton(u, '保存したPieceを確認').props.onPress();
-  const newDismiss = u.nodes(u.tree()).find(node => node.type === 'Modal').props.onDismiss;
-  oldDismiss(); assert.equal(u.navigations.length, 0);
-  newDismiss(); newDismiss(); assert.equal(u.navigations.length, 1);
-  u.host.componentWillUnmount();
-});
+
 for (const boundary of ['owner', 'source', 'background', 'owner-read', 'unmount']) {
-  test(`old saved-open button cannot navigate after ${boundary}`, async () => {
-    const u = await savedNavigationFixture(), old = uiButton(u, '保存したPieceを確認');
+  test(`a stale action cannot save or navigate after ${boundary}`, async () => {
+    const u = await savedActionFixture(), old = uiButton(u, 'アプリ内に投稿する');
     if (boundary === 'owner') u.host.props = { ...u.host.props, context: controllerInput({ saveEnabled: true, expectedUserId: 'another-owner' }) };
     if (boundary === 'source') {
       const next = controllerInput({ saveEnabled: true, idempotencyKey: 'next-preview-key' });
@@ -1688,62 +1812,25 @@ for (const boundary of ['owner', 'source', 'background', 'owner-read', 'unmount'
     if (boundary === 'background') u.background('inactive');
     if (boundary === 'owner-read') u.allowRead('true');
     if (boundary === 'unmount') u.host.componentWillUnmount();
-    old.props.onPress(); assert.equal(u.navigations.length, 0); assert.equal(u.calls.length, 2);
+    old.props.onPress(); await pieceTick();
+    assert.equal(u.navigations.length, 0); assert.equal(u.calls.length, 1);
     if (boundary !== 'unmount') u.host.componentWillUnmount();
   });
 }
-test('saved-open rechecks identity if closing synchronously changes the source context', async () => {
-  const u = await savedNavigationFixture(), old = uiButton(u, '保存したPieceを確認');
-  u.host.controller.subscribe(() => {
+
+test('a saved action rechecks identity if closing synchronously changes the source context', async () => {
+  const u = await savedActionFixture();
+  const close = u.host.close;
+  const dismiss = u.nodes(u.tree()).find(node => node.type === 'Modal').props.onDismiss;
+  u.host.close = () => {
+    close();
     u.host.props = { ...u.host.props, context: controllerInput({ saveEnabled: true, idempotencyKey: 'changed-during-close' }) };
-  });
-  old.props.onPress(); assert.equal(u.navigations.length, 0); u.host.componentWillUnmount();
-});
-test('saved navigation target reaches actual owner detail GET and displays the freshly fetched saved record', async () => {
-  const u = await savedNavigationFixture(); uiButton(u, '保存したPieceを確認').props.onPress();
-  dismissPiecePreview(u);
-  const source = fs.readFileSync(path.join(__dirname, 'piece-v2-owner-history.test.js'), 'utf8').split('const detailInput =')[0];
-  const context = vm.createContext({ require, __dirname, AbortController, setImmediate });
-  vm.runInContext(source + '\nglobalThis.ownerHarness = harness;', context);
-  const saved = clone(response());
-  for (const key of ['preview_id', 'preview_revision', 'expires_at', 'eligible_formats', 'quota', 'plan_capabilities']) delete saved[key];
-  Object.assign(saved, { piece_id: response().preview_id, public_id: 'piece:' + response().preview_id,
-    lifecycle_status: 'saved', saved_at: '2026-10-08T10:00:00Z', row_version: 2,
-    export_contract_version: 'piece.export_contract.v1', render_interface_version: 'piece.render_interface.v1',
-    render_reproducibility_version: 'piece.render_reproducibility.v1' });
-  const dest = context.ownerHarness({ send: async () => pieceHttp(saved) });
-  const target = u.navigations[0][1].params.savedPiece;
-  const host = new dest.PieceOwnerHistoryHost({ owner: OWNER, flags: { piece_v2_owner_read_enabled: true },
-    enabled: true, savedPiece: target });
-  host.componentDidMount(); await pieceTick();
-  assert.equal(dest.calls.length, 1); assert.equal(dest.calls[0][0], '/emotion/piece/' + target.pieceId);
-  assert.equal(host.controller.getView().record?.piece_text, response().piece_text);
-  assert.equal(host.controller.getView().record?.piece_text_hash, response().piece_text_hash);
-  assert.equal(host.controller.getView().record?.visual_recipe_hash, response().visual_recipe_hash);
-  assert.equal(u.calls.length, 2); host.componentWillUnmount(); u.host.componentWillUnmount();
-});
-
-
-test('actual saved-input binding reaches saved navigation after separate source, preview and synthetic save actions', async () => {
-  const navigations = [], source = request().source_ref;
-  const u = previewUiHarness({ admitSave: true, send: async (url, init) => pieceHttp(
-    init.method === 'GET' ? source : url.endsWith('/save') ? uiSaveReceipt() : response()) });
-  u.host.props = { savedInput: { savedInputId: source.source_input_id, expectedUserId: OWNER,
-    idempotencyKey: 'synthetic-saved-input-navigation-key' },
-    navigation: { getParent: () => ({ navigate: (...args) => navigations.push(args) }) } };
-  u.host.context = { runtime: {}, isFeatureEnabled: name =>
-    ['piece_v2_preview_enabled', 'piece_v2_save_enabled', 'piece_v2_owner_read_enabled'].includes(name) };
-  u.mount(); assert.equal(u.calls.length, 0);
-  await u.host.resolveSavedInput(); assert.equal(u.calls.length, 1);
-  u.host.start(); await pieceTick(); await startSyntheticSave(u);
-  uiButton(u, '保存したPieceを確認').props.onPress();
-  dismissPiecePreview(u);
-  assert.deepEqual(clone(navigations), [['Piece', { screen: 'PieceOwnerHistory', params: {
-    savedPiece: { pieceId: response().preview_id, expectedUserId: OWNER },
-  }, initial: false }]]);
-  assert.deepEqual(u.calls.map(([url]) => url), ['/emotion/piece/source-ref/' + source.source_input_id,
-    '/emotion/piece/preview', '/emotion/piece/save']);
-  assert.equal(u.host.controller.getView().phase, 'saved'); u.host.componentWillUnmount();
+  };
+  uiButton(u, 'アプリ内に投稿する').props.onPress(); await pieceTick();
+  assert.equal(u.tree(), null);
+  dismiss();
+  assert.equal(u.navigations.length, 0);
+  u.host.componentWillUnmount();
 });
 
 async function serverDisabledSavedInputFixture() {
@@ -1773,7 +1860,7 @@ async function serverDisabledSavedInputFixture() {
 }
 
 for (const refresh of ['preview-off', 'save-off', 'batched-on']) {
-  test(`server-disabled saved-input save recovers the same receipt and owner detail after ${refresh}`, async () => {
+  test(`server-disabled legacy saved-input save recovers the same private receipt after ${refresh}`, async () => {
     const u = await serverDisabledSavedInputFixture();
     if (refresh !== 'batched-on') {
       u.publish(refresh === 'preview-off' ? { preview: false, save: false } : { save: false });
@@ -1789,33 +1876,13 @@ for (const refresh of ['preview-off', 'save-off', 'batched-on']) {
     assert.equal(u.calls.length, 4);
     assert.equal(u.calls[2][1].body, u.calls[3][1].body);
     assert.equal(u.calls[3][1].headers['Idempotency-Key'], 'synthetic-explicit-save-key');
-    uiButton(u, '保存したPieceを確認').props.onPress();
-    dismissPiecePreview(u);
-    const target = u.navigations[0][1].params.savedPiece;
-    assert.deepEqual(clone(target), { pieceId: response().preview_id, expectedUserId: OWNER });
-
-    const source = fs.readFileSync(path.join(__dirname, 'piece-v2-owner-history.test.js'), 'utf8').split('const detailInput =')[0];
-    const context = vm.createContext({ require, __dirname, AbortController, setImmediate });
-    vm.runInContext(source + '\nglobalThis.ownerHarness = harness;', context);
-    const saved = clone(response());
-    for (const key of ['preview_id', 'preview_revision', 'expires_at', 'eligible_formats', 'quota', 'plan_capabilities']) delete saved[key];
-    Object.assign(saved, { piece_id: target.pieceId, public_id: 'piece:' + target.pieceId,
-      lifecycle_status: 'saved', saved_at: '2026-10-08T10:00:00Z', row_version: 2,
-      export_contract_version: 'piece.export_contract.v1', render_interface_version: 'piece.render_interface.v1',
-      render_reproducibility_version: 'piece.render_reproducibility.v1' });
-    const dest = context.ownerHarness({ send: async () => pieceHttp(saved) });
-    const host = new dest.PieceOwnerHistoryHost({ owner: OWNER, flags: { piece_v2_owner_read_enabled: true },
-      enabled: true, savedPiece: target });
-    host.componentDidMount(); await pieceTick();
-    assert.equal(dest.calls.length, 1);
-    assert.equal(dest.calls[0][0], '/emotion/piece/' + target.pieceId);
-    assert.equal(host.controller.getView().record?.piece_text, response().piece_text);
-    assert.deepEqual(clone(host.controller.getView().record?.visual_recipe), response().visual_recipe);
-    assert.equal(host.controller.getView().record?.piece_text_hash, response().piece_text_hash);
-    assert.equal(host.controller.getView().record?.visual_recipe_hash, response().visual_recipe_hash);
+    assert.equal(u.host.controller.getView().savedReceipt?.piece_id, response().preview_id);
+    assertNoSavedDetailButton(u);
+    u.host.close(); dismissPiecePreview(u);
+    assert.equal(u.navigations.length, 0);
     assert.deepEqual(u.calls.map(([url]) => url), ['/emotion/piece/source-ref/' + u.source.source_input_id,
       '/emotion/piece/preview', '/emotion/piece/save', '/emotion/piece/save']);
-    host.componentWillUnmount(); u.host.componentWillUnmount();
+    u.host.componentWillUnmount();
   });
 }
 

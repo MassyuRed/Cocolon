@@ -1606,6 +1606,20 @@ test('Piece guide names the create action available after an Emlis answer', () =
   assertIncludes(read('guide/guidesJa.js'), labels.map(label => `「${label}」`), 'Piece guide');
 });
 
+test('Piece creation replaces the draft with the selected action and has no saved detail route', () => {
+  const navigator = read('navigation/PieceStackNavigator.js');
+  const source = read('screens/input/InputPieceActionArea.js');
+  assertIncludes(navigator, ['name="PieceCreate"', 'name="PieceSavedAction"'], 'Piece stack');
+  assertNotIncludes(navigator, ['name="PieceOwnerHistory"'], 'Piece stack');
+  assertIncludes(source, ["replace('PieceSavedAction', params)", "screen: 'PieceSavedAction'"], 'Piece action handoff');
+  for (const path of ['screens/input/InputPieceActionArea.js', 'components/piece/PiecePreviewModal.js']) {
+    assertNotIncludes(read(path), ['onOpenSaved', 'openPieceLabel'], path);
+  }
+  assertNotIncludes(read('screens/PieceOwnerHistoryScreen.js'), [
+    "'ピースの文章'", "'画像化して共有する'", "'投稿履歴を開く'", "'このPieceを削除'", 'PieceOwnerCard',
+  ], 'Piece action and posted history');
+});
+
 test('Follow guide directs report and block to the viewed account and unblock to Settings', () => {
   const guide = read('guide/guidesJa.js');
   for (const [path, label] of [
@@ -1800,9 +1814,10 @@ test('AccountScreen offers the follow approval choice only for the signed-in own
     'export default function AccountStatusSection',
     'PIECE_WIRE.metrics.pieceGeneratedTotalKeys',
     'PIECE_WIRE.metrics.pieceResonancesTotalKeys',
-    'ログイン日数',
+    'アカウント作成日',
     'ピースが共鳴された数',
   ], 'AccountStatusSection.js');
+  assertNotIncludes(accountStatusSection, ['ログイン日数', '連続ログイン日数'], 'AccountStatusSection.js');
 
   assertIncludes(accountNameEditModal, [
     'export default function AccountNameEditModal',

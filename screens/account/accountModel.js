@@ -52,6 +52,18 @@ export function buildTierPrice(tier) {
   return "無料";
 }
 
+export function formatAccountCreationDate(createdAt) {
+  if (typeof createdAt !== "string" || !createdAt.trim()) return "—";
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
 export function readAccountStatusValue(accountStatus, key, fallbackKeys = []) {
   const obj = accountStatus && typeof accountStatus === "object" ? accountStatus : null;
   const keys = [key, ...(Array.isArray(fallbackKeys) ? fallbackKeys : [])];

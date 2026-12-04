@@ -129,7 +129,7 @@ function savedPieceIdFromPost(item) {
   return isSavedPieceId(id) ? id : null;
 }
 
-export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead, emotionLogUnreadStatus,
+export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPieceRead, emotionLogUnreadStatus,
   onEmotionLogDisplayed, resonanceUnreadStatus, onResonanceHistoryRead, onResonanceChanged }) {
   const { colors, themeName } = useTheme();
   const { getFeatureUnread } = useUnread();
@@ -218,6 +218,19 @@ export default function NexusScreen({ navigation, pieceUnreadStatus, onPieceRead
     }
     setActiveTab(tab);
   }, [hasOpenedOwnerHistory, isOwnerCurrent, navigation, ownerHistoryScope, ownerRequest, renderedOwnerHistoryEntry]);
+  const requestedPostedHistory = route?.params?.openPostedHistory === true;
+  useEffect(() => {
+    if (!requestedPostedHistory || !canReadOwnPieces) return;
+    let handled = false;
+    const openRequestedHistory = () => {
+      if (handled || navigation?.isFocused?.() === false || !isOwnerCurrent(ownerRequest)) return;
+      handled = true;
+      handleSelectTab("posted_history");
+      navigation?.setParams?.({ openPostedHistory: undefined });
+    };
+    openRequestedHistory();
+    return navigation?.addListener?.("focus", openRequestedHistory);
+  }, [requestedPostedHistory, canReadOwnPieces, navigation, isOwnerCurrent, ownerRequest, handleSelectTab]);
   const scrollToHistoryTop = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
   const [ownerFilterMode, setOwnerFilterMode] = useState(OWNER_FILTER_ALL);
   const [ownerFilterUserId, setOwnerFilterUserId] = useState(null);

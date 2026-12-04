@@ -248,12 +248,10 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.ok(includesText('次に「今の気持ち」で、ほっとした気持ちに近い「平穏」を選びましょう。'));
   assert.ok(choice('平穏'));
   assert.ok(button('この内容でOK').props.disabled);
-  await press(byId('emlis-tutorial-record-action'));
-  assert.ok(!includesText('資料の確認だけ引き受けた。'));
-  assert.ok(includesText('少しほっとした。'));
-  assert.ok(choice('平穏'));
-  await press(byId('emlis-tutorial-record-action'));
-  assert.ok(includesText('資料の確認だけ引き受けた。'));
+  assert.ok(includesText('考えたこと・感じたこと'));
+  assert.ok(includesText('出来事・行動'));
+  assert.equal(choice('考えたこと・感じたこと'), undefined);
+  assert.equal(choice('出来事・行動'), undefined);
   await press(choice('喜び'));
   assert.ok(choice('喜び').props.accessibilityState.selected);
   assert.ok(button('この内容でOK').props.disabled);
@@ -263,6 +261,8 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.ok(!choice('仕事カテゴリを選択する'));
   await press(choice('平穏の強さ：弱'));
   assert.ok(button('この内容でOK').props.disabled);
+  assert.ok(includesText('少しほっとした。'));
+  assert.ok(includesText('資料の確認だけ引き受けた。'));
   await press(choice('仕事カテゴリを選択する'));
   await press(button('この内容でOK'));
   assert.ok(includesText('Emlisからの応答'));

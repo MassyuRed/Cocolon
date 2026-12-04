@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, AppState, Platform, View, Text, ScrollView, ActivityIndicator } from 'react-native';
+import { Alert, AppState, Platform, View, Text, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { useAuth } from '../AuthContext';
@@ -7,7 +7,7 @@ import { useAppRuntime } from '../AppRuntimeContext';
 import { useTutorial } from '../TutorialContext';
 import { createPieceOwnerHistoryController } from '../features/piece/PieceOwnerHistoryController';
 import { PieceApiError, hasPiecePlusEditorOptions, requestPieceOwner } from '../features/piece/pieceApi';
-import { consumePiecePublication, piecePublicationAudience, readPieceOwnerDisplay } from '../features/piece/pieceOwnerModel';
+import { consumePiecePublication, readPieceOwnerDisplay } from '../features/piece/pieceOwnerModel';
 import { preparePieceNativeSavedDisplay } from '../features/piece/pieceLayout';
 import { canRenderPieceSavedImage } from '../features/piece/pieceRenderer';
 import { isPieceExpandedAppearance, PIECE_LAYOUT_EDIT_DEFAULTS, PIECE_THEME_APPEARANCE_DEFAULTS, pieceRecipeWithSelection } from '../features/piece/piecePalette';
@@ -15,8 +15,6 @@ import { pieceVisualRecipeHash } from '../features/piece/piecePreviewModel';
 import Button from '../components/CocolonButton';
 import { useTheme } from '../theme/ThemeContext';
 import { makeUiTokens } from '../ui/uiTokens';
-import PieceOwnerCard from '../components/piece/PieceOwnerCard';
-import PieceVisualCard from '../components/piece/PieceVisualCard';
 import PieceExportCanvas from '../components/piece/PieceExportCanvas';
 import PiecePreviewModal from '../components/piece/PiecePreviewModal';
 import NexusPieceCard from './nexus/NexusPieceCard';
@@ -25,8 +23,8 @@ import { isPieceV2Post, resolvePieceOwnerUserId, resolvePieceQInstanceId } from 
 const h = React.createElement;
 const flagNames = ['piece_v2_owner_read_enabled', 'piece_v2_visibility_toggle_enabled',
   'piece_v2_public_write_enabled', 'piece_v2_delete_enabled', 'piece_v2_export_enabled'];
-const savedPieceUnavailable = '保存済みのピースを確認できませんでした。詳細を読み直してください。';
-const imageFitUnavailable = 'この設定では画像を準備できませんでした。別の設定を選ぶか、文章に戻ってください。';
+const savedPieceUnavailable = '保存したピースを確認できませんでした。もう一度読み込んでください。';
+const imageFitUnavailable = 'この設定では画像を準備できませんでした。別の設定を選んでください。';
 
 export class PieceOwnerHistoryHost extends React.Component {
   constructor(props) {
@@ -38,17 +36,20 @@ export class PieceOwnerHistoryHost extends React.Component {
     this.imageEditor = null; this.imageEditorDismissal = null;
     this.pendingSavedAction = null; this.lastPublicationConfirmation = null;
     this.actionConfirmation = null; this.actionFinished = false;
+    this.actionMessage = null;
+    this.actionPublication = null;
+    this.publicationRetryRecord = null;
     this.pendingHistoryRefresh = false;
   }
   savedTarget() {
     const value = this.props.savedPiece;
     const keys = value && Object.keys(value).sort().join();
-    const actions = this.props.actionOnly ? ['image', 'delete'] : ['post', 'image'];
+    const actions = this.props.actionOnly && !this.props.creationAction ? ['image', 'delete'] : ['post', 'image'];
     if (!value || typeof value !== 'object' || Array.isArray(value) ||
         (this.props.actionOnly && !actions.includes(value.initialAction)) ||
         (keys !== 'expectedUserId,pieceId' &&
           (keys !== 'expectedUserId,initialAction,pieceId' || !actions.includes(value.initialAction)) &&
-          (keys !== 'expectedUserId,initialAction,pieceId,publicationToken' || value.initialAction !== 'post' ||
+          (keys !== 'expectedUserId,initialAction,pieceId,publicationToken' || !actions.includes('post') || value.initialAction !== 'post' ||
             typeof value.publicationToken !== 'string' || !/^piece-publication-[0-9a-f]{32}$/.test(value.publicationToken))) ||
         typeof value.pieceId !== 'string' ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value.pieceId) ||
@@ -62,7 +63,8 @@ export class PieceOwnerHistoryHost extends React.Component {
     return this.props.savedPiece == null ? null : JSON.stringify(this.savedTarget() || 'invalid');
   }
   stamp() {
-    return JSON.stringify([this.props.owner, this.props.enabled, this.props.flags, this.targetKey(), this.props.runtimePending === true]);
+    return JSON.stringify([this.props.owner, this.props.enabled, this.props.flags, this.targetKey(),
+      this.props.actionOnly === true, this.props.creationAction === true, this.props.runtimePending === true]);
   }
   current() {
     return this.mounted && !this.actionFinished && this.foreground && this.props.enabled === true &&
@@ -109,6 +111,11 @@ export class PieceOwnerHistoryHost extends React.Component {
     if (next === this.binding) return;
     this.pendingSavedAction = null;
     this.actionConfirmation = null;
+    this.actionMessage = null;
+    this.publicationRetryRecord = null;
+    if (this.actionPublication?.targetKey !== this.targetKey() || this.actionPublication?.owner !== this.props.owner) {
+      this.actionPublication = null;
+    }
     this.pendingHistoryRefresh = false;
     this.binding = next;
     const target = this.savedTarget(), targetKey = this.targetKey();
@@ -155,28 +162,56 @@ export class PieceOwnerHistoryHost extends React.Component {
     return this.openSavedDetail(this.targetKey(), target.pieceId);
   }
   onDetailReady(view) {
+    const saved = this.savedTarget();
     const confirmation = view.visibilityConfirmation;
     if (confirmation?.visibility_scope === 'public' && confirmation !== this.lastPublicationConfirmation) {
       this.lastPublicationConfirmation = confirmation;
       Alert.alert('投稿完了', 'ピース画面の「投稿」に掲載されました。', [{ text: '閉じる' }]);
+      if (this.props.creationAction && saved?.initialAction === 'post') {
+        this.finishAction();
+        return;
+      }
     }
-    if (this.props.postedOnly && view.record.visibility_scope === 'private' && this.savedTarget()?.pieceId !== view.record.piece_id) {
+    if (this.props.postedOnly && view.record.visibility_scope === 'private' && saved?.pieceId !== view.record.piece_id) {
       void this.controller.loadHistory();
       return;
     }
     const target = this.pendingSavedAction;
     if (!target || target.pieceId !== view.record.piece_id || target.expectedUserId !== this.props.owner) return;
     this.pendingSavedAction = null;
-    if (this.props.actionOnly && (!this.presentationActive() || view.record.visibility_scope !== 'public')) return;
-    if (target.initialAction === 'post' && view.permissions.publish && view.record.visibility_scope === 'private') {
-      if (consumePiecePublication(target.publicationToken, this.props.owner, view.record))
+    if (!this.presentationActive() || !this.canUseActionRecord(view.record)) return;
+    if (target.initialAction === 'post') {
+      if (view.record.visibility_scope === 'public') {
+        if (this.props.creationAction) {
+          Alert.alert('投稿済み', 'このピースは「投稿」に掲載されています。', [{ text: '閉じる' }]);
+          this.finishAction();
+        }
+      } else if (this.approvedPublicationFor(view.record)) {
+        this.publicationRetryRecord = view.record;
+        this.setState(s => ({ revision: s.revision + 1 }));
+      } else if (view.permissions.publish && consumePiecePublication(target.publicationToken, this.props.owner, view.record)) {
+        this.actionPublication = { targetKey: this.targetKey(), owner: this.props.owner,
+          textHash: view.record.piece_text_hash, contentHash: view.record.content_payload_hash };
         void this.act('setVisibility', 'public');
-      else this.confirmVisibility(view.record);
+      } else {
+        this.actionMessage = '投稿を確認できませんでした。元の記録からもう一度作成してください。';
+        this.setState(s => ({ revision: s.revision + 1 }));
+      }
     } else if (target.initialAction === 'image') {
       void this.openImageEditor(view.record);
     } else if (target.initialAction === 'delete' && this.props.actionOnly && view.permissions.delete) {
       this.confirmDelete(view.record);
     }
+  }
+  canUseActionRecord(record) {
+    return !!record && (!this.props.actionOnly || record.visibility_scope === 'public' ||
+      (this.props.creationAction && this.savedTarget()?.pieceId === record.piece_id));
+  }
+  approvedPublicationFor(record) {
+    const approval = this.actionPublication;
+    return !!approval && approval.targetKey === this.targetKey() && approval.owner === this.props.owner &&
+      record?.piece_id === this.savedTarget()?.pieceId && record?.visibility_scope === 'private' &&
+      record.piece_text_hash === approval.textHash && record.content_payload_hash === approval.contentHash;
   }
   act(action, ...args) {
     if (!this.current() || (this.props.inline && this.props.visible === false)) return;
@@ -241,7 +276,7 @@ export class PieceOwnerHistoryHost extends React.Component {
   canStartImagePreparation(record) {
     const view = this.controller?.getView();
     return this.current() && this.presentationActive() && view?.phase === 'detail' && view.record === record &&
-      (!this.props.actionOnly || record.visibility_scope === 'public') &&
+      this.canUseActionRecord(record) &&
       this.props.flags?.piece_v2_export_enabled === true && canRenderPieceSavedImage(record.renderer_version) &&
       !this.imageEditor && !this.imageEditorDismissal && !this.exportAttempt?.busy &&
       this.exportOperationFor(record)?.phase !== 'running' &&
@@ -569,18 +604,6 @@ export class PieceOwnerHistoryHost extends React.Component {
       }
     }
   }
-  confirmVisibility(record) {
-    const view = this.controller?.getView();
-    if (!this.current() || view.record !== record || !view.permissions.visibility) return;
-    const posting = record.visibility_scope === 'private';
-    if (posting && !view.permissions.publish) return;
-    const scope = posting ? 'public' : 'private';
-    Alert.alert(posting ? 'Emlisに投稿しますか？' : '投稿を取り下げますか？',
-      posting ? piecePublicationAudience : 'ピース画面の「投稿」と「履歴」から外れます。',
-      [{ text: 'キャンセル', style: 'cancel' }, { text: posting ? '投稿する' : '取り下げる', onPress: () => {
-        if (this.current() && this.controller.getView().record === record) this.act('setVisibility', scope);
-      } }]);
-  }
   confirmDelete(record) {
     const stamp = this.stamp();
     const current = () => this.current() && this.presentationActive() && this.stamp() === stamp &&
@@ -614,7 +637,6 @@ export class PieceOwnerHistoryHost extends React.Component {
       this.savedTarget()?.pieceId === view.record?.piece_id) ? view.record : null;
     const imageSupported = record && canRenderPieceSavedImage(record.renderer_version);
     const exportEnabled = imageSupported && this.props.flags?.piece_v2_export_enabled === true;
-    const canChangeVisibility = record && view.permissions.visibility && (record.visibility_scope === 'public' || view.permissions.publish);
     const targetKey = this.targetKey();
     const target = targetKey === this.deletedSavedTarget ? null : this.savedTarget();
     const attempt = this.exportCurrent(this.exportAttempt) ? this.exportAttempt : null;
@@ -636,22 +658,17 @@ export class PieceOwnerHistoryHost extends React.Component {
         ? this.exportMessage.text : null;
     const needsReread = this.current() && record === this.exportMessage?.displayed &&
       this.stamp() === this.exportMessage?.stamp && this.exportMessage?.needsReread === true;
-    const imageActionsDisabled = !!dismissal || exporting || exportStopped || needsReread;
-    const showDetail = actionOnly ? null : record;
     const historyCards = inline && this.props.postedOnly;
     const publishedById = new Map(historyCards ? publishedPieces.filter(item =>
       isPieceV2Post(item) && resolvePieceOwnerUserId(item) === owner).map(item => [resolvePieceQInstanceId(item), item]) : []);
     const actionInProgress = !!imageEditor || !!dismissal || !!this.actionConfirmation || exporting || view?.phase === 'loading';
-    const content = h(inline ? View : ScrollView,
-      inline ? null : { style: { flex: 1 }, keyboardShouldPersistTaps: 'handled', contentContainerStyle: { paddingBottom: 20 } },
+    const content = h(View, null,
           !available ? h(Text, { accessibilityRole: 'alert', style: { ...ui?.typography?.body, color: colors.TEXT_ON_LIGHT } },
             target ? '現在、このピースを確認できません。' : '現在、投稿履歴を確認できません。') : null,
           available && view.message ? h(Text, { accessibilityLiveRegion: 'polite', style: { ...ui?.typography?.body, color: colors.TEXT_ON_LIGHT, marginBottom: 12 } }, view.message) : null,
           available && view.phase === 'loading' ? h(ActivityIndicator, { accessibilityLabel: 'Pieceを確認中' }) : null,
           available && view.phase === 'history' && view.items.length === 0 ? h(Text, { style: { ...ui?.typography?.body, color: colors.TEXT_ON_LIGHT } }, '現在、投稿中のピースはありません。') : null,
-          ...(available && !actionOnly ? view.items.map(item => {
-            if (!historyCards) return h(PieceOwnerCard, { colors, ui, key: item.piece_id, record: item,
-              onOpen: () => this.act('openDetail', item.piece_id) });
+          ...(available && historyCards && !actionOnly ? view.items.map(item => {
             const published = publishedById.get(item.public_id);
             const resonances = published?.metrics?.resonances ?? published?.resonances;
             const startAction = action => {
@@ -669,27 +686,13 @@ export class PieceOwnerHistoryHost extends React.Component {
               canDelete: typeof onOwnPieceAction === 'function' && view.permissions.delete,
               onPressDelete: () => startAction('delete') });
           }) : []),
-          !actionOnly && attempt && imageSupported && !exportOwnsArtwork ? h(PieceVisualCard, { savedRecord: record, colors, ui }) : null,
            attempt && !exportReady && (attempt.action || exportOwnsArtwork) ? h(ActivityIndicator, { accessibilityLabel: '画像を準備中' }) : null,
-          showDetail ? h(PieceOwnerCard, { record, colors, ui, detail: true }) : null,
           record && !imageSupported && (!actionOnly || target?.initialAction === 'image') ? h(Text,
             { style: { ...ui?.typography?.description, color: colors.TEXT_SUBTLE, marginBottom: 8 } },
             'この端末では、このPieceの画像を表示・保存・共有できません。') : null,
           attempt ? h(Text,
             { style: { ...ui?.typography?.description, color: colors.TEXT_SUBTLE, marginBottom: 8 } },
             '保存・共有した画像は、Cocolonで削除・非公開にしても回収できません。') : null,
-          showDetail && (canChangeVisibility || exportEnabled) ? h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 } },
-            canChangeVisibility ? h(View, { style: { flexGrow: 1, flexBasis: 130 } },
-              h(Button, { variant: 'secondary', disabled: exporting,
-                title: record.visibility_scope === 'public' ? '投稿を取り下げる' : 'Emlisに投稿',
-                onPress: () => this.confirmVisibility(record) })) : null,
-            exportEnabled ? h(View, { style: { flexGrow: 1, flexBasis: 130 } },
-              h(Button, { variant: 'secondary', title: '画像化して共有する',
-                disabled: imageActionsDisabled, onPress: () => this.openImageEditor(record) })) : null,
-            exportEnabled ? h(View, { style: { flexGrow: 1, flexBasis: 130 } },
-              h(Button, { variant: 'secondary', title: '写真に保存',
-                disabled: imageActionsDisabled, onPress: () => this.prepareExport(record, 'saveToPhotos') })) : null,
-          ) : null,
           needsReread ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '同じPieceを読み込み直す',
             onPress: () => actionOnly ? this.retrySavedAction() : this.rereadExportRecord(record) }) : null,
           attempt?.job ? h(View, { pointerEvents: 'none', accessible: false,
@@ -709,14 +712,25 @@ export class PieceOwnerHistoryHost extends React.Component {
           pendingOperation ? h(Text, { accessibilityLiveRegion: 'polite', style: { ...ui?.typography?.body, color: colors.TEXT_ON_LIGHT } },
             operation.action === 'saveToPhotos' ? '写真への保存結果を待っています。' : '共有画面の終了を待っています。') : null,
           exportMessage ? h(Text, { accessibilityLiveRegion: 'polite', style: { ...ui?.typography?.body, color: colors.TEXT_ON_LIGHT } }, exportMessage) : null,
-          showDetail && view.permissions.delete ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, textStyle: { color: colors.ERROR }, title: 'このPieceを削除', onPress: () => this.confirmDelete(record) }) : null,
+          actionOnly && available && this.actionMessage ? h(Text, { accessibilityRole: 'alert',
+            style: { ...ui?.typography?.body, color: colors.TEXT_ON_LIGHT } }, this.actionMessage) : null,
+          this.props.creationAction && !actionInProgress && target?.initialAction === 'post' &&
+            view?.permissions.publish && this.publicationRetryRecord === record && this.approvedPublicationFor(record)
+            ? h(Button, { variant: 'secondary',
+              title: '投稿を再試行', onPress: () => {
+                if (this.current() && this.publicationRetryRecord === record &&
+                    this.controller?.getView().record === record && this.approvedPublicationFor(record)) {
+                  this.publicationRetryRecord = null;
+                  this.act('setVisibility', 'public');
+                }
+              } }) : null,
           available && view.canRetryDelete ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '同じ削除要求で結果を確認', onPress: () => this.act('retryDelete', view.deleteRetryToken) }) : null,
           available && view.canRetryDetail ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: target ? '保存したPieceを読み込む' : '同じPieceを読み込み直す',
             onPress: () => actionOnly ? this.retrySavedAction() : this.act('retryDetail', view.detailRetryToken) }) : null,
           available && target && !view.canRetryDelete && !view.canRetryDetail && (view.phase === 'idle' ||
             view.phase === 'unavailable' && view.code === 'PIECE_TEMPORARILY_UNAVAILABLE') ? h(Button, { variant: 'secondary', style: { marginTop: 12 },
             title: '保存したPieceを読み込む', onPress: () => actionOnly ? this.retrySavedAction() : this.openSavedDetail(targetKey, target.pieceId) }) : null,
-          actionOnly && !actionInProgress && record?.visibility_scope === 'public' && target?.initialAction === 'image' &&
+          actionOnly && !actionInProgress && this.canUseActionRecord(record) && target?.initialAction === 'image' &&
             exportEnabled && !attempt && !exportStopped && !needsReread ? h(Button, { variant: 'secondary', style: { marginTop: 12 },
             title: '画像編集を開く', onPress: () => this.openImageEditor(record) }) : null,
           actionOnly && !actionInProgress && record?.visibility_scope === 'public' && target?.initialAction === 'delete' &&
@@ -725,7 +739,7 @@ export class PieceOwnerHistoryHost extends React.Component {
           actionOnly && !actionInProgress ? h(Button, { variant: 'secondary', style: { marginTop: 12 },
             title: '閉じる', onPress: () => this.finishAction() }) : null,
           !actionOnly && available && !['loading', 'history'].includes(view.phase) && !view.canRetryDelete ? h(Button, { variant: 'secondary', style: { marginTop: 12 },
-            title: record ? (inline ? '投稿履歴に戻る' : '投稿履歴を開く') : '投稿履歴を読み込む',
+            title: record ? '投稿履歴に戻る' : '投稿履歴を読み込む',
             onPress: () => this.act('loadHistory') }) : null,
           available && view.phase === 'history' && view.nextCursor ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '続きを読み込む', onPress: () => this.act('loadMore', view.nextCursor) }) : null,
     );
@@ -738,23 +752,13 @@ export class PieceOwnerHistoryHost extends React.Component {
         onVisualChange: !imageEditor.busy ? selection => this.chooseImageAppearance(imageEditor, selection) : null }) :
       dismissal ? h(PiecePreviewModal, { visible: false, retainDismiss: true,
         onDismiss: () => this.imageEditorDismissed(dismissal) }) : null;
-    if (inline) return h(View, null, content, editor);
-    return h(SafeAreaView, { edges: ['left', 'right'], style: { flex: 1, backgroundColor: colors.BG_SILVER } },
-      h(View, { style: { flex: 1, padding: 20, width: '100%', maxWidth: 680, alignSelf: 'center' } },
-        h(Text, { accessibilityRole: 'header', style: { ...ui?.typography?.screenTitle, color: colors.TITLE_GOLD, marginBottom: 12 } },
-          target && view?.phase !== 'history' ? 'ピースの文章' : '投稿履歴'),
-        content,
-        h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '戻る', onPress: () => { this.exportOperation = null; this.controller?.close();
-          this.props.navigation?.setParams?.({ savedPiece: null }); this.props.navigation?.goBack?.(); } }),
-      ),
-      editor,
-    );
+    return h(View, null, content, editor);
   }
 }
 
-export default function PieceOwnerHistoryScreen({ navigation, route, inline = false, visible = true,
+export default function PieceOwnerHistoryScreen({ inline = true, visible = true,
   expectedUserId, historyRef, scrollToHistoryTop, actionOnly = false, savedPiece, onActionFinished,
-  onOwnPieceAction, publishedPieces }) {
+  onOwnPieceAction, publishedPieces, creationAction = false }) {
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
   const { session, accountDisplayName } = useAuth();
@@ -763,12 +767,21 @@ export default function PieceOwnerHistoryScreen({ navigation, route, inline = fa
   const focused = useIsFocused();
   const flags = Object.fromEntries(flagNames.map(name => [name, runtime.isFeatureEnabled(name, false) === true]));
   const owner = session?.user?.id || '';
-  return h(PieceOwnerHistoryHost, { colors, ui, navigation, savedPiece: actionOnly ? savedPiece : route?.params?.savedPiece, owner, flags,
-    ref: historyRef, inline, visible, scrollToHistoryTop, actionOnly, onActionFinished, onOwnPieceAction,
+  return h(PieceOwnerHistoryHost, { colors, ui, savedPiece: actionOnly ? savedPiece : null, owner, flags,
+    ref: historyRef, inline, visible, scrollToHistoryTop, actionOnly, creationAction, onActionFinished, onOwnPieceAction,
     publishedPieces, accountDisplayName,
     postedOnly: true,
     enabled: focused && !isTutorialMode && flags.piece_v2_owner_read_enabled && (!inline || owner === expectedUserId),
     presentationActive: focused && !isTutorialMode,
     runtimePending: runtime.runtime?.loading === true || runtime.runtime?.loaded !== true,
     refreshRuntime: runtime.refreshAppRuntime });
+}
+
+export function PieceSavedActionScreen({ route, navigation }) {
+  const { colors } = useTheme();
+  const savedPiece = route?.params?.savedPiece;
+  return h(SafeAreaView, { edges: ['left', 'right'], style: { flex: 1, backgroundColor: colors.BG_SILVER } },
+    h(View, { style: { padding: 20, width: '100%', maxWidth: 680, alignSelf: 'center' } },
+      h(PieceOwnerHistoryScreen, { actionOnly: true, creationAction: true, savedPiece,
+        expectedUserId: savedPiece?.expectedUserId, onActionFinished: () => navigation.goBack() })));
 }

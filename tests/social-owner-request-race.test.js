@@ -839,17 +839,20 @@ test('the Piece card keeps owner actions folded, distinguishes an unavailable co
     viewerUserId: 'A', canResonate: true, canOpenImage: true, canDelete: true,
     onOpenImage: () => actions.push('image'), onPressDelete: () => actions.push('delete'),
   };
-  const h = await harness(t, 'screens/nexus/NexusPieceCard.js', undefined, { screenProps });
+  const titleColor = '#800020';
+  const h = await harness(t, 'screens/nexus/NexusPieceCard.js', undefined, { screenProps, colors: { TITLE_GOLD: titleColor } });
   const matching = id => h.root.root.findAllByProps({ testID: `nexus-piece-${id}` });
   const toggle = () => matching('actions-toggle')[0];
   assert.equal(matching('resonance-count')[0].props.children, '—');
   assert.equal(matching('resonance-toggle').length, 0);
   assert.equal(toggle().props.accessibilityState.expanded, false);
+  assert.deepEqual(toggle().findByType('Icon').props, { name: 'chevron-down', size: 18, color: titleColor, accessible: false });
   assert.equal(matching('image-action').length, 0);
   assert.equal(matching('delete-action').length, 0);
 
   await act(async () => toggle().props.onPress());
   assert.equal(toggle().props.accessibilityState.expanded, true);
+  assert.equal(toggle().findByType('Icon').props.name, 'chevron-up');
   assert.equal(matching('image-action')[0].findByType('Text').props.children, '画像化');
   assert.equal(matching('delete-action')[0].findByType('Text').props.children, '削除');
   await act(async () => { matching('image-action')[0].props.onPress(); matching('delete-action')[0].props.onPress(); });
@@ -1022,6 +1025,27 @@ for (const scenario of ['piece', 'history', 'other 404', '503', 'network', 'diff
   assert.ok(findText(visible.body));
   assert.deepEqual(nexusReadCounts(h), tab === 'piece' ? [3, 0, 2] : [2, 0, 3]);
   assert.deepEqual(h.mutations().map(call => [call.path, call.options.method, call.owner]), [[path, 'PUT', 'A']]);
+});
+
+test('account status shows the creation date of the signed-in owner and omits login totals', async t => {
+  const h = await harness(t, 'screens/AccountScreen.js', undefined, {
+    session: { user: { id: 'A', created_at: '2026-12-03T15:30:00Z' }, access_token: 'synthetic-A' },
+  });
+  const hasText = value => h.root.root.findAllByType('Text').some(node => node.props.children === value);
+  assert.ok(hasText('アカウント作成日'));
+  assert.ok(hasText('2026年12月4日'));
+  assert.ok(!hasText('ログイン日数'));
+  assert.ok(!hasText('連続ログイン日数'));
+
+  await h.updateParams({ viewedUserId: 'B' });
+  assert.ok(!hasText('アカウント作成日'));
+  assert.ok(!hasText('2026年12月4日'));
+  assert.ok(hasText('入力数'));
+
+  await h.switchTo('B');
+  assert.ok(hasText('アカウント作成日'));
+  assert.ok(!hasText('2026年12月4日'));
+  assert.ok(hasText('—'));
 });
 
 test('moderation is available on the confirmed other account and reports that user', async t => {

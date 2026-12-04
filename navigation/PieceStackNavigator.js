@@ -5,7 +5,7 @@ import PieceEntryScreen from "../screens/PieceEntryScreen";
 import PieceLibraryScreen from "../screens/PieceLibraryScreen";
 import TutorialFlowScreen from "../screens/TutorialFlowScreen";
 import PieceHistoryMenuScreen from "../screens/PieceHistoryMenuScreen";
-import PieceOwnerHistoryScreen from "../screens/PieceOwnerHistoryScreen";
+import { PieceSavedActionScreen } from "../screens/PieceOwnerHistoryScreen";
 import PieceCreateScreen from "../screens/PieceCreateScreen";
 import ResonanceHistoryListScreen from "../screens/ResonanceHistoryListScreen";
 import ResonanceHistoryDetailScreen from "../screens/ResonanceHistoryDetailScreen";
@@ -48,11 +48,16 @@ export default function PieceStackNavigator({ linkPayload, onConsumeLinkPayload,
         {navProps => <PieceLibraryScreen {...navProps} onResonanceChanged={onResonanceChanged} />}
       </PieceStack.Screen>
       <PieceStack.Screen name="TutorialFlow" component={TutorialFlowScreen} />
-      <PieceStack.Screen name="PieceHistory" component={PieceHistoryMenuScreen} />
-      <PieceStack.Screen name="PieceOwnerHistory" component={PieceOwnerHistoryScreen} />
+      <PieceStack.Screen name="PieceHistory">
+        {navProps => <PieceHistoryMenuScreen {...navProps} onOpenPostedHistory={() => {
+          onConsumeLinkPayload?.();
+          navProps.navigation.popTo("Piece", { openPostedHistory: true });
+        }} />}
+      </PieceStack.Screen>
       <PieceStack.Screen name="PieceCreate">
         {navProps => <PieceCreateScreen {...navProps} saveRecovery={saveRecovery} />}
       </PieceStack.Screen>
+      <PieceStack.Screen name="PieceSavedAction" component={PieceSavedActionScreen} />
       <PieceStack.Screen name="ResonanceHistoryList">
         {navProps => <ResonanceHistoryListScreen {...navProps} resonanceUnreadStatus={resonanceUnreadStatus}
           onResonanceHistoryRead={onResonanceHistoryRead} />}

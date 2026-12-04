@@ -1,11 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Ionicons from "react-native-vector-icons/Ionicons";
 
 import CocolonBackButton from "../components/CocolonBackButton";
 import CocolonButton from "../components/CocolonButton";
-import CocolonPressable from "../components/CocolonPressable";
 import { useTheme } from "../theme/ThemeContext";
 import { useTutorial } from "../TutorialContext";
 import { makeUiTokens } from "../ui/uiTokens";
@@ -32,7 +30,6 @@ const SUMMARY = [
 ];
 
 function TutorialRecord({ visible, onSave, colors, styles }) {
-  const [collapsedFields, setCollapsedFields] = useState([]);
   const [emotions, setEmotions] = useState([]);
   const [categories, setCategories] = useState([]);
   const strengthRowRefs = useRef({});
@@ -64,26 +61,14 @@ function TutorialRecord({ visible, onSave, colors, styles }) {
       </Text>
       <View style={styles.card}>
         <Text style={styles.label}>言葉にしてみる</Text>
-        {RECORD_FIELDS.map(({ id, label, value }) => {
-          const expanded = !collapsedFields.includes(id);
-          return (
-            <View key={id}>
-              <CocolonPressable
-                testID={`emlis-tutorial-record-${id}`}
-                style={styles.field}
-                accessibilityLabel={label}
-                accessibilityState={{ expanded }}
-                onPress={() => setCollapsedFields((current) => (
-                  current.includes(id) ? current.filter((field) => field !== id) : [...current, id]
-                ))}
-              >
-                <Text style={[styles.body, styles.fieldLabel]}>{label}</Text>
-                <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={colors.TITLE_GOLD} accessible={false} />
-              </CocolonPressable>
-              {expanded && <Text style={styles.example} accessibilityLiveRegion="polite">{value}</Text>}
+        {RECORD_FIELDS.map(({ id, label, value }) => (
+          <View key={id}>
+            <View style={styles.field}>
+              <Text style={styles.body}>{label}</Text>
             </View>
-          );
-        })}
+            <Text style={styles.example}>{value}</Text>
+          </View>
+        ))}
         <Text style={styles.body}>「出来事・行動」には、きっかけや自分がしたことも添えられます。書いた文章は、自分だけが読み返せます。</Text>
       </View>
       <Text accessibilityLiveRegion="polite" style={styles.instruction}>
@@ -342,10 +327,9 @@ function createStyles(colors, ui) {
       borderColor: colors.CARD_BORDER, backgroundColor: colors.PANEL_BG,
     },
     field: {
-      minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8,
+      minHeight: 48, justifyContent: "center",
       borderRadius: ui.radius.lg, padding: 12, backgroundColor: colors.FIELD_BG, ...ui.sectionFrame,
     },
-    fieldLabel: { flexShrink: 1 },
     example: { ...ui.typography.body, color: ui.text.primary, padding: 12 },
     heroFieldLabel: { ...ui.typography.sectionTitle, color: ui.text.primary },
     heroEmotionSection: { gap: 12, padding: 12, backgroundColor: colors.PANEL_BG, borderRadius: ui.radius.card, ...ui.sectionFrame },

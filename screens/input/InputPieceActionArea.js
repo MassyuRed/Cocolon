@@ -83,7 +83,6 @@ export default class InputPieceActionArea extends React.Component {
     super(props);
     this.state = { revision: 0, open: false, modalRetained: false, modalEpoch: 0 };
     this.pendingSavedNavigation = null;
-    this.pendingTextAction = null;
     this.postConfirmation = null;
     this.mounted = false;
     this.controller = null;
@@ -465,7 +464,6 @@ export default class InputPieceActionArea extends React.Component {
 
   abandonPreviewPresentation(keepOpen = false) {
     this.pendingSavedNavigation = null;
-    this.pendingTextAction = null;
     this.postConfirmation = null;
     if (!this.state.open && !this.state.modalRetained) return;
     // These existing context/background boundaries unmount the native Modal.
@@ -613,12 +611,12 @@ export default class InputPieceActionArea extends React.Component {
 
   openAfterTextSave(pending) {
     const controller = this.controller, syncToken = this.contextSyncToken;
-    const navigation = this.props.navigation, modalEpoch = this.state.modalEpoch, destination = this.pendingTextAction;
+    const navigation = this.props.navigation, modalEpoch = this.state.modalEpoch;
     void pending.then(() => {
       if (!this.isCurrent() || this.controller !== controller || this.contextSyncToken !== syncToken ||
-          !this.state.open || this.state.modalEpoch !== modalEpoch || this.props.navigation !== navigation ||
-          this.pendingTextAction !== destination) return;
-      this.openSavedPiece(controller.getView().savedReceipt, destination?.action, destination?.approval);
+          !this.state.open || this.state.modalEpoch !== modalEpoch || this.props.navigation !== navigation) return;
+      const { savedReceipt, saveDestination, saveApproval } = controller.getView();
+      this.openSavedPiece(savedReceipt, saveDestination, saveApproval);
     });
   }
 
@@ -656,11 +654,10 @@ export default class InputPieceActionArea extends React.Component {
           identity.preview_id !== preview.preview_id || identity.preview_revision !== preview.preview_revision ||
           identity.visual_recipe_hash !== preview.visual_recipe_hash || !admitted(preview, displayToken)) return;
       if (textFirst && !(initialAction === 'image' || initialAction === 'post' && publicationApproved)) return;
-      let key, approval = null;
+      let key, publicationToken;
       try {
         key = pieceActionKey('piece-save-');
-        if (textFirst && initialAction === 'post') approval = { token: pieceActionKey('piece-publication-'),
-          textHash: preview.piece_text_hash, contentHash: preview.content_payload_hash };
+        if (textFirst && initialAction === 'post') publicationToken = pieceActionKey('piece-publication-');
       }
       catch {
         if (this.isCurrent() && this.state.open && this.controller.getView().visualToken === displayToken) {
@@ -676,8 +673,7 @@ export default class InputPieceActionArea extends React.Component {
       if (initialAction && !this.canOpenSavedAction(initialAction, rendererVersion)) return;
       const controller = this.controller;
       if (textFirst) {
-        this.pendingTextAction = { action: initialAction, approval };
-        this.openAfterTextSave(controller.saveTextPreview(identity, displayToken, key, initialAction));
+        this.openAfterTextSave(controller.saveTextPreview(identity, displayToken, key, initialAction, publicationToken));
         return;
       }
       const syncToken = this.contextSyncToken, modalEpoch = this.state.modalEpoch;
@@ -694,9 +690,10 @@ export default class InputPieceActionArea extends React.Component {
 
   canOpenSavedPiece() {
     try {
+      const { navigation, creationMode } = this.props;
       return this.context?.runtime != null &&
         this.context?.isFeatureEnabled?.('piece_v2_owner_read_enabled', false) === true &&
-        typeof this.props.navigation?.getParent?.()?.navigate === 'function';
+        (creationMode ? typeof navigation?.replace === 'function' : typeof navigation?.getParent?.()?.navigate === 'function');
     } catch { return false; }
   }
 
@@ -724,10 +721,21 @@ export default class InputPieceActionArea extends React.Component {
     try {
       if (pending.approval) rememberPiecePublication({ ...pending.approval,
         owner: pending.target.expectedUserId, pieceId: pending.target.pieceId });
-      this.props.navigation.getParent().navigate('Piece', {
-        screen: 'PieceOwnerHistory', params: { savedPiece: pending.target }, initial: false,
-      });
-    } catch { /* The saved receipt remains available for an explicit open. */ }
+      const params = { savedPiece: pending.target };
+      if (this.props.creationMode) {
+        // The finished draft must not remain underneath the image/share route.
+        pending.navigation.replace('PieceSavedAction', params);
+      } else {
+        pending.navigation.getParent().navigate('Piece', { screen: 'PieceSavedAction', params, initial: false });
+      }
+    } catch {
+      if (this.savedNavigationCurrent(pending)) {
+        Alert.alert('ピース', '次の操作を開けませんでした。', [
+          { text: '閉じる', style: 'cancel', onPress: this.props.onCloseScreen },
+          { text: 'もう一度開く', onPress: () => this.navigateSavedPiece(pending) },
+        ]);
+      }
+    }
   }
 
   previewDismissed(epoch) {
@@ -739,7 +747,8 @@ export default class InputPieceActionArea extends React.Component {
   }
 
   openSavedPiece(receipt, initialAction, approval) {
-    if (this.pendingSavedNavigation || !this.isCurrent() || !this.canOpenSavedPiece()) return;
+    if (!['image', 'post'].includes(initialAction) || this.pendingSavedNavigation ||
+        !this.isCurrent() || !this.canOpenSavedPiece()) return;
     const controller = this.controller, view = controller.getView();
     if (view.phase !== 'saved' || !receipt || view.savedReceipt !== receipt) return;
     const expectedUserId = this.savedMode
@@ -749,7 +758,7 @@ export default class InputPieceActionArea extends React.Component {
     const pending = { controller, receipt, stamp: this.boundStamp, runtime: this.boundRuntime,
       sourceStamp: this.boundSavedInputStamp, runtimePublication: this.context?.runtime,
       navigation: this.props.navigation, epoch: this.state.modalEpoch, approval,
-      target: Object.freeze({ pieceId: receipt.piece_id, expectedUserId, ...(initialAction ? { initialAction } : {}),
+      target: Object.freeze({ pieceId: receipt.piece_id, expectedUserId, initialAction,
         ...(approval ? { publicationToken: approval.token } : {}) }) };
     const waitForDismiss = Platform?.OS === 'ios' && this.state.modalRetained === true;
     this.close();
@@ -761,7 +770,6 @@ export default class InputPieceActionArea extends React.Component {
 
   close() {
     this.pendingSavedNavigation = null;
-    this.pendingTextAction = null;
     this.postConfirmation = null;
     if (!this.mounted) return;
     this.contextSyncToken = Object.freeze({});
@@ -812,11 +820,9 @@ export default class InputPieceActionArea extends React.Component {
       return (identity, token) => this.chooseTextDestination(identity, token, action);
     };
     const onPost = destination('post'), onSaveImage = destination('image');
-    const onOpenSaved = display.phase === 'saved' && this.canOpenSavedPiece()
-      ? () => this.openSavedPiece(view.savedReceipt) : null;
     const saveRetryLabel = textFirst ? '操作の結果を確認' :
       display.saveQuotaRejected === true ? '保存枠を確認して再試行' : '同じ保存要求で結果を確認';
-    const openPieceLabel = textFirst ? '保存したピースを確認' : '保存したPieceを確認';
+    if (textFirst && display.phase === 'saved' && !this.state.open && !this.state.modalRetained) return null;
     if (this.savedMode && this.sourcePhase !== 'ready' && !display.previewRestartToken &&
         !['cancel', 'save'].includes(display.retryKind)) {
       const unavailable = this.sourcePhase === 'unavailable';
@@ -856,11 +862,10 @@ export default class InputPieceActionArea extends React.Component {
         title: '保存入力を確認し直す', accessibilityLabel: '保存入力を確認し直す',
         onPress: () => this.refreshSavedInput(display.sourceRefreshToken),
       }) : null,
-      !this.state.open && onOpenSaved ? element(Button, { title: openPieceLabel, accessibilityLabel: openPieceLabel, onPress: onOpenSaved }) : null,
       element(PiecePreviewModal, { key: this.state.modalEpoch, visible: this.state.open,
         retainDismiss: this.state.modalRetained, onDismiss: () => this.previewDismissed(modalEpoch),
         display, textFirst, inline: this.props.creationMode, displayName: this.props.displayName,
-        onClose: this.props.onCloseScreen ?? this.close, onOpenSaved, onPost, onSaveImage,
+        onClose: this.props.onCloseScreen ?? this.close, onPost, onSaveImage,
         onRetry: this.retry, onRefreshSource: this.savedMode ? this.refreshSavedInput : null,
         onRestartExpired: this.restartExpired, onVisualChange: this.changeVisual, onFormatChange: this.changeFormat, onReturnToFormat: this.returnToFormat, onCancel: this.cancelPreview, onSave,
         onSaveFitChange: this.receiveSaveFit,

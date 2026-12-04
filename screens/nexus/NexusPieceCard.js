@@ -122,9 +122,7 @@ export default function NexusPieceCard({
             accessibilityState={{ expanded: actionsOpen }}
             testID="nexus-piece-actions-toggle"
           >
-            <Text accessible={false} allowFontScaling={false} style={styles.actionsChevron}>
-              {actionsOpen ? "△" : "▽"}
-            </Text>
+            <Ionicons name={actionsOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.TITLE_GOLD} accessible={false} />
           </CocolonPressable>
         ) : null}
       </View>
@@ -240,9 +238,7 @@ function createStyles(colors, ui) {
     metricText: { color: ui.text.description ?? colors.TEXT_SUBTLE },
     actionsToggle: {
       alignItems: "center", justifyContent: "center", minHeight: 44, minWidth: 44,
-      borderRadius: 22, borderWidth: 1, borderColor: colors.CARD_BORDER, backgroundColor: colors.PANEL_BG,
     },
-    actionsChevron: { color: colors.TEXT_ON_LIGHT, fontSize: 18, lineHeight: 22 },
     actionsRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", marginTop: 8, gap: 8 },
     actionButton: {
       alignItems: "center", justifyContent: "center", minHeight: 44, minWidth: 68,

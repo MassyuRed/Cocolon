@@ -16,6 +16,7 @@ function StatusRow({ styles, label, value }) {
 
 export default function AccountStatusSection({
   styles,
+  creationDate,
   statusLoading,
   statusError,
   statusValue,
@@ -28,16 +29,9 @@ export default function AccountStatusSection({
         <ActivityIndicator style={{ marginTop: 6 }} />
       ) : (
         <View style={styles.statusCard}>
-          <StatusRow
-            styles={styles}
-            label="ログイン日数"
-            value={statusValue("login_days_total", ["loginDaysTotal"])}
-          />
-          <StatusRow
-            styles={styles}
-            label="連続ログイン日数"
-            value={statusValue("login_streak_max", ["loginStreakMax", "streak_max"])}
-          />
+          {creationDate ? (
+            <StatusRow styles={styles} label="アカウント作成日" value={creationDate} />
+          ) : null}
           <StatusRow
             styles={styles}
             label="入力数"

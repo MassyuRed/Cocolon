@@ -66,7 +66,6 @@ function harness({ send, session, random, exportPrepare, os = 'ios', pieceTextMe
       'supportsPieceSavedImage', 'preparePieceNativeSavedDisplay']],
     ['features/piece/pieceRenderer.js', ['canRenderPieceSavedImage']],
     ['features/piece/PieceOwnerHistoryController.js', ['createPieceOwnerHistoryController']],
-    ['components/piece/PieceOwnerCard.js', ['PieceOwnerCard']],
     ['screens/PieceOwnerHistoryScreen.js', ['PieceOwnerHistoryHost']],
   ];
   for (const [file, names] of exports) {
@@ -140,9 +139,8 @@ test('expanded palette records coexist with unchanged legacy records in owner hi
   const h = harness({ send: async url => url.includes('/history') ? packet(page([legacy, palette])) : packet(palette) });
   const history = await h.requestPieceOwner('history', {cursor: null}, options);
   assert.deepEqual(copy(history.items), [legacy, palette]);
-  const labels = history.items.map(saved => texts(h.PieceOwnerCard({ record: saved })).join(' '));
-  assert.match(labels[0], /ソフトペーパー/);
-  assert.match(labels[1], /深緑 × ミント/);
+  assert.deepEqual(copy(history.items.map(saved => h.readPieceOwnerDisplay(saved).visual_recipe.theme.theme_id)),
+    ['soft_paper', 'forest_mint']);
   for (const action of ['detail', 'export']) {
     const saved = await h.requestPieceOwner(action, { piece_id: RID }, options);
     assert.deepEqual(copy(saved), palette);
@@ -164,7 +162,9 @@ test('Free quiet-night small-logo artifacts survive owner history, detail and ex
   const h = harness({ send: async url => url.includes('/history') ? packet(page([legacy, dark])) : packet(dark) });
   const history = await h.requestPieceOwner('history', { cursor: null }, options);
   assert.deepEqual(copy(history.items), [legacy, dark]);
-  assert.match(texts(h.PieceOwnerCard({ record: history.items[1] })).join(' '), /静かな夜/);
+  const historyRecipe = h.readPieceOwnerDisplay(history.items[1]).visual_recipe;
+  assert.equal(historyRecipe.theme.theme_id, 'quiet_night');
+  assert.equal(historyRecipe.branding.branding_mode, 'required_small');
   for (const action of ['detail', 'export']) {
     const received = await h.requestPieceOwner(action, { piece_id: RID }, options);
     assert.deepEqual(copy(received), dark);
@@ -580,13 +580,15 @@ test('wrong delete ACK does not report success and retains same-key recovery', a
   await open(h); await h.controller.deleteConfirmed(h.controller.getView().record);
   assert.equal(h.controller.getView().canRetryDelete, true); assert.doesNotMatch(h.controller.getView().message, /削除しました/);
 });
-test('native host renders complete canonical text, privacy, confirmation and no image success', async () => {
+test('the native action host conceals the saved body and stale delete confirmation cannot write', async () => {
   const h = harness({ send: ownerSend }); const host = new h.PieceOwnerHistoryHost({ owner: OWNER, flags, enabled: true });
   host.componentDidMount(); await host.act('loadHistory'); await host.act('openDetail', PID);
   const view = host.render(); const content = texts(view).join('\n');
-  assert.ok(content.includes(record().piece_text)); assert.match(content, /非公開（自分のみ）/);
-  assert.equal(button(host, '画像化して共有する'), undefined);
-  nodes(view).find(n => n.props.title === 'このPieceを削除').props.onPress();
+  assert.equal(host.controller.getView().record.piece_text, record().piece_text);
+  assert.doesNotMatch(content, /非公開（自分のみ）|ピースの文章/);
+  assert.ok(!content.includes(record().piece_text));
+  assert.equal(canOpenCheckedImage(host), false);
+  host.confirmDelete(host.controller.getView().record);
   assert.equal(h.calls.length, 2); assert.match(h.alerts[0][1], /回収できません/); assert.equal(h.alerts[0][2][0].style, 'cancel');
   h.background('background'); h.alerts[0][2][1].onPress(); await tick();
   assert.equal(h.calls.length, 2); assert.ok(!texts(host.render()).includes(record().piece_text));
@@ -766,7 +768,7 @@ test('disabled delete cannot write, and key generation failure does not report d
 });
 
 
-test('owner detail stays text-first until an image action is chosen', async () => {
+test('saved records stay out of the action view until an image action is chosen', async () => {
   const h = harness({ send: ownerSend });
   const host = new h.PieceOwnerHistoryHost({ owner: OWNER, flags, enabled: true });
   host.componentDidMount(); await host.act('loadHistory');
@@ -774,8 +776,8 @@ test('owner detail stays text-first until an image action is chosen', async () =
   assert.equal(images().length, 0);
   await host.act('openDetail', PID);
   assert.equal(images().length, 0);
-  const body = nodes(host.render()).find(n => n.props.testID === 'piece-owner-text');
-  assert.equal(body.props.selectable, true); assert.ok(body.children.includes(record().piece_text));
+  assert.equal(host.controller.getView().record.piece_text, record().piece_text);
+  assert.ok(!texts(host.render()).includes(record().piece_text));
   await host.act('loadHistory'); assert.equal(images().length, 0);
   host.componentWillUnmount();
 });
@@ -788,7 +790,7 @@ test('owner identity, background, disabled reader, close and leaving remove the 
     const h = harness({ send: ownerSend });
     const host = new h.PieceOwnerHistoryHost({ owner: OWNER, flags, enabled: true });
     host.componentDidMount(); await host.act('loadHistory'); await host.act('openDetail', PID);
-    assert.ok(texts(host.render()).includes(record().piece_text));
+    assert.equal(host.controller.getView().record.piece_text, record().piece_text);
     change(host, h);
     assert.equal(nodes(host.render()).filter(n => n.type === 'PieceVisualCard').length, 0);
     assert.ok(!texts(host.render()).includes(record().piece_text));
@@ -819,6 +821,8 @@ const ownerHost = (h, savedPiece = savedEntry(), extra = {}) => new h.PieceOwner
   owner: OWNER, enabled: true, flags: { piece_v2_owner_read_enabled: true }, savedPiece, ...extra,
 });
 const button = (host, title) => nodes(host.render()).find(n => n.type === 'Button' && n.props.title === title);
+const openCheckedImage = host => host.openImageEditor(host.controller.getView().record);
+const canOpenCheckedImage = host => host.canStartImagePreparation(host.controller.getView().record);
 const imageEditorModal = host => nodes(host.render()).find(n => n.type === 'PiecePreviewModal');
 
 test('a posted Piece image action reads the saved version and opens the editor without detail UI', async () => {
@@ -835,7 +839,7 @@ test('a posted Piece image action reads the saved version and opens the editor w
   assert.equal(editor.props.savedAppearance.record.piece_id, PID);
   assert.ok(editor.props.savedAppearance.capabilities);
   assert.ok(!nodes(host.render()).some(n => n.props.testID === 'piece-owner-card'));
-  assert.equal(button(host, '画像化して共有する'), undefined);
+  assert.equal(canOpenCheckedImage(host), false);
   await editor.props.onClose();
   assert.deepEqual(finished, [undefined]);
   assert.equal(host.render(), null);
@@ -902,7 +906,7 @@ async function pressImageEditorShare(host) {
   await tick();
 }
 async function prepareImageFromEditor(host) {
-  await button(host, '画像化して共有する').props.onPress();
+  await openCheckedImage(host);
   await pressImageEditorShare(host);
 }
 
@@ -920,7 +924,7 @@ test('closing an image editor during its initial read keeps the saved body and i
   const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
   host.componentDidMount(); await tick();
   const displayed = host.controller.getView().record;
-  const pending = button(host, '画像化して共有する').props.onPress();
+  const pending = openCheckedImage(host);
   await tick();
   const old = imageEditorModal(host);
   assert.equal(old.props.savedAppearance.busy, true);
@@ -928,7 +932,7 @@ test('closing an image editor during its initial read keeps the saved body and i
   assert.equal(old.props.savedAppearance.abort.signal.aborted, true);
   assert.equal(imageEditorModal(host), undefined);
   assert.equal(host.controller.getView().record, displayed);
-  await button(host, '画像化して共有する').props.onPress();
+  await openCheckedImage(host);
   const current = imageEditorModal(host).props.savedAppearance;
   finishRead(); await pending;
   assert.equal(imageEditorModal(host).props.savedAppearance, current);
@@ -938,7 +942,7 @@ test('closing an image editor during its initial read keeps the saved body and i
 });
 
 for (const stoppedMethod of ['GET', 'PATCH']) {
-  test(`the saved Piece keeps its body and posting controls when appearance ${stoppedMethod} stops`, async () => {
+  test(`owner read and posting permission survive when appearance ${stoppedMethod} stops`, async () => {
     const saved = record({ visibility_scope: 'public' });
     let preparations = 0, refreshes = 0;
     const h = harness({ send: (url, init) => {
@@ -955,10 +959,10 @@ for (const stoppedMethod of ['GET', 'PATCH']) {
     const host = ownerHost(h, null, { postedOnly: true, flags: { ...flags, piece_v2_export_enabled: true },
       refreshRuntime: () => { refreshes++; } });
     host.componentDidMount(); await tick();
-    await button(host, '詳細を開く').props.onPress();
+    await host.act('openDetail', PID);
     const displayed = host.controller.getView().record;
-    const imageButton = button(host, '画像化して共有する');
-    await imageButton.props.onPress();
+    const openImage = () => host.openImageEditor(displayed);
+    await openImage();
     if (stoppedMethod === 'PATCH') {
       const editor = imageEditorModal(host).props.savedAppearance;
       imageEditorModal(host).props.onVisualChange({ theme_id: 'quiet_night', aspect_ratio: '4:5', branding_mode: 'required_subtle' });
@@ -967,11 +971,11 @@ for (const stoppedMethod of ['GET', 'PATCH']) {
     }
     assert.equal(imageEditorModal(host), undefined);
     assert.equal(host.controller.getView().record, displayed);
-    assert.ok(texts(host.render()).includes(saved.piece_text));
+    assert.equal(host.controller.getView().record.piece_text, saved.piece_text);
     assert.ok(texts(host.render()).includes('画像の保存・共有は現在利用できません。'));
-    assert.equal(button(host, '画像化して共有する').props.disabled, true);
-    assert.equal(button(host, '投稿を取り下げる').props.disabled, false);
-    await imageButton.props.onPress();
+    assert.equal(!canOpenCheckedImage(host), true);
+    assert.equal(host.controller.getView().permissions.visibility, true);
+    await openImage();
     assert.equal(h.calls.filter(([url, request]) => url.endsWith('/appearance') && request.method === stoppedMethod).length, 1);
     assert.equal(refreshes, 1);
     assert.equal(preparations, 0);
@@ -1007,7 +1011,7 @@ for (const appearanceUnavailable of [false, true]) {
     const checkedText = saved.piece_text;
     const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
     host.componentDidMount(); await tick();
-    await button(host, '画像化して共有する').props.onPress();
+    await openCheckedImage(host);
     const modal = imageEditorModal(host), original = modal.props.savedAppearance;
     assert.equal(original.draft, null);
     if (!appearanceUnavailable) {
@@ -1017,7 +1021,8 @@ for (const appearanceUnavailable of [false, true]) {
       await modal.props.onSaveImage();
       assert.ok(imageEditorModal(host));
       assert.equal(prepared.length, 0);
-      assert.ok(texts(host.render()).includes(checkedText));
+      assert.equal(host.controller.getView().record.piece_text, checkedText);
+      assert.ok(!texts(host.render()).includes(checkedText));
 
       const select = theme_id => imageEditorModal(host).props.onVisualChange({
         theme_id, aspect_ratio: '9:16', branding_mode: 'required_subtle',
@@ -1048,39 +1053,115 @@ for (const appearanceUnavailable of [false, true]) {
   });
 }
 
-test('post confirmation explains followers and keeps the same saved image available after posting and withdrawal', async () => {
+test('the approved creation post finishes only after rereading the verified public record', async () => {
   let saved = record(), pendingDetail;
   const h = harness({ send: (_url, init) => {
     if (init.method === 'PATCH') {
-      const { visibility_scope } = JSON.parse(init.body);
-      saved = { ...saved, visibility_scope, row_version: saved.row_version + 1 };
-      return packet({ piece_id: PID, visibility_scope, row_version: saved.row_version });
+      saved = { ...saved, visibility_scope: 'public', row_version: 3 };
+      return packet({ piece_id: PID, visibility_scope: 'public', row_version: 3 });
     }
     if (saved.row_version === 3) return new Promise(resolve => { pendingDetail = resolve; });
     return packet(saved);
   } });
-  const host = ownerHost(h, { ...savedEntry(), initialAction: 'post' }, { flags: { ...flags, piece_v2_export_enabled: true } });
+  const token = 'piece-publication-' + 'c'.repeat(32);
+  h.rememberPiecePublication({ token, owner: OWNER, pieceId: PID,
+    textHash: saved.piece_text_hash, contentHash: saved.content_payload_hash });
+  const finished = [];
+  const host = ownerHost(h, { ...savedEntry(), initialAction: 'post', publicationToken: token },
+    { flags, actionOnly: true, creationAction: true, onActionFinished: () => finished.push(true) });
   host.componentDidMount(); await tick();
-  assert.equal(h.calls.length, 1, 'opening a preview action cannot publish');
-  assert.equal(h.alerts[0][0], 'Emlisに投稿しますか？');
-  assert.match(h.alerts[0][1], /ピース投稿の公開を許可しているフォロワー/);
-  assert.ok(button(host, 'Emlisに投稿')); assert.ok(button(host, '画像化して共有する'));
-  h.alerts[0][2][1].onPress(); await tick();
   assert.ok(pendingDetail);
-  assert.equal(h.alerts.filter(([title]) => title === '投稿完了').length, 0);
+  assert.deepEqual(finished, []);
+  assert.equal(h.alerts.length, 0);
+  assert.ok(!texts(host.render()).includes(saved.piece_text));
   pendingDetail(packet(saved)); await tick();
-  assert.deepEqual(h.alerts.map(([title]) => title), ['Emlisに投稿しますか？', '投稿完了']);
-  assert.equal(host.controller.getView().record.piece_id, PID);
-  assert.ok(button(host, '画像化して共有する'));
-  button(host, '投稿を取り下げる').props.onPress();
-  h.alerts[2][2][1].onPress(); await tick();
-  assert.equal(h.alerts.filter(([title]) => title === '投稿完了').length, 1);
-  assert.equal(host.controller.getView().record.visibility_scope, 'private');
-  assert.equal(host.controller.getView().record.piece_id, PID);
+  assert.deepEqual(h.alerts.map(([title]) => title), ['投稿完了']);
+  assert.deepEqual(finished, [true]);
+  assert.equal(host.render(), null);
+  assert.deepEqual(h.calls.map(([, init]) => init.method), ['GET', 'PATCH', 'GET']);
   host.componentWillUnmount();
 });
 
-for (const postFirst of [true, false]) test(`one saved Piece keeps both destinations when ${postFirst ? 'posting' : 'image export'} is first`, async () => {
+for (const committed of [false, true]) {
+  test(`a lost creation post reply reconciles the same verified record (${committed ? 'posted' : 'private'})`, async () => {
+    let saved = record(), writes = 0, finishes = 0;
+    const h = harness({ send: (_url, init) => {
+      if (init.method !== 'PATCH') return packet(saved);
+      if (++writes !== 1 || committed) saved = { ...saved, visibility_scope: 'public', row_version: 3 };
+      if (writes === 1) throw Error('visibility response lost');
+      return packet({ piece_id: PID, visibility_scope: 'public', row_version: 3 });
+    } });
+    const token = 'piece-publication-' + 'd'.repeat(32);
+    h.rememberPiecePublication({ token, owner: OWNER, pieceId: PID,
+      textHash: saved.piece_text_hash, contentHash: saved.content_payload_hash });
+    const host = ownerHost(h, { ...savedEntry(), initialAction: 'post', publicationToken: token },
+      { flags, actionOnly: true, creationAction: true, onActionFinished: () => { finishes++; } });
+    host.componentDidMount(); await tick();
+    assert.equal(writes, 1);
+    assert.equal(finishes, 0);
+    await button(host, '保存したPieceを読み込む').props.onPress(); await tick();
+    assert.equal(writes, 1);
+    if (!committed) {
+      assert.equal(host.controller.getView().record.visibility_scope, 'private');
+      await button(host, '投稿を再試行').props.onPress(); await tick();
+      assert.equal(writes, 2);
+    }
+    assert.equal(finishes, 1);
+    assert.equal(host.render(), null);
+    assert.ok(h.calls.every(([url]) => url === `/emotion/piece/${PID}` || url === `/emotion/piece/${PID}/visibility`));
+    host.componentWillUnmount();
+  });
+}
+
+test('a creation route with missing or mismatched publication approval never writes', async () => {
+  const saved = record();
+  for (const mismatch of [false, true]) {
+    const h = harness({ send: () => packet(saved) });
+    const token = 'piece-publication-' + 'e'.repeat(32);
+    if (mismatch) h.rememberPiecePublication({ token, owner: OWNER, pieceId: PID,
+      textHash: 'f'.repeat(64), contentHash: saved.content_payload_hash });
+    const host = ownerHost(h, { ...savedEntry(), initialAction: 'post', publicationToken: token },
+      { flags, actionOnly: true, creationAction: true });
+    host.componentDidMount(); await tick();
+    assert.deepEqual(h.calls.map(([, init]) => init.method), ['GET']);
+    assert.ok(!texts(host.render()).includes(saved.piece_text));
+    assert.ok(button(host, '閉じる'));
+    assert.equal(button(host, '投稿を再試行'), undefined);
+    host.componentWillUnmount();
+  }
+});
+
+for (const os of ['ios', 'android']) for (const outcome of ['cancelled', 'share_result_returned']) {
+  test(`a private creation on ${os} goes straight to native share and closes on ${outcome}`, async () => {
+    const saved = record(), effects = [];
+    const h = harness({ os, send: url => url.endsWith('/appearance') ? packet({ piece_id: PID,
+      row_version: saved.row_version, plan_capabilities: { format_selection: 'automatic',
+        theme_ids: ['soft_paper', 'quiet_night'], aspect_ratios: ['4:5'], branding_modes: ['required_subtle'] } }) : packet(saved),
+    exportPrepare: async input => {
+      assert.equal(input.pieceId, PID); assert.equal(input.expectedUserId, OWNER);
+      assert.equal(input.confirmImageUse, true);
+      return { record: saved, capture: async () => ({ dispose: async () => {}, openShare: async () => {
+        effects.push('native share'); return { outcome };
+      } }) };
+    } });
+    const host = ownerHost(h, { ...savedEntry(), initialAction: 'image' }, { actionOnly: true,
+      creationAction: true, flags: { ...flags, piece_v2_export_enabled: true },
+      onActionFinished: () => effects.push('return') });
+    host.componentDidMount(); await tick();
+    assert.ok(imageEditorModal(host));
+    assert.ok(!texts(host.render()).includes(saved.piece_text));
+    await pressImageEditorShare(host);
+    assert.deepEqual(effects, []);
+    await host.exportAttempt.onTarget({ isCurrent: () => true }, null);
+    assert.deepEqual(effects, ['native share', 'return']);
+    assert.equal(host.render(), null);
+    assert.deepEqual(h.calls.map(([url, init]) => [url, init.method]), [
+      [`/emotion/piece/${PID}`, 'GET'], [`/emotion/piece/${PID}/appearance`, 'GET']]);
+    host.componentWillUnmount();
+  });
+}
+
+for (const postFirst of [true, false]) test(`the same saved record retains both action contracts when ${postFirst ? 'posting' : 'image export'} is first`, async () => {
   const events = [];
   let saved = record();
   const caps = { format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
@@ -1111,14 +1192,11 @@ for (const postFirst of [true, false]) test(`one saved Piece keeps both destinat
   const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
   host.componentDidMount(); await tick();
   async function post() {
-    const before = h.calls.length;
-    button(host, 'Emlisに投稿').props.onPress();
-    assert.equal(h.calls.length, before);
-    h.alerts.at(-1)[2][1].onPress(); await tick();
+    await host.act('setVisibility', 'public');
     assert.equal(saved.visibility_scope, 'public');
   }
   if (postFirst) await post();
-  await button(host, '画像化して共有する').props.onPress();
+  await openCheckedImage(host);
   const modal = imageEditorModal(host);
   modal.props.onVisualChange({ theme_id: 'quiet_night', aspect_ratio: '4:5', branding_mode: 'required_subtle' });
   const editor = modal.props.savedAppearance;
@@ -1135,8 +1213,8 @@ for (const postFirst of [true, false]) test(`one saved Piece keeps both destinat
   await host.exportAttempt.onTarget({ isCurrent: () => true }, null);
   assert.deepEqual(events, ['prepare', 'share']);
   if (!postFirst) await post();
-  assert.ok(button(host, '投稿を取り下げる'));
-  assert.ok(button(host, '画像化して共有する'));
+  assert.equal(host.controller.getView().record.visibility_scope, 'public');
+  assert.ok(canOpenCheckedImage(host));
   assert.equal(h.calls.some(([url]) => url.endsWith('/save')), false);
   host.componentWillUnmount();
 });
@@ -1183,7 +1261,7 @@ for (const outcome of ['confirmed', 'response lost', 'not committed', 'different
   saved.visual_recipe_hash = h.pieceVisualRecipeHash(saved.visual_recipe);
   const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
   host.componentDidMount(); await tick();
-  await button(host, '画像化して共有する').props.onPress();
+  await openCheckedImage(host);
   const modal = imageEditorModal(host);
   modal.props.onVisualChange({ theme_id: 'rose_berry', aspect_ratio: '4:5', branding_mode: 'required_subtle',
     text_size: 'small', text_alignment: 'right', font_style_id: 'serif_readable', background_style: 'dot_pattern' });
@@ -1231,7 +1309,7 @@ test('a newer saved appearance needs a detail reread before preparing an image',
   }, exportPrepare: async () => { preparations++; } });
   const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
   host.componentDidMount(); await tick();
-  await button(host, '画像化して共有する').props.onPress();
+  await openCheckedImage(host);
   const modal = imageEditorModal(host);
   assert.equal(modal.props.display.phase, 'unavailable');
   assert.match(modal.props.display.message, /詳細を読み直して/);
@@ -1241,8 +1319,8 @@ test('a newer saved appearance needs a detail reread before preparing an image',
   assert.equal(imageEditorModal(host), undefined);
   assert.equal(preparations, 0);
   assert.equal(host.controller.getView().record.row_version, saved.row_version);
-  assert.ok(button(host, '画像化して共有する'));
-  assert.ok(button(host, 'Emlisに投稿'));
+  assert.ok(canOpenCheckedImage(host));
+  assert.equal(host.controller.getView().permissions.publish, true);
   host.componentWillUnmount();
 });
 
@@ -1280,7 +1358,7 @@ for (const concurrentChange of ['appearance', 'visibility']) {
     } });
     const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
     host.componentDidMount(); await tick();
-    await button(host, '画像化して共有する').props.onPress();
+    await openCheckedImage(host);
     imageEditorModal(host).props.onVisualChange({ theme_id: 'quiet_night', aspect_ratio: '4:5', branding_mode: 'required_subtle' });
     const { savedAppearance: editor } = imageEditorModal(host).props;
     editor.onFit({ key: h.preparePieceNativeSavedDisplay(editor.draft).key, isCurrent: () => true }, null);
@@ -1293,7 +1371,7 @@ for (const concurrentChange of ['appearance', 'visibility']) {
     assert.match(texts(host.render()).join(' '), /保存済みのピースが更新されました/);
     assert.equal(button(host, '同じPieceを読み込み直す'), undefined);
 
-    await button(host, '画像化して共有する').props.onPress();
+    await openCheckedImage(host);
     assert.equal(imageEditorModal(host).props.savedAppearance.record.row_version, 4);
     await pressImageEditorShare(host);
     assert.deepEqual(events, [['prepare', 4, original.piece_text_hash, saved.visual_recipe_hash]]);
@@ -1311,11 +1389,10 @@ test('a private reread or a definitive publication refusal cannot show 投稿完
       : packet({ piece_id: PID, visibility_scope: 'public', row_version: 3 }) });
     const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
     host.componentDidMount(); await tick();
-    button(host, 'Emlisに投稿').props.onPress();
-    h.alerts[0][2][1].onPress(); await tick();
-    assert.equal(h.alerts.length, 1);
+    await host.act('setVisibility', 'public');
+    assert.equal(h.alerts.length, 0);
     assert.equal(host.controller.getView().record.visibility_scope, 'private');
-    assert.ok(button(host, '画像化して共有する'));
+    assert.ok(canOpenCheckedImage(host));
     assert.match(host.controller.getView().message, refused ? /このピースはEmlisに投稿できません/ : /最新のPieceを取得/);
     host.componentWillUnmount();
   }
@@ -1328,7 +1405,7 @@ test('saved entry directly fetches the exact owner detail without source, quota 
   assert.equal(h.calls[0][1].headers['Idempotency-Key'], undefined);
   assert.equal(h.calls[0][1].expectedUserId, OWNER); assert.equal(h.sessions.length, 2);
   assert.equal(host.controller.getView().phase, 'detail');
-  assert.ok(texts(host.render()).includes(record().piece_text));
+  assert.equal(host.controller.getView().record.piece_text, record().piece_text);
   assert.equal(nodes(host.render()).some(n => n.type === 'PieceVisualCard'), false);
   assert.equal(button(host, '保存したPieceを読み込む'), undefined);
   host.componentDidUpdate(); await tick(); assert.equal(h.calls.length, 1);
@@ -1356,7 +1433,7 @@ test('saved detail transport loss retries only the same GET and validates the fr
   await button(host, '保存したPieceを読み込む').props.onPress();
   assert.equal(h.calls.length, 2); assert.equal(h.calls[0][0], h.calls[1][0]);
   assert.ok(h.calls.every(([, init]) => init.method === 'GET' && init.body === undefined));
-  assert.ok(texts(host.render()).includes(record().piece_text)); host.componentWillUnmount();
+  assert.equal(host.controller.getView().record.piece_text, record().piece_text); host.componentWillUnmount();
 });
 test('saved detail with a hash mismatch or deleted record never displays the supplied body', async () => {
   for (const reply of [packet(record({ piece_text: 'PRIVATE_CORRUPT' })), packet({ code: 'PIECE_NOT_FOUND' }, 404)]) {
@@ -1409,7 +1486,7 @@ test('confirmed direct-entry delete leaves history available and never offers to
   } });
   const host = ownerHost(h, savedEntry(), { flags });
   host.componentDidMount(); await tick();
-  button(host, 'このPieceを削除').props.onPress();
+  host.confirmDelete(host.controller.getView().record);
   await h.alerts[0][2][1].onPress();
   assert.equal(button(host, '保存したPieceを読み込む'), undefined);
   await host.openSavedDetail(host.targetKey(), PID);
@@ -1436,8 +1513,8 @@ test('returning to the same saved entry can confirm a delete that committed befo
   } });
   const host = ownerHost(h, savedEntry(), { flags });
   host.componentDidMount(); await tick();
-  const staleHistory = button(host, '投稿履歴を開く');
-  button(host, 'このPieceを削除').props.onPress();
+  const staleHistory = button(host, '投稿履歴に戻る');
+  host.confirmDelete(host.controller.getView().record);
   const first = h.alerts[0][2][1].onPress(); await tick();
   assert.equal(deletes, 1);
 
@@ -1481,7 +1558,7 @@ test('a previous retry button cannot revive across focus while the new button ke
   } });
   const host = ownerHost(h, savedEntry(), { flags });
   host.componentDidMount(); await tick();
-  button(host, 'このPieceを削除').props.onPress();
+  host.confirmDelete(host.controller.getView().record);
   await h.alerts[0][2][1].onPress();
   const staleRetry = button(host, '同じ削除要求で結果を確認');
   host.props = { ...host.props, enabled: false }; host.componentDidUpdate();
@@ -1623,18 +1700,14 @@ for (const boundary of ['owner', 'target', 'read permission', 'delete permission
   });
 }
 
-test('ordinary history clears the saved-entry target and returning clears its navigation params', async () => {
-  const params = [], backs = [];
-  const h = harness({ send: ownerSend }); const host = ownerHost(h, savedEntry(), {
-    navigation: { setParams: v => params.push(v), goBack: () => backs.push(true) },
-  });
+test('returning to history clears the saved-entry target and reads only history', async () => {
+  const h = harness({ send: ownerSend }); const host = ownerHost(h, savedEntry());
   host.componentDidMount(); await tick();
   host.props = { ...host.props, savedPiece: null }; host.componentDidUpdate(); await tick();
   assert.equal(h.calls.length, 1); assert.equal(host.controller.getView().record, null);
   await button(host, '投稿履歴を読み込む').props.onPress();
   assert.equal(h.calls.length, 2); assert.ok(h.calls[1][0].includes('/history?'));
-  button(host, '戻る').props.onPress(); assert.deepEqual(copy(params), [{ savedPiece: null }]);
-  assert.equal(backs.length, 1); host.componentWillUnmount();
+  assert.equal(host.controller.getView().phase, 'history'); host.componentWillUnmount();
 });
 test('direct saved-entry controller target does not admit a different history-unseen ID', async () => {
   const h = harness(); h.controller.setContext({ enabled: true, expectedUserId: OWNER, flags, savedPieceId: PID });
@@ -1669,7 +1742,7 @@ test('stale saved-detail read cannot erase an in-flight deletion recovery key', 
 function nexusEntryHarness(options = {}) {
   const ts = require('typescript');
   const control = { owner: OWNER, enabled: true, tutorial: false, initializing: false, focused: true, ...options };
-  const hooks = [], effects = [], routes = [], legacyCalls = [], modules = new Map();
+  const hooks = [], effects = [], routes = [], legacyCalls = [], modules = new Map(), focusListeners = new Set();
   let cursor = 0, dirty = false, tree;
   const noop = () => {}, tutorialPieces = [];
   const colors = {
@@ -1703,7 +1776,11 @@ function nexusEntryHarness(options = {}) {
   };
   React.useCallback = (fn, deps) => React.useMemo(() => fn, deps);
   React.useLayoutEffect = React.useEffect;
-  const navigation = { navigate: (...args) => routes.push(copy(args)), addListener: () => noop,
+  const navigation = { navigate: (...args) => routes.push(copy(args)), addListener: (event, callback) => {
+    if (event !== 'focus') return noop;
+    focusListeners.add(callback);
+    return () => focusListeners.delete(callback);
+  }, setParams: params => { control.params = { ...control.params, ...params }; dirty = true; },
     isFocused: () => control.focused };
   const runtime = { isFeatureEnabled: name => name === 'piece_v2_owner_read_enabled' ? control.enabled : false };
   function load(file) {
@@ -1760,7 +1837,7 @@ function nexusEntryHarness(options = {}) {
     let count = 0;
     do {
       assert.ok(++count < 30, 'bounded Nexus render/effect simulation');
-      dirty = false; cursor = 0; tree = Screen({ navigation });
+      dirty = false; cursor = 0; tree = Screen({ navigation, route: { params: control.params } });
       while (effects.length) effects.shift()();
     } while (dirty);
     return tree;
@@ -1776,10 +1853,22 @@ function nexusEntryHarness(options = {}) {
     header: () => Header(find(Header).props),
     entry: () => nodes(tabBar()).find(n => n.props.accessibilityRole === 'tab' && texts(n)[0] === '履歴'),
     tabBar,
+    focus: () => { control.focused = true; for (const listener of [...focusListeners]) listener(); render(); },
     tab: value => { find(TabBar).props.setActiveTab(value); render(); },
     dispose: () => { for (const hook of hooks) hook?.cleanup?.(); },
   };
 }
+
+test('a redirected legacy history request opens the inline posted history on focus', () => {
+  const n = nexusEntryHarness({ focused: false, params: { openPostedHistory: true } });
+  assert.equal(n.find('PieceOwnerHistoryScreen'), undefined);
+  n.focus();
+  assert.equal(n.find('PieceOwnerHistoryScreen').props.visible, true);
+  assert.equal(n.control.params.openPostedHistory, undefined);
+  n.tab('piece');
+  assert.equal(n.find('PieceOwnerHistoryScreen').props.visible, false);
+  n.dispose();
+});
 
 test('the ordinary Piece screen opens its guide chapter from the end of every tab', () => {
   const n = nexusEntryHarness();
@@ -1898,9 +1987,7 @@ test('posted history rejects a private row and withdrawal refreshes the same fil
   const host = ownerHost(h, null, { postedOnly: true, flags });
   host.componentDidMount(); await tick();
   await host.act('openDetail', PID);
-  button(host, '投稿を取り下げる').props.onPress();
-  assert.match(h.alerts[0][1], /「投稿」と「履歴」/);
-  await h.alerts[0][2][1].onPress(); await tick();
+  await host.act('setVisibility', 'private'); await tick();
   assert.equal(h.calls.at(-1)[0], '/emotion/piece/history?limit=20&posted_only=1');
   assert.equal(host.controller.getView().phase, 'history');
   assert.equal(host.controller.getView().items.length, 0);
@@ -1924,8 +2011,7 @@ for (const pause of ['active', 'background', 'runtime']) test(`lost withdrawal c
   const host = ownerHost(h, null, { postedOnly: true, presentationActive: true, flags });
   host.componentDidMount(); await tick();
   await host.act('openDetail', PID);
-  button(host, '投稿を取り下げる').props.onPress();
-  h.alerts[0][2][1].onPress(); await tick();
+  await host.act('setVisibility', 'private'); await tick();
   const beforeResume = h.calls.length;
   if (pause === 'background') {
     h.background('inactive'); h.background('active');
@@ -1973,8 +2059,7 @@ for (const outcome of ['acknowledged', 'recovered', 'republished']) test(`posted
   const host = ownerHost(h, null, { postedOnly: true, flags });
   host.componentDidMount(); await tick();
   await host.act('openDetail', PID);
-  button(host, '投稿を取り下げる').props.onPress();
-  await h.alerts.at(-1)[2][1].onPress(); await tick();
+  await host.act('setVisibility', 'private'); await tick();
   if (replyLost) {
     assert.equal(finishHistory, undefined);
     await button(host, '同じPieceを読み込み直す').props.onPress(); await tick();
@@ -2016,14 +2101,13 @@ for (const originalScope of ['public', 'private']) {
     const host = ownerHost(h, originalScope === 'public' ? null : savedEntry(), { postedOnly: true, flags });
     host.componentDidMount(); await tick();
     if (originalScope === 'public') await host.act('openDetail', PID);
-    button(host, originalScope === 'public' ? '投稿を取り下げる' : 'Emlisに投稿').props.onPress();
-    h.alerts[0][2][1].onPress(); await tick();
+    await host.act('setVisibility', latestScope); await tick();
     const writes = h.calls.filter(([, init]) => init.method === 'PATCH');
     assert.equal(writes.length, 1);
     assert.deepEqual(JSON.parse(writes[0][1].body), { expected_row_version: initial.row_version, visibility_scope: latestScope });
     assert.equal(h.calls[h.calls.indexOf(writes[0]) + 1][0], '/emotion/piece/' + PID);
     assert.deepEqual(h.feedChanges, [[OWNER, ['piece']]]);
-    assert.equal(h.alerts.length, 1);
+    assert.equal(h.alerts.length, 0);
     const view = host.controller.getView();
     assert.match(view.message, /状態が変わっていたため、最新のPieceを取得しました/);
     if (latestScope === 'private') {
@@ -2034,7 +2118,7 @@ for (const originalScope of ['public', 'private']) {
       assert.equal(view.record.row_version, latest.row_version);
       assert.equal(view.record.piece_text_hash, initial.piece_text_hash);
       assert.equal(view.visibilityConfirmation, null);
-      assert.ok(button(host, '投稿を取り下げる'));
+      assert.equal(host.controller.getView().record.visibility_scope, 'public');
     }
     host.componentWillUnmount();
   });
@@ -2093,11 +2177,11 @@ function exportHost({prepareWait, fresh, captureWait, send=ownerSend, result={ou
 }
 test('image editor share is explicit, waits for iOS dismissal and opens the native sheet once the current canvas is ready', async () => {
   const h=harness(),host=ownerHost(h);host.componentDidMount();await tick();
-  assert.equal(button(host,'画像化して共有する'),undefined);host.componentWillUnmount();
+  assert.equal(canOpenCheckedImage(host), false);host.componentWillUnmount();
   const u=exportHost({ result: { outcome: 'share_result_returned' } });
   u.host.componentDidMount(); await tick(); assert.equal(u.events.length, 0);
   const displayed = u.host.controller.getView().record;
-  await button(u.host, '画像化して共有する').props.onPress();
+  await openCheckedImage(u.host);
   const editor = imageEditorModal(u.host);
   await editor.props.onSaveImage();
   await editor.props.onSaveImage();
@@ -2155,7 +2239,7 @@ test('an action-only iOS share returns to its list after native completion acros
 test('a late iOS editor dismissal cannot share after leaving the Piece', async () => {
   const { host, events } = exportHost();
   host.componentDidMount(); await tick();
-  await button(host, '画像化して共有する').props.onPress();
+  await openCheckedImage(host);
   await imageEditorModal(host).props.onSaveImage();
   const oldDismissal = imageEditorModal(host).props.onDismiss;
   const props = host.props;
@@ -2189,9 +2273,9 @@ for (const os of ['ios', 'android']) for (const [tier, ratio] of [
     const native = exportAssetHarness(saved, true, os);
     const host = ownerHost(h, null, { postedOnly: true, flags: { ...flags, piece_v2_export_enabled: true } });
     host.componentDidMount(); await tick();
-    await button(host, '詳細を開く').props.onPress();
+    await host.act('openDetail', PID);
     const displayed = host.controller.getView().record;
-    const open = button(host, '画像化して共有する').props.onPress;
+    const open = () => openCheckedImage(host);
     await open();
     assert.deepEqual(copy(imageEditorModal(host).props.savedAppearance.capabilities), caps);
     await pressImageEditorShare(host);
@@ -2212,7 +2296,7 @@ for (const os of ['ios', 'android']) for (const [tier, ratio] of [
     button(host, '画像の準備をやめる').props.onPress();
     await next.onTarget(native.target(), null);
     assert.equal(host.exportAttempt, null);
-    assert.ok(texts(host.render()).includes(saved.piece_text));
+    assert.equal(host.controller.getView().record.piece_text, saved.piece_text);
     assert.equal(nodes(host.render()).some(n => n.type === 'PieceExportCanvas'), false);
     assert.equal(native.calls.filter(([kind]) => ['capture', 'image-use', 'share', 'photo'].includes(kind)).length, 0);
 
@@ -2239,7 +2323,7 @@ for (const os of ['ios', 'android']) for (const [tier, ratio] of [
 test('the common finish offers native sharing without saving a copy to Photos', async () => {
   const u = exportHost({ result: { outcome: 'share_result_returned' } });
   u.host.componentDidMount(); await tick();
-  assert.ok(button(u.host, '写真に保存'));
+  assert.ok(canOpenCheckedImage(u.host));
   await prepareImageFromEditor(u.host);
   const attempt = u.host.exportAttempt;
   await attempt.onTarget(u.target, null);
@@ -2249,7 +2333,7 @@ test('the common finish offers native sharing without saving a copy to Photos', 
   assert.equal(u.events.filter(event => event === 'share').length, 1);
   u.host.componentWillUnmount();
 });
-test('a tall patterned Piece mounts one capture canvas at a time and keeps its saved text visible', async () => {
+test('a tall patterned Piece mounts one capture canvas at a time and preserves its verified text', async () => {
   const saved = record({ renderer_version: 'piece.rn_bitmap_renderer.ios.v2' });
   saved.visual_recipe.aspect_ratio = '9:16';
   saved.visual_recipe.theme.background_style = 'stripe_pattern';
@@ -2267,7 +2351,7 @@ test('a tall patterned Piece mounts one capture canvas at a time and keeps its s
   assert.deepEqual(canvases(), []);
   await prepareImageFromEditor(u.host);
   assert.deepEqual(canvases(), ['PieceExportCanvas']);
-  assert.ok(texts(u.host.render()).includes(saved.piece_text));
+  assert.equal(u.host.controller.getView().record.piece_text, saved.piece_text);
   const attempt = u.host.exportAttempt;
   button(u.host, '画像の準備をやめる').props.onPress();
   assert.equal(attempt.abort.signal.aborted, true);
@@ -2292,11 +2376,12 @@ test('saved detail only offers image preparation on devices that support the sav
     host.componentDidMount();
     await tick();
     const tree = host.render();
-    assert.ok(texts(tree).includes(saved.piece_text));
-    assert.ok(button(host, 'Emlisに投稿'));
-    assert.ok(button(host, 'このPieceを削除'));
+    assert.equal(host.controller.getView().record.piece_text, saved.piece_text);
+    assert.ok(!texts(tree).includes(saved.piece_text));
+    assert.equal(host.controller.getView().permissions.publish, true);
+    assert.equal(host.controller.getView().permissions.delete, true);
     assert.equal(nodes(tree).some(n => n.type === 'PieceVisualCard'), false);
-    assert.equal(!!button(host, '画像化して共有する'), supported);
+    assert.equal(canOpenCheckedImage(host), supported);
     assert.equal(texts(tree).includes('この端末では、このPieceの画像を表示・保存・共有できません。'), !supported);
     await host.prepareExport(host.controller.getView().record);
     assert.equal(preparations, supported ? 1 : 0);
@@ -2333,7 +2418,7 @@ for (const ordinary of [false, true]) {
   test('changed export record waits for explicit fresh detail from ' + (ordinary ? 'history' : 'saved entry'), async () => {
     const u = await changedExportRecordHost(ordinary);
     assert.equal(u.host.controller.getView().record, u.displayed);
-    assert.equal(button(u.host, '画像化して共有する').props.disabled, true);
+    assert.equal(!canOpenCheckedImage(u.host), true);
     await u.host.prepareExport(u.displayed);
     assert.equal(u.events.filter(event => Array.isArray(event) && event[0] === 'prepare').length, 1);
     const reread = button(u.host, '同じPieceを読み込み直す');
@@ -2344,7 +2429,7 @@ for (const ordinary of [false, true]) {
     reread.props.onPress(); await tick();
     assert.equal(u.h.calls.length, count, 'the old record cannot issue another detail read');
     assert.equal(button(u.host, '同じPieceを読み込み直す'), undefined);
-    assert.equal(button(u.host, '画像化して共有する').props.disabled, false);
+    assert.equal(!canOpenCheckedImage(u.host), false);
     await u.host.prepareExport(u.host.controller.getView().record);
     u.host.exportAttempt.onTarget(u.target, null);
     await u.host.exportImage(u.host.exportAttempt, 'saveToPhotos');
@@ -2357,7 +2442,7 @@ for (const ordinary of [false, true]) {
     await button(u.host, '同じPieceを読み込み直す').props.onPress();
     assert.equal(u.host.controller.getView().record, null);
     assert.equal(u.host.exportAttempt, null);
-    assert.equal(button(u.host, '画像化して共有する'), undefined);
+    assert.equal(canOpenCheckedImage(u.host), false);
     const retry = button(u.host, ordinary ? '同じPieceを読み込み直す' : '保存したPieceを読み込む');
     await retry.props.onPress();
     assert.equal(u.host.controller.getView().record.row_version, 3);
@@ -2401,7 +2486,7 @@ for (const [code, status] of [['PIECE_NOT_FOUND', 404], ['PIECE_AUTH_REQUIRED', 
     await button(u.host, '同じPieceを読み込み直す').props.onPress();
     assert.equal(u.host.controller.getView().record, null);
     assert.equal(u.host.exportAttempt, null);
-    assert.equal(button(u.host, '画像化して共有する'), undefined);
+    assert.equal(canOpenCheckedImage(u.host), false);
     assert.ok(!texts(u.host.render()).includes(record().piece_text));
     assert.equal(u.h.calls.length, 2);
     u.host.componentWillUnmount();
@@ -2433,7 +2518,7 @@ test('share cancellation is shown as cancellation, and failed canvas offers expl
   const u=exportHost({result:{outcome:'cancelled'}}),attempt=await u.ready();await u.host.exportImage(attempt,'openShare');
   assert.ok(texts(u.host.render()).includes('共有をキャンセルしました。'));
   await u.host.prepareExport(u.host.controller.getView().record);const next=u.host.exportAttempt;next.onUnavailable();
-  assert.equal(u.host.exportAttempt,null);assert.ok(button(u.host,'画像化して共有する'));u.host.componentWillUnmount();
+  assert.equal(u.host.exportAttempt,null);assert.ok(canOpenCheckedImage(u.host));u.host.componentWillUnmount();
 });
 
 for(const boundary of ['history','owner','target','flag'])test(`terminal export result stays bound to its record across ${boundary}`,async()=>{
@@ -2540,7 +2625,7 @@ for (const ordinary of [false, true]) {
     restoreRuntime();
     await rereadOperatedPiece(u, ordinary);
     const count = u.events.filter(event => Array.isArray(event) && event[0] === 'prepare').length;
-    assert.equal(button(u.host, '画像化して共有する').props.disabled, true);
+    assert.equal(!canOpenCheckedImage(u.host), true);
     await u.host.prepareExport(u.host.controller.getView().record);
     assert.equal(u.events.filter(event => Array.isArray(event) && event[0] === 'prepare').length, count);
     assert.ok(texts(u.host.render()).includes('写真への保存結果を待っています。'));
@@ -2647,12 +2732,13 @@ for (const [label, code, granted, written] of [
     } });
     const host = ownerHost(h, null, { postedOnly: true, flags: { ...flags, piece_v2_export_enabled: true } });
     host.componentDidMount(); await tick();
-    await button(host, '詳細を開く').props.onPress();
-    await button(host, '写真に保存').props.onPress();
+    await host.act('openDetail', PID);
+    await host.prepareExport(host.controller.getView().record, 'saveToPhotos');
     await host.exportAttempt.onTarget(native.target(), null);
     const unconfirmed = '写真への保存結果を確認できませんでした。写真アプリで保存済みか確認できます。';
     const messages = texts(host.render());
-    assert.ok(messages.includes(saved.piece_text));
+    assert.equal(host.controller.getView().record.piece_text, saved.piece_text);
+    assert.ok(!messages.includes(saved.piece_text));
     assert.equal(gallery.size, written ? 1 : 0);
     assert.equal(messages.includes(unconfirmed), written);
     assert.equal(messages.some(value => value.includes('画像を保存・共有できませんでした')), !written);
@@ -2747,7 +2833,7 @@ test('choosing a different history item drops the old completion even when retur
 
 test('real owner wrapper separates focus and runtime loading from permissions', () => {
   const file = fs.readFileSync(path.join(ROOT, 'screens/PieceOwnerHistoryScreen.js'), 'utf8');
-  const wrapper = file.slice(file.indexOf('export default function PieceOwnerHistoryScreen')).replace('export default ', '');
+  const wrapper = file.slice(file.indexOf('export default function PieceOwnerHistoryScreen'), file.indexOf('export function PieceSavedActionScreen')).replace('export default ', '');
   const state = { focused: true, tutorial: false, runtime: { loaded: true, loading: false }, allowed: true };
   const context = vm.createContext({
     useAuth: () => ({ session: { user: { id: OWNER } } }),
@@ -2759,7 +2845,7 @@ test('real owner wrapper separates focus and runtime loading from permissions', 
     PieceOwnerHistoryHost: 'OwnerHost', h: (type, props) => ({ type, props }),
   });
   vm.runInContext(wrapper + '\nglobalThis.Screen = PieceOwnerHistoryScreen;', context);
-  const render = () => context.Screen({ navigation: {}, route: {} }).props;
+  const render = () => context.Screen({ expectedUserId: OWNER }).props;
   assert.equal(render().presentationActive, true); assert.equal(render().runtimePending, false);
   state.runtime = { loaded: true, loading: true }; state.allowed = false;
   assert.equal(render().enabled, false); assert.equal(render().presentationActive, true); assert.equal(render().runtimePending, true);
@@ -2767,6 +2853,25 @@ test('real owner wrapper separates focus and runtime loading from permissions', 
   assert.equal(render().runtimePending, false); assert.equal(render().enabled, false);
   state.focused = false; assert.equal(render().presentationActive, false);
   state.focused = true; state.tutorial = true; assert.equal(render().presentationActive, false);
+});
+
+test('the saved action route passes the verified target and returns directly to navigation', () => {
+  const file = fs.readFileSync(path.join(ROOT, 'screens/PieceOwnerHistoryScreen.js'), 'utf8');
+  const wrapper = file.slice(file.indexOf('export function PieceSavedActionScreen')).replace('export ', '');
+  const context = vm.createContext({ SafeAreaView: 'SafeAreaView', View: 'View',
+    useTheme: () => ({ colors: {} }), PieceOwnerHistoryScreen: 'OwnerActionHost',
+    h: (type, props, ...children) => ({ type, props, children }) });
+  vm.runInContext(wrapper + '\nglobalThis.Screen = PieceSavedActionScreen;', context);
+  const savedPiece = { ...savedEntry(), initialAction: 'image' }, backs = [];
+  const tree = context.Screen({ route: { params: { savedPiece } }, navigation: { goBack: () => backs.push(true) } });
+  const host = nodes(tree).find(node => node.type === 'OwnerActionHost');
+  assert.equal(host.props.expectedUserId, OWNER);
+  assert.equal(host.props.savedPiece, savedPiece);
+  assert.equal(host.props.creationAction, true);
+  assert.equal(host.props.actionOnly, true);
+  assert.deepEqual(texts(tree), []);
+  host.props.onActionFinished();
+  assert.deepEqual(backs, [true]);
 });
 
 test('receipt transport opts in through a response header and validates an exact body-free acknowledgment', async () => {
@@ -2869,18 +2974,18 @@ for (const stage of ['appearance', 'export preparation']) test(`a Piece removed 
   });
   const host = ownerHost(h, savedEntry(), { flags: { ...flags, piece_v2_export_enabled: true } });
   host.componentDidMount(); await tick();
-  assert.ok(texts(host.render()).includes(saved.piece_text));
+  assert.equal(host.controller.getView().record.piece_text, saved.piece_text);
   if (stage === 'appearance') {
     removed = true;
-    await button(host, '画像化して共有する').props.onPress();
+    await openCheckedImage(host);
     const editor = imageEditorModal(host);
     assert.equal(editor.props.onSaveImage, null);
     await editor.props.onReloadSavedAppearance();
   } else {
-    await button(host, '画像化して共有する').props.onPress();
+    await openCheckedImage(host);
     removed = true;
     await pressImageEditorShare(host);
-    assert.equal(button(host, '画像化して共有する').props.disabled, true);
+    assert.equal(!canOpenCheckedImage(host), true);
     await button(host, '同じPieceを読み込み直す').props.onPress();
   }
   assert.equal(h.calls.at(-1)[0], '/emotion/piece/' + PID);
@@ -2902,7 +3007,7 @@ for (const [action, errorStage] of [['saveToPhotos', 'exportError'], ['openShare
     assert.equal(u.host.exportAttempt, null);
     const reread = button(u.host, '同じPieceを読み込み直す');
     assert.ok(reread);
-    assert.equal(button(u.host, '画像化して共有する').props.disabled, true);
+    assert.equal(!canOpenCheckedImage(u.host), true);
     await reread.props.onPress();
     assert.equal(u.h.calls.at(-1)[0], '/emotion/piece/' + PID);
     assert.equal(u.host.controller.getView().code, 'PIECE_NOT_FOUND');
@@ -2922,13 +3027,13 @@ for (const action of ['saveToPhotos', 'openShare']) test(`a Piece updated after 
   assert.equal(u.native.calls.some(call => ['photo', 'share', 'image-use'].includes(call[0])), false);
   const reread = button(u.host, '同じPieceを読み込み直す');
   assert.ok(reread);
-  assert.equal(button(u.host, '画像化して共有する').props.disabled, true);
+  assert.equal(!canOpenCheckedImage(u.host), true);
   await reread.props.onPress();
   const next = u.host.controller.getView().record;
   assert.equal(next.row_version, 3);
   assert.equal(next.piece_text_hash, saved.piece_text_hash);
   assert.equal(next.visual_recipe_hash, saved.visual_recipe_hash);
-  assert.equal(button(u.host, '画像化して共有する').props.disabled, false);
+  assert.equal(!canOpenCheckedImage(u.host), false);
   assert.equal(u.host.exportAttempt, null);
   u.host.componentWillUnmount();
 });
@@ -2999,6 +3104,6 @@ test('late known export stop during suspension clears a pre-OS operation without
   assert.equal(refreshes, 0);
   restore(); await rereadOperatedPiece(u, false);
   assert.ok(!texts(u.host.render()).some(value => /写真への保存結果|写真に保存しました/.test(value)));
-  assert.equal(button(u.host, '画像化して共有する').props.disabled, false);
+  assert.equal(!canOpenCheckedImage(u.host), false);
   u.host.componentWillUnmount();
 });

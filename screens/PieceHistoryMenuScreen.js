@@ -10,7 +10,7 @@ import {
   PieceSubHeader,
 } from "./PieceMenuCommon";
 
-export default function PieceHistoryMenuScreen({ navigation }) {
+export default function PieceHistoryMenuScreen({ navigation, onOpenPostedHistory }) {
   const { isTutorialMode } = useTutorial();
   const { isFeatureEnabled } = useAppRuntime();
   const canReadOwnPieces = !isTutorialMode && isFeatureEnabled('piece_v2_owner_read_enabled', false);
@@ -66,7 +66,7 @@ export default function PieceHistoryMenuScreen({ navigation }) {
       {canReadOwnPieces ? <View style={{ marginTop: 12 }}><PieceMediumCard
         title="投稿履歴"
         description="投稿中のピースを確認します"
-        onPress={() => navigation?.navigate?.("PieceOwnerHistory", { savedPiece: null })}
+        onPress={onOpenPostedHistory}
         chevron="forward"
         accessibilityLabel="投稿履歴"
       /></View> : null}
