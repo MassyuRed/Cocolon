@@ -8,6 +8,8 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
+**12/4 JST・CMEEの通常反映。** API・ワーカー `149d1f4`。Plusの初回応答では、昨晩の安堵と今朝の安堵を分け、適格なこころグラフの比較を記録時点付きで保つ。長文Pieceでは「貸さないということ」など、後段で本人が残したいと指定した選択を保存する。Premiumのもしもルートでは本人案の見出しを本人の言葉で表示し、同じ行事の終了前という意向に、終了後の単一手順を提示しない。アプリソース `6f06abe` では本人案とAI案を同時に指定できる。 [今回の検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-relief-timing-piece-focus-and-mixed-routes-20261204)
+
 **12/4 JST・CMEEの通常反映。** API・ワーカー `2ccab0e`。Freeは、本人が書いた気持ちへの返事が成立しているとき、別欄の返却行動を「Emlisは知りました」と言い直す末尾を省く。Premiumのもしもルートでは、意向や制約の原文の貼り付けや、本人案を出典にしたAI案を別の手順に数えない。 [今回の検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-return-and-if-actual-comparison-20261204)
 
 **12/4 JST・CMEEの通常反映。** API・ワーカー `b6f2d02`。Plusは、問いの前に比較を出さなかった場合でも、回答後に同じ感情の先行記録があれば時点・強さを分けて表示する。問いの前と見送り後は、本人の反応を補った期待で説明せず、回答後は本人が書いた理由を保つ。Premiumのもしもルートは、本人案の再掲や読点だけが異なる同一の進め方で候補を増やさない。DeepInsightは時刻と場所など別々の答えを求める場合に一問に絞る。 [今回の検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-paid-reactions-and-authored-routes-20261204) · [直前の通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-distinct-answers-and-current-chart-sources-20261204)

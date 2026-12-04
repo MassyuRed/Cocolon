@@ -2793,3 +2793,13 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 - **Premiumのもしもルート（PR-06・07）。** 意向や制約の原文をAI案の行動に写した場合と、本人の案の出所をAI案の行動に使った場合を、別の進め方として採用しない。本人案と、本人の条件に沿った別案が成立する対照では、候補・本人が明示保存した意向・旧版を同じ内容で再読した。同じ依頼の再送で再生成や保存が増えないことを確認した。もしもルートの最終検査126件と隔離PostgreSQLの保存・再読が通過した。
 - **実9Bでの比較。** 本人案の枠を先に示す生成指示を、同じ読み合わせと新しい陶芸展示で各一回試した。二題とも本人案の行動本文と出所は保ったが、題名を言い換えた。読み合わせの別案には同じように口頭で伝える手順が残り、陶芸では「展示が終わる前」の意向に対して終了後の案を出した。二題とも候補の保存は成立しなかった。通常反映には、取得済み応答の問題を分けて照合できた候補の採用条件を含めた。 [承認済み単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc8vml0jo6nc73d9er6g)
 - **通常反映。** Freeの修正 `86504fd` を先に適用し、もしもルートの候補の採用条件を含む `2ccab0e` に本番APIとワーカーを揃えた。初版の対象はFree・Plus。実9Bは架空資料で実行し、結果は隔離した処理の中で照合した。 [API変更](https://github.com/MassyuRed/mashos-api/compare/b6f2d026aa8d059e22a74d354afc4fd30aa514f5...2ccab0e8f0808825ef173523abe67caddb9f54db) · [最新API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc8vond9el5s739elgmg) · [最新ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc8vonc9v7es738od53g)
+
+<a id="cmee-relief-timing-piece-focus-and-mixed-routes-20261204"></a>
+
+### 12/4 JST・Plusの安堵の時点、長文Pieceの本人指定、Premiumの本人案とAI案
+
+- **EmlisAIとこころグラフ（FP-03・PR-02）。** 「昨晩は」「昨夜は」「昨日の朝には」で述べた過去の安堵は、当回の感情選択に結び付けず、本文の応答を保つ。適格なこころグラフの比較は記録の時点が分かる形で添える。「今朝は昨晩の結果を確認できた」のように当回の安堵が明記された対照は、当回の応答に使う。既存9Bの架空の会場変更と結果確認で2例を比較した。どちらも同じ内容で再読でき、比較元を非公開にすると、それに依存する文が外れた。
+- **長文Piece（FP-06）。** 本人が長文の後段で「残したい」と指定した「引き受けるということ」「貸さないということ」を、前段の同じ話題の行動より優先する。架空のFree・Plus・Premiumで、生成に渡す主題と、プレビュー・保存・再読が一致した。Pieceの新規9B生成は今回の試験範囲外。
+- **もしもルート（PR-06・PR-07）。** 本人案の出所と行動全文を照合し、見出しにも本人の原文を使う。本人案を入れた残りの枠に、別の進め方を考える。同じ行事の終了前という明示条件に対し、終了後に始まることが明記された単一手順のAI案は採用しない。練習会と交換会の架空2題とも既存9Bで候補が成立した。口頭と資料配布、口頭とメモ手渡しをそれぞれ並べ、名前を書かない・荷物のある机に置かない条件を保った。相手に伝わるかは未知として表示し、隔離した処理で候補と本人が選んで保存した意向を再読した。 [承認済み単発ジョブ](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/jobs/job-dc903hc9v7es738pfr40)
+- **アプリソース。** Premiumの起点から候補数を選び、本人案を一つ以上入力すると、空欄の分をAIに任せられる。本人案だけ、AI案だけ、重複や空白の扱いを含め画面テスト22件が通った。実機確認はアプリ配布後に残る。 [アプリ変更](https://github.com/MassyuRed/Cocolon/commit/6f06abe7797a786e42b82997fbb99c57ce33046a)
+- **通常反映。** API・ワーカーの関連1,440件と隔離PostgreSQLの候補・保存意向の再読が通過した。新規9Bは承認済みの単発ジョブ1回で4応答を取得した。本番APIとワーカーに `149d1f4` を適用した。初版はFree・Plusを対象とする。 [API変更](https://github.com/MassyuRed/mashos-api/compare/2ccab0e8f0808825ef173523abe67caddb9f54db...149d1f42759bc5b284db2c9e5b6506635044b913) · [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc906h49v7es738pq7l0) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc906gt9el5s739g1up0)
