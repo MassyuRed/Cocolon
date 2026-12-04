@@ -32,6 +32,24 @@ export function kokoroReportAvailability(data) {
   return { minDate, maxDate };
 }
 
+// A date-range export has its own digest. Period digests identify changes in the
+// server's observed windows, even when the phone has no local edit notification.
+export function kokoroReportSourceRevision({ startDate, endDate }, periods) {
+  if (!startDate || !endDate || !periods) return "";
+  const overlapping = [];
+  for (const period of ["today", "week", "month"]) {
+    const current = periods[period];
+    if (!current?.revision || !isDate(current.start_date)) continue;
+    const first = current.start_date;
+    const last = period === "month" ? asDate(Date.UTC(Number(first.slice(0, 4)), Number(first.slice(5, 7)), 0)) :
+      period === "week" ? asDate(dateUtc(first) + 6 * DAY) : first;
+    const key = `${period}:${first}:${current.revision}`;
+    if (first <= startDate && endDate <= last) return key;
+    if (first <= endDate && startDate <= last) overlapping.push(key);
+  }
+  return overlapping.join("|");
+}
+
 export function initialKokoroReportRange(date, { minDate, maxDate }) {
   const month = kokoroReportMonth(date);
   if (!month) return { startDate: null, endDate: null };

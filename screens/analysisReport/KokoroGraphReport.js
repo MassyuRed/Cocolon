@@ -7,7 +7,7 @@ import { useSubscription } from "../../SubscriptionContext";
 import CocolonPressable from "../../components/CocolonPressable";
 import {
   buildKokoroGraphReport, buildKokoroGraphReportHtml, formatKokoroReportDate, initialKokoroReportRange,
-  isKokoroReportRange, kokoroReportMonth, lastKokoroReportDate,
+  isKokoroReportRange, kokoroReportMonth, kokoroReportSourceRevision, lastKokoroReportDate,
 } from "../../features/analysis/kokoroGraphPdf";
 import { saveAnalysisPdf } from "../../features/analysis/shareAnalysisPdf";
 import { useOwnerRequestScope } from "../../hooks/useOwnerRequestScope";
@@ -16,12 +16,12 @@ import { applyTypographyTokens } from "../../ui/applyTypographyTokens";
 import { useKokoroWeather } from "../analysis/useKokoroWeather";
 import KokoroReportCalendar from "./KokoroReportCalendar";
 
-export default function KokoroGraphReport({ initialDate, availability, onClose, colors, ui, refreshRevision }) {
+export default function KokoroGraphReport({ initialDate, availability, onClose, colors, ui, refreshRevision, currentPeriodRevisions }) {
   const [range, setRange] = useState(() => initialKokoroReportRange(initialDate, availability));
   const [calendarMonth, setCalendarMonth] = useState(() => kokoroReportMonth(initialDate));
   const [selecting, setSelecting] = useState("start");
   const [saving, setSaving] = useState(false);
-  const [savedRecordsRevision, setSavedRecordsRevision] = useState(null);
+  const [savedVersion, setSavedVersion] = useState(null);
   const [saveError, setSaveError] = useState(false);
   const savingRef = useRef(false);
   const mounted = useRef(false);
@@ -33,11 +33,13 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
   const focused = useIsFocused();
   const { startDate, endDate } = range;
   const validRange = isKokoroReportRange(range, availability);
+  const sourceRevision = kokoroReportSourceRevision(range, currentPeriodRevisions);
   const { data, loading, error, retry, recordsRevision } = useKokoroWeather("month", null, refreshRevision, validRange, focused, null,
-    { includeRecords: true, startDate, endDate });
+    { includeRecords: true, startDate, endDate, sourceRevision });
   const report = useMemo(() => buildKokoroGraphReport(data, range), [data, range]);
-  const exportTarget = useMemo(() => ({ scope, report, recordsRevision, tier, planCode, entitlementStatus, expiresAt }),
-    [scope, report, recordsRevision, tier, planCode, entitlementStatus, expiresAt]);
+  const dataRevision = data?.revision;
+  const exportTarget = useMemo(() => ({ scope, report, recordsRevision, sourceRevision, dataRevision, tier, planCode, entitlementStatus, expiresAt }),
+    [scope, report, recordsRevision, sourceRevision, dataRevision, tier, planCode, entitlementStatus, expiresAt]);
   const styles = useMemo(() => makeStyles(colors, ui), [colors, ui]);
 
   useLayoutEffect(() => {
@@ -73,7 +75,7 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
     if (savingRef.current || (calendarMin && date < calendarMin) || date > calendarMax) return;
     latest.current = null;
     setSaveError(false);
-    setSavedRecordsRevision(null);
+    setSavedVersion(null);
     if (endpoint) {
       const next = { startDate, endDate: date };
       if (isKokoroReportRange(next, availability)) setRange(next);
@@ -90,7 +92,7 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
     if (!canShare()) return;
     savingRef.current = true;
     setSaving(true);
-    setSavedRecordsRevision(null);
+    setSavedVersion(null);
     setSaveError(false);
     try {
       const stored = await saveAnalysisPdf({
@@ -98,7 +100,8 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
         fileName: `kokoro-graph-${selected.report.startDate}-to-${selected.report.endDate}`,
         canShare,
       });
-      if (mounted.current && stored) setSavedRecordsRevision(selected.recordsRevision);
+      if (mounted.current && stored) setSavedVersion({ recordsRevision: selected.recordsRevision,
+        sourceRevision: selected.sourceRevision, dataRevision: selected.dataRevision });
     } catch {
       if (canShare()) setSaveError(true);
     } finally {
@@ -154,8 +157,9 @@ export default function KokoroGraphReport({ initialDate, availability, onClose, 
               </> : null}
           </View>
           <Text style={styles.detail}>選んだ期間の感情の強さの推移、週ごとの集計、日ごとの記録を1つのPDFにまとめます。</Text>
-          {savedRecordsRevision !== null ? <Text accessibilityLiveRegion="polite" style={styles.detail}>
-            {savedRecordsRevision === getEmotionRecordRevision(scope.owner)
+          {savedVersion !== null ? <Text accessibilityLiveRegion="polite" style={styles.detail}>
+            {savedVersion.recordsRevision === getEmotionRecordRevision(scope.owner) &&
+              (savedVersion.sourceRevision === sourceRevision || (dataRevision && savedVersion.dataRevision === dataRevision))
               ? "PDFを保存しました。" : "更新前の記録でPDFを保存しました。"}
           </Text> : null}
           {saveError ? <Text accessibilityLiveRegion="polite" style={styles.detail}>PDFを保存できませんでした。もう一度お試しください。</Text> : null}

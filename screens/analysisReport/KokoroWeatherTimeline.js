@@ -195,7 +195,7 @@ export default function KokoroWeatherTimeline({
       </> : null}
     {!isSample && reportSelection ? <KokoroGraphReport initialDate={reportSelection.date}
       availability={reportAvailability ?? reportSelection.availability} onClose={closeReport}
-      colors={colors} ui={ui} refreshRevision={refreshRevision} /> : null}
+      colors={colors} ui={ui} refreshRevision={refreshRevision} currentPeriodRevisions={currentPeriodRevisions} /> : null}
   </View>;
 }
 

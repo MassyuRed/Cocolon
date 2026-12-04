@@ -31,7 +31,7 @@ function isWeather(data, period) {
 }
 
 export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = true, active = true, expectedRevision = null,
-  { includeRecords = false, startDate = null, endDate = null } = {}) {
+  { includeRecords = false, startDate = null, endDate = null, sourceRevision = "" } = {}) {
   const { user, authOwnerGeneration } = useAuth();
   const { scope, isCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
   const { tier, planCode, entitlementStatus, expiresAt } = useSubscription();
@@ -43,8 +43,8 @@ export function useKokoroWeather(period, anchor, refreshRevision = 0, enabled = 
   const [day, setDay] = useState(() => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
   const reads = useMemo(() => new Map(), [scope, tier, planCode, entitlementStatus, expiresAt, day, recordsRevision, refreshRevision]);
   const read = useMemo(() => ({ period, anchor, includeRecords, startDate, endDate,
-    key: `${period}:${anchor ?? ""}:${includeRecords}:${startDate ?? ""}:${endDate ?? ""}` }),
-    [reads, period, anchor, attempt, enabled, expectedRevision, includeRecords, startDate, endDate]);
+    key: `${period}:${anchor ?? ""}:${includeRecords}:${startDate ?? ""}:${endDate ?? ""}:${sourceRevision}` }),
+    [reads, period, anchor, attempt, enabled, expectedRevision, includeRecords, startDate, endDate, sourceRevision]);
   const current = enabled && isCurrent(scope);
   const visible = current && active && focused;
   const saved = current ? reads.get(read.key) : null;

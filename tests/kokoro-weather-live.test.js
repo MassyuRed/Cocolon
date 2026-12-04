@@ -81,7 +81,7 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
   pdfCanReadPriorMonth = false } = {}) {
   const control = { owner: 'A', generation: 0, tier, focused: true, period: 'today', anchor: null, revision: 0, hold, pdfCanReadPriorMonth };
   const calls = [], listeners = new Set(), modules = new Map(), events = [], pdfSaves = [];
-  const storage = new Map();
+  const storage = new Map(), intervals = new Map();
   const native = Object.fromEntries(['View', 'Text', 'ActivityIndicator', 'Pressable', 'ScrollView', 'StatusBar', 'Modal'].map(name => [name, name]));
   const noop = async () => {};
   native.useWindowDimensions = () => ({ width: 390, height: 844, fontScale: 1 });
@@ -166,7 +166,9 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
       if (name.startsWith('.')) return load(target);
       throw new Error(name);
     };
-    Function('require', 'module', 'exports', 'setTimeout', 'clearTimeout', compiled.get(relative))(requireLocal, module, module.exports, () => 1, () => {});
+    Function('require', 'module', 'exports', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', compiled.get(relative))(
+      requireLocal, module, module.exports, () => 1, () => {},
+      (fn, ms) => { intervals.set(fn, ms); return fn; }, fn => intervals.delete(fn));
     modules.set(relative, module.exports); return module.exports;
   }
   const colors = load('theme/ThemeContext.js').THEME_PALETTES[themeName];
@@ -205,6 +207,7 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
     byId(suffix) { return root.root.findAllByProps({ testID: `${CHART_ID}-${suffix}` }).at(-1); },
     async pressId(suffix) { await this.press(this.byId(suffix).props.accessibilityLabel); },
     async background(state) { native.AppState.currentState = state; await Renderer.act(async () => { for (const listener of [...listeners]) listener(state); await tick(); }); },
+    async pollGraph() { await Renderer.act(async () => { for (const [fn, ms] of intervals) if (ms === 30000) fn(); await tick(); }); },
     async recordsChanged(owner) { await Renderer.act(async () => { load('lib/emotionRecordChanges.js').notifyEmotionRecordsChanged(owner); await tick(); }); },
     text() { return root.root.findAllByType('Text').map(node => node.props.children).flat(Infinity).filter(value => value != null).join(''); },
   };
@@ -488,6 +491,56 @@ test('returning from native PDF saving still confirms the same record version', 
   await Renderer.act(async () => h.pdfSaves[0].resolve(true));
   assert.match(h.text(), /2日・3件の記録.*PDFを保存しました。/);
   assert.doesNotMatch(h.text(), /更新前の記録/);
+});
+
+test('an overlapping graph revision refreshes an open PDF and invalidates its native save', async t => {
+  const h = await mount(t, { hold: true, unread: true });
+  const initial = 'a'.repeat(64), updated = 'b'.repeat(64);
+  const statuses = (value, readAt) => ({
+    version: 'kokoro.weather.revisions.v1', read_at: readAt,
+    periods: Object.fromEntries(['today', 'week', 'month'].map(period => [period, {
+      start_date: fixtures[period].start_date, revision: period === 'today' ? initial : value, has_records: true,
+    }])),
+  });
+  const latestPoll = () => h.calls.findLastIndex(call => call.url.includes('revisions_only'));
+  const reports = () => h.calls.filter(call => periodQuery(call).get('include_records') === 'true');
+  const save = () => h.root.root.findAllByType('Pressable').find(node => node.props.accessibilityLabel === 'この期間をPDFで保存');
+  await h.answer(latestPoll(), statuses(initial, fixtures.today.read_at));
+  await h.update({ open: true, holdSave: true });
+  const today = h.calls.findIndex(call => periodQuery(call).get('period') === 'today');
+  await h.answer(today, { ...fixtures.today, revision: initial, available_start_date: '2026-10-01', available_end_date: '2026-11-08' });
+  await h.press('こころグラフをPDF保存');
+  await h.answer(h.calls.indexOf(reports().at(-1)), monthReportPayload({ startDate: '2026-11-01', partial: false }));
+  await h.press('この期間をPDFで保存');
+  assert.equal(h.pdfSaves[0].canShare(), true);
+  const before = reports().length;
+  await h.pollGraph();
+  await h.answer(latestPoll(), statuses(updated, '2026-11-08T21:41:00+09:00'));
+  assert.equal(reports().length, before + 1);
+  assert.equal(h.pdfSaves[0].canShare(), false);
+  await Renderer.act(async () => h.pdfSaves[0].resolve(true));
+  assert.equal(save().props.disabled, true);
+  const extraRows = { '2026-11-05': [{ created_at: '2026-11-05T12:00:00+09:00',
+    emotions: [{ key: 'calm', weight: 2, strength: 'medium' }] }] };
+  await h.answer(h.calls.indexOf(reports().at(-1)), monthReportPayload({ startDate: '2026-11-01', partial: false, extraRows }));
+  assert.match(h.text(), /3日・4件の記録/);
+  assert.match(h.text(), /更新前の記録でPDFを保存しました/);
+  await h.update({ holdSave: false });
+  await h.press('この期間をPDFで保存');
+  assert.match(h.pdfSaves[1].html, /記録あり3日・4件/);
+
+  await h.press('開始日 2026年11月1日');
+  await h.press('カレンダーの前月');
+  await h.chooseDay('2026-10-10');
+  await h.chooseDay('2026-10-12');
+  await h.answer(h.calls.indexOf(reports().at(-1)), monthReportPayload({
+    startDate: '2026-10-10', endDate: '2026-10-12', partial: false,
+  }));
+  const historical = reports().length;
+  await h.pollGraph();
+  await h.answer(latestPoll(), statuses(initial, '2026-11-08T21:42:00+09:00'));
+  assert.equal(reports().length, historical);
+  assert.equal(save().props.disabled, false);
 });
 
 test('background Analysis finds unread graph and paid maps; only a displayed graph revision clears its period', async t => {
