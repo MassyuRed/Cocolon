@@ -77,6 +77,7 @@ function buildRuntimeState(payload, overrides = {}) {
   return {
     loaded: true,
     loading: false,
+    silentRefresh: false,
     error: null,
     raw: payload || null,
     featureFlags,
@@ -100,6 +101,7 @@ function buildRuntimeState(payload, overrides = {}) {
 const INITIAL_RUNTIME_STATE = Object.freeze({
   loaded: false,
   loading: true,
+  silentRefresh: false,
   error: null,
   raw: null,
   featureFlags: { ...DEFAULT_FEATURE_FLAGS },
@@ -129,7 +131,7 @@ export function AppRuntimeProvider({ children }) {
   const restartInterruptedRefresh = useRef(false);
   const deferredSessionRefresh = useRef(null);
 
-  const refreshAppRuntime = useCallback(async () => {
+  const refreshAppRuntime = useCallback(async ({ silent = false } = {}) => {
     // An explicit or foreground read also satisfies an already queued auth
     // refresh. Never issue a second bootstrap just because its timer remains.
     if (deferredSessionRefresh.current !== null) {
@@ -142,6 +144,7 @@ export function AppRuntimeProvider({ children }) {
     const pending = {
       ...latestRuntime.current,
       loading: true,
+      silentRefresh: silent && latestRuntime.current.raw !== null,
       error: null,
       featureFlags: withoutPieceFeatureFlags(latestRuntime.current.featureFlags),
     };
@@ -171,6 +174,7 @@ export function AppRuntimeProvider({ children }) {
           ...latestRuntime.current,
           loaded: true,
           loading: false,
+          silentRefresh: false,
           error,
           featureFlags: withoutPieceFeatureFlags(latestRuntime.current.featureFlags),
         };
@@ -213,7 +217,7 @@ export function AppRuntimeProvider({ children }) {
       // The existing refresh synchronously clears cached Piece=true. This is
       // one bootstrap per active transition, never a preview generation/retry.
       // Its failure state is already published by the existing runtime owner.
-      void refreshAppRuntime().catch(() => {});
+      void refreshAppRuntime({ silent: true }).catch(() => {});
     });
 
     // AuthProvider is a child of this provider. Observe the same existing
@@ -229,7 +233,7 @@ export function AppRuntimeProvider({ children }) {
         if (!listening || deferredSessionRefresh.current !== timer) return;
         deferredSessionRefresh.current = null;
         if (AppState.currentState !== "active") return;
-        void refreshAppRuntime().catch(() => {});
+        void refreshAppRuntime({ silent: true }).catch(() => {});
       }, 0);
       deferredSessionRefresh.current = timer;
     });
@@ -240,7 +244,7 @@ export function AppRuntimeProvider({ children }) {
       // single-flight. Restart that interrupted read instead of leaving loading
       // stuck; this is not a retry of generation or a failed server operation.
       restartInterruptedRefresh.current = false;
-      void refreshAppRuntime().catch(() => {});
+      void refreshAppRuntime({ silent: true }).catch(() => {});
     } else setRuntime(latestRuntime.current);
     // Initial active startup remains owned by AppRuntimeBootstrapGate.
     return () => {

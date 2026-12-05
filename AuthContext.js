@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Platform } from "react-native";
+import { AppState, Linking, Platform } from "react-native";
 import { createPasswordVerificationClient, supabase } from "./lib/supabase";
 import { requestOwnerPasswordChange } from "./lib/apiClient";
 import {
@@ -14,6 +14,7 @@ const NATIVE_SIGNUP_REDIRECT = "cocolon://auth-callback";
 const NATIVE_PASSWORD_RESET_REDIRECT = "cocolon://reset-password";
 const WEB_PASSWORD_RESET_REDIRECT = "https://emlis.app/auth/reset";
 const EXPIRED_RECOVERY_LINK = "再設定リンクを確認できませんでした。ログイン画面から新しいリンクを発行してください。";
+let autoRefreshTransition = Promise.resolve();
 
 function signupRedirectUrl() {
   return process.env.EXPO_PUBLIC_SIGNUP_REDIRECT_URL ||
@@ -95,6 +96,31 @@ export function AuthProvider({ children, initialSceneURL }) {
 
 
   const clearAuthError = () => setAuthError("");
+
+  useEffect(() => {
+    let foreground;
+    const syncAutoRefresh = (state) => {
+      const nextForeground = state === "active";
+      if (nextForeground === foreground) return;
+      foreground = nextForeground;
+
+      // The shared client may start its own ticker during initialization.
+      // Order asynchronous start/stop calls across rapid transitions and remounts.
+      autoRefreshTransition = autoRefreshTransition.then(async () => {
+        await supabase.auth.initialize();
+        if (nextForeground !== foreground) return;
+        if (nextForeground) await supabase.auth.startAutoRefresh();
+        else await supabase.auth.stopAutoRefresh();
+      }).catch(() => {});
+    };
+
+    const subscription = AppState.addEventListener("change", syncAutoRefresh);
+    syncAutoRefresh(AppState.currentState);
+    return () => {
+      subscription.remove();
+      syncAutoRefresh("background");
+    };
+  }, []);
 
   // 初期セッション取得 & 以降の変化を監視
   useEffect(() => {

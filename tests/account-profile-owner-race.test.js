@@ -40,9 +40,12 @@ function transport(owner = 'A') {
   return Object.assign(api, { gets, writes, auth, session, setOwner(id) { current = id; } });
 }
 
-function authProvider(owner = 'A', initialRead = null, { initialUrl = null, initialSceneURL, env = {} } = {}) {
+function authProvider(owner = 'A', initialRead = null, {
+  initialUrl = null, initialSceneURL, env = {}, initialAppState = 'active', authInitialization, autoRefreshStart,
+} = {}) {
   const api = transport(owner), slots = [], effects = [];
   const authLinkCalls = [], localSignOuts = [], passwordRequests = [], passwordVerifications = [];
+  const autoRefreshCalls = [], appStateListeners = new Set();
   let cursor = 0, dirty = false, authCallback, urlCallback, initial = true, value, nativeSignOuts = 0;
   const slot = create => { const i = cursor++; if (!(i in slots)) slots[i] = create(); return i; };
   const getSession = api.auth.getSession;
@@ -50,6 +53,9 @@ function authProvider(owner = 'A', initialRead = null, { initialUrl = null, init
     if (initial) { initial = false; if (initialRead) return initialRead.promise; }
     return getSession();
   }, onAuthStateChange: fn => { authCallback = fn; return { data: { subscription: { unsubscribe() {} } } }; },
+  initialize: async () => authInitialization?.promise,
+  startAutoRefresh: async () => { autoRefreshCalls.push('start'); await autoRefreshStart?.promise; },
+  stopAutoRefresh: async () => { autoRefreshCalls.push('stop'); },
   exchangeCodeForSession: async code => {
     authLinkCalls.push(['code', code]);
     return (await api.linkResult) ?? { error: null };
@@ -66,6 +72,14 @@ function authProvider(owner = 'A', initialRead = null, { initialUrl = null, init
     if (!result.error && !api.localSignOutClearsFirst) closeLocalSession();
     return result;
   } };
+  const AppState = {
+    currentState: initialAppState,
+    addEventListener(event, listener) {
+      assert.equal(event, 'change');
+      appStateListeners.add(listener);
+      return { remove: () => appStateListeners.delete(listener) };
+    },
+  };
   const bindings = {
     createContext: () => ({}), useContext: () => null,
     useRef: value => slots[slot(() => ({ current: value }))],
@@ -80,7 +94,7 @@ function authProvider(owner = 'A', initialRead = null, { initialUrl = null, init
         effects.push(() => { before?.cleanup?.(); slots[i].cleanup = fn(); });
       }
     },
-    supabase: { auth }, Platform: { OS: 'android' }, AbortController,
+    supabase: { auth }, AppState, Platform: { OS: 'android' }, AbortController,
     Linking: { getInitialURL: async () => initialUrl, addEventListener: (_event, cb) => {
       urlCallback = cb;
       return { remove() {} };
@@ -105,13 +119,56 @@ function authProvider(owner = 'A', initialRead = null, { initialUrl = null, init
   const Component = Function(...Object.keys(bindings), source + '\nreturn AuthProvider;')(...Object.values(bindings));
   const render = () => { cursor = 0; dirty = false; value = Component({ children: null, initialSceneURL }); while (effects.length) effects.shift()(); return value; };
   render();
-  return { api, render, authLinkCalls, localSignOuts, passwordRequests, passwordVerifications,
+  return { api, render, authLinkCalls, localSignOuts, passwordRequests, passwordVerifications, autoRefreshCalls,
     get value() { return value; }, get nativeSignOuts() { return nativeSignOuts; },
+    setAppState(state) { AppState.currentState = state; for (const listener of appStateListeners) listener(state); },
+    unmount() { for (const effect of slots) effect?.cleanup?.(); },
     openUrl(url) { urlCallback({ url }); },
     switchTo(id) { api.setOwner(id); authCallback(id ? 'SIGNED_IN' : 'SIGNED_OUT', api.session(id)); },
     async settle() { for (let i = 0; i < 8; i += 1) { await tick(); if (dirty) render(); } },
   };
 }
+
+test('native auth auto-refresh follows app state and keeps the same signed-in owner', async () => {
+  const p = authProvider('A', null, { initialAppState: 'background' });
+  await p.settle();
+  assert.deepEqual(p.autoRefreshCalls, ['stop']);
+  p.setAppState('active');
+  p.setAppState('active');
+  await p.settle();
+  assert.deepEqual(p.autoRefreshCalls, ['stop', 'start']);
+  p.setAppState('inactive');
+  p.setAppState('background');
+  await p.settle();
+  assert.deepEqual(p.autoRefreshCalls, ['stop', 'start', 'stop']);
+  p.setAppState('active');
+  await p.settle();
+  assert.equal(p.value.user.id, 'A');
+  assert.equal(p.nativeSignOuts, 0);
+  p.unmount();
+  p.setAppState('background');
+  p.setAppState('active');
+  await tick();
+  assert.deepEqual(p.autoRefreshCalls, ['stop', 'start', 'stop', 'start', 'stop']);
+});
+
+test('a late native auth start is stopped when the app switches away', async () => {
+  const authInitialization = deferred(), autoRefreshStart = deferred();
+  const p = authProvider(null, null, { authInitialization, autoRefreshStart });
+  p.setAppState('inactive');
+  authInitialization.resolve();
+  await p.settle();
+  assert.deepEqual(p.autoRefreshCalls, ['stop']);
+  p.setAppState('active');
+  await tick();
+  p.setAppState('background');
+  await tick();
+  assert.deepEqual(p.autoRefreshCalls, ['stop', 'start']);
+  autoRefreshStart.resolve();
+  await p.settle();
+  assert.deepEqual(p.autoRefreshCalls, ['stop', 'start', 'stop']);
+  p.unmount();
+});
 
 test('password change verifies on an isolated session and pins requests to the active owner', async () => {
   const p = authProvider();

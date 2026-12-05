@@ -171,6 +171,36 @@ test('active owner request preserves authorization, body and parsed response', a
   assert.equal(sent[0].options.body, '{"display_name":"A"}');
 });
 
+test('an interrupted session lookup sends neither an owner write nor an anonymous read', async () => {
+  const connectionError = Object.assign(new Error('private provider details'), { name: 'AuthRetryableFetchError' });
+  const lookupFailures = [
+    async () => ({ data: (await sessionA()).data, error: connectionError }),
+    async () => { throw connectionError; },
+  ];
+  for (const getSession of lookupFailures) {
+    const { api, sent } = harness(getSession);
+    const unavailable = { name: 'SessionUnavailableError', message: '認証情報を確認できませんでした。通信状態をご確認ください。' };
+    await assert.rejects(api.apiPost('/account/profile', { display_name: 'A' }, { expectedUserId: 'owner-A' }), unavailable);
+    await assert.rejects(api.apiGet('/notice'), unavailable);
+    assert.equal(sent.length, 0);
+  }
+});
+
+test('an ended owner session stays fail-closed and explicitly public reads bypass Auth', async () => {
+  let lookups = 0;
+  const { api, sent } = harness(async () => {
+    lookups += 1;
+    return { data: { session: null }, error: { name: 'AuthApiError', code: 'session_expired' } };
+  });
+  await assert.rejects(api.apiGet('/notice', { expectedUserId: 'owner-A' }), { name: 'AccountChangedError' });
+  await assert.rejects(api.apiGet('/notice'), { name: 'SessionUnavailableError' });
+  assert.equal(sent.length, 0);
+  await api.apiGet('/app/bootstrap', { auth: false });
+  assert.equal(lookups, 2);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].options.headers.Authorization, undefined);
+});
+
 test('password-change transport keeps the fixed Auth routes, owner token and cancellation signal', async () => {
   const controller = new AbortController();
   const { api, sent } = harness(() => { throw new Error('already bound to the original session'); }, {

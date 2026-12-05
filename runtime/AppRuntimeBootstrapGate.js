@@ -72,10 +72,11 @@ export default function AppRuntimeBootstrapGate({ children }) {
     );
   }
 
+  const showConnectionNotice = runtime?.loading ? !runtime.silentRefresh : !!runtime?.error;
   // Keep the same child position while retrying so unsaved input is not remounted.
   return (
     <View style={{ flex: 1 }}>
-      {(runtime?.error || runtime?.loading) ? (
+      {showConnectionNotice ? (
         <View style={{ backgroundColor: colors.SURFACE_TONAL, paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 8 }}>
           <Text accessibilityLiveRegion="polite" style={{ ...ui.typography.description, color: colors.ON_SURFACE_TONAL }}>
             {runtime?.loading
