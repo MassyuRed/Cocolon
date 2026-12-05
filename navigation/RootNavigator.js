@@ -38,7 +38,7 @@ export default function RootNavigator() {
   const authPending = initializing || checkingRecoveryLink;
   const { subscriptionBootstrapLoaded, tier, loading, ownerId: subscriptionOwnerId, refreshTier } = useSubscription();
   const { tutorialResetToken, tutorialFlagsLoaded, tutorialFlagsError,
-    retryTutorialFlags, tutorialCompleted, tutorialSkipped } = useTutorial();
+    retryTutorialFlags, tutorialIntroSeen } = useTutorial();
   const ownerId = session?.user?.id;
   const deepInsightTier = getDeepInsightTier(tier, loading, ownerId, subscriptionOwnerId);
 
@@ -98,6 +98,6 @@ export default function RootNavigator() {
   return (
     <AccountEntry key={`${ownerId}:${authOwnerGeneration}`}
       session={session} authOwnerGeneration={authOwnerGeneration} tutorialResetToken={tutorialResetToken}
-      offerTutorial={!tutorialCompleted && !tutorialSkipped} />
+      offerTutorial={!tutorialIntroSeen} />
   );
 }

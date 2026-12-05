@@ -165,7 +165,6 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
       useTutorial: () => ({
         acknowledgeTutorialIntro: input.acknowledgeTutorialIntro ?? (async () => calls.push('seen')),
         endTutorial: async () => calls.push('complete'),
-        skipTutorial: async () => calls.push('skip'),
       }),
     },
   }).default;
@@ -699,9 +698,9 @@ test('forgot password sends only the address and recovery uses a distinct secure
   assert.equal(h.input('新しいパスワード（確認）').props.value, '');
 });
 
-test('dismissing the first Emlis tutorial records a skip and closing replay returns to Settings', async () => {
+test('dismissing the first Emlis tutorial acknowledges the intro and closing replay returns to Settings', async () => {
   for (const [entry, title, expected] of [
-    ['first', '閉じる', ['skip', 'home']],
+    ['first', '閉じる', ['seen', 'home']],
     ['replay', '閉じる', ['back', 'Settings']],
   ]) {
     const calls = [];
@@ -739,7 +738,7 @@ test('a standalone first tutorial holds the intro until the choice can be record
   assert.deepEqual(calls, ['seen', 'seen'], 'Start records the choice but does not enter the app');
   const close = view.root.findAllByType('Text').find(node => node.props.children === '閉じる');
   await act(async () => close.props.onPress());
-  assert.deepEqual(calls, ['seen', 'seen', 'skip', 'home']);
+  assert.deepEqual(calls, ['seen', 'seen', 'seen', 'home']);
 });
 
 test('the first tutorial renders before any private tabs and queues notification routing until exit', async t => {
@@ -788,13 +787,13 @@ test('the first tutorial renders before any private tabs and queues notification
   await act(async () => view.update(React.createElement(Root)));
   view.root.findByType('Loading').props.onRetry();
   assert.equal(retryCalled, 1);
-  flags = { tutorialFlagsLoaded: true };
+  flags = { tutorialFlagsLoaded: true, tutorialIntroSeen: false, tutorialCompleted: true, tutorialSkipped: true };
   await act(async () => view.update(React.createElement(Root)));
   assert.ok(view.root.findByType('Intro'));
   routes.requestOpenRoute({ name: 'Piece', expectedUserId: 'A' });
   assert.equal(mounts, 0);
   assert.deepEqual(navigated, []);
-  flags.tutorialSkipped = true;
+  flags.tutorialIntroSeen = true;
   await act(async () => view.update(React.createElement(Root)));
   assert.ok(view.root.findByType('Intro'), 'the first choice does not unmount the guide');
   await act(async () => view.root.findByType('Intro').props.onFirstVisitExit());
@@ -802,7 +801,7 @@ test('the first tutorial renders before any private tabs and queues notification
   assert.ok(view.root.findByType('Tabs'));
   assert.deepEqual(navigated, [['A', 'Piece']]);
   auth = { session: { user: { id: 'B' } }, authOwnerGeneration: 2 };
-  flags = { tutorialFlagsLoaded: true, tutorialCompleted: true };
+  flags = { tutorialFlagsLoaded: true, tutorialIntroSeen: true, tutorialCompleted: false, tutorialSkipped: false };
   await act(async () => view.update(React.createElement(Root)));
   assert.ok(view.root.findByType('Tabs'), 'an already acknowledged account enters the app directly');
   auth = { ...auth, recoveryMode: true };
@@ -854,7 +853,7 @@ test('startup covers the mounted home until subscription I/O and home/draft sett
     return React.createElement('Input',{draft,ready:props.appStartupReady,saveRecovery:props.saveRecovery});
   }
   const subscription={tier:'plus',get ownerId(){return owner;},isPaid:true,loading:false,subscriptionBootstrapLoaded:true,subscriptionBootstrapLoading:true};
-  const tutorial={isTutorialMode:false,tutorialFlagsLoaded:true,tutorialCompleted:true};
+  const tutorial={isTutorialMode:false,tutorialFlagsLoaded:true,tutorialIntroSeen:true};
   const unread={getScopeUnread:no,getFeatureUnread:no,setUnread:no,setUnreadGroup:no,getPrefetchEntryFresh:no,setPrefetch:no,applyStartupSnapshot:no};
   function Navigator(props){return React.createElement('Navigator',props,React.Children.toArray(props.children)
     .filter(screen => ['Input', 'Piece'].includes(screen.props.name)));}

@@ -960,7 +960,7 @@ test('account changes remount private tab state; old hook callbacks cannot mutat
   const {default:Root}=load('navigation/RootNavigator.js',{
     'react-native':{ActivityIndicator:'Spinner',View:'View'},'../AuthContext':{useAuth:()=>({session})},
     '../AuthScreen':()=>null,'../runtime/AppStartupLoadingView':()=>null,'../SubscriptionContext':{useSubscription:()=>({subscriptionBootstrapLoaded:false})},
-    '../TutorialContext':{useTutorial:()=>({tutorialResetToken:0,tutorialFlagsLoaded:true,tutorialCompleted:true})},
+    '../TutorialContext':{useTutorial:()=>({tutorialResetToken:0,tutorialFlagsLoaded:true,tutorialIntroSeen:true})},
     '../screens/EmlisTutorialScreen':()=>null,'./MainTabs':Tabs,'../UnreadContext':unread,
     '../lib/iap/iapService':{startIapPurchaseObserver:async()=>{},stopIapPurchaseObserver:()=>{}},
     '../lib/pushToken':{syncPushTokenOnce:async()=>{},startPushTokenSync:()=>()=>{}},
@@ -997,7 +997,7 @@ test('root observes the authenticated account and requests a fresh provider read
   const { default: Root } = load('navigation/RootNavigator.js', {
     'react-native': {}, '../AuthContext': { useAuth: () => auth }, '../AuthScreen': () => null,
     '../SubscriptionContext': { useSubscription: () => ({ subscriptionBootstrapLoaded: true, refreshTier }) },
-    '../TutorialContext': { useTutorial: () => ({ tutorialFlagsLoaded: true, tutorialCompleted: true }) },
+    '../TutorialContext': { useTutorial: () => ({ tutorialFlagsLoaded: true, tutorialIntroSeen: true }) },
     '../screens/EmlisTutorialScreen': () => null, '../UnreadContext': { UnreadProvider: p => p.children },
     '../lib/iap/iapService': observer, '../lib/pushToken': { syncPushTokenOnce: async () => {}, startPushTokenSync: () => {} },
     '../lib/monitoring': { captureClientError: () => {} },

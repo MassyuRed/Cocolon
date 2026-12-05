@@ -163,7 +163,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
         tier: control.tier ?? (file === 'screens/DeepInsightScreen.js' ? 'plus' : 'free'),
         ownerId: control.subscriptionOwnerId ?? control.owner, subscriptionBootstrapLoaded: true, subscriptionBootstrapLoading: false }) };
       if (target === 'TutorialContext.js') return { useTutorial: () => ({ isTutorialMode: !!control.isTutorialMode, tutorialStep: 0, tutorialPieces,
-        tutorialFlagsLoaded: true, tutorialCompleted: true, ensureTutorialPiecesSeed: noop, setTutorialStep: noop }) };
+        tutorialFlagsLoaded: true, tutorialIntroSeen: true, ensureTutorialPiecesSeed: noop, setTutorialStep: noop }) };
       if (target === 'AppRuntimeContext.js') return { useAppRuntime: () => ({
         isFeatureEnabled: name => (name === 'follower_sharing_enabled' && !!control.followerSharingEnabled) ||
           (name === 'piece_v2_preview_enabled' && !!control.piecePreviewEnabled) ||

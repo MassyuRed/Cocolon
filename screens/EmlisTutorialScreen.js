@@ -103,7 +103,7 @@ function TutorialRecord({ onSave, colors, styles, emotions, setEmotions, categor
 
 export default function EmlisTutorialScreen({ navigation, route, onFirstVisitExit }) {
   const { colors, themeName } = useTheme();
-  const { acknowledgeTutorialIntro, endTutorial, skipTutorial } = useTutorial();
+  const { acknowledgeTutorialIntro, endTutorial } = useTutorial();
   const styles = useMemo(
     () => createStyles(colors, makeUiTokens(colors, themeName)),
     [colors, themeName]
@@ -179,7 +179,7 @@ export default function EmlisTutorialScreen({ navigation, route, onFirstVisitExi
     try {
       const completed = choice === "finish";
       if (firstVisit) {
-        const recordChoice = choice === "start" ? acknowledgeTutorialIntro : completed ? endTutorial : skipTutorial;
+        const recordChoice = completed ? endTutorial : acknowledgeTutorialIntro;
         if (await recordChoice() === false) {
           setActionError(true);
           return;
@@ -201,7 +201,7 @@ export default function EmlisTutorialScreen({ navigation, route, onFirstVisitExi
       closingRef.current = false;
       setClosing(false);
     }
-  }, [acknowledgeTutorialIntro, endTutorial, firstVisit, navigation, onFirstVisitExit, skipTutorial]);
+  }, [acknowledgeTutorialIntro, endTutorial, firstVisit, navigation, onFirstVisitExit]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {

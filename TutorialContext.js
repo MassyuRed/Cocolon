@@ -20,6 +20,7 @@ import {
 
 const TutorialContext = createContext(undefined);
 
+const TUTORIAL_INTRO_SEEN_STORAGE_PREFIX = "cocolon:tutorialIntroSeen";
 const TUTORIAL_COMPLETED_STORAGE_PREFIX = "cocolon:tutorialCompleted";
 const TUTORIAL_SKIPPED_STORAGE_PREFIX = "cocolon:tutorialSkipped";
 
@@ -38,6 +39,17 @@ async function readTutorialLocalFlag(prefix, userId) {
   } catch (e) {
     console.warn("TutorialContext: failed to read local tutorial flag", e);
     return false;
+  }
+}
+
+async function cacheTutorialIntroSeen(userId, seen) {
+  const key = buildTutorialLocalFlagKey(TUTORIAL_INTRO_SEEN_STORAGE_PREFIX, userId);
+  if (!key) return;
+  try {
+    if (seen) await AsyncStorage.setItem(key, "true");
+    else await AsyncStorage.removeItem(key);
+  } catch (e) {
+    console.warn("TutorialContext: failed to cache tutorial intro acknowledgement", e);
   }
 }
 
@@ -69,6 +81,7 @@ async function writeTutorialLocalFlags(userId, values = {}) {
 
 const INITIAL_TUTORIAL_STATE = Object.freeze({
   isTutorialMode: false,
+  tutorialIntroSeen: false,
   tutorialCompleted: false,
   tutorialSkipped: false,
   tutorialStep: 0,
@@ -116,6 +129,9 @@ export function TutorialProvider({ children }) {
     setFlagLookup(null);
     setFlagRetry((count) => count + 1);
   }, []);
+  const [tutorialIntroSeen, setTutorialIntroSeen] = useState(
+    INITIAL_TUTORIAL_STATE.tutorialIntroSeen
+  );
   const [tutorialCompleted, setTutorialCompleted] = useState(
     INITIAL_TUTORIAL_STATE.tutorialCompleted
   );
@@ -147,8 +163,9 @@ export function TutorialProvider({ children }) {
   const syncTutorialFlagsToProfile = useCallback(async (patch, request) => {
     for (let attempt = 0; attempt < 2 && isCurrentRequest(request); attempt += 1) {
       try {
-        await patchAccountProfileMe(patch, request);
-        return isCurrentRequest(request);
+        const profile = await patchAccountProfileMe(patch, request);
+        return isCurrentRequest(request) &&
+          (patch.tutorial_intro_seen !== true || profile?.tutorial_intro_seen === true);
       } catch (e) {
         if (!isCurrentRequest(request)) return false;
         if (attempt === 1 || (e?.status >= 400 && e.status < 500 && e.status !== 429)) {
@@ -170,37 +187,48 @@ export function TutorialProvider({ children }) {
     setTutorialPieces([]);
     setTutorialEmotionLogFeed([]);
     setTutorialStep(0);
+    setTutorialIntroSeen(false);
     setTutorialCompleted(false);
     setTutorialSkipped(false);
     setFlagLookup(null);
 
     if (ownerKey) void (async () => {
-      const [localCompleted, localSkipped] = await Promise.all([
+      const [cachedIntroSeen, localCompleted, localSkipped] = await Promise.all([
+        readTutorialLocalFlag(TUTORIAL_INTRO_SEEN_STORAGE_PREFIX, userId),
         readTutorialLocalFlag(TUTORIAL_COMPLETED_STORAGE_PREFIX, userId),
         readTutorialLocalFlag(TUTORIAL_SKIPPED_STORAGE_PREFIX, userId),
       ]);
       if (!isCurrentRequest(request)) return;
       let remoteCompleted = false;
       let remoteSkipped = false;
+      let remoteIntroSeen;
       let remoteLoaded = false;
 
       try {
         const json = await getAccountProfileMe(request);
         remoteCompleted = json?.tutorial_completed === true;
         remoteSkipped = json?.tutorial_skipped === true;
-        remoteLoaded = typeof json?.tutorial_completed === "boolean" || typeof json?.tutorial_skipped === "boolean";
+        remoteIntroSeen = json?.tutorial_intro_seen;
+        remoteLoaded = typeof remoteIntroSeen === "boolean";
       } catch (e) {
         if (!isCurrentRequest(request)) return;
+        if (cachedIntroSeen && e?.name !== "AccountChangedError" && e?.name !== "AbortError" &&
+            (e?.status == null || e.status >= 500)) remoteIntroSeen = true;
         console.warn("TutorialContext: failed to load tutorial flags", e);
       }
       if (!isCurrentRequest(request)) return;
-      if (!remoteLoaded && !localCompleted && !localSkipped) {
+      if (typeof remoteIntroSeen !== "boolean") {
         setFlagLookup({ ownerKey, status: "error" });
         return;
+      }
+      if (remoteLoaded && (!remoteIntroSeen || !cachedIntroSeen)) {
+        await cacheTutorialIntroSeen(userId, remoteIntroSeen);
+        if (!isCurrentRequest(request)) return;
       }
 
       const nextCompleted = localCompleted || remoteCompleted;
       const nextSkipped = !nextCompleted && (localSkipped || remoteSkipped);
+      setTutorialIntroSeen(remoteIntroSeen);
       setTutorialCompleted(nextCompleted);
       setTutorialSkipped(nextSkipped);
       setFlagLookup({ ownerKey, status: "loaded" });
@@ -245,53 +273,55 @@ export function TutorialProvider({ children }) {
   const endTutorial = useCallback(async () => {
     const request = ownerRequestRef.current;
     if (!isCurrentRequest(request)) return false;
-    const completedAt = new Date().toISOString();
-    const payload = {
-      tutorial_completed: true,
-      tutorial_skipped: false,
-      tutorial_completed_at: completedAt,
-    };
-
-    await writeTutorialLocalFlags(request.expectedUserId, { completed: true, skipped: false });
-    if (!isCurrentRequest(request)) return false;
-    setTutorialCompleted(true);
-    setTutorialSkipped(false);
+    if (!tutorialCompleted) {
+      const completedAt = new Date().toISOString();
+      await writeTutorialLocalFlags(request.expectedUserId, { completed: true, skipped: false });
+      if (!isCurrentRequest(request)) return false;
+      setTutorialCompleted(true);
+      setTutorialSkipped(false);
+      void syncTutorialFlagsToProfile({
+        tutorial_completed: true,
+        tutorial_skipped: false,
+        tutorial_completed_at: completedAt,
+      }, request);
+    }
     clearTutorialData();
     // Only the legacy flow uses shared screens for its sample data.
     if (isTutorialMode) setTutorialResetToken((prev) => prev + 1);
     setIsTutorialMode(false);
 
-    void syncTutorialFlagsToProfile(payload, request).then((synced) => {
-      if (!synced) {
-        console.warn("TutorialContext: failed to sync tutorial completion flags");
-      }
-    });
     return true;
-  }, [clearTutorialData, isCurrentRequest, isTutorialMode, syncTutorialFlagsToProfile]);
+  }, [clearTutorialData, isCurrentRequest, isTutorialMode, syncTutorialFlagsToProfile, tutorialCompleted]);
 
   const acknowledgeTutorialIntro = useCallback(async () => {
     const request = ownerRequestRef.current;
     if (!isCurrentRequest(request) || !tutorialFlagsLoaded) return false;
-    if (tutorialCompleted || tutorialSkipped) return true;
-    // An explicit choice suppresses the intro. Completion stays independent,
-    // including when a different device has already stored it.
-    const localSaved = await writeTutorialLocalFlags(request.expectedUserId, { skipped: true });
+    if (tutorialIntroSeen) return true;
+    if (!await syncTutorialFlagsToProfile({ tutorial_intro_seen: true }, request)) return false;
     if (!isCurrentRequest(request)) return false;
-    const remoteSave = syncTutorialFlagsToProfile({ tutorial_skipped: true }, request);
-    if (!localSaved && !await remoteSave) return false;
+    await cacheTutorialIntroSeen(request.expectedUserId, true);
     if (!isCurrentRequest(request)) return false;
-    setTutorialSkipped(true);
+    setTutorialIntroSeen(true);
     return true;
-  }, [isCurrentRequest, syncTutorialFlagsToProfile, tutorialCompleted, tutorialFlagsLoaded, tutorialSkipped]);
+  }, [isCurrentRequest, syncTutorialFlagsToProfile, tutorialFlagsLoaded, tutorialIntroSeen]);
 
   const skipTutorial = useCallback(async () => {
     const request = ownerRequestRef.current;
-    if (!await acknowledgeTutorialIntro() || !isCurrentRequest(request)) return false;
+    if (!isCurrentRequest(request) || !tutorialFlagsLoaded) return false;
+    if (!tutorialCompleted && !tutorialSkipped) {
+      const localSaved = await writeTutorialLocalFlags(request.expectedUserId, { skipped: true });
+      if (!isCurrentRequest(request)) return false;
+      const remoteSave = syncTutorialFlagsToProfile({ tutorial_skipped: true }, request);
+      if (!localSaved && !await remoteSave) return false;
+      if (!isCurrentRequest(request)) return false;
+      setTutorialSkipped(true);
+    }
     setIsTutorialMode(false);
     clearTutorialData();
     if (isTutorialMode) setTutorialResetToken((prev) => prev + 1);
     return true;
-  }, [acknowledgeTutorialIntro, clearTutorialData, isCurrentRequest, isTutorialMode]);
+  }, [clearTutorialData, isCurrentRequest, isTutorialMode, syncTutorialFlagsToProfile,
+    tutorialCompleted, tutorialFlagsLoaded, tutorialSkipped]);
 
   const resetTutorial = useCallback(() => {
     setIsTutorialMode(INITIAL_TUTORIAL_STATE.isTutorialMode);
@@ -337,6 +367,7 @@ export function TutorialProvider({ children }) {
       isTutorialMode,
       tutorialFlagsLoaded,
       tutorialFlagsError,
+      tutorialIntroSeen,
       tutorialCompleted,
       tutorialSkipped,
       tutorialStep,
@@ -368,6 +399,7 @@ export function TutorialProvider({ children }) {
       isTutorialMode,
       tutorialFlagsLoaded,
       tutorialFlagsError,
+      tutorialIntroSeen,
       tutorialCompleted,
       tutorialSkipped,
       tutorialStep,

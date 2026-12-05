@@ -221,8 +221,7 @@ export default function MainTabs() {
   const {
     isTutorialMode,
     tutorialFlagsLoaded,
-    tutorialCompleted,
-    tutorialSkipped,
+    tutorialIntroSeen,
   } = useTutorial();
   const [isAppActive, setIsAppActive] = useState(() => (AppState?.currentState || "active") === "active");
   const [selfStructureBanner, setSelfStructureBanner] = useState({ visible: false, reportMode: "standard" });
@@ -297,7 +296,7 @@ export default function MainTabs() {
   const frameEnabled = !tutorialScreenFocused && !HIDDEN_SCREENS.has(activeRouteName);
   const [pieceLinkPayload, setPieceLinkPayload] = useState(null);
   const preloadPieceLists = appStartupReady && isAppActive && !recoveryMode && !isTutorialMode &&
-    (tutorialCompleted || tutorialSkipped) && !pieceLinkPayload;
+    tutorialIntroSeen && !pieceLinkPayload;
 
   useEffect(() => {
     if (!preloadPieceLists) return undefined;
