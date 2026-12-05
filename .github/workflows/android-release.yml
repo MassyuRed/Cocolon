@@ -12,12 +12,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      RELEASE_VERSION_CODE: "9308"
+      RELEASE_VERSION_CODE: "9309"
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          ref: '83c61ec78be519635ebf540f02d048e7930027e8'
+          ref: '8003c66a1b316ce0c058c1459e08c6c7b3fb7fc7'
       - name: Validate release version
         run: |
           node -e 'const v=process.env.RELEASE_VERSION_CODE; if(!/^[1-9][0-9]*$/.test(v)||BigInt(v)>2100000000n) process.exit(1)'
@@ -47,7 +47,7 @@ jobs:
       - name: Save signed AAB
         uses: actions/upload-artifact@v4
         with:
-          name: cocolon-android-9308-83c61ec78be519635ebf540f02d048e7930027e8
+          name: cocolon-android-9309-8003c66a1b316ce0c058c1459e08c6c7b3fb7fc7
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 7
