@@ -8,7 +8,7 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
-**12/5 JST・最新の両OSビルドとテスト配布。** 統合ソース `83c61ec7` から、iOS `10901` とAndroid `9308` を作成した。iOSは内部TestFlight「Emlis テスト版配布」のMash1名でTestingを確認した。Androidは既存クローズドテスト「Emlis(1)」のMash1名を確認し、`9308` の変更1件を12:25 JSTに審査へ送信した。送信履歴22番は審査中。 [両OSのビルドと確認記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-ios-10901-and-android-9308-closed-review-20261205)
+**12/5 JST・最新の両OSビルドとテスト配布。** iOSの最新試験版は統合ソース `8003c66a` の `11001`。Mash限定のPlus試験購入を含み、内部TestFlight「Emlis テスト版配布」のMash1名でTestingを確認した。Android `9308` は統合ソース `83c61ec7`。既存クローズドテスト「Emlis(1)」のMash1名を確認し、12:25 JSTに審査へ送信した。 [iOS 11001の試験配布](weekly_reviews/Cocolon_Weekly_Review_20261128.md#plus-mash-sandbox-checkout-20261205) · [Android 9308の提出履歴](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-ios-10901-and-android-9308-closed-review-20261205)
 
 **12/5 JST・Plusの購入準備、Mash限定の試験購入。** 一般販売は両OSで停止中。Plusは月額680円、Premiumは非表示、復元と管理の入口は有効。Supabase移行 `20261205023402` を適用し、期限から利用資格を判定する。本番API `34bad448` はApple Sandboxの署名付き通知を検証し、Mashの認証済みアカウントにだけ試験購入を許可する。Appleからのテスト通知は処理済み。Google Playの購入検証とリアルタイム通知は接続待ちで、両OSとも実機での購入・復元・失効の照合は残る。 [試験購入の接続と確認結果](weekly_reviews/Cocolon_Weekly_Review_20261128.md#plus-mash-sandbox-checkout-20261205)
 
