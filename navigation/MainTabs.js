@@ -223,9 +223,7 @@ export default function MainTabs() {
     tutorialFlagsLoaded,
     tutorialCompleted,
     tutorialSkipped,
-    tutorialCompletionInProgress,
   } = useTutorial();
-  const tutorialOfferGenerationRef = useRef(null);
   const [isAppActive, setIsAppActive] = useState(() => (AppState?.currentState || "active") === "active");
   const [selfStructureBanner, setSelfStructureBanner] = useState({ visible: false, reportMode: "standard" });
   const [selfStructureStatus, setSelfStructureStatus] = useState(null);
@@ -314,53 +312,6 @@ export default function MainTabs() {
     }, SCREEN_PREFETCH_DEFER_MS);
     return () => clearTimeout(timer);
   }, [isOwnerCurrent, ownerRequest, preloadPieceLists]);
-
-  useEffect(() => {
-    if (
-      !currentOwner ||
-      recoveryMode ||
-      !isAppActive ||
-      activeRouteName !== "Input" ||
-      activeLeafName !== "Input" ||
-      !tutorialFlagsLoaded ||
-      tutorialCompleted ||
-      tutorialSkipped ||
-      isTutorialMode ||
-      tutorialCompletionInProgress ||
-      tutorialOfferGenerationRef.current === authOwnerGeneration
-    ) return;
-
-    const frame = requestAnimationFrame(() => {
-      if (!isOwnerCurrent(ownerRequest) || !navigationRef.isReady() ||
-          navigationRef.getCurrentRoute()?.name !== "Input") return;
-      const tabNavigatorKey = navigationRef.getRootState()?.key;
-      if (!tabNavigatorKey) return;
-      tutorialOfferGenerationRef.current = authOwnerGeneration;
-      navigationRef.dispatch({
-        ...CommonActions.navigate("Input", {
-          screen: "TutorialIntro",
-          initial: false,
-          params: { entry: "first" },
-        }),
-        target: tabNavigatorKey,
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [
-    activeLeafName,
-    activeRouteName,
-    authOwnerGeneration,
-    currentOwner,
-    isAppActive,
-    isOwnerCurrent,
-    isTutorialMode,
-    ownerRequest,
-    recoveryMode,
-    tutorialCompleted,
-    tutorialSkipped,
-    tutorialCompletionInProgress,
-    tutorialFlagsLoaded,
-  ]);
 
   const getTabBarActiveName = React.useCallback((name) => {
     const n = typeof name === "string" ? name : "";

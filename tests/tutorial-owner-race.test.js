@@ -24,6 +24,8 @@ function transport(owner = 'A') {
     }
     const body = JSON.parse(options.body);
     writes.push({ owner, body });
+    const failure = api.writeFailures?.shift();
+    if (failure) return { ok: false, status: failure, text: async () => '{}' };
     if (body.push_token === null && api.holdClear) return api.holdClear.promise.then(response);
     return response(body);
   };
@@ -39,7 +41,7 @@ function transport(owner = 'A') {
 
 function tutorialProvider(owner = 'A') {
   const api = transport(owner), slots = [], effects = [], local = new Map();
-  let current = owner, generation = 0, cursor = 0, dirty = false, value, heldReads = null, heldWrites = null;
+  let current = owner, generation = 0, cursor = 0, dirty = false, value, heldReads = null, heldWrites = null, localWriteError = false;
   const slot = create => { const i = cursor++; if (!(i in slots)) slots[i] = create(); return i; };
   const bindings = {
     createContext: () => ({}), useContext: () => null, useCallback: fn => fn(),
@@ -57,10 +59,14 @@ function tutorialProvider(owner = 'A') {
     },
     useAuth: () => ({ session: api.session(current), recoveryMode: false, authOwnerGeneration: generation }),
     AsyncStorage: { getItem: async key => { if (heldReads) await heldReads.promise; return local.get(key) || null; },
-      setItem: async (key, value) => { if (heldWrites) await heldWrites.promise; local.set(key, value); } },
+      setItem: async (key, value) => {
+        if (heldWrites) await heldWrites.promise;
+        if (localWriteError) throw Error('local storage is full');
+        local.set(key, value);
+      } },
     getAccountProfileMe: api.getAccountProfileMe, patchAccountProfileMe: api.patchAccountProfileMe,
     TUTORIAL_HAS_VALID_FIXTURES: true, TUTORIAL_PIECES: [], AbortController, Date,
-    console: { warn() {} },
+    console: { warn() {} }, setTimeout: fn => queueMicrotask(fn),
   };
   // Hook identities are stable in React. Cache callbacks by dependency to keep
   // this small hook renderer faithful to owner-effect lifetimes.
@@ -75,6 +81,7 @@ function tutorialProvider(owner = 'A') {
   const render = () => { cursor = 0; dirty = false; value = Component({ children: null }); while (effects.length) effects.shift()(); return value; };
   return { api, render, local, get value() { return value; },
     switchTo(id) { if (current !== id) generation++; current = id; api.setOwner(id); },
+    failLocalWrites() { localWriteError = true; },
     holdReads() { heldReads = deferred(); return heldReads; }, holdWrites() { heldWrites = deferred(); return heldWrites; },
     async settle() { for (let i = 0; i < 8; i++) { await tick(); if (dirty) render(); } },
   };
@@ -100,6 +107,79 @@ test('tutorial A to B to A invalidates an older profile read', async () => {
   assert.deepEqual(p.api.writes.map(x => x.owner), ['A']); assert.equal(p.value.tutorialCompleted, true);
 });
 
+test('tutorial flags cannot release the first-run gate for another owner or generation', async () => {
+  const p = tutorialProvider('A');
+  p.render(); await p.settle();
+  p.api.gets[0].resolve({ tutorial_completed: true, tutorial_skipped: false }); await p.settle();
+  assert.equal(p.value.tutorialFlagsLoaded, true);
+  p.switchTo('B');
+  assert.equal(p.render().tutorialFlagsLoaded, false);
+  await p.settle();
+  p.api.gets[1].resolve({ tutorial_completed: false, tutorial_skipped: true }); await p.settle();
+  assert.equal(p.value.tutorialFlagsLoaded, true);
+  p.switchTo('A'); p.switchTo('B');
+  assert.equal(p.render().tutorialFlagsLoaded, false);
+});
+
+test('tutorial read failure retries before offering an intro with unknown account state', async () => {
+  const p = tutorialProvider('A');
+  p.render(); await p.settle();
+  p.api.gets[0].reject(Error('offline')); await p.settle();
+  assert.equal(p.value.tutorialFlagsLoaded, false);
+  assert.equal(p.value.tutorialFlagsError, true);
+  p.value.retryTutorialFlags(); await p.settle();
+  assert.equal(p.value.tutorialFlagsError, false);
+  p.api.gets[1].resolve({ tutorial_completed: false, tutorial_skipped: true }); await p.settle();
+  assert.equal(p.value.tutorialFlagsLoaded, true);
+  assert.equal(p.value.tutorialSkipped, true);
+});
+
+test('tutorial acknowledges Start without making a completion and retries the owner-bound PATCH', async () => {
+  const p = tutorialProvider('A');
+  p.render(); await p.settle();
+  p.api.gets[0].resolve({ tutorial_completed: false, tutorial_skipped: false }); await p.settle();
+  p.api.writeFailures = [503];
+  assert.equal(await p.value.acknowledgeTutorialIntro(), true);
+  await p.settle();
+  assert.equal(p.value.tutorialCompleted, false);
+  assert.equal(p.value.tutorialSkipped, true);
+  assert.equal(p.local.get('cocolon:tutorialSkipped:A'), 'true');
+  assert.deepEqual(p.api.writes, Array.from({ length: 2 }, () => ({ owner: 'A', body: { tutorial_skipped: true } })));
+  assert.equal(await p.value.skipTutorial(), true);
+  await p.settle();
+  assert.equal(p.api.writes.length, 2, 'closing after Start needs no second acknowledgement');
+  await p.value.endTutorial(); await p.settle();
+  assert.equal(p.api.writes[2].body.tutorial_completed, true);
+  assert.equal(p.api.writes[2].body.tutorial_skipped, false);
+  assert.ok(Number.isFinite(Date.parse(p.api.writes[2].body.tutorial_completed_at)));
+});
+
+test('tutorial keeps the intro eligible when neither store accepted a choice', async () => {
+  const p = tutorialProvider('A'); p.failLocalWrites();
+  p.render(); await p.settle();
+  p.api.gets[0].resolve({ tutorial_completed: false, tutorial_skipped: false }); await p.settle();
+  p.api.writeFailures = [503, 503];
+  assert.equal(await p.value.acknowledgeTutorialIntro(), false);
+  await p.settle();
+  assert.equal(p.value.tutorialSkipped, false);
+  assert.equal(await p.value.acknowledgeTutorialIntro(), true);
+  await p.settle();
+  assert.equal(p.value.tutorialSkipped, true, 'the saved server ACK is enough even if local storage failed');
+});
+
+test('tutorial can use an account-local choice after a read failure and later backfills only its acknowledgement', async () => {
+  const p = tutorialProvider('A');
+  p.local.set('cocolon:tutorialSkipped:A', 'true');
+  p.render(); await p.settle();
+  p.api.gets[0].reject(Error('offline')); await p.settle();
+  assert.equal(p.value.tutorialFlagsLoaded, true);
+  assert.equal(p.value.tutorialSkipped, true);
+  p.switchTo(null); p.render(); await p.settle();
+  p.switchTo('A'); p.render(); await p.settle();
+  p.api.gets[1].resolve({ tutorial_completed: false, tutorial_skipped: false }); await p.settle();
+  assert.deepEqual(p.api.writes, [{ owner: 'A', body: { tutorial_skipped: true } }]);
+});
+
 for (const action of ['endTutorial', 'skipTutorial']) {
   test(`${action} persists the tutorial flag without resetting existing screens`, async () => {
     const p = tutorialProvider('A'); p.render(); await p.settle();
@@ -107,7 +187,8 @@ for (const action of ['endTutorial', 'skipTutorial']) {
     await p.value[action](); await p.settle();
     assert.equal(p.api.writes.length, 1); assert.equal(p.api.writes[0].owner, 'A');
     const completed = action === 'endTutorial';
-    assert.equal(p.api.writes[0].body.tutorial_completed, completed);
+    if (completed) assert.equal(p.api.writes[0].body.tutorial_completed, true);
+    else assert.deepEqual(p.api.writes[0].body, { tutorial_skipped: true });
     assert.equal(p.api.writes[0].body.tutorial_skipped, !completed);
     assert.equal(p.value.tutorialCompleted, completed); assert.equal(p.value.tutorialSkipped, !completed);
     assert.equal(p.value.tutorialResetToken, 0);

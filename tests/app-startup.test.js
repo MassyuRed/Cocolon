@@ -163,6 +163,7 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
     } },
     '../TutorialContext': {
       useTutorial: () => ({
+        acknowledgeTutorialIntro: input.acknowledgeTutorialIntro ?? (async () => calls.push('seen')),
         endTutorial: async () => calls.push('complete'),
         skipTutorial: async () => calls.push('skip'),
       }),
@@ -174,7 +175,10 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
     popToTop: () => calls.push('home'),
     getParent: () => ({ navigate: (destination, params) => calls.push(params ? [destination, params] : destination) }),
   };
-  return Renderer.create(React.createElement(Screen, { navigation, route: { params: { entry } } }));
+  const props = input.onFirstVisitExit
+    ? { onFirstVisitExit: input.onFirstVisitExit }
+    : { navigation, route: { params: { entry } } };
+  return Renderer.create(React.createElement(Screen, props));
 }
 
 function tutorialControls(view) {
@@ -382,7 +386,7 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.ok(!byId('emlis-tutorial-open-summary').props.disabled);
   assert.ok(!includesText('少しだけ早く起きて'));
   assert.ok(!includesText('自分の感情通知を届ける'));
-  assert.deepEqual(calls, []);
+  assert.deepEqual(calls, ['seen']);
   await press(byId('emlis-tutorial-open-summary'));
   assert.ok(includesText('Emlisの使い方'));
   assert.ok(includesText('感情入力とEmlisの応答'));
@@ -397,7 +401,7 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.ok(!includesText('詳しい内容は「アプリの使い方」をご覧ください。'));
   assert.ok(!button('アプリの使い方'));
   await press(button('自分の記録をはじめる'));
-  assert.deepEqual(calls, ['complete', 'home']);
+  assert.deepEqual(calls, ['seen', 'complete', 'home']);
 });
 
 test('repeating the tutorial post returns to the posts tab with one local sample', async t => {
@@ -419,7 +423,7 @@ test('repeating the tutorial post returns to the posts tab with one local sample
   assert.ok(byId('emlis-tutorial-open-summary').props.disabled);
   const ownPosts = byId('emlis-tutorial-post-feed').findAllByType('Text').filter(({ props }) => props.children === textBody);
   assert.equal(ownPosts.length, 1);
-  assert.deepEqual(calls, []);
+  assert.deepEqual(calls, ['seen']);
 });
 
 test('each tutorial explanation starts at the top while controls within a page keep its scroll', async t => {
@@ -697,7 +701,7 @@ test('forgot password sends only the address and recovery uses a distinct secure
 
 test('dismissing the first Emlis tutorial records a skip and closing replay returns to Settings', async () => {
   for (const [entry, title, expected] of [
-    ['first', 'あとで', ['skip', 'home']],
+    ['first', '閉じる', ['skip', 'home']],
     ['replay', '閉じる', ['back', 'Settings']],
   ]) {
     const calls = [];
@@ -708,6 +712,102 @@ test('dismissing the first Emlis tutorial records a skip and closing replay retu
     assert.deepEqual(calls, expected);
     await act(async () => view.unmount());
   }
+});
+
+test('a standalone first tutorial holds the intro until the choice can be recorded', async t => {
+  const calls = [];
+  let result = deferred(), view;
+  await act(async () => {
+    view = renderTutorial('first', calls, undefined, {
+      acknowledgeTutorialIntro: () => { calls.push('seen'); return result.promise; },
+      onFirstVisitExit: () => calls.push('home'),
+    });
+  });
+  t.after(() => act(async () => view.unmount()));
+  const controls = tutorialControls(view);
+  const header = () => view.root.findByProps({ accessibilityRole: 'header' }).props.children;
+  await act(async () => { controls.button('はじめる').props.onPress(); });
+  assert.equal(header(), 'はじめに');
+  assert.equal(controls.button('閉じる').props.disabled, true);
+  await act(async () => result.resolve(false));
+  assert.equal(header(), 'はじめに');
+  assert.ok(controls.includesText('表示状況を保存できませんでした'));
+  result = deferred();
+  await act(async () => { controls.button('はじめる').props.onPress(); });
+  await act(async () => result.resolve(true));
+  assert.equal(header(), 'ホームで記録する');
+  assert.deepEqual(calls, ['seen', 'seen'], 'Start records the choice but does not enter the app');
+  const close = view.root.findAllByType('Text').find(node => node.props.children === '閉じる');
+  await act(async () => close.props.onPress());
+  assert.deepEqual(calls, ['seen', 'seen', 'skip', 'home']);
+});
+
+test('the first tutorial renders before any private tabs and queues notification routing until exit', async t => {
+  let auth = { session: null, authOwnerGeneration: 0 };
+  let flags = {};
+  let mounts = 0, shownOwner, retryCalled = 0;
+  const navigated = [];
+  const navigation = {
+    isReady: () => !!shownOwner,
+    getRootState: () => shownOwner ? { routes: [{ name: 'Input' }, { name: 'Piece' }] } : undefined,
+    navigate: (name) => { navigated.push([shownOwner, name]); },
+  };
+  const routes = load('navigation/navigationRef.js', {
+    '@react-navigation/native': { createNavigationContainerRef: () => navigation },
+  });
+  const Root = load('navigation/RootNavigator.js', {
+    '../AuthContext': { useAuth: () => auth },
+    '../AuthScreen': 'Auth',
+    '../SubscriptionContext': { useSubscription: () => ({}) },
+    '../TutorialContext': { useTutorial: () => ({ ...flags, retryTutorialFlags: () => retryCalled++ }) },
+    '../UnreadContext': { UnreadProvider: p => p.children },
+    '../lib/iap/iapService': { startIapPurchaseObserver: async () => {}, stopIapPurchaseObserver: no },
+    '../lib/pushToken': { syncPushTokenOnce: async () => {}, startPushTokenSync: () => no },
+    '../lib/monitoring': { captureClientError: no },
+    './navigationRef': routes,
+    '../runtime/AppStartupLoadingView': 'Loading',
+    '../screens/EmlisTutorialScreen': 'Intro',
+    './MainTabs': () => {
+      React.useLayoutEffect(() => {
+        mounts++;
+        shownOwner = auth.session.user.id;
+        return () => { shownOwner = undefined; };
+      }, []);
+      return React.createElement('Tabs');
+    },
+  }).default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Root)); });
+  t.after(() => act(async () => view.unmount()));
+  assert.ok(view.root.findByType('Auth'));
+  auth = { session: { user: { id: 'A' } }, authOwnerGeneration: 1 };
+  await act(async () => view.update(React.createElement(Root)));
+  assert.ok(view.root.findByType('Loading'));
+  assert.equal(mounts, 0);
+  flags = { tutorialFlagsError: true };
+  await act(async () => view.update(React.createElement(Root)));
+  view.root.findByType('Loading').props.onRetry();
+  assert.equal(retryCalled, 1);
+  flags = { tutorialFlagsLoaded: true };
+  await act(async () => view.update(React.createElement(Root)));
+  assert.ok(view.root.findByType('Intro'));
+  routes.requestOpenRoute({ name: 'Piece', expectedUserId: 'A' });
+  assert.equal(mounts, 0);
+  assert.deepEqual(navigated, []);
+  flags.tutorialSkipped = true;
+  await act(async () => view.update(React.createElement(Root)));
+  assert.ok(view.root.findByType('Intro'), 'the first choice does not unmount the guide');
+  await act(async () => view.root.findByType('Intro').props.onFirstVisitExit());
+  await act(async () => new Promise(resolve => setTimeout(resolve, 0)));
+  assert.ok(view.root.findByType('Tabs'));
+  assert.deepEqual(navigated, [['A', 'Piece']]);
+  auth = { session: { user: { id: 'B' } }, authOwnerGeneration: 2 };
+  flags = { tutorialFlagsLoaded: true, tutorialCompleted: true };
+  await act(async () => view.update(React.createElement(Root)));
+  assert.ok(view.root.findByType('Tabs'), 'an already acknowledged account enters the app directly');
+  auth = { ...auth, recoveryMode: true };
+  await act(async () => view.update(React.createElement(Root)));
+  assert.ok(view.root.findByType('Auth'));
 });
 
 test('replaying Emlis can backtrack at large text and start a Piece from the original record', async () => {

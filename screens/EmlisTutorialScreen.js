@@ -101,14 +101,14 @@ function TutorialRecord({ onSave, colors, styles, emotions, setEmotions, categor
   );
 }
 
-export default function EmlisTutorialScreen({ navigation, route }) {
+export default function EmlisTutorialScreen({ navigation, route, onFirstVisitExit }) {
   const { colors, themeName } = useTheme();
-  const { endTutorial, skipTutorial } = useTutorial();
+  const { acknowledgeTutorialIntro, endTutorial, skipTutorial } = useTutorial();
   const styles = useMemo(
     () => createStyles(colors, makeUiTokens(colors, themeName)),
     [colors, themeName]
   );
-  const firstVisit = route.params?.entry === "first";
+  const firstVisit = !!onFirstVisitExit || route?.params?.entry === "first";
   const [stageIndex, setStageIndex] = useState(0);
   const [emotions, setEmotions] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -117,6 +117,7 @@ export default function EmlisTutorialScreen({ navigation, route }) {
   const [notificationPreview, setNotificationPreview] = useState("unopened");
   const [reduceMotion, setReduceMotion] = useState(true);
   const [closing, setClosing] = useState(false);
+  const [actionError, setActionError] = useState(false);
   const closingRef = useRef(false);
   const transition = useRef(new Animated.Value(1)).current;
   const stage = STAGES[stageIndex];
@@ -170,17 +171,27 @@ export default function EmlisTutorialScreen({ navigation, route }) {
     setStageIndex((current) => current === stageIndex ? current - 1 : current);
   }, [stage, stageIndex, report.step]);
 
-  const exit = useCallback(async (completed) => {
+  const handleChoice = useCallback(async (choice) => {
     if (closingRef.current) return;
     closingRef.current = true;
     setClosing(true);
+    setActionError(false);
     try {
-      const result = firstVisit
-        ? await (completed ? endTutorial() : skipTutorial())
-        : undefined;
-      if (result === false || !navigation.isFocused()) return;
+      const completed = choice === "finish";
+      if (firstVisit) {
+        const recordChoice = choice === "start" ? acknowledgeTutorialIntro : completed ? endTutorial : skipTutorial;
+        if (await recordChoice() === false) {
+          setActionError(true);
+          return;
+        }
+      }
+      if (!onFirstVisitExit && !navigation?.isFocused?.()) return;
 
-      if (!firstVisit && !completed) {
+      if (choice === "start") {
+        setStageIndex(1);
+      } else if (onFirstVisitExit) {
+        onFirstVisitExit();
+      } else if (!firstVisit && !completed) {
         navigation.goBack();
         navigation.getParent()?.navigate("Settings");
       } else {
@@ -190,18 +201,18 @@ export default function EmlisTutorialScreen({ navigation, route }) {
       closingRef.current = false;
       setClosing(false);
     }
-  }, [endTutorial, firstVisit, navigation, skipTutorial]);
+  }, [acknowledgeTutorialIntro, endTutorial, firstVisit, navigation, onFirstVisitExit, skipTutorial]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (!navigation.isFocused()) return false;
+      if (!onFirstVisitExit && !navigation?.isFocused?.()) return false;
       if (closingRef.current) return true;
       if (stageIndex > 0) back();
-      else void exit(false);
+      else void handleChoice("close");
       return true;
     });
     return () => subscription.remove();
-  }, [back, exit, navigation, stageIndex]);
+  }, [back, handleChoice, navigation, onFirstVisitExit, stageIndex]);
 
   const showProgress = stage !== "welcome";
 
@@ -227,10 +238,10 @@ export default function EmlisTutorialScreen({ navigation, route }) {
           <Text
             accessibilityRole="button"
             accessibilityState={{ disabled: closing }}
-            onPress={closing ? undefined : () => exit(false)}
+            onPress={closing ? undefined : () => handleChoice("close")}
             style={styles.close}
           >
-            {firstVisit ? "あとで" : "閉じる"}
+            閉じる
           </Text>
         </View>
       )}
@@ -256,11 +267,11 @@ export default function EmlisTutorialScreen({ navigation, route }) {
               <Text style={[styles.body, { fontWeight: "700" }]}>Emlisに入力した文章を読めるのは、あなただけです。</Text>
               <Text style={styles.body}>誰かの目を気にせず、感じたことや考えたことを、あなた自身のために残してください。</Text>
               <Text style={styles.body}>それでは、言葉の入力方法からご案内します。</Text>
-              <CocolonButton title="はじめる" onPress={advance} disabled={closing} />
+              <CocolonButton title="はじめる" onPress={() => handleChoice("start")} disabled={closing} />
               <CocolonButton
-                title={firstVisit ? "あとで" : "閉じる"}
+                title="閉じる"
                 variant="secondary"
-                onPress={() => exit(false)}
+                onPress={() => handleChoice("close")}
                 disabled={closing}
               />
             </>
@@ -301,9 +312,12 @@ export default function EmlisTutorialScreen({ navigation, route }) {
                   </View>
                 ))}
               </View>
-              <CocolonButton title="自分の記録をはじめる" onPress={() => exit(true)} disabled={closing} />
+              <CocolonButton title="自分の記録をはじめる" onPress={() => handleChoice("finish")} disabled={closing} />
             </>
           )}
+          {actionError && <Text accessibilityLiveRegion="polite" style={styles.body}>
+            チュートリアルの表示状況を保存できませんでした。もう一度お試しください。
+          </Text>}
         </Animated.View>
       </ScrollView>
     </SafeAreaView>

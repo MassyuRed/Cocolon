@@ -145,7 +145,7 @@ test('App root wires providers through Phase 9 navigation/runtime split modules'
     'stopIapPurchaseObserver',
     'syncPushTokenOnce({ userId })',
     'startPushTokenSync({ userId })',
-    'tryOpenRouteIfPending();',
+    'setTimeout(tryOpenRouteIfPending, 0)',
     '<MainTabs key={`main-tabs-${session.user.id}-${tutorialResetToken || 0}`} />',
   ], 'RootNavigator.js');
 

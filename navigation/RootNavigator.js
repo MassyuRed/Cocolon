@@ -1,5 +1,4 @@
-import React, { useEffect, useLayoutEffect } from "react";
-import { View } from "react-native";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 
 import { useAuth } from "../AuthContext";
 import AuthScreen from "../AuthScreen";
@@ -12,13 +11,34 @@ import { captureClientError } from "../lib/monitoring";
 import { setDeepInsightNotificationAccess, setNotificationNavigationOwner, tryOpenRouteIfPending } from "./navigationRef";
 import { getDeepInsightTier } from "../features/home/deepInsightAccess";
 import AppStartupLoadingView from "../runtime/AppStartupLoadingView";
+import EmlisTutorialScreen from "../screens/EmlisTutorialScreen";
 import MainTabs from "./MainTabs";
+
+function AccountEntry({ session, authOwnerGeneration, tutorialResetToken, offerTutorial }) {
+  // Acknowledging the intro does not dismiss the guided flow that is on screen.
+  const [showTutorial, setShowTutorial] = useState(offerTutorial);
+  useEffect(() => {
+    if (showTutorial) return;
+    const timer = setTimeout(tryOpenRouteIfPending, 0);
+    return () => clearTimeout(timer);
+  }, [showTutorial]);
+
+  if (showTutorial) {
+    return <EmlisTutorialScreen onFirstVisitExit={() => setShowTutorial(false)} />;
+  }
+  return (
+    <UnreadProvider key={`${session.user.id}:${authOwnerGeneration}`}>
+      <MainTabs key={`main-tabs-${session.user.id}-${tutorialResetToken || 0}`} />
+    </UnreadProvider>
+  );
+}
 
 export default function RootNavigator() {
   const { session, initializing, recoveryMode, checkingRecoveryLink, authOwnerGeneration } = useAuth();
   const authPending = initializing || checkingRecoveryLink;
   const { subscriptionBootstrapLoaded, tier, loading, ownerId: subscriptionOwnerId, refreshTier } = useSubscription();
-  const { tutorialResetToken } = useTutorial();
+  const { tutorialResetToken, tutorialFlagsLoaded, tutorialFlagsError,
+    retryTutorialFlags, tutorialCompleted, tutorialSkipped } = useTutorial();
   const ownerId = session?.user?.id;
   const deepInsightTier = getDeepInsightTier(tier, loading, ownerId, subscriptionOwnerId);
 
@@ -65,23 +85,19 @@ export default function RootNavigator() {
     };
   }, [session?.user?.id, authPending, recoveryMode]);
 
-  useEffect(() => {
-    if (!session || authPending || recoveryMode) return;
-    const t = setTimeout(() => {
-      tryOpenRouteIfPending();
-    }, 0);
-    return () => { clearTimeout(t); };
-  }, [!!session, authPending, recoveryMode]);
-
   if (authPending) {
     return <AppStartupLoadingView />;
   }
 
   if (recoveryMode) return <AuthScreen />;
   if (!session) return <AuthScreen />;
+  if (!tutorialFlagsLoaded) {
+    return <AppStartupLoadingView onRetry={tutorialFlagsError ? retryTutorialFlags : undefined} />;
+  }
+
   return (
-    <UnreadProvider key={`${session.user.id}:${authOwnerGeneration}`}>
-      <MainTabs key={`main-tabs-${session.user.id}-${tutorialResetToken || 0}`} />
-    </UnreadProvider>
+    <AccountEntry key={`${ownerId}:${authOwnerGeneration}`}
+      session={session} authOwnerGeneration={authOwnerGeneration} tutorialResetToken={tutorialResetToken}
+      offerTutorial={!tutorialCompleted && !tutorialSkipped} />
   );
 }
