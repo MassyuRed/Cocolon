@@ -726,7 +726,14 @@ test('real input sections expose all nine scenes, fifteen emotion strengths and 
     await act(async () => button.props.onPress());
   }
   assert.deepEqual(toggledCategories, categories);
-  await act(async () => root.update(React.createElement(Category, { ...categoryProps, hasMemoInput: false })));
+  const warning = 'カテゴリを１つ以上選択してください。';
+  const requiredWarning = () => root.root.findAllByType('Text').map(node => node.props.children).includes(warning);
+  assert.equal(requiredWarning(), false);
+  const unselected = { ...categoryProps, hasSelectedCategories: false, selectedCategories: [] };
+  await act(async () => root.update(React.createElement(Category, unselected)));
+  assert.equal(requiredWarning(), true);
+  await act(async () => root.update(React.createElement(Category, { ...unselected, hasMemoInput: false })));
+  assert.equal(requiredWarning(), false);
   assert.ok(root.root.findAllByType('Pressable').every(node => node.props.disabled));
 
   const writes = [];

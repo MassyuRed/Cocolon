@@ -463,7 +463,8 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
           style: { minWidth: 0, minHeight: 0, maxHeight: '100%', gap: 6,
             ...(sideBySide ? { flex: 1, paddingLeft: 10 } : { height: optionHeight }) } },
           element(View, { testID: `piece-editor-panel-${currentPicker[0]}`, style: { flex: 1, minHeight: 0, gap: 5 } },
-            propertyTabs,
+            propertyTabs ?? (currentPicker[0] === 'branding_mode' ?
+              element(Text, { style: { ...ui.typography.button, color: colors.TEXT_ON_LIGHT } }, currentPicker[1]) : null),
             currentPicker[2]),
           sectionTabs,
         ),

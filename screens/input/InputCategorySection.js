@@ -56,7 +56,7 @@ export default function InputCategorySection({
       </View>
       {hasMemoInput && !hasSelectedCategories ? (
         <Text style={styles.categoryRequiredText}>
-          メモを入力した場合は、カテゴリを1つ以上選択してください。
+          カテゴリを１つ以上選択してください。
         </Text>
       ) : null}
     </View>

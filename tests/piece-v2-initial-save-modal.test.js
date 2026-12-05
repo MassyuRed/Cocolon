@@ -564,8 +564,9 @@ test('new and saved image editors use the same neutral surround across app theme
   const record = { ...display.preview, preview_id: undefined, piece_id: display.preview.preview_id };
   const savedAppearance = { record, capabilities: display.preview.plan_capabilities };
   for (const [appBackground, appTitleColor] of [['#182237', '#829AD6'], ['#FAEFF3', '#800020']]) {
-    const draft = await editor(display, { appBackground, appTitleColor });
-    const saved = await editor({ phase: 'received' }, { appBackground, appTitleColor, savedAppearance });
+    const appearance = { appBackground, appTitleColor, premiumUiEnabled: false };
+    const draft = await editor(display, appearance);
+    const saved = await editor({ phase: 'received' }, { ...appearance, savedAppearance });
     const title = nodes(saved.draw()).find(node => node.props.accessibilityRole === 'header');
     assert.equal(title.props.accessibilityLabel, '画像編集');
     assert.equal(title.children[0], '画像編集');
@@ -582,6 +583,9 @@ test('new and saved image editors use the same neutral surround across app theme
       assert.equal(tree.children[0].props.style.backgroundColor, appBackground);
       assert.equal(viewport.props.style.backgroundColor, '#E8E8E8');
       assert.equal(artwork.props[sourceProp], artworkSource);
+      const logoPanel = nodes(surface.panel('branding_mode'))
+        .find(node => node.props.testID === 'piece-editor-panel-branding_mode');
+      assert.match(text(logoPanel), /^ロゴ\n✓ あり\nなし$/);
     }
   }
 });
