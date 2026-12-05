@@ -1594,11 +1594,12 @@ for (const readerEnabled of [true, false]) {
         press();
       });
       assert.equal(calls.length, 2, 'repeated press must share the current bootstrap attempt');
-      assert.equal(retry().props.disabled, true);
+      assert.equal(retry(), undefined, 'the failure notice disappears during a retry');
+      assert.doesNotMatch(JSON.stringify(root.toJSON()), /接続情報を確認しています/);
       assert.equal(root.root.findByType('Input').props.draft, '保存前の入力を保持する');
       assert.equal(mounts, 1);
       await act(async () => { rejectRequest(Error('still offline')); await request; });
-      assert.equal(retry().props.disabled, false);
+      assert.ok(retry(), 'the failed check shows the retry control again');
       assert.equal(thread.enabled, false);
       assert.equal(mounts, 1);
       await act(async () => { request = retry().props.onPress(); });

@@ -72,26 +72,21 @@ export default function AppRuntimeBootstrapGate({ children }) {
     );
   }
 
-  const showConnectionNotice = runtime?.loading ? !runtime.silentRefresh : !!runtime?.error;
   // Keep the same child position while retrying so unsaved input is not remounted.
   return (
     <View style={{ flex: 1 }}>
-      {showConnectionNotice ? (
+      {!runtime?.loading && runtime?.error ? (
         <View style={{ backgroundColor: colors.SURFACE_TONAL, paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 8 }}>
           <Text accessibilityLiveRegion="polite" style={{ ...ui.typography.description, color: colors.ON_SURFACE_TONAL }}>
-            {runtime?.loading
-              ? "接続情報を確認しています…"
-              : "接続情報を取得できませんでした。一部の機能を利用できない場合があります。"}
+            接続情報を取得できませんでした。一部の機能を利用できない場合があります。
           </Text>
           <TouchableOpacity
             onPress={runBootstrapCheck}
-            disabled={runtime?.loading}
             accessibilityRole="button"
-            accessibilityState={{ disabled: !!runtime?.loading, busy: !!runtime?.loading }}
             accessibilityLabel="接続情報を再確認する"
             style={{ minHeight: 44, justifyContent: "center" }}
           >
-            <Text style={{ ...ui.typography.button, color: runtime?.loading ? colors.TEXT_SUBTLE : colors.ON_SURFACE_TONAL }}>もう一度確認する</Text>
+            <Text style={{ ...ui.typography.button, color: colors.ON_SURFACE_TONAL }}>もう一度確認する</Text>
           </TouchableOpacity>
         </View>
       ) : null}

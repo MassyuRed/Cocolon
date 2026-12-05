@@ -331,21 +331,20 @@ test('returning active fetches once and does not restore Piece before successful
   const h = harness(); h.render(); h.flushEffects();
   h.emit('inactive'); h.emit('background'); h.emit('active'); h.emit('active');
   assert.equal(h.pending.length, 1);
-  assert.equal(h.render().runtime.silentRefresh, false, 'startup has no previously loaded configuration');
+  assert.equal(h.render().runtime.loaded, false, 'startup has no previously loaded configuration');
   for (const flag of FLAGS) assert.equal(h.render().isFeatureEnabled(flag, true), false);
   h.pending[0].resolve({ feature_flags: all(true) }); await settleForeground();
   for (const flag of FLAGS) assert.equal(h.render().isFeatureEnabled(flag, false), true);
   h.cleanupEffects();
 });
 
-test('a warm resume rechecks silently and keeps manual retry available if the recheck fails', async () => {
+test('a warm resume retains loaded configuration and permits retry if the recheck fails', async () => {
   const h = harness(); await loadedRuntime(h);
   h.emit('inactive'); h.emit('background'); h.emit('active');
   assert.equal(h.pending.length, 2);
   let r = h.render();
   assert.equal(r.runtime.loaded, true);
   assert.equal(r.runtime.loading, true);
-  assert.equal(r.runtime.silentRefresh, true);
   assert.equal(r.isFeatureEnabled('subscription_sales_enabled'), false);
   assert.equal(r.isFeatureEnabled(PREVIEW, true), false);
 
@@ -353,9 +352,9 @@ test('a warm resume rechecks silently and keeps manual retry available if the re
   h.pending[1].reject(failure); await settleForeground();
   r = h.render();
   assert.equal(r.runtime.error, failure);
-  assert.equal(r.runtime.silentRefresh, false);
+  assert.equal(r.runtime.loading, false);
   const retry = r.refreshAppRuntime();
-  assert.equal(h.render().runtime.silentRefresh, false);
+  assert.equal(h.render().runtime.loading, true);
   h.pending[2].resolve({ feature_flags: all(true) }); await retry;
   assert.equal(h.render().runtime.error, null);
   assert.equal(h.render().isFeatureEnabled(PREVIEW, false), true);
