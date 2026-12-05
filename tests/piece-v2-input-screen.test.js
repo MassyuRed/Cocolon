@@ -767,7 +767,7 @@ test('runtime denial before save settlement prevents a key; a later enable never
   assert.equal(h.slot(), undefined); assert.equal(h.entropyCalls(), 0); assert.equal(h.u.calls.length, 0); h.dispose();
 });
 
-test('InputScreen keeps the same cancellation host through background runtime OFF and explicit retry after refresh', async () => {
+test('InputScreen hides cancellation and keeps existing cancellation recovery through background runtime OFF', async () => {
   const d = deferred(); let h, deletes = 0;
   h = await saved({ send: async (_url, opt) => {
     if (opt.method === 'GET') return packet(h.ref());
@@ -779,7 +779,9 @@ test('InputScreen keeps the same cancellation host through background runtime OF
   } });
   await h.u.host.resolveSavedInput(); h.u.host.start(); await tick();
   const controller = h.u.host.controller, key = h.slot().props.savedInput.idempotencyKey;
-  h.u.openPicker('details').find(n => n.props.title === '候補を取り消す').props.onPress(); await tick();
+  assert.equal(h.u.nodes(h.u.tree()).find(n => n.props.title === '候補を取り消す'), undefined);
+  const { preview, visualToken } = controller.getView();
+  h.u.host.cancelPreview(preview, visualToken); await tick();
   h.u.background('inactive'); h.control.enabled = false;
   h.u.host.context.runtime = { loaded: true, loading: true }; h.render();
   assert.ok(h.slot()); assert.equal(h.u.host.controller, controller);

@@ -120,24 +120,25 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
           element(Text, { style: { ...ui.typography.button, color: selected ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT } },
             `${selected ? '✓ ' : ''}${formats[format]}`));
       })) : null;
+  const choiceButtons = (label, field, values, allowed, labels) => values.map(value => {
+    const selected = selection[field] === value;
+    const locked = freePlan || !allowed.includes(value);
+    const disabled = !locked && (selected || typeof onVisualChange !== 'function');
+    return element(Pressable, { style: { ...optionStyle(selected && !locked),
+      ...(locked ? { backgroundColor: colors.CARD_BORDER, opacity: 0.65 } : {}) }, key: String(value),
+      testID: `piece-option-${field}-${value}`, accessibilityRole: 'button',
+      accessibilityLabel: `${label}：${labels?.[value] || value}${locked ? '、変更できません' : ''}`,
+      accessibilityHint: locked ? 'タップすると利用条件の案内を表示します。' : undefined,
+      accessibilityState: { selected, disabled }, disabled,
+      onPress: () => locked ? showLockedSetting() : changeVisual(field, value),
+    }, element(Text, { style: { ...ui.typography.button,
+      color: locked ? colors.TEXT_SUBTLE : selected ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT } },
+      `${selected ? '✓ ' : ''}${labels?.[value] || value}`));
+  });
   const choices = (label, field, values, allowed, labels, description) =>
     element(ScrollView, { key: field, testID: `piece-visual-${field}`, horizontal: true, style: { flex: 1 },
       accessibilityLabel: label, accessibilityHint: description, contentContainerStyle: { gap: 6, alignItems: 'center' } },
-      ...values.map(value => {
-        const selected = selection[field] === value;
-        const locked = freePlan || !allowed.includes(value);
-        const disabled = !locked && (selected || typeof onVisualChange !== 'function');
-        return element(Pressable, { style: { ...optionStyle(selected && !locked),
-          ...(locked ? { backgroundColor: colors.CARD_BORDER, opacity: 0.65 } : {}) }, key: String(value),
-          testID: `piece-option-${field}-${value}`, accessibilityRole: 'button',
-          accessibilityLabel: `${label}：${labels?.[value] || value}${locked ? '、変更できません' : ''}`,
-          accessibilityHint: locked ? 'タップすると利用条件の案内を表示します。' : undefined,
-          accessibilityState: { selected, disabled }, disabled,
-          onPress: () => locked ? showLockedSetting() : changeVisual(field, value),
-        }, element(Text, { style: { ...ui.typography.button,
-          color: locked ? colors.TEXT_SUBTLE : selected ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT } },
-          `${selected ? '✓ ' : ''}${labels?.[value] || value}`));
-      }));
+      ...choiceButtons(label, field, values, allowed, labels));
   const paletteOptions = caps?.theme_ids;
   const retainedTheme = plusEditor && !paletteOptions.includes(selection.theme_id) ? selection.theme_id : null;
   const visibleThemes = plusEditor ? (retainedTheme ? [...paletteOptions, retainedTheme] : paletteOptions)
@@ -172,9 +173,16 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
               style: { position: 'absolute', top: 2, right: 2, fontSize: 12, lineHeight: 20,
                 paddingHorizontal: 3, borderRadius: 10, backgroundColor: colors.FIELD_BG } }, '🔒') : null);
         })) : null;
-  const brandingPicker = preview ? choices('Emlisロゴ', 'branding_mode',
-    [selection.branding_mode === 'required_small' ? 'required_small' : 'required_subtle', 'off'],
-    caps.branding_modes, branding) : null;
+  const brandingPicker = preview ? element(ScrollView, { testID: 'piece-visual-branding_mode',
+    style: { flex: 1 }, contentContainerStyle: { flexGrow: 1, justifyContent: 'center', paddingVertical: ui.spacing.sm } },
+    element(View, { style: { ...ui.sectionFrame, backgroundColor: colors.FIELD_BG, borderRadius: ui.radius.card,
+      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
+      padding: ui.spacing.md, gap: ui.spacing.sm } },
+      element(Text, { accessibilityRole: 'header', style: { ...ui.typography.sectionTitle, color: colors.TEXT_ON_LIGHT } }, 'ロゴ'),
+      element(View, { style: { flexDirection: 'row', flexShrink: 1, flexWrap: 'wrap', gap: ui.spacing.sm } },
+        ...choiceButtons('Emlisロゴ', 'branding_mode',
+          [selection.branding_mode === 'required_small' ? 'required_small' : 'required_subtle', 'off'],
+          caps.branding_modes, branding)))) : null;
   const fontPicker = caps?.font_style_ids?.length ? choices('書体', 'font_style_id',
     caps.font_style_ids, caps.font_style_ids, fontStyles) : null;
   const legacyTextColorPicker = caps?.text_color_ids?.length && caps.custom_colors !== true ? choices('文字色', 'text_color_id',
@@ -273,7 +281,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
       title: '前のプレビューに戻る', onPress: () => onReturnToFormat(display.formatRecoveryToken),
       accessibilityLabel: '前のプレビューに戻る',
     }) : null,
-    received && typeof onCancel === 'function' ? element(Button, { variant: 'secondary', style: { marginTop: 8,
+    !textFirst && received && typeof onCancel === 'function' ? element(Button, { variant: 'secondary', style: { marginTop: 8,
       minHeight: 44, paddingVertical: 10, borderWidth: 0, backgroundColor: colors.FIELD_BG, shadowOpacity: 0, elevation: 0 },
       title: '候補を取り消す', accessibilityLabel: 'このPiece候補を取り消す',
       onPress: () => onCancel({ preview_id: preview.preview_id,
@@ -466,8 +474,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
           style: { minWidth: 0, minHeight: 0, maxHeight: '100%', gap: 6,
             ...(sideBySide ? { flex: 1, paddingLeft: 10 } : { height: optionHeight }) } },
           element(View, { testID: `piece-editor-panel-${currentPicker[0]}`, style: { flex: 1, minHeight: 0, gap: 5 } },
-            propertyTabs ?? (currentPicker[0] === 'branding_mode' ?
-              element(Text, { style: { ...ui.typography.button, color: colors.TEXT_ON_LIGHT } }, currentPicker[1]) : null),
+            propertyTabs,
             currentPicker[2]),
           sectionTabs,
         ),

@@ -149,9 +149,11 @@ test('every visible state uses its own modal safe area for both the header and f
 
 test('text preview shows the authored paragraphs and two equally presented destinations without an image or a save step', async () => {
   const display = fixture(), actions = [];
+  let closed = 0;
   const tree = await render(display, { textFirst: true, inline: true, displayName: 'テスト利用者',
     onSave: () => assert.fail(), onPost: (...args) => actions.push(['post', ...args]),
-    onSaveImage: (...args) => actions.push(['image', ...args]) });
+    onSaveImage: (...args) => actions.push(['image', ...args]), onCancel: () => assert.fail(),
+    onClose: () => { closed++; } });
   const postCard = nodes(tree).find(node => node.type?.component === 'NexusPieceCard');
   assert.equal(postCard.props.draft, true);
   assert.equal(postCard.props.item.body, display.preview.piece_text);
@@ -161,6 +163,9 @@ test('text preview shows the authored paragraphs and two equally presented desti
   assert.ok(!button(tree, 'アプリ内に投稿する'));
   assert.ok(!button(tree, '画像を保存'));
   assert.ok(!button(tree, '自分のピースに保存'));
+  assert.equal(button(tree, '候補を取り消す'), undefined);
+  button(tree, '閉じる').props.onPress();
+  assert.equal(closed, 1);
   assert.equal(initial(tree).length, 0);
   for (const title of ['Emlisに投稿', '画像化する']) {
     const item = button(tree, title);
@@ -598,7 +603,9 @@ test('new and saved image editors use the same neutral surround across app theme
       assert.equal(artwork.props[sourceProp], artworkSource);
       const logoPanel = nodes(surface.panel('branding_mode'))
         .find(node => node.props.testID === 'piece-editor-panel-branding_mode');
-      assert.match(text(logoPanel), /^ロゴ\n✓ あり\nなし$/);
+      assert.match(text(logoPanel).trim(), /^ロゴ\n✓ あり\nなし$/);
+      const heading = nodes(logoPanel).find(node => node.props.accessibilityRole === 'header');
+      assert.equal(heading.props.style.fontSize, 18);
     }
   }
 });

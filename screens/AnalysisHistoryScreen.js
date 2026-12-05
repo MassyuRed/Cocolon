@@ -238,6 +238,7 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
   const [order, setOrder] = useState("desc"); // 'desc' 新しい順 / 'asc' 古い順
 
   const [rows, setRows] = useState([]);
+  const [expandedRows, setExpandedRows] = useState(() => new Map());
   const [hasMore, setHasMore] = useState(false);
   const [offset, setOffset] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -352,7 +353,10 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
       latestRead.current = request;
       const isLatest = () => latestRead.current === request && canApply();
       setErrorMsg("");
-      if (showLoading) setLoading(true);
+      if (showLoading) {
+        setLoading(true);
+        setExpandedRows(new Map());
+      }
 
       const effectiveQuery =
         typeof q === "string" ? q.trim() : String(executedQuery || "").trim();
@@ -971,145 +975,190 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
               <View style={{ height: 12 }} />
             )
           }
-          renderItem={({ item }) => (
-            <View style={[styles.row, themed.row]}>
-              <View style={styles.rowTop}>
-                <Text style={[styles.date, themed.date]}>{item.date}</Text>
-                <View style={styles.rowActions}>
-                  <TouchableOpacity
-                    onPress={() => updateSecret(item)}
-                    style={[
-                      styles.secretBtn,
-                      themed.secretBtn,
-                      styles.secretBtnSpacer,
-                      { display: "none" },
-                      item.isSecret && [styles.secretBtnOn, themed.secretBtnOn],
-                    ]}
-                    activeOpacity={0.85}
-                    disabled={updatingId === item.id || deletingId === item.id}
-                  >
-                    {updatingId === item.id ? (
-                      <ActivityIndicator
-                        size="small"
-                        color={
-                          item.isSecret
-                            ? isDark
-                              ? colors.ACCENT_TEXT
-                              : "#FFFFFF"
-                            : isDark
-                            ? colors.TEXT_ON_LIGHT
-                            : ui?.text?.primary ?? colors.TEXT_ON_LIGHT
-                        }
-                      />
-                    ) : (
-                      <View style={styles.secretBtnInner}>
-                        <Ionicons
-                          name={
-                            item.isSecret
-                              ? "lock-closed-outline"
-                              : "lock-open-outline"
-                          }
-                          size={16}
-                          color={
-                            item.isSecret
-                              ? isDark
-                                ? colors.ACCENT_TEXT
-                                : "#FFFFFF"
-                              : isDark
-                              ? colors.TEXT_ON_LIGHT
-                              : ui?.text?.primary ?? colors.TEXT_ON_LIGHT
-                          }
-                          style={{ marginRight: 4 }}
-                        />
-                        <Text
-                          style={[
-                            styles.secretText,
-                            themed.secretText,
-                            item.isSecret && styles.secretTextOn,
-                          ]}
-                        >
-                          {item.isSecret ? "Secret" : "公開"}
+          renderItem={({ item }) => {
+            // 検索結果は本文や詳細にある一致箇所をすぐ読めるように開いておく。
+            const initiallyExpanded = Boolean(executedQuery) || item.id === rows[0]?.id;
+            const expanded = expandedRows.get(item.id) ?? initiallyExpanded;
+            const recordLabel = item.date ? `${item.date}の記録` : "この記録";
+            const toggleLabel = expanded ? "閉じる" : "開く";
+            const primaryMemo = item.memo || item.memoAction;
+
+            return (
+              <View style={styles.row}>
+                <TouchableOpacity
+                  style={styles.rowTop}
+                  onPress={() => setExpandedRows((previous) => {
+                    const current = previous.get(item.id) ?? initiallyExpanded;
+                    return new Map(previous).set(item.id, !current);
+                  })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${recordLabel}を${toggleLabel}`}
+                  accessibilityState={{ expanded }}
+                >
+                  <Text style={styles.date}>{item.date}</Text>
+                  <View style={styles.disclosure}>
+                    <Text style={styles.disclosureText}>{toggleLabel}</Text>
+                    <Ionicons
+                      name={expanded ? "chevron-up" : "chevron-down"}
+                      size={16}
+                      color={colors.ON_SURFACE_TONAL}
+                    />
+                  </View>
+                </TouchableOpacity>
+
+                <View style={styles.memoBlock}>
+                  {primaryMemo ? (
+                    <>
+                      <Text style={styles.memoLabel}>{item.memo ? "考えたこと・感じたこと" : "出来事・行動"}</Text>
+                      <Text style={styles.memo} numberOfLines={expanded ? undefined : 3}>
+                        {renderHitText(primaryMemo)}
+                      </Text>
+                    </>
+                  ) : (
+                    <Text style={styles.memoLabel}>文章の記録なし</Text>
+                  )}
+                </View>
+
+                {expanded && (
+                  <>
+                    {item.memo && item.memoAction ? (
+                      <View style={styles.memoBlock}>
+                        <Text style={styles.memoLabel}>出来事・行動</Text>
+                        <Text style={styles.memo}>{renderHitText(item.memoAction)}</Text>
+                      </View>
+                    ) : null}
+
+                    <View style={styles.recordDetails}>
+                      {(item.details.length > 0 || item.emotions.length > 0) && (
+                        <Text style={styles.emotions}>
+                          {renderHitText(
+                            item.details.length > 0
+                              ? item.details
+                                  .map(
+                                    (d) =>
+                                      // 「自己理解」は強度を表示しない（プライベート用途）
+                                      String(d?.type || "").trim() === "自己理解"
+                                        ? "自己理解"
+                                        : `${d.type}（${
+                                            d.strength === "weak"
+                                              ? "弱"
+                                              : d.strength === "medium"
+                                              ? "中"
+                                              : "強"
+                                          }）`
+                                  )
+                                  .join(", ")
+                              : item.emotions.join(", ")
+                          )}
                         </Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
+                      )}
+                      {item.categories.length > 0 && (
+                        <View style={styles.categoryBlock}>
+                          <Text style={styles.memoLabel}>選択カテゴリ</Text>
+                          <Text style={styles.categoryValue}>{renderHitText(item.categories.join(" / "))}</Text>
+                        </View>
+                      )}
+                      <View style={styles.rowActions}>
+                        {emlisThread.enabled && (
+                          <TouchableOpacity
+                            onPress={() => emlisThread.open(item.id, { showNotCreated: true })}
+                            accessibilityRole="button"
+                            accessibilityLabel="この記録のEmlisからの応答を開く"
+                            style={styles.replyButton}
+                          >
+                            <Text style={styles.replyText}>Emlisからの応答を開く</Text>
+                          </TouchableOpacity>
+                        )}
+                        <TouchableOpacity
+                          onPress={() => updateSecret(item)}
+                          style={[
+                            styles.secretBtn,
+                            themed.secretBtn,
+                            styles.secretBtnSpacer,
+                            { display: "none" },
+                            item.isSecret && [styles.secretBtnOn, themed.secretBtnOn],
+                          ]}
+                          activeOpacity={0.85}
+                          disabled={updatingId === item.id || deletingId === item.id}
+                        >
+                          {updatingId === item.id ? (
+                            <ActivityIndicator
+                              size="small"
+                              color={
+                                item.isSecret
+                                  ? isDark
+                                    ? colors.ACCENT_TEXT
+                                    : "#FFFFFF"
+                                  : isDark
+                                  ? colors.TEXT_ON_LIGHT
+                                  : ui?.text?.primary ?? colors.TEXT_ON_LIGHT
+                              }
+                            />
+                          ) : (
+                            <View style={styles.secretBtnInner}>
+                              <Ionicons
+                                name={
+                                  item.isSecret
+                                    ? "lock-closed-outline"
+                                    : "lock-open-outline"
+                                }
+                                size={16}
+                                color={
+                                  item.isSecret
+                                    ? isDark
+                                      ? colors.ACCENT_TEXT
+                                      : "#FFFFFF"
+                                    : isDark
+                                    ? colors.TEXT_ON_LIGHT
+                                    : ui?.text?.primary ?? colors.TEXT_ON_LIGHT
+                                }
+                                style={{ marginRight: 4 }}
+                              />
+                              <Text
+                                style={[
+                                  styles.secretText,
+                                  themed.secretText,
+                                  item.isSecret && styles.secretTextOn,
+                                ]}
+                              >
+                                {item.isSecret ? "Secret" : "公開"}
+                              </Text>
+                            </View>
+                          )}
+                        </TouchableOpacity>
 
-                  <TouchableOpacity
-                    onPress={() => confirmDelete(item)}
-                    accessibilityRole="button" accessibilityLabel="この記録を削除する"
-                    accessibilityState={{ disabled: updatingId === item.id || deletingId === item.id, busy: deletingId === item.id }}
-                    style={[styles.deleteBtn, themed.deleteBtn]}
-                    activeOpacity={0.85}
-                    disabled={updatingId === item.id || deletingId === item.id}
-                  >
-                    {deletingId === item.id ? (
-                      <ActivityIndicator
-                        size="small"
-                        color={colors.ERROR}
-                      />
-                    ) : (
-                      <View style={styles.secretBtnInner}>
-                        <Ionicons
-                          name="trash-outline"
-                          size={16}
-                          color={colors.ERROR}
-                          style={{ marginRight: 4 }}
-                        />
-                        <Text style={styles.deleteText}>削除</Text>
+                        <TouchableOpacity
+                          onPress={() => confirmDelete(item)}
+                          accessibilityRole="button" accessibilityLabel="この記録を削除する"
+                          accessibilityState={{ disabled: updatingId === item.id || deletingId === item.id, busy: deletingId === item.id }}
+                          style={[styles.deleteBtn, themed.deleteBtn]}
+                          activeOpacity={0.85}
+                          disabled={updatingId === item.id || deletingId === item.id}
+                        >
+                          {deletingId === item.id ? (
+                            <ActivityIndicator
+                              size="small"
+                              color={colors.ERROR}
+                            />
+                          ) : (
+                            <View style={styles.secretBtnInner}>
+                              <Ionicons
+                                name="trash-outline"
+                                size={16}
+                                color={colors.ERROR}
+                                style={{ marginRight: 4 }}
+                              />
+                              <Text style={styles.deleteText}>削除</Text>
+                            </View>
+                          )}
+                        </TouchableOpacity>
                       </View>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              <Text style={[styles.emotions, themed.emotions]}>
-                {renderHitText(
-                  item.details && item.details.length > 0
-                    ? item.details
-                        .map(
-                          (d) =>
-                            // 「自己理解」は強度を表示しない（プライベート用途）
-                            String(d?.type || "").trim() === "自己理解"
-                              ? "自己理解"
-                              : `${d.type}（${
-                                  d.strength === "weak"
-                                    ? "弱"
-                                    : d.strength === "medium"
-                                    ? "中"
-                                    : "強"
-                                }）`
-                        )
-                        .join(", ")
-                    : item.emotions.join(", ")
+                    </View>
+                  </>
                 )}
-              </Text>
-
-              {!!item.memo && (
-                <View style={styles.memoBlock}>
-                  <Text style={[styles.memoLabel, themed.memoLabel]}>思考内容</Text>
-                  <Text style={[styles.memo, themed.memo]}>{renderHitText(item.memo)}</Text>
-                </View>
-              )}
-              {!!item.memoAction && (
-                <View style={styles.memoBlock}>
-                  <Text style={[styles.memoLabel, themed.memoLabel]}>行動内容</Text>
-                  <Text style={[styles.memo, themed.memo]}>{renderHitText(item.memoAction)}</Text>
-                </View>
-              )}
-              {!!item.categories?.length && (
-                <View style={styles.memoBlock}>
-                  <Text style={[styles.memoLabel, themed.memoLabel]}>選択カテゴリ</Text>
-                  <Text style={[styles.categoryValue, themed.categoryValue]}>
-                    {renderHitText(item.categories.join(" / "))}
-                  </Text>
-                </View>
-              )}
-              {emlisThread.enabled && <TouchableOpacity onPress={() => emlisThread.open(item.id, { showNotCreated: true })}
-                accessibilityRole="button" accessibilityLabel="この記録のEmlisからの応答を開く" style={styles.replyButton}>
-                <Text style={styles.replyText}>Emlisからの応答を開く</Text>
-              </TouchableOpacity>}
-            </View>
-          )}
+              </View>
+            );
+          }}
           ListEmptyComponent={
             loading ? <ActivityIndicator accessibilityLabel="履歴を読み込み中" style={{ padding: 24 }} color={colors.TITLE_GOLD} /> : !errorMsg ? (
               <Text
@@ -1156,17 +1205,21 @@ function createStyles(COLORS, ui) {
     historyRetentionText: { ...ui.typography.meta, marginTop: 12, color: COLORS.TEXT_SUBTLE },
     error: { ...ui.typography.description, marginTop: 12, padding: 12, borderRadius: 16, color: COLORS.ERROR, backgroundColor: COLORS.ERROR_BG },
     row: { padding: 20, marginBottom: 12, borderRadius: 24, borderWidth: 1, borderColor: COLORS.CARD_BORDER, backgroundColor: COLORS.FIELD_BG },
-    rowTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 },
-    rowActions: { flexDirection: "row", alignItems: "center" },
+    rowTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: COLORS.CARD_BORDER },
+    disclosure: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: ui.radius.pill, backgroundColor: COLORS.SURFACE_TONAL },
+    disclosureText: { ...ui.typography.meta, fontWeight: "600", color: COLORS.ON_SURFACE_TONAL },
     date: { ...ui.typography.meta, color: COLORS.TEXT_SUBTLE },
-    emotions: { ...ui.typography.description, color: COLORS.TEXT_ON_LIGHT },
-    memoBlock: { marginTop: 16 },
+    memoBlock: { marginTop: 14 },
     memoLabel: { ...ui.typography.description, fontWeight: "600", color: COLORS.TEXT_SUBTLE },
-    memo: { ...ui.typography.body, marginTop: 6, color: COLORS.TEXT_ON_LIGHT, fontStyle: "normal" },
-    categoryValue: { ...ui.typography.description, marginTop: 6, color: COLORS.TEXT_SUBTLE },
-    replyButton: { minHeight: 44, justifyContent: "center", marginTop: 16 },
+    memo: { ...ui.typography.body, marginTop: 4, color: COLORS.TEXT_ON_LIGHT },
+    recordDetails: { marginTop: 16, paddingTop: 12, gap: 8, borderTopWidth: 1, borderTopColor: COLORS.CARD_BORDER },
+    emotions: { ...ui.typography.description, color: COLORS.TEXT_ON_LIGHT },
+    categoryBlock: { gap: 2 },
+    categoryValue: { ...ui.typography.description, color: COLORS.TEXT_SUBTLE },
+    replyButton: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
     replyText: { ...ui.typography.button, color: COLORS.TITLE_GOLD },
-    deleteBtn: { flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 24, borderWidth: 1, borderColor: COLORS.CARD_BORDER, backgroundColor: COLORS.FIELD_BG },
+    rowActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+    deleteBtn: { marginLeft: "auto", flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 24, borderWidth: 1, borderColor: COLORS.CARD_BORDER, backgroundColor: COLORS.FIELD_BG },
     deleteText: { ...ui.typography.description, fontWeight: "600", color: COLORS.ERROR },
     secretBtnSpacer: { marginRight: 8 },
     secretBtn: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 24, borderWidth: 1, borderColor: COLORS.CARD_BORDER, backgroundColor: COLORS.FIELD_BG },
