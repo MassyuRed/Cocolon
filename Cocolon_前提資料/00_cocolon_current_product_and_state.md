@@ -10,7 +10,7 @@
 
 **12/5 JST・最新の両OSビルドとテスト配布。** 統合ソース `83c61ec7` から、iOS `10901` とAndroid `9308` を作成した。iOSは内部TestFlight「Emlis テスト版配布」のMash1名でTestingを確認した。Androidは既存クローズドテスト「Emlis(1)」のMash1名を確認し、`9308` の変更1件を12:25 JSTに審査へ送信した。送信履歴22番は審査中。 [両OSのビルドと確認記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-ios-10901-and-android-9308-closed-review-20261205)
 
-**12/5 JST・Plusの購入準備と期限切れの反映。** 本番の販売設定を停止に固定し、iOS・AndroidでPlus月額680円、Premium非表示、復元・管理の設定が有効と確認した。Supabase移行 `20261205023402` と本番API `39f6e562` で、購読画面を開かなくても利用期限に基づいて判定する。アプリ統合版 `83c61ec7` では購入・復元の確定後と期限到達時に本人のプランを再取得する。両ストアの日本向け価格を確認し、Google PlayではMashのみライセンステストに登録した。ストア署名の検証と両OSの実機購入・復元・失効、修正版のビルドは残る。 [購読準備の確認記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#plus-verified-expiry-and-store-preflight-20261205)
+**12/5 JST・Plusの購入準備、Mash限定の試験購入。** 一般販売は両OSで停止中。Plusは月額680円、Premiumは非表示、復元と管理の入口は有効。Supabase移行 `20261205023402` を適用し、期限から利用資格を判定する。本番API `34bad448` はApple Sandboxの署名付き通知を検証し、Mashの認証済みアカウントにだけ試験購入を許可する。Appleからのテスト通知は処理済み。Google Playの購入検証とリアルタイム通知は接続待ちで、両OSとも実機での購入・復元・失効の照合は残る。 [試験購入の接続と確認結果](weekly_reviews/Cocolon_Weekly_Review_20261128.md#plus-mash-sandbox-checkout-20261205)
 
 **12/5 JST・公開前の履歴初期化。** Mashの指示に基づき、本番Supabaseの既存の入力、旧・現行Piece、Emlisの応答、わたしマップ、もしもルート、DeepInsightの履歴と派生通知・集計・既読、画像化の利用履歴を初期化した。認証、プロフィール、購読・購入、フォローとブロック、設定、共通の告知・質問集を保全した。削除後に既存の読み取り経路が空であることを照合し、定期通知の実行でも過去データからの送信はなかった。
 

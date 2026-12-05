@@ -2993,3 +2993,13 @@ Pro華恋の指摘に沿い、通常稼働していた `4f57a42` から、Free�
 - **Android 1.0.0（9308）。** 署名済みAABを12:05 JSTに生成し、パッケージ `com.anonymous.cocolonmvp`、対象API 36、Play Billing権限、前回と同じ署名証明書、64ビットライブラリ26本の16 KB整列を照合した。 [ビルド](https://github.com/MassyuRed/Cocolon/actions/runs/47470258254) · [AAB](https://chatgpt.com/library?file_id=libfile_fde3_f-7af3b7f57a688191982adfd40e510dbd_2f7470f963808191aaebf050935e72de&account_id=personal)
 - **Google Play申請。** Mashの追加指示を受け、既存のクローズドテスト「Emlis(1)」に9308を登録した。選択済みリストはMash1名、管理対象の公開は有効。9308の変更1件を12:25 JSTに送信し、履歴22番の詳細で審査中を確認した。 [送信内容](https://play.google.com/console/u/0/developers/7752287706870365620/app/4972828192011858581/publishing/submission-activity/22/details)
 - **課金検証の残件。** Apple SandboxとGoogle Playの試験用接続を整備し、両OSの実機でPlusの購入・復元・失効と画面・利用資格を照合する。
+
+<a id="plus-mash-sandbox-checkout-20261205"></a>
+
+## 12/5 JST　Mash限定のPlus試験購入とApple Sandboxの接続
+
+- **利用者向けの販売。** iOS・Androidとも停止状態を本番の公開APIで確認した。Plusは月額680円、Premiumは非表示。匿名の試験購入照会は許可されず、本人のFreeアカウントにだけ試験購入の入口を出す。バックエンドではストアの試験取引と本人の紐付けを照合する。 [本番APIの差分](https://github.com/MassyuRed/mashos-api/commit/34bad448f4416db36fb12cd4d4fce5d178a437ee) · [統合アプリ](https://github.com/MassyuRed/Cocolon/commit/8003c66a1b316ce0c058c1459e08c6c7b3fb7fc7)
+- **本番APIと接続。** Mashの承認を受けてAppleのアプリ内課金キーを発行し、Renderの秘密設定に登録した。本番APIは `34bad448`、13:26:53 JSTから稼働。APIの対象156件とアプリの2,679件のテストが通過した。今回のDB移行はない。 [Render配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc9p4juk1f9s73flp85g)
+- **Apple Sandbox通知。** App Store ConnectでSandbox通知先を専用経路に設定した。Appleのテスト通知の配信結果は `SUCCESS`、Supabaseの通知記録に `TEST` が処理済みで保存された。テスト通知には購入取引が含まれない。実際の試験購入・復元・失効と画面・利用資格の照合は残る。
+- **iOSの試験配布。** Mashの承認を受け、統合版 `8003c66a` からiOS向けの署名付き試験ビルドを開始した。内部グループでの配布確認はビルド完了後に行う。 [ビルド](https://github.com/MassyuRed/Cocolon/actions/runs/47479165753) · [内部TestFlight](https://appstoreconnect.apple.com/teams/74023f34-b77e-4e39-92fd-618d60dc7904/apps/6757227422/testflight/groups/c79d72cf-8c87-4aaa-af5b-ddf8672248e6/builds)
+- **Google Play。** Play Consoleで既存の検証用サービスアカウントが未登録であることを確認した。作業環境のブラウザからGoogle Cloud ConsoleとCloud Shellが開けず、Google Play Developer APIの購入検証とリアルタイム通知の接続は未完了。ライセンステストは既存のMash1名設定を使用する。
