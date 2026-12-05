@@ -2972,3 +2972,14 @@ Pro華恋の指摘に沿い、通常稼働していた `4f57a42` から、Free�
 - **対象ソース。** 前回のiOS 10701の `ee65e0f` から1コミット進んだ統合版 `3bbdadae` を指定した。Pieceの一覧を先読みし、共鳴の表示をすぐ更新する。プランには確認済みの情報を表示する。iOSでは編集画面を閉じる間に共有用画像の準備を進め、画面が閉じてから共有メニューを開く。 [ソースの差分](https://github.com/MassyuRed/Cocolon/compare/ee65e0f2d66e83f88f65128ad4fc316cb07073cc...3bbdadaef17f0595333e4ff21bdf4d48e542fdaf)
 - **iOSビルド。** iOS 27シミュレーターでの起動、署名付きアーカイブと構成検査、IPAの書き出しが成功した。 [GitHub Actions #108](https://github.com/MassyuRed/Cocolon/actions/runs/47358735765)
 - **App Store Connect。** 00:22:13 JSTにAppleのアップロードが成功した。Mashの指定に従って送信までを確認し、Apple側の処理完了とTestFlightの配布操作は対象外。Androidのビルドは実施していない。 [送信結果](https://github.com/MassyuRed/Cocolon/actions/runs/47358735765/job/145130183352)
+
+<a id="plus-verified-expiry-and-store-preflight-20261205"></a>
+
+## 12/5 JST　Plusの購入準備、失効判定とストアの確認
+
+- **販売設定。** 本番の全体販売を停止に設定。iOS・Android・OS未指定の公開APIでPlus月額680円、購入不可、Premium非表示、復元・管理が有効と確認した。
+- **利用資格と画面。** 確定済み購読の期限を通常の資格判定に使う。解約後の有効期間、更新、請求猶予と既存の手動付与は保持する。アプリは購入・復元の検証後と期限到達・復帰後に本人の状態を読む。別アカウントの遅い結果は反映しない。アプリ2,675件、API280件、隔離PostgreSQLで関連22関数の移行と資格判定が通過した。 [アプリ](https://github.com/MassyuRed/Cocolon/commit/83c61ec78be519635ebf540f02d048e7930027e8) · [API](https://github.com/MassyuRed/mashos-api/commit/39f6e562316f1aef208ed1b1ef33f5dccd6652f4)
+- **通常反映。** Supabase移行 `20261205023402` を適用し、既存98プロフィールの利用資格に差がないことを確認した。APIは11:35:31 JSTから `39f6e562`、ヘルス200、未認証の購読照会401。アプリは統合ソース反映まで。 [Render配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc9ngbbm8hqs73937oeg)
+- **App Store Connect。** Plus商品はApproved、日本は680円。iOS `10801` は内部TestFlightグループ「Emlis テスト版配布」にあり、公開待ちのiOS 1.0は `5501`。Appleの本番とSandbox通知先はいずれも同じ本番API。Sandboxの通知先と検証設定を試験前に整える。 [公開待ちのiOS版](https://appstoreconnect.apple.com/apps/6757227422/distribution/ios/version/inflight)
+- **Google Play Console。** `emlis` の月額 `plus` 基本プランは有効、日本は680円。クローズドテスト「Emlis(1)」の配信版は `9305`。Mash承認後、ライセンステストで「Mash」1名のリストだけを選択し保存した。リアルタイム課金通知は未設定。 [ライセンステスト](https://play.google.com/console/u/0/developers/7752287706870365620/license-tester)
+- **残件。** 検証用の接続とストア通知を整え、Mashの指示で修正版を両OSのテスト版にする。ストアの試験用購入、本人の復元、解約・失効後にFreeへ戻る画面と利用資格を照合してから販売を開く。
