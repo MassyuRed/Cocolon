@@ -45,8 +45,13 @@ function transport(owner = 'A') {
 
 function tutorialProvider(owner = 'A') {
   const api = transport(owner), slots = [], effects = [], local = new Map();
+  const sessionChecks = [];
   let current = owner, generation = 0, cursor = 0, dirty = false, value, heldReads = null, heldWrites = null;
   const slot = create => { const i = cursor++; if (!(i in slots)) slots[i] = create(); return i; };
+  const validateStartupSession = async request => {
+    sessionChecks.push(request);
+    return (await api.sessionCheck) ?? false;
+  };
   const bindings = {
     createContext: () => ({}), useContext: () => null, useCallback: fn => fn(),
     useRef: value => slots[slot(() => ({ current: value }))],
@@ -61,7 +66,7 @@ function tutorialProvider(owner = 'A') {
         effects.push(() => { before?.cleanup?.(); slots[i].cleanup = fn(); });
       }
     },
-    useAuth: () => ({ session: api.session(current), recoveryMode: false, authOwnerGeneration: generation }),
+    useAuth: () => ({ session: api.session(current), recoveryMode: false, authOwnerGeneration: generation, validateStartupSession }),
     AsyncStorage: { getItem: async key => { if (heldReads) await heldReads.promise; return local.get(key) || null; },
       setItem: async (key, value) => {
         if (heldWrites) await heldWrites.promise;
@@ -83,7 +88,7 @@ function tutorialProvider(owner = 'A') {
   assert.doesNotMatch(source, /<TutorialContext\.Provider/);
   const Component = Function(...Object.keys(bindings), source + '\nreturn TutorialProvider;')(...Object.values(bindings));
   const render = () => { cursor = 0; dirty = false; value = Component({ children: null }); while (effects.length) effects.shift()(); return value; };
-  return { api, render, local, get value() { return value; },
+  return { api, render, local, sessionChecks, get value() { return value; },
     switchTo(id) { if (current !== id) generation++; current = id; api.setOwner(id); },
     holdReads() { heldReads = deferred(); return heldReads; }, holdWrites() { heldWrites = deferred(); return heldWrites; },
     async settle() { for (let i = 0; i < 8; i++) { await tick(); if (dirty) render(); } },
@@ -130,6 +135,7 @@ test('tutorial read failure retries before offering an intro with unknown accoun
   const p = tutorialProvider('A');
   p.render(); await p.settle();
   p.api.gets[0].reject(Error('offline')); await p.settle();
+  assert.deepEqual(p.sessionChecks, []);
   assert.equal(p.value.tutorialFlagsLoaded, false);
   assert.equal(p.value.tutorialFlagsError, true);
   p.value.retryTutorialFlags(); await p.settle();
@@ -137,6 +143,35 @@ test('tutorial read failure retries before offering an intro with unknown accoun
   p.api.gets[1].resolve(profile({ tutorial_skipped: true })); await p.settle();
   assert.equal(p.value.tutorialFlagsLoaded, true);
   assert.equal(p.value.tutorialSkipped, true);
+});
+
+test('tutorial GET 401 validates the expected owner and retries the profile once when valid', async () => {
+  const p = tutorialProvider('A');
+  p.api.sessionCheck = true;
+  p.render(); await p.settle();
+  const rejection = Object.assign(new Error('unauthorized'), { status: 401 });
+  p.api.gets[0].reject(rejection); await p.settle();
+  assert.equal(p.sessionChecks.length, 1);
+  assert.equal(p.sessionChecks[0].expectedUserId, 'A');
+  assert.equal(p.sessionChecks[0].ownerGeneration, 0);
+  p.api.gets[1].reject(rejection); await p.settle();
+  assert.equal(p.sessionChecks.length, 1);
+  assert.equal(p.api.gets.length, 2);
+  assert.equal(p.value.tutorialFlagsError, true);
+  p.value.retryTutorialFlags(); await p.settle();
+  p.api.gets[2].resolve(profile()); await p.settle();
+  assert.equal(p.value.tutorialFlagsLoaded, true);
+});
+
+test('an old tutorial GET 401 is ignored after signing in to a different account', async () => {
+  const p = tutorialProvider('A');
+  p.render(); await p.settle();
+  const stale = p.api.gets[0];
+  p.switchTo('B'); p.render(); await p.settle();
+  stale.reject(Object.assign(new Error('unauthorized'), { status: 401 }));
+  await p.settle();
+  assert.deepEqual(p.sessionChecks, []);
+  assert.deepEqual(p.api.gets.map(get => get.owner), ['A', 'B']);
 });
 
 test('tutorial acknowledges Start without making a completion and retries the owner-bound PATCH', async () => {

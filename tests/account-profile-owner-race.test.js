@@ -85,6 +85,7 @@ function authProvider(owner = 'A', initialRead = null, {
 } = {}) {
   const api = transport(owner), slots = [], effects = [];
   const authLinkCalls = [], localSignOuts = [], passwordRequests = [], passwordVerifications = [];
+  const startupSessionChecks = [];
   const autoRefreshCalls = [], appStateListeners = new Set();
   let cursor = 0, dirty = false, authCallback, urlCallback, initial = true, value, nativeSignOuts = 0;
   const slot = create => { const i = cursor++; if (!(i in slots)) slots[i] = create(); return i; };
@@ -92,6 +93,14 @@ function authProvider(owner = 'A', initialRead = null, {
   const auth = { ...api.auth, getSession: () => {
     if (initial) { initial = false; if (initialRead) return initialRead.promise; }
     return getSession();
+  }, getUser: async (...args) => {
+    startupSessionChecks.push(args);
+    const result = await api.startupSessionCheck;
+    if (result?.error?.name === 'AuthSessionMissingError') {
+      api.setOwner(null);
+      authCallback('SIGNED_OUT', null);
+    }
+    return result;
   }, onAuthStateChange: fn => { authCallback = fn; return { data: { subscription: { unsubscribe() {} } } }; },
   initialize: async () => authInitialization?.promise,
   startAutoRefresh: async () => { autoRefreshCalls.push('start'); await autoRefreshStart?.promise; },
@@ -159,7 +168,7 @@ function authProvider(owner = 'A', initialRead = null, {
   const Component = Function(...Object.keys(bindings), source + '\nreturn AuthProvider;')(...Object.values(bindings));
   const render = () => { cursor = 0; dirty = false; value = Component({ children: null, initialSceneURL }); while (effects.length) effects.shift()(); return value; };
   render();
-  return { api, render, authLinkCalls, localSignOuts, passwordRequests, passwordVerifications, autoRefreshCalls,
+  return { api, render, authLinkCalls, localSignOuts, passwordRequests, passwordVerifications, autoRefreshCalls, startupSessionChecks,
     get value() { return value; }, get nativeSignOuts() { return nativeSignOuts; },
     setAppState(state) { AppState.currentState = state; for (const listener of appStateListeners) listener(state); },
     unmount() { for (const effect of slots) effect?.cleanup?.(); },
@@ -168,6 +177,67 @@ function authProvider(owner = 'A', initialRead = null, {
     async settle() { for (let i = 0; i < 8; i += 1) { await tick(); if (dirty) render(); } },
   };
 }
+
+test('401 session validation shares the locked SDK lookup and lets an absent session return to login', async () => {
+  const p = authProvider();
+  await p.settle();
+  const pending = deferred();
+  p.api.startupSessionCheck = pending.promise;
+  const request = {
+    expectedUserId: 'A', ownerGeneration: p.value.authOwnerGeneration, signal: new AbortController().signal,
+  };
+
+  const first = p.value.validateStartupSession(request);
+  const second = p.value.validateStartupSession(request);
+  assert.deepEqual(p.startupSessionChecks, [[]], 'no explicit JWT bypasses the SDK session lock');
+  pending.resolve({ data: { user: null }, error: { name: 'AuthSessionMissingError' } });
+  assert.deepEqual(await Promise.all([first, second]), [false, false]);
+  await p.settle();
+  assert.equal(p.value.session, null);
+  assert.deepEqual(p.localSignOuts, []);
+});
+
+test('startup validation only accepts a current owner and leaves a temporary failure signed in', async () => {
+  const p = authProvider();
+  await p.settle();
+  const request = {
+    expectedUserId: 'A', ownerGeneration: p.value.authOwnerGeneration, signal: new AbortController().signal,
+  };
+  p.api.startupSessionCheck = { data: { user: null }, error: { name: 'AuthRetryableFetchError' } };
+  assert.equal(await p.value.validateStartupSession(request), false);
+  assert.equal(p.value.session.user.id, 'A');
+  const pending = deferred();
+  p.api.startupSessionCheck = pending.promise;
+  const check = p.value.validateStartupSession(request);
+  p.switchTo('B');
+  await p.settle();
+  assert.equal(await p.value.validateStartupSession(request), false);
+  pending.resolve({ data: { user: { id: 'A' } }, error: null });
+  assert.equal(await check, false);
+  assert.equal(p.value.session.user.id, 'B');
+  assert.equal(p.startupSessionChecks.length, 2);
+});
+
+test('a password recovery link waits for a stale session check before creating its session', async () => {
+  const p = authProvider();
+  await p.settle();
+  const pending = deferred();
+  p.api.startupSessionCheck = pending.promise;
+  const request = {
+    expectedUserId: 'A', ownerGeneration: p.value.authOwnerGeneration, signal: new AbortController().signal,
+  };
+  const check = p.value.validateStartupSession(request);
+  p.openUrl('cocolon://reset-password#token_hash=fixture&type=recovery');
+  await p.settle();
+  assert.equal(p.value.checkingRecoveryLink, true);
+  assert.deepEqual(p.authLinkCalls, []);
+  pending.resolve({ data: { user: null }, error: { name: 'AuthSessionMissingError' } });
+  assert.equal(await check, false);
+  await p.settle();
+  assert.deepEqual(p.authLinkCalls, [['otp', { type: 'recovery', token_hash: 'fixture' }]]);
+  assert.equal(p.value.recoveryMode, true);
+  assert.equal(p.value.checkingRecoveryLink, false);
+});
 
 test('native auth auto-refresh follows app state and keeps the same signed-in owner', async () => {
   const p = authProvider('A', null, { initialAppState: 'background' });

@@ -112,7 +112,7 @@ function cloneTutorialPieceItems(items = []) {
 
 
 export function TutorialProvider({ children }) {
-  const { session, recoveryMode, authOwnerGeneration } = useAuth();
+  const { session, recoveryMode, authOwnerGeneration, validateStartupSession } = useAuth();
   const userId = session?.user?.id;
   const ownerKey = userId && !recoveryMode ? JSON.stringify([userId, authOwnerGeneration]) : null;
   const activeOwnerKeyRef = useRef(ownerKey);
@@ -205,7 +205,14 @@ export function TutorialProvider({ children }) {
       let remoteLoaded = false;
 
       try {
-        const json = await getAccountProfileMe(request);
+        const json = await getAccountProfileMe(request).catch(async (error) => {
+          if (error?.status !== 401 || !isCurrentRequest(request)) throw error;
+          const isValid = await validateStartupSession({
+            ...request, ownerGeneration: authOwnerGeneration,
+          }).catch(() => false);
+          if (!isValid || !isCurrentRequest(request)) throw error;
+          return getAccountProfileMe(request);
+        });
         remoteCompleted = json?.tutorial_completed === true;
         remoteSkipped = json?.tutorial_skipped === true;
         remoteIntroSeen = json?.tutorial_intro_seen;
@@ -249,7 +256,7 @@ export function TutorialProvider({ children }) {
     })();
 
     return () => controller.abort();
-  }, [flagRetry, isCurrentRequest, ownerKey, syncTutorialFlagsToProfile, userId]);
+  }, [authOwnerGeneration, flagRetry, isCurrentRequest, ownerKey, syncTutorialFlagsToProfile, userId, validateStartupSession]);
 
   const clearTutorialData = useCallback(() => {
     setTutorialEmotions([]);

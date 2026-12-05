@@ -81,6 +81,8 @@ export function AuthProvider({ children, initialSceneURL }) {
   const authOwnerUserIdRef = useRef(null);
   const authOwnerGenerationRef = useRef(0);
   const profileRequestAbortRef = useRef(null);
+  const startupSessionCheckRef = useRef(null);
+  const creatingSessionRef = useRef(0);
   const [authOwnerGeneration, setAuthOwnerGeneration] = useState(0);
   const [ownDisplayName, setOwnDisplayName] = useState(null);
   const rememberOwnDisplayName = useRef((userId, generation, value, initial = false) => {
@@ -92,6 +94,35 @@ export function AuthProvider({ children, initialSceneURL }) {
           && (initial || current.name === name)) return current;
       return { userId, generation, name };
     });
+  }).current;
+
+  const validateStartupSession = useRef(async ({ expectedUserId, ownerGeneration, signal }) => {
+    const ownerIsCurrent = () => !signal.aborted && !!expectedUserId &&
+      authOwnerUserIdRef.current === expectedUserId &&
+      authOwnerGenerationRef.current === ownerGeneration;
+    if (!ownerIsCurrent() || creatingSessionRef.current) return false;
+
+    // The SDK validates the stored session under its lock and emits SIGNED_OUT
+    // if Supabase confirms the session no longer exists.
+    const check = startupSessionCheckRef.current ?? supabase.auth.getUser();
+    startupSessionCheckRef.current = check;
+    try {
+      const { data, error } = await check;
+      return ownerIsCurrent() && !error && data?.user?.id === expectedUserId;
+    } finally {
+      if (startupSessionCheckRef.current === check) startupSessionCheckRef.current = null;
+    }
+  }).current;
+
+  const withNewSession = useRef(async (createSession) => {
+    creatingSessionRef.current += 1;
+    try {
+      // Password and OTP sign-in can write a new session outside the SDK lock.
+      await startupSessionCheckRef.current?.catch(() => {});
+      return await createSession();
+    } finally {
+      creatingSessionRef.current -= 1;
+    }
   }).current;
 
 
@@ -254,24 +285,24 @@ export function AuthProvider({ children, initialSceneURL }) {
         }
 
         // Supabase のフローに合わせて、code / access_token / token_hash のどれでも対応
-        if (p.code) {
-          const { error } = await supabase.auth.exchangeCodeForSession(p.code);
-          if (error) throw error;
-        } else if (p.access_token && p.refresh_token) {
-          const { error } = await supabase.auth.setSession({
-            access_token: p.access_token,
-            refresh_token: p.refresh_token,
-          });
-          if (error) throw error;
-        } else if (p.token_hash || p.token) {
-          const { error } = await supabase.auth.verifyOtp({
-            type: type || "recovery",
-            token_hash: p.token_hash || p.token,
-          });
-          if (error) throw error;
-        } else {
-          throw new Error("認証用のトークンが見つかりませんでした。");
-        }
+        await withNewSession(async () => {
+          if (!mounted) return;
+          let result;
+          if (p.code) {
+            result = await supabase.auth.exchangeCodeForSession(p.code);
+          } else if (p.access_token && p.refresh_token) {
+            result = await supabase.auth.setSession({
+              access_token: p.access_token,
+              refresh_token: p.refresh_token,
+            });
+          } else {
+            result = await supabase.auth.verifyOtp({
+              type: type || "recovery",
+              token_hash: p.token_hash || p.token,
+            });
+          }
+          if (result.error) throw result.error;
+        });
 
         if (!mounted) return;
         setRecoveryMode(isPasswordReset || type === "recovery");
@@ -317,7 +348,7 @@ export function AuthProvider({ children, initialSceneURL }) {
         }
       }
     };
-  }, [initialSceneURL]);
+  }, [initialSceneURL, withNewSession]);
 
   const signUp = async ({ email, password, displayName }) => {
     setAuthError("");
@@ -330,7 +361,7 @@ export function AuthProvider({ children, initialSceneURL }) {
 
       const emailRedirectTo = signupRedirectUrl();
 
-      const { data, error } = await supabase.auth.signUp({
+      const { data, error } = await withNewSession(() => supabase.auth.signUp({
         email,
         password,
         options: {
@@ -339,7 +370,7 @@ export function AuthProvider({ children, initialSceneURL }) {
           // 旧バージョン互換（supabase-js v1 系）
           redirectTo: emailRedirectTo,
         },
-      });
+      }));
 
       if (error) {
         console.error("signUp error:", error);
@@ -384,10 +415,10 @@ export function AuthProvider({ children, initialSceneURL }) {
     setAuthError("");
     setAuthLoading(true);
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await withNewSession(() => supabase.auth.signInWithPassword({
         email,
         password,
-      });
+      }));
       if (error) {
         console.error("signIn error:", error);
 
@@ -611,6 +642,7 @@ export function AuthProvider({ children, initialSceneURL }) {
       authError,
       recoveryMode,
       checkingRecoveryLink,
+      validateStartupSession,
 
       clearAuthError,
 
@@ -635,6 +667,7 @@ export function AuthProvider({ children, initialSceneURL }) {
       authError,
       recoveryMode,
       checkingRecoveryLink,
+      validateStartupSession,
     ]
   );
 
