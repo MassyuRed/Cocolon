@@ -8,6 +8,8 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
+**12/5 JST・公開前の履歴初期化。** Mashの指示に基づき、本番Supabaseの既存の入力、旧・現行Piece、Emlisの応答、わたしマップ、もしもルート、DeepInsightの履歴と派生通知・集計・既読、画像化の利用履歴を初期化した。認証、プロフィール、購読・購入、フォローとブロック、設定、共通の告知・質問集を保全した。削除後に既存の読み取り経路が空であることを照合し、定期通知の実行でも過去データからの送信はなかった。
+
 **12/4 JST・CMEEの通常反映。** API・ワーカー `a7dc0df`。Plusの「テーマから考える」とPremiumの「記録をふりかえる」は、読点で二つの答えを求める文を一問に整える。Free・PlusのPieceは「もし…たら」に続く本人の希望や否定を保つ。Premiumのわたしマップは、過去の選択を説明する本人回答を取り込む。もしもルートは、書かないと明示した対象を書くAI案を確認へ戻す。 [反映・検証結果](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-one-question-reflection-and-constraints-20261204) · [直前の改善](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-choice-sources-paid-map-and-equivalent-questions-20261204)
 
 **12/4 JST・CMEEの通常反映。** API・ワーカー `1a8ff8d`。Plusの初回応答では他者の喜びと本人が選んだ感情を分け、わたしマップは条件の文体差を照合する。長文Pieceでは明示した条件付きの意向を残す。Premiumでは本人の選択を友だちの選択と分け、同じ選択の理由を記録の別欄に書いていた場合は聞き直さない。もしもルートは意向・制約の表記だけを変えた案と、明示した期限を過ぎて始まる案を除く。 [検証と配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-speakers-vouchers-and-route-conditions-20261204)
