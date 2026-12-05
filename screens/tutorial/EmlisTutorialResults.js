@@ -49,18 +49,38 @@ const SAMPLE_EMOTION_LOG = {
   })),
 };
 
-const SAMPLE_DATE = "2026-11-26";
-const SAMPLE_RECORD = {
-  created_at: `${SAMPLE_DATE}T10:00:00+09:00`,
-  emotions: [{ key: "calm", strength: "weak", weight: 1 }],
+const sampleDate = day => `2026-11-${String(day).padStart(2, "0")}`;
+const SAMPLE_DATE = sampleDate(26);
+const SAMPLE_WEEK_END = 29;
+const SAMPLE_STRENGTH_WEIGHTS = { weak: 1, medium: 2, strong: 3 };
+
+// An example month's history shared by the graph and report, with a few days left blank.
+const SAMPLE_RECORDS_BY_DAY = {
+  1: [["09:05", { calm: "medium" }], ["18:35", { joy: "weak" }]],
+  2: [["08:25", { anxiety: "medium" }], ["13:10", { calm: "weak" }], ["21:40", { calm: "strong" }]],
+  4: [["07:50", { anxiety: "strong" }], ["17:55", { joy: "medium", calm: "weak" }]],
+  5: [["12:15", { anger: "weak" }], ["19:20", { sadness: "medium" }]],
+  6: [["08:10", { sadness: "weak" }], ["20:30", { calm: "medium" }]],
+  7: [["10:45", { joy: "strong" }], ["15:35", { joy: "medium" }]],
+  9: [["08:40", { anxiety: "weak" }], ["18:10", { calm: "medium" }]],
+  10: [["07:55", { anxiety: "medium" }], ["16:25", { anger: "medium" }], ["22:10", { calm: "weak" }]],
+  11: [["12:05", { anxiety: "weak", joy: "medium" }], ["19:15", { calm: "strong" }]],
+  12: [["09:25", { sadness: "medium" }]],
+  13: [["09:30", { sadness: "weak", anxiety: "weak" }], ["20:50", { joy: "medium" }]],
+  15: [["11:15", { calm: "medium" }], ["19:00", { joy: "strong" }]],
+  16: [["08:55", { anxiety: "strong" }], ["14:35", { anxiety: "medium" }], ["20:15", { calm: "weak" }]],
+  17: [["10:05", { anger: "strong" }], ["19:40", { sadness: "weak", calm: "weak" }]],
+  18: [["08:20", { anger: "weak" }], ["17:50", { joy: "medium" }]],
+  19: [["12:30", { joy: "medium" }], ["21:05", { calm: "strong" }]],
+  21: [["10:25", { calm: "medium" }]],
+  22: [["09:15", { calm: "strong" }], ["15:30", { joy: "medium" }]],
+  23: [["08:40", { joy: "medium" }], ["14:10", { anxiety: "weak" }], ["20:55", { calm: "medium" }]],
+  24: [["09:15", { sadness: "medium" }], ["18:35", { anger: "weak", sadness: "weak" }]],
+  25: [["08:35", { anxiety: "strong" }], ["13:45", { calm: "medium" }], ["17:20", { anxiety: "medium", calm: "weak" }]],
+  26: [["08:15", { anxiety: "medium" }], ["10:00", { calm: "weak" }], ["15:20", { joy: "strong" }], ["21:05", { calm: "medium" }]],
+  27: [["09:10", { joy: "medium" }], ["19:45", { sadness: "weak", calm: "medium" }]],
+  29: [["09:05", { calm: "medium" }], ["12:30", { joy: "medium", anxiety: "weak" }], ["16:50", { joy: "strong" }], ["20:10", { calm: "strong" }]],
 };
-const SAMPLE_CHART_RECORDS = [
-  { created_at: "2026-11-23T08:40:00+09:00", emotions: [{ key: "joy", strength: "medium", weight: 2 }] },
-  { created_at: "2026-11-25T17:20:00+09:00", emotions: [
-    { key: "anxiety", strength: "medium", weight: 2 }, { key: "calm", strength: "weak", weight: 1 },
-  ] },
-  SAMPLE_RECORD,
-];
 
 function sampleChartAggregate(records) {
   const weights = Object.fromEntries(WEATHER_EMOTIONS.map(({ key }) => [key, 0]));
@@ -84,8 +104,14 @@ function sampleChartAggregate(records) {
 function sampleChartPeriod(firstDay, lastDay) {
   const items = Array.from({ length: lastDay - firstDay + 1 }, (_, offset) => {
     const day = firstDay + offset;
-    const date = `2026-11-${String(day).padStart(2, "0")}`;
-    return { date, ...sampleChartAggregate(SAMPLE_CHART_RECORDS.filter(record => record.created_at.startsWith(date))) };
+    const date = sampleDate(day);
+    const records = (SAMPLE_RECORDS_BY_DAY[day] || []).map(([time, selections]) => ({
+      created_at: `${date}T${time}:00+09:00`,
+      emotions: Object.entries(selections).map(([key, strength]) => ({
+        key, strength, weight: SAMPLE_STRENGTH_WEIGHTS[strength],
+      })),
+    }));
+    return { date, ...sampleChartAggregate(records) };
   });
   return {
     start_date: items[0].date,
@@ -98,17 +124,24 @@ function sampleChartPeriod(firstDay, lastDay) {
   };
 }
 
+const SAMPLE_TODAY = sampleChartPeriod(SAMPLE_WEEK_END, SAMPLE_WEEK_END);
 const SAMPLE_CHART = {
   today: {
-    ...sampleChartPeriod(26, 26),
+    ...SAMPLE_TODAY,
     time_buckets: [
-      { key: "early", label: "深夜", hours: "0:00–6:00", ...sampleChartAggregate([]) },
-      { key: "morning", label: "朝", hours: "6:00–12:00", ...sampleChartAggregate([SAMPLE_RECORD]) },
-      { key: "afternoon", label: "昼", hours: "12:00–18:00", ...sampleChartAggregate([]) },
-      { key: "night", label: "夜", hours: "18:00–24:00", ...sampleChartAggregate([]) },
-    ],
+      { key: "early", label: "深夜", hours: "0:00–6:00" },
+      { key: "morning", label: "朝", hours: "6:00–12:00" },
+      { key: "afternoon", label: "昼", hours: "12:00–18:00" },
+      { key: "night", label: "夜", hours: "18:00–24:00" },
+    ].map((band, index) => {
+      const records = SAMPLE_TODAY.summary.records.filter(record => {
+        const hour = Number(record.created_at.slice(11, 13));
+        return Math.floor(hour / 6) === index;
+      });
+      return { ...band, ...sampleChartAggregate(records) };
+    }),
   },
-  week: sampleChartPeriod(23, 29),
+  week: sampleChartPeriod(23, SAMPLE_WEEK_END),
   month: sampleChartPeriod(1, 30),
 };
 

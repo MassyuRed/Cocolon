@@ -283,17 +283,25 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   await press(button('こころグラフを見る'));
 
   assert.ok(!byId('emlis-tutorial-chart-day-26'));
+  assert.ok(includesText('4件の入力から見える気持ち'));
+  assert.ok(choice('深夜、0:00–6:00、0件'));
+  assert.ok(choice('朝、6:00–12:00、1件'));
+  assert.ok(choice('昼、12:00–18:00、2件'));
+  assert.ok(choice('夜、18:00–24:00、1件'));
   assert.ok(!byId('emlis-tutorial-open-report') || byId('emlis-tutorial-open-report').props.disabled);
+  await press(byId('emlis-tutorial-chart-period-month'));
+  assert.ok(includesText('55件の入力から見える気持ち'));
+  assert.ok(includesText('24日分の記録'));
   await press(byId('emlis-tutorial-chart-period-week'));
+  assert.ok(includesText('18件の入力から見える気持ち'));
+  assert.ok(includesText('6日分の記録'));
   const markers = byId('emlis-tutorial-chart-week-grid').findAllByType('View')
     .map(({ props }) => props.testID)
     .filter((id) => id?.startsWith('emlis-tutorial-chart-emotion-'));
-  assert.deepEqual(markers, [
-    'emlis-tutorial-chart-emotion-joy-23',
-    'emlis-tutorial-chart-emotion-anxiety-25',
-    'emlis-tutorial-chart-emotion-calm-25',
-    'emlis-tutorial-chart-emotion-calm-26',
-  ]);
+  assert.deepEqual([...new Set(markers.map(id => id.split('-').at(-1)))].sort(), ['23', '24', '25', '26', '27', '29']);
+  for (const emotion of ['joy', 'sadness', 'anger', 'anxiety', 'calm']) {
+    assert.ok(markers.some(id => id.startsWith(`emlis-tutorial-chart-emotion-${emotion}-`)), emotion);
+  }
   assert.ok(!byId('emlis-tutorial-chart-detail'));
   await press(byId('emlis-tutorial-chart-day-25'));
   assert.ok(includesText('不安・中'));
@@ -313,6 +321,11 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   for (const heading of ['こころグラフ｜感情記録', '期間の全体像', '週ごとの感情と強さ', '日ごとの記録']) {
     assert.ok(html.includes(heading), heading);
   }
+  assert.ok(html.includes('対象4日間・記録あり4日・12件'));
+  assert.equal([...html.matchAll(/<td><time>\d{2}:\d{2}<\/time><\/td>/g)].length, 12);
+  const mixedRow = html.match(/<td><time>18:35<\/time><\/td><td>(.*?)<\/td><\/tr>/s);
+  assert.ok(mixedRow?.[1].includes('悲しみ・弱'));
+  assert.ok(mixedRow?.[1].includes('怒り・弱'));
   const reportRow = html.match(/<tr><td>[^<]*11月26日<\/td>\s*<td><time>10:00<\/time><\/td><td>(.*?)<\/td><\/tr>/s);
   assert.ok(reportRow?.[1].includes('平穏・弱'));
   assert.equal(reportView.props.javaScriptEnabled, false);
@@ -464,8 +477,8 @@ test('each tutorial explanation starts at the top while controls within a page k
   await stayOnPage(byId('emlis-tutorial-chart-day-26'));
 
   await openPage(byId('emlis-tutorial-open-report'), 'こころグラフのレポート');
-  await stayOnPage(date(24));
-  await stayOnPage(date(24));
+  await stayOnPage(date(28));
+  await stayOnPage(date(28));
   await openPage(byId('emlis-tutorial-report-preview'), 'こころグラフのレポート');
   assert.ok(byId('emlis-tutorial-report-sample'));
   await openPage(button('期間を選び直す'), 'こころグラフのレポート');
