@@ -50,6 +50,9 @@ test('Plus purchase waits for a current sales decision while restore stays avail
   const closed = { ...open, client_sales_enabled: false };
   const actions = [];
   const refreshes = [];
+  const purchaseOptions = [];
+  const testCheckoutRequests = [];
+  let getTestCheckout = async () => ({ enabled: false });
   let result = open;
   let account = 'A';
   let signedIn = 'A';
@@ -83,10 +86,15 @@ test('Plus purchase waits for a current sales decision while restore stays avail
     if (name.endsWith('/AppRuntimeContext')) return { useAppRuntime: () => ({ isFeatureEnabled: () => true }) };
     if (name === '../hooks/useOwnerRequestScope') return loadSource('hooks/useOwnerRequestScope.js', dependencies);
     if (name.endsWith('/subscriptionUiAvailability')) return { PREMIUM_UI_ENABLED: false };
+    if (name === '../lib/subscriptionApi') return { getSubscriptionTestCheckout: options => {
+      testCheckoutRequests.push(options);
+      return getTestCheckout(options);
+    } };
     if (name.endsWith('/uiTokens')) return { makeUiTokens: () => ui };
     if (name.endsWith('/applyTypographyTokens')) return { applyTypographyTokens: styles => styles };
     if (name.endsWith('/iapService')) return { ensureIapConnection: async () => { iapConnections++; },
       requestSubscriptionForPlan: async (plan, options) => {
+        purchaseOptions.push(options);
         actions.push([plan, options.expectedUserId]);
         return {};
       } };
@@ -248,6 +256,54 @@ test('Plus purchase waits for a current sales decision while restore stays avail
   account = 'A';
   await Renderer.act(async () => { await openPurchase.props.onPress(); });
   assert.deepEqual(actions.slice(0, 2), ['refresh', ['plus', 'A']]);
+  assert.equal(Object.hasOwn(purchaseOptions.at(-1), 'testCheckout'), false);
+
+  await t.test('only the owner with private approval can test Plus while public sales stay closed', async () => {
+    const salesStopped = { ...closed, sales_enabled: false,
+      plans: { ...closed.plans, plus: { ...closed.plans.plus, purchasable: false } } };
+    assert.deepEqual(testCheckoutRequests, []);
+    getTestCheckout = async options => ({ enabled: options.expectedUserId === 'A' });
+    subscription.subscriptionBootstrap = salesStopped;
+    await Renderer.act(async () => { root.update(render()); });
+    assert.equal(buttonByText('Plusをテスト購入').props.disabled, false);
+    assert.equal(buttonByText('Plusを申し込む'), undefined);
+    assert.deepEqual(testCheckoutRequests.map(request => request.expectedUserId), ['A']);
+
+    actions.length = 0;
+    getTestCheckout = async () => { throw Error('verification unavailable'); };
+    await Renderer.act(async () => { await buttonByText('Plusをテスト購入').props.onPress(); });
+    assert.deepEqual(actions, ['テスト購入を開始できませんでした']);
+    assert.equal(buttonByText('受付停止中').props.disabled, true);
+
+    getTestCheckout = async () => ({ enabled: true });
+    subscription.subscriptionBootstrap = { ...salesStopped };
+    await Renderer.act(async () => { root.update(render()); });
+    actions.length = 0;
+    await Renderer.act(async () => { await buttonByText('Plusをテスト購入').props.onPress(); });
+    assert.deepEqual(actions[0], ['plus', 'A']);
+    assert.equal(testCheckoutRequests.at(-1).expectedUserId, 'A');
+    assert.equal(purchaseOptions.at(-1).testCheckout, true);
+
+    let releaseDecision;
+    getTestCheckout = () => new Promise(resolve => { releaseDecision = resolve; });
+    actions.length = 0;
+    let pendingCheckout;
+    await Renderer.act(async () => {
+      pendingCheckout = buttonByText('Plusをテスト購入').props.onPress();
+    });
+    const outgoing = testCheckoutRequests.at(-1);
+    getTestCheckout = async () => ({ enabled: false });
+    account = signedIn = subscription.ownerId = 'B';
+    await Renderer.act(async () => { root.update(render()); });
+    assert.equal(outgoing.signal.aborted, true);
+    assert.equal(buttonByText('Plusをテスト購入'), undefined);
+    await Renderer.act(async () => {
+      releaseDecision({ enabled: true });
+      await pendingCheckout;
+    });
+    assert.equal(buttonByText('受付停止中').props.disabled, true);
+    assert.deepEqual(actions, []);
+  });
 });
 
 test('Home shows the Japanese weekday and refreshes the date at local midnight and on app return', t => {

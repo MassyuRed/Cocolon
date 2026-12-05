@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -22,6 +22,7 @@ import { useAuth } from "../AuthContext";
 import { useAppRuntime } from "../AppRuntimeContext";
 import { useOwnerRequestScope } from "../hooks/useOwnerRequestScope";
 import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
+import { getSubscriptionTestCheckout } from "../lib/subscriptionApi";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import {
@@ -440,6 +441,8 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
 
   const [iapReady, setIapReady] = useState(false);
   const [purchaseBusyPlan, setPurchaseBusyPlan] = useState("");
+  const [testCheckoutScope, setTestCheckoutScope] = useState(null);
+  const testCheckoutRequest = useRef(null);
   const [restoreRequest, setRestoreRequest] = useState(null);
   const restoreLoading = restoreRequest === restoreScope;
   const [returningFromStore, setReturningFromStore] = useState(false);
@@ -549,6 +552,36 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   const clientSalesEnabled = bootstrap?.client_sales_enabled === true;
   const clientSalesDisabledReason = asStringOrNull(bootstrap?.client_sales_disabled_reason);
   const effectiveSalesEnabled = runtimeSubscriptionSalesEnabled && salesEnabled && clientSalesEnabled;
+  const canCheckTestCheckout = !embeddedInSettings && !needsCurrentPlan && tier === "free" &&
+    bootstrap.sales_enabled === false && plusPlan?.visible !== false;
+  const testCheckoutEnabled = canCheckTestCheckout && testCheckoutScope === restoreScope;
+
+  const refreshTestCheckout = useCallback(async (scope) => {
+    if (!isRestoreScopeCurrent(scope)) return false;
+    const request = {};
+    testCheckoutRequest.current = request;
+    const isCurrent = () => testCheckoutRequest.current === request && isRestoreScopeCurrent(scope);
+    try {
+      const decision = await getSubscriptionTestCheckout(scope.options);
+      if (!isCurrent()) return false;
+      const enabled = decision?.enabled === true;
+      setTestCheckoutScope(enabled ? scope : null);
+      return enabled;
+    } catch {
+      if (isCurrent()) setTestCheckoutScope(null);
+      return false;
+    }
+  }, [isRestoreScopeCurrent]);
+
+  useEffect(() => {
+    setTestCheckoutScope(null);
+    if (!canCheckTestCheckout) {
+      testCheckoutRequest.current = null;
+      return;
+    }
+    void refreshTestCheckout(restoreScope);
+  }, [canCheckTestCheckout, refreshTestCheckout, restoreScope, subscriptionBootstrap]);
+
   const salesDisabledReason = !runtimeSubscriptionSalesEnabled
     ? "現在はサブスクリプションのお申し込み受付を一時的に停止しています。"
     : clientSalesDisabledReason && canShowPlanText(clientSalesDisabledReason)
@@ -562,7 +595,10 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
   const currentPlanLoading = needsCurrentPlan || actionBusy || checkingStoreReturn;
 
   const plusNoteLines = asStringArray(plusPlan?.note_lines, []).filter(canShowPlanText);
-  const resolvedPlusNoteLines = plusNoteLines;
+  const testCheckoutNote = Platform.OS === "ios"
+    ? "TestFlightのテスト購入であることをストアの確認画面で確かめてください。"
+    : "Google Playでテスト用のお支払い方法が表示された場合だけ確定してください。";
+  const resolvedPlusNoteLines = testCheckoutEnabled ? [...plusNoteLines, testCheckoutNote] : plusNoteLines;
 
   const premiumNoteLines = asStringArray(premiumPlan?.note_lines, []).filter(Boolean);
   const resolvedPremiumNoteLines = premiumNoteLines;
@@ -731,7 +767,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
       return;
     }
 
-    if (!effectiveSalesEnabled || plusPlan?.purchasable === false) {
+    if (!testCheckoutEnabled && (!effectiveSalesEnabled || plusPlan?.purchasable === false)) {
       Alert.alert(
         "現在受付を停止しています",
         plusPlan?.purchasable === false
@@ -752,15 +788,24 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
         return;
       }
 
-      const latestBootstrap = await refreshSubscriptionBootstrap({ force: true });
-      if (!isRestoreScopeCurrent(restoreScope)) return;
-      if (latestBootstrap?.sales_enabled === false || latestBootstrap?.client_sales_enabled !== true ||
-          latestBootstrap.plans?.plus?.visible === false || latestBootstrap.plans?.plus?.purchasable !== true) {
-        Alert.alert(
-          "現在受付を停止しています",
-          "ただいまPlusプランのお申し込み受付を停止しています。時間をおいてご確認ください。"
-        );
-        return;
+      if (testCheckoutEnabled) {
+        const enabled = await refreshTestCheckout(restoreScope);
+        if (!isRestoreScopeCurrent(restoreScope)) return;
+        if (!enabled) {
+          Alert.alert("テスト購入を開始できませんでした", "テスト購入の受付を確認できませんでした。");
+          return;
+        }
+      } else {
+        const latestBootstrap = await refreshSubscriptionBootstrap({ force: true });
+        if (!isRestoreScopeCurrent(restoreScope)) return;
+        if (latestBootstrap?.sales_enabled === false || latestBootstrap?.client_sales_enabled !== true ||
+            latestBootstrap.plans?.plus?.visible === false || latestBootstrap.plans?.plus?.purchasable !== true) {
+          Alert.alert(
+            "現在受付を停止しています",
+            "ただいまPlusプランのお申し込み受付を停止しています。時間をおいてご確認ください。"
+          );
+          return;
+        }
       }
 
       const {
@@ -768,7 +813,9 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
         updateRes,
         purchaseInitiated,
         listenerCompletionPending,
-      } = await requestSubscriptionForPlan("plus", restoreScope.options);
+      } = await requestSubscriptionForPlan("plus", testCheckoutEnabled
+        ? { ...restoreScope.options, testCheckout: true }
+        : restoreScope.options);
       if (!isRestoreScopeCurrent(restoreScope)) return;
 
       if (!p && purchaseInitiated) {
@@ -835,9 +882,11 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
     onOpenManageSubscription,
     refreshScreenState,
     refreshSubscriptionBootstrap,
+    refreshTestCheckout,
     restoreScope,
     salesDisabledReason,
     subscriptionBootstrapLoading,
+    testCheckoutEnabled,
     tier,
   ]);
 
@@ -1044,11 +1093,10 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
                   loading || subscriptionBootstrapLoading ||
                   restoreLoading ||
                   (purchaseBusyPlan !== "" && purchaseBusyPlan !== "plus") ||
-                  plusPlan?.purchasable === false ||
-                  !effectiveSalesEnabled
+                  (!testCheckoutEnabled && (plusPlan?.purchasable === false || !effectiveSalesEnabled))
                 }
                 ctaLoading={purchaseBusyPlan === "plus"}
-                ctaTextOverride={subscriptionBootstrapLoading ? "販売設定を確認中" : !effectiveSalesEnabled ? "受付停止中" : plusPlan?.purchasable === false ? "現在お申し込みできません" : asStringOrNull(plusPlan?.cta_label)}
+                ctaTextOverride={subscriptionBootstrapLoading ? "販売設定を確認中" : testCheckoutEnabled ? "Plusをテスト購入" : !effectiveSalesEnabled ? "受付停止中" : plusPlan?.purchasable === false ? "現在お申し込みできません" : asStringOrNull(plusPlan?.cta_label)}
                 styles={styles}
                 colors={colors}
               />

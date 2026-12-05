@@ -7,7 +7,7 @@ const deferred = () => { let resolve; const promise = new Promise(a => { resolve
 const tick = async () => { for (let i=0;i<40;i++) await Promise.resolve(); };
 const strip = source => source.replace(/^import\s[\s\S]*?;\r?\n/gm,'').replace(/^export\s+(?=(?:async\s+)?(?:function|const)\b)/gm,'').replace(/^export\s*\{[^}]*\};?\s*$/gm,'');
 const sku='test.plus', purchase={ productId:sku,transactionId:'synthetic-tx',transactionReceipt:'synthetic-receipt',purchaseToken:'synthetic-purchase-token' };
-function service(platform='ios') {
+function service(platform='ios', { androidBasePlanId = '', androidOffers = [] } = {}) {
   let owner='A', connectHold=null, lookupHold=null, restoreHold=null, authHold=null, authHoldAt=0, authCalls=0, nativeHandler=null, postHold=null, updateResponse=null;
   const posts=[], native=[], finishes=[], alerts=[], restoreLookups=[];
   const purchaseListeners = new Set(), purchaseErrorListeners = new Set();
@@ -22,12 +22,12 @@ function service(platform='ios') {
   const client=Function(...Object.keys(bindings),strip(read('lib/apiClient.js'))+'\nreturn {apiPost};')(...Object.values(bindings));
   const ib={Platform:{OS:platform},supabase,postSubscriptionUpdate:(payload,opts)=>client.apiPost('/subscription/update',payload,opts),
     RNIap:{initConnection:async()=>{if(connectHold)await connectHold.promise;return true;},
-      getSubscriptions:async()=>{if(lookupHold)await lookupHold.promise;return [{productId:sku}];},
+      getSubscriptions:async()=>{if(lookupHold)await lookupHold.promise;return [{ productId: sku, subscriptionOfferDetails: androidOffers }];},
       requestSubscription:async args=>{native.push(args);if(nativeHandler)return nativeHandler(args,native.length);return purchase;},finishTransaction:async args=>finishes.push(args),
       getAvailablePurchases:async()=>{restoreLookups.push(owner);if(restoreHold)await restoreHold.promise;return [purchase];},
       purchaseUpdatedListener: callback => addListener(purchaseListeners, callback),
       purchaseErrorListener: callback => addListener(purchaseErrorListeners, callback)},
-    getAllSkus:()=>[sku],getPlanSku:()=>sku,SUBSCRIPTION_PUBLIC_CONFIG:{},getPlanForProductAndBasePlan:()=> 'plus',getPlanForProductId:()=> 'plus',getPurchaseBasePlanId:()=>'',
+    getAllSkus:()=>[sku],getPlanSku:()=>sku,SUBSCRIPTION_PUBLIC_CONFIG:{},getPlanForProductAndBasePlan:()=> 'plus',getPlanForProductId:()=> 'plus',getPurchaseBasePlanId:()=>androidBasePlanId,
     getPurchaseSku:()=>sku,getRecognizedBasePlanIdsForPlan:()=>[],getRecognizedSkus:()=>[sku],getRecognizedSkusForPlan:()=>[sku]};
   const api=Function(...Object.keys(ib),strip(read('lib/iap/iapService.js'))+'\nreturn {syncPurchaseToSubscriptionTier,requestSubscriptionForPlan,restoreAvailablePurchases,startIapPurchaseObserver,stopIapPurchaseObserver};')(...Object.values(ib));
   return {...api,platform,posts,native,finishes,alerts,restoreLookups,supabase,setOwner:id=>{owner=id;},get authCalls(){return authCalls;},
@@ -101,6 +101,49 @@ test('purchase product lookup preserves starting owner before opening native sto
 test('same-owner purchase preserves native account token and server verification before finish',async()=>{
   const p=service();await p.requestSubscriptionForPlan('plus',{expectedUserId:'A'});
   assert.equal(p.native[0].appAccountToken,'A');assert.equal(p.posts[0].owner,'Bearer synthetic-A');assert.equal(p.finishes.length,1);
+  assert.equal(Object.hasOwn(p.posts[0].body, 'test_checkout'), false);
+});
+
+test('test checkout preserves the provider owner on both platforms and marks verification', async () => {
+  const android = { androidBasePlanId: 'plus-monthly', androidOffers: [
+    { basePlanId: 'other-monthly', offerToken: 'other-token' },
+    { basePlanId: 'plus-monthly', offerToken: 'plus-token' },
+  ] };
+  for (const platform of ['ios', 'android']) {
+    const p = service(platform, android);
+    await p.requestSubscriptionForPlan('plus', { expectedUserId: 'A', testCheckout: true });
+    assert.equal(p.native.length, 1);
+    const ownerField = platform === 'ios' ? 'appAccountToken' : 'obfuscatedAccountIdAndroid';
+    assert.equal(p.native[0][ownerField], 'A');
+    if (platform === 'android') {
+      assert.deepEqual(p.native[0].subscriptionOffers, [{ sku, offerToken: 'plus-token' }]);
+      assert.equal(p.posts[0].body.base_plan_id, 'plus-monthly');
+    }
+    assert.equal(p.posts[0].owner, 'Bearer synthetic-A');
+    assert.equal(p.posts[0].body.test_checkout, true);
+    assert.equal(p.finishes.length, 1);
+
+    const restore = service(platform, android);
+    await restore.syncPurchaseToSubscriptionTier(purchase, { expectedUserId: 'A', reverify: true });
+    assert.equal(Object.hasOwn(restore.posts[0].body, 'test_checkout'), false);
+  }
+});
+
+test('test checkout does not use a different Android base plan or an identity-free native fallback', async () => {
+  const android = service('android', { androidBasePlanId: 'plus-monthly', androidOffers: [
+    { basePlanId: 'other-monthly', offerToken: 'other-token' },
+  ] });
+  const options = { expectedUserId: 'A', testCheckout: true };
+  await assert.rejects(android.requestSubscriptionForPlan('plus', options), { code: 'E_ANDROID_BASE_PLAN_NOT_FOUND' });
+  assert.equal(android.native.length, 0);
+  assert.equal(android.posts.length, 0);
+
+  const ios = service('ios');
+  ios.onNative(() => { throw Error('native checkout unavailable'); });
+  await assert.rejects(ios.requestSubscriptionForPlan('plus', options), /native checkout unavailable/);
+  assert.equal(ios.native.length, 1);
+  assert.equal(ios.native[0].appAccountToken, 'A');
+  assert.equal(ios.posts.length, 0);
 });
 
 test('deferred native purchase requests one same-owner refresh after verification', async () => {
@@ -209,6 +252,7 @@ test('completed Plus checkout refreshes the same owner after store verification'
     subscriptionBootstrapLoading: false,
     iapReady: true,
     effectiveSalesEnabled: true,
+    testCheckoutEnabled: false,
     plusPlan: { purchasable: true },
     plusPurchaseSku: sku,
     tier: 'free',
@@ -227,6 +271,20 @@ test('completed Plus checkout refreshes the same owner after store verification'
   assert.equal(p.finishes.length, 1);
   assert.deepEqual(refreshes, [{ force: true, afterStoreVerification: options }]);
   assert.equal(p.alerts[0][0], 'お申し込みが完了しました');
+});
+
+test('tester admission uses the pinned owner and leaves the public catalog anonymous', async () => {
+  const requests = [];
+  const record = async (path, options) => requests.push({ path, options });
+  const api = Function('apiGet', 'apiPost', strip(read('lib/subscriptionApi.js')) +
+    '\nreturn { getSubscriptionBootstrap, getSubscriptionTestCheckout };')(record, record);
+  const scope = { expectedUserId: 'A', signal: new AbortController().signal };
+  await api.getSubscriptionBootstrap({ auth: true });
+  await api.getSubscriptionTestCheckout(scope);
+  assert.deepEqual(requests, [
+    { path: '/subscription/bootstrap', options: { auth: false } },
+    { path: '/subscription/test-checkout', options: { ...scope, auth: true } },
+  ]);
 });
 
 function restoreFromScreen(p, caller = 'subscription') {
