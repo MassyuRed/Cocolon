@@ -414,13 +414,18 @@ export class PieceOwnerHistoryHost extends React.Component {
     const dismissal = { pieceId: editor.anchor.piece_id, stamp: editor.stamp, needsRefresh: editor.needsRefresh, prepare,
       identity: this.exportIdentity(editor.record) };
     this.cancelImageEditor();
-    // iOS can prepare the image as the editor closes. Keep native sharing and
-    // reopening the editor behind the dismissal acknowledgement.
+    // iOS can prepare the PNG as the editor closes. Native sharing and
+    // reopening the editor still wait for the dismissal acknowledgement.
     const waitsForDismissal = (prepare || this.props.actionOnly && reload) && Platform.OS === 'ios' &&
       this.current() && this.presentationActive() && this.stamp() === dismissal.stamp && !this.imageEditor;
     if (waitsForDismissal) {
       dismissal.preparing = prepare;
       this.imageEditorDismissal = dismissal;
+    }
+    if (prepare && editor.record !== editor.anchor && this.current() &&
+        this.presentationActive() && this.stamp() === dismissal.stamp &&
+        this.controller.replaceAppearanceDetail(editor.anchor, editor.record)) {
+      dismissal.needsRefresh = false;
     }
     this.setState(s => ({ revision: s.revision + 1 }));
     if (!waitsForDismissal) return this.finishImageEditorClose(dismissal);
@@ -504,8 +509,8 @@ export class PieceOwnerHistoryHost extends React.Component {
     return this.act('openDetail', record.piece_id);
   }
   startPreparedExport(attempt) {
-    if (!this.exportCurrent(attempt) || this.imageEditorDismissal || !attempt.action || attempt.started ||
-        attempt.busy || !attempt.job || !attempt.target?.isCurrent()) return;
+    if (!this.exportCurrent(attempt) || !attempt.action || attempt.started || attempt.busy ||
+        (this.imageEditorDismissal && attempt.asset) || !attempt.job || !attempt.target?.isCurrent()) return;
     attempt.started = true;
     return this.exportImage(attempt, attempt.action);
   }
@@ -562,13 +567,21 @@ export class PieceOwnerHistoryHost extends React.Component {
     }
   }
   async exportImage(attempt, action) {
-    if (!this.exportCurrent(attempt) || this.imageEditorDismissal || attempt.busy || !attempt.job ||
+    if (!this.exportCurrent(attempt) || (this.imageEditorDismissal && attempt.asset) || attempt.busy || !attempt.job ||
         !['saveToPhotos', 'openShare'].includes(action) || !attempt.target?.isCurrent()) return;
     attempt.busy = true; this.setState(s => ({ revision: s.revision + 1 }));
     let operation;
     try {
       if (!attempt.asset) attempt.asset = await attempt.job.capture(attempt.target);
       if (!this.exportCurrent(attempt)) { await attempt.asset.dispose(); return; }
+      if (this.imageEditorDismissal) {
+        // PNG preparation can run while the editor closes. Only the matching
+        // dismissal may unblock the eventual quota check and native sheet.
+        attempt.busy = false;
+        attempt.started = false;
+        this.setState(s => ({ revision: s.revision + 1 }));
+        return;
+      }
       // Keep only completion identity when lifecycle invalidation drops the
       // record, canvas and asset. Native effects are never replayed on resume.
       operation = { owner: this.props.owner, pieceId: attempt.displayed.piece_id,

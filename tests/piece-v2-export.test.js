@@ -50,6 +50,7 @@ function harness({os='ios', version=35, record=fixture(), confirmImageUse=false}
         if(state.rawListError) throw Error('PRIVATE '+p);
         return ['piece-old.png','foreign.png'];
       }
+      if (p === '/cache/piece-export' && state.exportListWait) await state.exportListWait.promise;
       return [...files.keys()].filter(file => file.startsWith(`${p}/`) && !file.slice(p.length + 1).includes('/'))
         .map(file => file.slice(p.length + 1));},
     unlink: async p => { calls.push(['unlink',p]);
@@ -450,6 +451,28 @@ test('startup cache sweep removes stale owned PNGs only and leaves recent or unr
   assert.ok(h.files.has(`${unrelated}/foreign.png`));
   assert.ok(h.files.has(external));
   assert.equal(count(h, 'photo') + count(h, 'share') + count(h, 'detail'), 0);
+});
+
+test('slow export-cache maintenance does not delay a verified image handoff', async () => {
+  const h = harness({ confirmImageUse: true });
+  const root = '/cache/piece-export';
+  const oldDirectory = `${root}/${'1'.repeat(32)}`;
+  h.files.set(root, 'directory');
+  h.files.set(oldDirectory, 'directory');
+  h.modified.set(oldDirectory, h.state.now - 49 * 60 * 60 * 1000);
+  h.state.exportListWait = deferred();
+  h.state.shareResult = { success: true };
+  const shared = image(h).then(asset => asset.openShare());
+  await new Promise(setImmediate);
+  assert.ok(h.calls.some(call => call[0] === 'ls' && call[1] === root));
+  assert.equal(count(h, 'share'), 1);
+  assert.equal(count(h, 'image-use'), 1);
+  assert.ok(h.files.has(oldDirectory));
+
+  h.state.exportListWait.resolve();
+  await h.sweep();
+  assert.equal(h.files.has(oldDirectory), false);
+  assert.equal((await shared).outcome, 'share_result_returned');
 });
 
 test('Android keeps live share bytes and grants a fresh cache grace period after target selection', async () => {

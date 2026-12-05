@@ -826,27 +826,19 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
     if (navigation?.isFocused?.() !== false) void loadActiveTab?.();
   }, [focusRevision, loadActiveTab, navigation]);
 
-  const listWarmup = useMemo(() => ({ feedStarted: false, historyStarted: false }), [ownerRequest]);
   useEffect(() => {
     if (!preloadPieceLists || authInitializing || isTutorialMode || !isOwnerCurrent(ownerRequest) ||
         activeTab !== "piece" || ownerFilterMode !== OWNER_FILTER_ALL || pieceOrder !== PIECE_ORDER_LATEST) return;
-    if (!listWarmup.feedStarted) {
-      listWarmup.feedStarted = true;
-      if (pieceReadScope.settledAt === undefined) void loadPieces();
-    }
-    // Start the second list after the feed so the initially visible tab goes first.
-    if (!listWarmup.historyStarted && pieceResult?.scope === pieceReadScope && !pieceResult.loading &&
-        historyOrder === HISTORY_ORDER_LATEST && historyReadScope.settledAt === undefined) {
-      listWarmup.historyStarted = true;
-      void loadHistory();
-    }
-  }, [activeTab, authInitializing, historyOrder, historyReadScope, isOwnerCurrent, isTutorialMode, listWarmup,
-    loadHistory, loadPieces, ownerFilterMode, ownerRequest, pieceOrder, pieceReadScope, pieceResult, preloadPieceLists]);
+    if (pieceReadScope.settledAt === undefined) void loadPieces();
+    if (historyOrder === HISTORY_ORDER_LATEST && historyReadScope.settledAt === undefined) void loadHistory();
+  }, [activeTab, authInitializing, historyOrder, historyReadScope, isOwnerCurrent, isTutorialMode,
+    loadHistory, loadPieces, ownerFilterMode, ownerRequest, pieceOrder, pieceReadScope, preloadPieceLists]);
 
   useEffect(() => {
-    if (navigation?.isFocused?.() === false) return;
+    if (activeTab !== "piece" || (!ownerPickerVisible && ownerFilterMode !== OWNER_FILTER_USER) ||
+        navigation?.isFocused?.() === false) return;
     void loadOwnerOptions();
-  }, [focusRevision, loadOwnerOptions, navigation]);
+  }, [activeTab, focusRevision, loadOwnerOptions, navigation, ownerFilterMode, ownerPickerVisible]);
 
   const unreadSignal = useMemo(() => ({}), [ownerRequest, isTutorialMode]);
   useEffect(() => {
@@ -1146,14 +1138,14 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
     }
   }, [activeOwnPieceAction]);
 
-  const canOpenPieceImage = item => canEditOwnPieceImage && !!savedPieceIdFromPost(item) &&
-    resolvePieceOwnerUserId(item) === viewerUserId;
+  const canOpenPieceImage = useCallback(item => canEditOwnPieceImage && !!savedPieceIdFromPost(item) &&
+    resolvePieceOwnerUserId(item) === viewerUserId, [canEditOwnPieceImage, viewerUserId]);
   const canDeletePiece = item => !isTutorialMode && !!viewerUserId && !!resolvePieceQInstanceId(item) &&
     resolvePieceOwnerUserId(item) === viewerUserId &&
     (!isPieceV2Post(item) || canDeleteOwnSavedPiece && !!savedPieceIdFromPost(item));
-  const handleOpenPieceImage = item => {
+  const handleOpenPieceImage = useCallback(item => {
     if (canOpenPieceImage(item) && activeTabRef.current === "piece") startOwnPieceAction(savedPieceIdFromPost(item), "image");
-  };
+  }, [canOpenPieceImage, startOwnPieceAction]);
 
   const handlePressPieceDelete = useCallback(
     (item) => {
@@ -1397,7 +1389,6 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
             showPieceControls={showPieceControls}
             styles={styles}
             colors={colors}
-            ownerOptionsLoading={ownerOptionsLoading}
             selectedOwnerLabel={selectedOwnerLabel}
             setOwnerPickerVisible={setOwnerPickerVisible}
             pieceOrder={pieceOrder}
@@ -1495,6 +1486,7 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
         onClose={() => setOwnerPickerVisible(false)}
         styles={styles}
         colors={colors}
+        loading={ownerOptionsLoading}
         ownerPickerOptions={ownerPickerOptions}
         ownerFilterMode={ownerFilterMode}
         ownerFilterUserId={ownerFilterUserId}
@@ -1590,9 +1582,6 @@ function createStyles(COLORS, ui) {
       paddingHorizontal: 12,
       paddingVertical: 12,
       minHeight: 48,
-    },
-        ownerFilterButtonDisabled: {
-
     },
         ownerFilterButtonContent: {
           flexDirection: "row",

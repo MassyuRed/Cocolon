@@ -1,7 +1,7 @@
 import { MODAL_ORIENTATIONS } from "../../ui/uiTokens";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import React from "react";
-import { Modal, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Modal, ScrollView, Text, View } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import CocolonButton from "../../components/CocolonButton";
@@ -13,6 +13,7 @@ export default function NexusOwnerPickerModal({
   onClose,
   styles,
   colors,
+  loading,
   ownerPickerOptions,
   ownerFilterMode,
   ownerFilterUserId,
@@ -39,6 +40,7 @@ export default function NexusOwnerPickerModal({
                 </CocolonPressable>
               );
             })}
+            {loading ? <ActivityIndicator size="small" color={colors.TEXT_SUBTLE} accessibilityLabel="フォロー中のユーザーを読み込み中" /> : null}
           </ScrollView>
           <View style={styles.pickerActionRow}>
             <CocolonButton variant="secondary" onPress={onClose} accessibilityLabel="表示ユーザー選択を閉じる">閉じる</CocolonButton>

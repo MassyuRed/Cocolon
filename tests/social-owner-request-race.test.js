@@ -172,7 +172,10 @@ async function harness(t, file, initialTab = 'following', options = {}) {
           (name === 'piece_v2_delete_enabled' && !!control.pieceDeleteEnabled),
       }) };
       if (target === 'tutorial/tutorialScenarioData.js') return { TUTORIAL_TOTAL_STEPS: 16, TUTORIAL_PIECES: [] };
-      if (target === 'theme/ThemeContext.js') return { useTheme: () => ({ colors: options.colors ?? {}, themeName: options.themeName ?? 'light' }) };
+      if (target === 'theme/ThemeContext.js') return { useTheme: () => {
+        if (relative === 'screens/nexus/NexusPieceCard.js') control.onPieceCardRender?.();
+        return { colors: options.colors ?? {}, themeName: options.themeName ?? 'light' };
+      } };
       if (target === 'lib/supabase.js') return { supabase: { auth } };
       if (target === 'lib/user.js') return { getCurrentUserId: async () => control.owner };
       if (target === 'lib/monitoring.js') return { captureApiError: noop };
@@ -271,7 +274,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
     async resolve(call, body, status = 200) {
       await act(async () => { call.resolve(packet(body, status < 400, status)); await tick(); });
     },
-    async fireTimers() { const pending = timers.filter(entry => entry.active && entry.ms < 10000);
+    async fireTimers(maxMs = 10000) { const pending = timers.filter(entry => entry.active && entry.ms < maxMs);
       await act(async () => { for (const entry of pending) { entry.active = false; entry.callback(); } await tick(); }); },
     async pollMapStatus() { await act(async () => {
       for (const entry of timers.filter(item => item.active && item.ms === 20000)) entry.callback();
@@ -570,10 +573,11 @@ for (const dimension of ['owner', 'order']) test(`Nexus ${dimension} A to B to A
     });
   };
   await change(dimension === 'owner' ? 'C' : 'oldest');
-  const first = h.calls.at(-1);
+  const latestPieceRead = () => h.calls.findLast(call => call.path === '/nexus/pieces');
+  const first = latestPieceRead();
   await change(dimension === 'owner' ? 'D' : 'latest');
   await change(dimension === 'owner' ? 'C' : 'oldest');
-  const latest = h.calls.at(-1);
+  const latest = latestPieceRead();
   assert.notEqual(first, latest);
   await h.resolve(latest, { items: [{ q_instance_id: 'newest-selection' }] });
   await h.resolve(first, { items: [{ q_instance_id: 'obsolete-selection' }] });
@@ -1126,13 +1130,14 @@ test('blocking the author from their account immediately returns to the remainin
   assert.equal(h.mutations().length, 0);
   const confirm = h.root.root.findAllByType('CocolonButton').find(node => node.props.children === 'ブロックを確定');
   await act(async () => { await confirm.props.onPress(); });
-  const following = h.calls.findLast(call => call.path === '/follow/list');
-  assert.ok(following.promise, 'the following list is still loading');
   assert.deepEqual(h.mutations().map(call => [call.owner, call.options.method, call.path]), [['A', 'PUT', '/moderation/blocks/C']]);
   assert.ok(!feedReads().slice(feedCount).some(blockedAuthor), 'the blocked author must not be queried again');
   assert.equal(feedReads().at(-1).searchParams.get('following_only'), 'false');
   assert.ok(hasText(other.body));
   assert.ok(!hasText(followed.body));
+  await act(async () => h.root.root.findByProps({ accessibilityLabel: '表示ユーザーを選択する' }).props.onPress());
+  const following = h.calls.findLast(call => call.path === '/follow/list');
+  assert.ok(following.promise, 'reopening the picker checks the updated following list');
   await h.resolve(following, { rows: [{ id: 'D', display_name: 'D-name' }] });
 });
 
@@ -1154,18 +1159,23 @@ test('a pending resonance renders immediately, then rolls back or shows the conf
   const piece = { source_type: 'piece_v2', q_instance_id: 'piece:followed', owner: { user_id: 'C' },
     viewer_state: { is_resonated: false, can_resonate: true }, metrics: { resonances: 5 } };
   const receipts = [];
+  let cardRenders = 0;
+  const other = { ...piece, q_instance_id: 'piece:other', viewer_state: { can_resonate: false } };
   const h = await harness(t, 'screens/NexusScreen.js', undefined, { realFeedCards: true,
-    pieceFeedItems: [piece], holdWrite: call => call.options.method === 'PUT',
+    pieceFeedItems: [piece, other], holdWrite: call => call.options.method === 'PUT',
+    onPieceCardRender: () => { cardRenders++; },
     screenProps: { onResonanceChanged: (...args) => receipts.push(args) },
   });
   const toggle = () => h.root.root.findByProps({ testID: 'nexus-piece-resonance-toggle' }).props;
   const check = (selected, busy, count) => {
     assert.deepEqual(toggle().accessibilityState, { selected, busy });
-    assert.equal(h.root.root.findByProps({ testID: 'nexus-piece-resonance-count' }).props.children, count);
+    assert.equal(h.root.root.findAllByProps({ testID: 'nexus-piece-resonance-count' })[0].props.children, count);
   };
   let first;
+  const beforeTap = cardRenders;
   await act(async () => { first = toggle().onPress(); await tick(); });
   check(true, true, 6);
+  assert.equal(cardRenders - beforeTap, 1, 'changing one heart must not rerender unrelated cards');
   assert.deepEqual(receipts, []);
   await act(async () => { await toggle().onPress(); });
   assert.equal(h.mutations().length, 1);
@@ -1236,12 +1246,11 @@ test('preloading the real Nexus lists makes both results visible without startin
     noticeNavigation: { isFocused: () => focused }, screenProps: { preloadPieceLists: true },
     holdRead: ({ path }) => path === '/nexus/pieces' || path === '/nexus/history/resonances',
   });
-  assert.deepEqual(nexusReadCounts(h), [1, 0, 0], 'the feed starts on the unfocused screen');
+  assert.deepEqual(nexusReadCounts(h), [1, 0, 1], 'both lists start on the unfocused screen');
   const feed = h.calls.find(call => call.path === '/nexus/pieces');
-  await h.resolve(feed, { items: [{ ...nexusItem('prefetched-post'), viewer_state: { is_new: true } }] });
-  assert.deepEqual(nexusReadCounts(h), [1, 0, 1], 'the resonance history starts after the feed settles');
   const history = h.calls.find(call => call.path === '/nexus/history/resonances');
   await h.resolve(history, { items: [nexusItem('prefetched-resonance')] });
+  await h.resolve(feed, { items: [{ ...nexusItem('prefetched-post'), viewer_state: { is_new: true } }] });
   await act(async () => {
     h.find('ScrollView').props.onLayout({ nativeEvent: { layout: { height: 500 } } });
     h.find('NexusPieceFeedSection').props.onPieceLayout('prefetched-post', { y: 50, height: 200 });
@@ -1254,6 +1263,24 @@ test('preloading the real Nexus lists makes both results visible without startin
   await selectNexusTab(h, 'history');
   assert.deepEqual(nexusRowIds(h, 'history'), ['prefetched-resonance']);
   assert.deepEqual(nexusReadCounts(h), [1, 0, 1]);
+});
+
+test('Nexus reads followed-user choices only when the picker is needed', async t => {
+  const h = await harness(t, 'screens/NexusScreen.js', undefined, {
+    screenProps: { preloadPieceLists: true }, holdRead: call => call.path === '/follow/list',
+    pieceFeedItems: [nexusItem('visible-post')],
+  });
+  assert.deepEqual(nexusRowIds(h, 'piece'), ['visible-post']);
+  assert.ok(!h.calls.some(call => call.path === '/follow/list'));
+  await act(async () => h.find('NexusPieceFeedSection').props.setOwnerPickerVisible(true));
+  const picker = () => h.find('NexusOwnerPickerModal').props;
+  assert.equal(picker().visible, true);
+  assert.equal(picker().loading, true);
+  assert.deepEqual(picker().ownerPickerOptions.map(option => option.label), ['すべて', '自分']);
+  await h.resolve(h.calls.find(call => call.path === '/follow/list'), { rows: [{ id: 'C', display_name: 'C-name' }] });
+  assert.equal(picker().loading, false);
+  assert.deepEqual(picker().ownerPickerOptions.map(option => option.label), ['すべて', '自分', 'C-name']);
+  assert.deepEqual(nexusRowIds(h, 'piece'), ['visible-post']);
 });
 
 test('a follow change discards an in-flight preloaded Piece feed before first focus', async t => {
@@ -1810,7 +1837,7 @@ test('MainTabs preloads the Piece tab after Home startup without loading the leg
   assert.ok(!h.events.some(([kind]) => kind === 'navigation'));
   await act(async () => { h.find('InputStackNavigator').props.onInitialInputSettled('A'); await tick(); });
   assert.equal(h.find('PieceStackNavigator').props.preloadPieceLists, true);
-  await h.fireTimers();
+  await h.fireTimers(200);
   await h.flush();
   assert.deepEqual(h.events.filter(([kind]) => kind === 'navigation'), [
     ['navigation', { type: 'PRELOAD', payload: { name: 'Piece' }, target: 'tabs' }],

@@ -4,7 +4,7 @@ import { ActivityIndicator, Text, View } from "react-native";
 import CocolonPressable from "../../components/CocolonPressable";
 import NexusPieceCard from "./NexusPieceCard";
 import { HISTORY_ORDER_LATEST, HISTORY_ORDER_OLDEST } from "./nexusRouteModel";
-import { resolvePieceQInstanceId, resolvePieceOwnerUserId } from "./nexusHistoryModel";
+import { resolvePieceQInstanceId } from "./nexusHistoryModel";
 
 function NexusHistoryControls({ visible, historyOrder, handleSetHistoryOrder, styles }) {
   if (!visible) return null;
@@ -58,19 +58,18 @@ export default function NexusHistorySection({
     content = <Text style={styles.emptyText}>共鳴したピースはまだありません。</Text>;
   } else {
     content = historyState.resonances.map((item, index) => {
-      const qInstanceId = resolvePieceQInstanceId(item) || `history-${index}`;
-      const ownerUserId = resolvePieceOwnerUserId(item);
+      const qInstanceId = resolvePieceQInstanceId(item);
       return (
         <NexusPieceCard
-          key={String(qInstanceId)}
+          key={qInstanceId || `history-${index}`}
           item={item}
           viewerUserId={isTutorialMode ? null : viewerUserId}
           isUnread={unreadRows?.has(qInstanceId) === true}
-          onLayout={event => onRowLayout?.(qInstanceId, event.nativeEvent.layout)}
-          onPressOwner={() => handleOpenOwner(ownerUserId)}
+          onLayout={qInstanceId ? onRowLayout : undefined}
+          onPressOwner={handleOpenOwner}
           canResonate={canResonatePiece(item)}
           resonanceSubmitting={!!resonanceSubmittingIds[qInstanceId]}
-          onPressResonance={() => handlePressPieceResonance(item)}
+          onPressResonance={handlePressPieceResonance}
         />
       );
     });

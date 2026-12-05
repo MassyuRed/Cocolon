@@ -197,6 +197,19 @@ export function createPieceOwnerHistoryController(configuration = {}) {
         !state.items.some(item => item.piece_id === id)) return;
     return run('detail', { piece_id: id });
   }
+  function replaceAppearanceDetail(previous, checked) {
+    if (!enabled() || active || deletion || state.phase !== 'detail' || state.record !== previous ||
+        checked.piece_id !== previous.piece_id || checked.row_version <= previous.row_version ||
+        checked.visibility_scope !== previous.visibility_scope ||
+        checked.piece_text_hash !== previous.piece_text_hash ||
+        checked.content_payload_hash !== previous.content_payload_hash ||
+        checked.renderer_version !== previous.renderer_version) return false;
+    // The caller just obtained this exact snapshot through the owner detail
+    // endpoint and matched it to the appearance the owner chose.
+    state = { ...empty(), phase: 'detail', record: checked };
+    emit();
+    return true;
+  }
   function setVisibility(scope) {
     const record = state.record;
     if (state.phase !== 'detail' || !record || !permissions().visibility ||
@@ -225,7 +238,7 @@ export function createPieceOwnerHistoryController(configuration = {}) {
   }
   function close() { clear(); emit(); }
   function dispose() { disposed = true; clear(); listeners.clear(); context = null; }
-  return Object.freeze({ setContext, getView, loadHistory, loadMore, openDetail, retryDetail, setVisibility,
+  return Object.freeze({ setContext, getView, loadHistory, loadMore, openDetail, retryDetail, replaceAppearanceDetail, setVisibility,
     deleteConfirmed, retryDelete, close, dispose,
     subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); } });
 }

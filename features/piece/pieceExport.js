@@ -51,7 +51,7 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
   const pendingRecord = readExportRecord();
   // Directory cleanup does not read or write this Piece. Run it alongside the
   // owner read, whose failure still takes precedence over a cache failure.
-  const pendingDirs = preparePieceExportCache().catch(() => null);
+  const pendingDirs = preparePieceExportCache({ waitForMaintenance: false }).catch(() => null);
   const { record, receipt: requireReceipt } = await pendingRecord;
   current();
   const input = preparePieceNativeSavedDisplay(record);

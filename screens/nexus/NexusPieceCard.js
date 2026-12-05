@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { memo, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
@@ -11,7 +11,7 @@ import { readShareCode } from "../../lib/compat/legacyWireContracts";
 import { isPieceNew, isPieceResonated, isPieceV2Post, resolvePieceOwnerUserId, resolvePieceQInstanceId } from "./nexusHistoryModel";
 import { formatDateLabel } from "./nexusNormalize";
 
-export default function NexusPieceCard({
+const NexusPieceCard = memo(function NexusPieceCard({
   item,
   draft = false,
   viewerUserId,
@@ -65,13 +65,13 @@ export default function NexusPieceCard({
   );
 
   return (
-    <View style={styles.card} onLayout={onLayout}>
+    <View style={styles.card} onLayout={onLayout ? event => onLayout(postId, event.nativeEvent.layout) : undefined}>
       <View style={styles.headerRow} testID="nexus-piece-card-header">
         {onPressOwner ? (
           <CocolonPressable
             containerStyle={styles.ownerTarget}
             style={styles.ownerChip}
-            onPress={onPressOwner}
+            onPress={() => onPressOwner(postOwner)}
             accessibilityLabel={`${ownerName}のアカウントを開く`}
           >
             <Text style={styles.ownerText}>{ownerName}</Text>
@@ -100,7 +100,7 @@ export default function NexusPieceCard({
         {canResonate && !ownsPiece && !draft ? (
           <CocolonPressable
             style={[styles.metricChip, resonanceSubmitting && styles.metricPending]}
-            onPress={onPressResonance}
+            onPress={() => onPressResonance?.(item)}
             disabled={resonanceSubmitting}
             accessibilityLabel={isResonated ? "共鳴を取り消す" : "共鳴する"}
             accessibilityState={{ selected: isResonated, busy: resonanceSubmitting }}
@@ -131,7 +131,7 @@ export default function NexusPieceCard({
           {showImage ? (
             <CocolonPressable
               style={[styles.actionButton, actionPending && styles.metricPending]}
-              onPress={onOpenImage}
+              onPress={() => onOpenImage(item)}
               disabled={actionPending}
               accessibilityLabel="ピースを画像化する"
               accessibilityState={{ busy: imageSubmitting }}
@@ -145,7 +145,7 @@ export default function NexusPieceCard({
           {showDelete ? (
             <CocolonPressable
               style={[styles.actionButton, actionPending && styles.metricPending]}
-              onPress={onPressDelete}
+              onPress={() => onPressDelete(item)}
               disabled={actionPending}
               accessibilityLabel="ピースを削除する"
               accessibilityState={{ busy: deleteSubmitting }}
@@ -160,7 +160,9 @@ export default function NexusPieceCard({
       ) : null}
     </View>
   );
-}
+});
+
+export default NexusPieceCard;
 
 function createStyles(colors, ui) {
   return StyleSheet.create(applyTypographyTokens({

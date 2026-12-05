@@ -97,13 +97,15 @@ async function sweepStaleExports(root) {
   }
 }
 
-export async function preparePieceExportCache() {
+export async function preparePieceExportCache({ waitForMaintenance = true } = {}) {
   const base = Dirs.CacheDir;
   if (typeof base !== 'string' || !base.startsWith('/') || base.endsWith('/')) throw new Error('Invalid Piece cache root.');
   const dirs = { raw: `${base}/piece-capture`, exports: `${base}/piece-export` };
   if (!staleCleanup) staleCleanup = sweepStaleExports(dirs.exports).finally(() => { staleCleanup = undefined; });
-  const [raw] = await Promise.allSettled([prepareRawCache(dirs.raw), staleCleanup,
-    ...Array.from(pendingRemovals.keys(), removeExportCopy)]);
-  if (raw.status === 'rejected') throw raw.reason;
+  const maintenance = Promise.allSettled([staleCleanup, ...Array.from(pendingRemovals.keys(), removeExportCopy)]);
+  // The raw directory must be ready before capture. Old export copies use
+  // separate, unique directories and can be swept while sharing proceeds.
+  await prepareRawCache(dirs.raw);
+  if (waitForMaintenance) await maintenance;
   return dirs;
 }

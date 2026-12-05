@@ -18,7 +18,6 @@ function NexusPieceControls({
   visible,
   styles,
   colors,
-  ownerOptionsLoading,
   selectedOwnerLabel,
   setOwnerPickerVisible,
   pieceOrder,
@@ -29,12 +28,8 @@ function NexusPieceControls({
   return (
     <View style={styles.pieceControls}>
       <CocolonPressable
-        style={[
-          styles.ownerFilterButton,
-          ownerOptionsLoading && styles.ownerFilterButtonDisabled,
-        ]}
+        style={styles.ownerFilterButton}
         onPress={() => setOwnerPickerVisible(true)}
-        disabled={ownerOptionsLoading}
         accessibilityLabel="表示ユーザーを選択する"
       >
         <View style={styles.ownerFilterButtonContent}>
@@ -43,15 +38,11 @@ function NexusPieceControls({
             {selectedOwnerLabel}
           </Text>
           <View style={styles.ownerFilterSideSlot}>
-            {ownerOptionsLoading ? (
-              <ActivityIndicator size="small" color={colors.TEXT_SUBTLE} />
-            ) : (
-              <Ionicons
-                name="chevron-down-outline"
-                size={16}
-                color={colors.TEXT_SUBTLE}
-              />
-            )}
+            <Ionicons
+              name="chevron-down-outline"
+              size={16}
+              color={colors.TEXT_SUBTLE}
+            />
           </View>
         </View>
       </CocolonPressable>
@@ -108,7 +99,6 @@ export default function NexusPieceFeedSection({
   showPieceControls,
   styles,
   colors,
-  ownerOptionsLoading,
   selectedOwnerLabel,
   setOwnerPickerVisible,
   pieceOrder,
@@ -147,7 +137,7 @@ export default function NexusPieceFeedSection({
 
       return (
         <View key={String(item?.q_instance_id || `tutorial-piece-${index}`)} ref={targetRef} collapsable={false}>
-          <NexusPieceCard item={item} onPressOwner={() => handleOpenOwner(item?.owner?.user_id)} />
+          <NexusPieceCard item={item} onPressOwner={handleOpenOwner} />
         </View>
       );
     });
@@ -170,17 +160,17 @@ export default function NexusPieceFeedSection({
           key={String(qInstanceId || Math.random())}
           item={item}
           viewerUserId={viewerUserId}
-          onLayout={qInstanceId ? (event) => onPieceLayout?.(qInstanceId, event.nativeEvent.layout) : undefined}
-          onPressOwner={() => handleOpenOwner(item?.owner?.user_id)}
+          onLayout={qInstanceId ? onPieceLayout : undefined}
+          onPressOwner={handleOpenOwner}
           canResonate={canResonatePiece(item)}
           resonanceSubmitting={!!resonanceSubmittingIds[qInstanceId]}
-          onPressResonance={() => handlePressPieceResonance(item)}
+          onPressResonance={handlePressPieceResonance}
           canOpenImage={ownsPiece && canOpenPieceImage?.(item) === true}
           imageSubmitting={!!pieceImageSubmittingIds?.[qInstanceId]}
-          onOpenImage={handleOpenPieceImage ? () => handleOpenPieceImage(item) : undefined}
+          onOpenImage={ownsPiece ? handleOpenPieceImage : undefined}
           canDelete={ownsPiece && (canDeletePiece ? canDeletePiece(item) : !isPieceV2Post(item))}
           deleteSubmitting={!!pieceDeleteSubmittingIds[qInstanceId]}
-          onPressDelete={() => handlePressPieceDelete(item)}
+          onPressDelete={ownsPiece ? handlePressPieceDelete : undefined}
         />
       );
     });
@@ -192,7 +182,6 @@ export default function NexusPieceFeedSection({
         visible={showPieceControls}
         styles={styles}
         colors={colors}
-        ownerOptionsLoading={ownerOptionsLoading}
         selectedOwnerLabel={selectedOwnerLabel}
         setOwnerPickerVisible={setOwnerPickerVisible}
         pieceOrder={pieceOrder}
