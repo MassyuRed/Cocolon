@@ -305,6 +305,9 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     { style: { ...ui.typography.meta, color: colors.TEXT_SUBTLE } },
     nextActions.length > 0 ? '投稿や画像保存を選ぶと、このピースを自分用に保存してから、選んだ操作に進みます。'
       : '画像の書き出し・共有は、保存したPieceの詳細画面から行えます。') : null;
+  const adjustmentNotice = preview?.content_status === 'adjusted' ? element(Text,
+    { style: { ...ui.typography.description, color: colors.TEXT_SUBTLE } },
+    '伝えたい内容を保ちながら、共有に向けた調整がされています。') : null;
   const details = preview && !savedAppearance ? element(ScrollView, { testID: 'piece-plan-details', style: { flex: 1, alignSelf: 'stretch' },
     contentContainerStyle: { gap: 8, paddingBottom: 8 } },
     status,
@@ -327,8 +330,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     element(Text, { style: { ...ui.typography.description, color: colors.TEXT_SUBTLE } }, '本文（全文）'),
     element(Text, { testID: 'piece-canonical-text', selectable: true,
       style: { ...ui.typography.body, color: colors.TEXT_ON_LIGHT } }, preview.piece_text),
-    preview.content_status === 'adjusted' ? element(Text, { style: { ...ui.typography.description,
-      color: colors.TEXT_SUBTLE } }, '伝えたい内容を保ちながら、共有に向けた調整がされています。') : null) : null;
+    adjustmentNotice) : null;
   const editorSections = [
     { id: 'colors', label: '配色', items: [
       ['theme_id', 'テーマ', palettePicker],
@@ -397,6 +399,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         contentContainerStyle: { flexGrow: 1, justifyContent: 'center', gap: 8, paddingVertical: 8 } },
         status,
         received ? element(NexusPieceCard, { draft: true, item: { body: preview.piece_text, owner: { display_name: displayName } } }) : null,
+        received ? adjustmentNotice : null,
         recovery),
       // Native fit still binds image export to this exact draft. Keep its
       // drawing out of the post preview, accessibility tree and scroll extent.

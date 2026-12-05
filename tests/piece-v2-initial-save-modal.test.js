@@ -171,6 +171,19 @@ test('text preview shows the authored paragraphs and two equally presented desti
   assert.ok(actions.every(([, identity, token]) => identity.preview_id === display.preview.preview_id && token === display.visualToken));
 });
 
+test('text review explains an adjusted body and keeps a ready body free of adjustment notices', async () => {
+  const notice = '伝えたい内容を保ちながら、共有に向けた調整がされています。';
+  for (const status of ['ready', 'adjusted']) {
+    const display = fixture();
+    display.preview.content_status = status;
+    const tree = await render(display, { textFirst: true, inline: true });
+    const scroll = nodes(tree).find(node => node.type?.component === 'ScrollView');
+    assert.equal(scroll.children.find(node => node?.type?.component === 'NexusPieceCard').props.item.body,
+      display.preview.piece_text);
+    assert.equal(scroll.children.filter(node => node?.children?.includes(notice)).length, status === 'adjusted' ? 1 : 0);
+  }
+});
+
 test('a rejected creation explains the current input without claiming saving/export are globally disabled', async () => {
   const message = 'この入力からは現在Pieceを作成できません。';
   const tree = await render(fixture({ phase: 'unavailable', message, preview: null }));
