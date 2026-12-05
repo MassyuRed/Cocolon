@@ -74,7 +74,7 @@ async function exportTextToPdf(title, text) {
     </head>
     <body>
       <h1>${escapeHtml(safeTitle)}</h1>
-      <div class="meta">Exported from Cocolon / Watashi Map</div>
+      <div class="meta">Exported from Emlis / Watashi Map</div>
       <pre>${escapeHtml(safeText)}</pre>
     </body>
   </html>`;

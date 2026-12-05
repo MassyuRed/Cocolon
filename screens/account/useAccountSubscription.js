@@ -123,7 +123,7 @@ export function useAccountSubscription({ user }) {
       if (!targetPurchase) {
         Alert.alert(
           "購入履歴が見つかりません",
-          "Cocolonのサブスクリプション購入が見つかりませんでした。"
+          "Emlisのサブスクリプション購入が見つかりませんでした。"
         );
         return;
       }

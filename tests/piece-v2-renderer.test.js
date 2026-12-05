@@ -1154,7 +1154,7 @@ test('same native Text instances stay hidden until every paragraph and branding 
   const brand = h.find('piece-visual-block-2');
   brand.props.onLayout({ nativeEvent: { layout: { width: 888, height: 40 } } });
   assert.equal(canvas().props.style.opacity, 0);
-  brand.props.onTextLayout({ nativeEvent: { lines: [{ text: 'Cocolon', x: 0, y: 0, width: 100, height: 40 }] } });
+  brand.props.onTextLayout({ nativeEvent: { lines: [{ text: 'Emlis', x: 0, y: 0, width: 100, height: 40 }] } });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(canvas().props.style.opacity, 1);
   assert.equal(h.card.state.measurement.phase, 'native_checked');
@@ -2272,7 +2272,7 @@ function layoutV9(h) {
   }
   if (input.brandingMode !== 'off') sendBlock(h, input.blocks.length, { x: input.margin,
     y: input.height - input.margin - input.brandingZone, width: input.contentWidth, height: 40,
-    lines: [{ text: 'Cocolon', x: 0, y: 0, width: 100, height: 40 }] });
+    lines: [{ text: 'Emlis', x: 0, y: 0, width: 100, height: 40 }] });
 }
 async function localV9(h) { await prepare(h); layoutV9(h); await tickV9(); }
 async function placedV9(h) {
@@ -2698,7 +2698,7 @@ test('branding containment overflow exhausts body candidates without shrinking b
     assert.equal(h.card.state.measurement.sizeIndex, i); await localContainment(h);
     assert.equal(h.card.deadline, deadline); assert.equal(h.fit(), undefined);
     assert.notEqual(h.card.state.measurement.phase, 'native_checked');
-    assert.ok(h.nativeCalls.filter(call => call.text === 'Cocolon').every(call => call.fontSize === 28));
+    assert.ok(h.nativeCalls.filter(call => call.text === 'Emlis').every(call => call.fontSize === 28));
   }
   assert.equal(h.card.state.measurement.phase, 'unavailable'); assert.equal(h.card.state.measurement.reason, 'native_ink_overflow');
   assert.deepEqual([...new Set(h.candidateCalls.map(call => call.fontSize))], sizes);
@@ -3471,7 +3471,7 @@ test('containment v2 body and branding overflows retain the catalog and the one 
     } else {
       for (let index = 1; index < sizes.length; index++) await localContainment(h);
       assert.equal(h.card.state.measurement.phase, 'unavailable'); assert.equal(h.fit(), undefined);
-      assert.ok(h.nativeCalls.filter(call => call.text === 'Cocolon').every(call => call.fontSize === 28));
+      assert.ok(h.nativeCalls.filter(call => call.text === 'Emlis').every(call => call.fontSize === 28));
     }
     assert.equal(h.card.deadline, deadline); assert.equal(deadline.monotonicStartedAt, 0); assert.equal(deadline.expiresAt, NOW + 8000);
   }
@@ -3607,14 +3607,15 @@ test('saved bitmap export target binds full canvas and native artifact and survi
 });
 
 // Public renderer v2 keeps the same measured/retained bitmap path while its
-// native source, layout checks and visible brand all use the saved version.
-test('Emlis bitmap brand is measured and retained after eight seconds without rewriting old saved brands', async () => {
+// native source and layout checks continue to use the saved version.
+test('Emlis bitmap brand is measured and retained after eight seconds and used on older saved images', async () => {
   const version = 'piece.rn_bitmap_renderer.ios.v2';
   const p = { ...sample(), renderer_version: version, expires_at: new Date(NOW + 600000).toISOString() };
   const h = bitmapHarness(v => v, { packet: p, version });
   assert.equal(h.input().brandingText, 'Emlis');
   const old = h.preparePieceNativeSavedDisplay({ ...savedSample(p), renderer_version: 'piece.rn_bitmap_renderer.ios.v1' });
-  assert.equal(old.brandingText, 'Cocolon');
+  assert.equal(old.brandingText, 'Emlis');
+  assert.equal(old.rendererVersion, 'piece.rn_bitmap_renderer.ios.v1');
   await finishBitmap(h);
   assert.equal(h.card.state.measurement.phase, 'native_checked');
   assert.equal(h.bitmapCalls[0].rows.at(-1).text, 'Emlis');

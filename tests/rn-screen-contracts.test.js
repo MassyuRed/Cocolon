@@ -3059,7 +3059,7 @@ test('Watashi Map Phase 5 fixes history/detail tier boundaries', () => {
     '今のわたしマップを見る',
     'まだわたしマップの履歴がありません',
     'formatWatashiMapReportModeLabel',
-    'Exported from Cocolon / Watashi Map',
+    'Exported from Emlis / Watashi Map',
   ], 'SelfStructureReportHistoryScreen.js renders Phase 5 history lock and labels');
 
   assertIncludes(viewer, [
@@ -3067,7 +3067,7 @@ test('Watashi Map Phase 5 fixes history/detail tier boundaries', () => {
     'getWatashiMapDetailLockLabel',
     'onOpenSubscription',
     'onUpgradePress={onOpenSubscription}',
-    'Exported from Cocolon / Watashi Map',
+    'Exported from Emlis / Watashi Map',
   ], 'SelfStructureReportViewerScreen.js gates detail text and upgrade action by tier');
 
   assertIncludes(formatters, [

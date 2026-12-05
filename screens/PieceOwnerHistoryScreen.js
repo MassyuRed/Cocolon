@@ -662,7 +662,7 @@ export class PieceOwnerHistoryHost extends React.Component {
       }
     };
     Alert.alert('Pieceを削除しますか？',
-      'Cocolon内のこのピースを削除します。すでに端末へ保存・外部共有された画像は回収できません。削除しても使用済みの画像化回数は戻りません。',
+      'Emlis内のこのピースを削除します。すでに端末へ保存・外部共有された画像は回収できません。削除しても使用済みの画像化回数は戻りません。',
       [{ text: 'キャンセル', style: 'cancel', onPress: cancel }, { text: '削除する', style: 'destructive',
         onPress: () => {
           if (!current() || this.actionConfirmation !== confirmation) return;
@@ -735,7 +735,7 @@ export class PieceOwnerHistoryHost extends React.Component {
             'この端末では、このPieceの画像を表示・保存・共有できません。') : null,
           attempt ? h(Text,
             { style: { ...ui?.typography?.description, color: colors.TEXT_SUBTLE, marginBottom: 8 } },
-            '保存・共有した画像は、Cocolonで削除・非公開にしても回収できません。') : null,
+            '保存・共有した画像は、Emlisで削除・非公開にしても回収できません。') : null,
           needsReread ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '同じPieceを読み込み直す',
             onPress: () => actionOnly ? this.retrySavedAction() : this.rereadExportRecord(record) }) : null,
           attempt ? h(View, { pointerEvents: 'none', accessible: false,

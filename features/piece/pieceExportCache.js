@@ -1,7 +1,7 @@
 import { Dirs, FileSystem } from 'react-native-file-access';
 
 const sessionName = /^[0-9a-f]{32}$/;
-const exportName = /^cocolon-piece_[0-9a-f]{32}_[0-9a-f]{12}_(?:4x5|9x16)\.png$/;
+const exportName = /^(?:emlis|cocolon)-piece_[0-9a-f]{32}_[0-9a-f]{12}_(?:4x5|9x16)\.png$/;
 const rawName = /^piece-[A-Za-z0-9-]+\.png$/;
 const activityFile = 'piece-export-activity';
 const retentionMs = 48 * 60 * 60 * 1000;

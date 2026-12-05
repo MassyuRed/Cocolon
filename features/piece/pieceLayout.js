@@ -142,7 +142,7 @@ function preparePieceNativeArtifact(p, key, candidateProfile = PIECE_NATIVE_PREV
     contentWidth: 1080 - 2 * margin, contentHeight: (tall ? 1920 : 1350) - 2 * margin - brandingZone,
     blocks: [...p.content_payload.body_blocks], sizes: pieceFitSizes(p.format_type, ratio, font.text_size),
     lineRatio, paragraphRatio,
-    brandingText: p.renderer_version === PIECE_BITMAP_RENDERER_V2_VERSION || androidPrototype ? 'Emlis' : 'Cocolon',
+    brandingText: 'Emlis',
     alignment: font.text_alignment ?? pieceDefaultTextAlignment(p.format_type),
     ...(font.text_position ? { textPosition: font.text_position } : {}),
     ...(serif ? { fontFamily: androidPrototype ? 'serif' : PIECE_SERIF_FONT } : {}),

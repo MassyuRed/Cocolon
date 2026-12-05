@@ -104,6 +104,19 @@ test('same-owner purchase preserves native account token and server verification
   assert.equal(Object.hasOwn(p.posts[0].body, 'test_checkout'), false);
 });
 
+test('ownership conflict uses the Emlis name without completing the transaction', async () => {
+  const p = service();
+  p.setUpdateResponse({ ok: false, status: 409, text: async () => JSON.stringify({
+    detail: { code: 'purchase_already_claimed', message: 'This purchase belongs to another Cocolon account.' },
+  }) });
+  await assert.rejects(p.syncPurchaseToSubscriptionTier(purchase, { expectedUserId: 'A', reverify: true }), {
+    httpStatus: 409,
+    apiCode: 'purchase_already_claimed',
+    message: 'この購入は、すでに別のEmlisアカウントに紐づいています。',
+  });
+  assert.equal(p.finishes.length, 0);
+});
+
 test('test checkout preserves the provider owner on both platforms and marks verification', async () => {
   const android = { androidBasePlanId: 'plus-monthly', androidOffers: [
     { basePlanId: 'other-monthly', offerToken: 'other-token' },

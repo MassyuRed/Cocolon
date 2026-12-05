@@ -92,7 +92,7 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
       copy = keepPieceExportCopy(exportDirectory);
       await copy.markActivity();
       check();
-      const filename = `cocolon-piece_${record.piece_id.replace(/-/g, '')}_${record.visual_recipe_hash.slice(0, 12)}_${record.visual_recipe.aspect_ratio.replace(':', 'x')}.png`;
+      const filename = `emlis-piece_${record.piece_id.replace(/-/g, '')}_${record.visual_recipe_hash.slice(0, 12)}_${record.visual_recipe.aspect_ratio.replace(':', 'x')}.png`;
       path = `${exportDirectory}/${filename}`;
       await FileSystem.cp(source, path);
       check();

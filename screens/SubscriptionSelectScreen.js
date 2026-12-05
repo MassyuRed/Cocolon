@@ -26,6 +26,7 @@ import { getSubscriptionTestCheckout } from "../lib/subscriptionApi";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import {
+  PURCHASE_ALREADY_CLAIMED_MESSAGE,
   ensureIapConnection,
   requestSubscriptionForPlan,
   restoreAvailablePurchases,
@@ -155,7 +156,7 @@ function buildIapErrorMessage(err) {
   }
 
   if (apiCode === "purchase_already_claimed") {
-    return "この購入情報は、すでに別のCocolonアカウントに紐づいています。";
+    return PURCHASE_ALREADY_CLAIMED_MESSAGE;
   }
   if (apiCode === "subscription_pending") {
     return "購入手続きは開始されていますが、ストア側でまだ確定していません。確定後にもう一度お試しください。";

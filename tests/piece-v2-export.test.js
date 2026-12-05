@@ -235,7 +235,7 @@ test('fresh owner detail, verified saved canvas, exact PNG and body-free identit
   assert.equal(JSON.stringify(asset.candidate).includes(h.record.piece_text),false);
   assert.equal(asset.candidate.layout_state,undefined);
   const filename=h.calls.find(c=>c[0]==='cp')[2];
-  assert.match(filename,/^\/cache\/piece-export\/[a-f0-9]{32}\/cocolon-piece_30000000000040008000000000000003_[a-f0-9]{12}_4x5\.png$/);
+  assert.match(filename,/^\/cache\/piece-export\/[a-f0-9]{32}\/emlis-piece_30000000000040008000000000000003_[a-f0-9]{12}_4x5\.png$/);
   assert.equal((await asset.saveToPhotos()).outcome,'saved_to_photos');
   assert.deepEqual(clone(h.calls.find(c=>c[0]==='photo')[2]),{type:'photo',album:'',cocolonAddOnly:true});
   assert.equal(count(h,'permission'),0); assert.equal(count(h,'release'),1);
@@ -437,16 +437,21 @@ test('startup cache sweep removes stale owned PNGs only and leaves recent or unr
   const h = harness(), root = '/cache/piece-export', previous = h.state.now - 49 * 60 * 60 * 1000;
   const png = 'cocolon-piece_' + 'a'.repeat(32) + '_' + 'b'.repeat(12) + '_4x5.png';
   const older = `${root}/${'1'.repeat(32)}`, recent = `${root}/${'2'.repeat(32)}`;
+  const olderEmlis = `${root}/${'4'.repeat(32)}`;
   const unrelated = `${root}/${'3'.repeat(32)}`, external = `/photos/${png}`;
   h.files.set(root, 'directory');
   for (const directory of [older, recent, unrelated]) {
     h.files.set(directory, 'directory'); h.modified.set(directory, previous);
     h.files.set(`${directory}/${png}`, 'file'); h.modified.set(`${directory}/${png}`, previous);
   }
+  const emlisPng = png.replace('cocolon-', 'emlis-');
+  h.files.set(olderEmlis, 'directory'); h.modified.set(olderEmlis, previous);
+  h.files.set(`${olderEmlis}/${emlisPng}`, 'file'); h.modified.set(`${olderEmlis}/${emlisPng}`, previous);
   h.modified.set(`${recent}/${png}`, h.state.now);
   h.files.set(`${unrelated}/foreign.png`, 'file'); h.files.set(external, 'file');
   await h.sweep();
   assert.equal(h.files.has(older), false);
+  assert.equal(h.files.has(olderEmlis), false);
   assert.ok(h.files.has(`${recent}/${png}`));
   assert.ok(h.files.has(`${unrelated}/foreign.png`));
   assert.ok(h.files.has(external));
@@ -525,7 +530,7 @@ for (const os of ['android', 'ios']) test(`checked ${os} file share dispatch has
   const options=h.calls.find(call=>call[0]==='share')[1];
   assert.equal(options.type,'image/png');
   assert.equal(options.failOnCancel,false);
-  assert.match(options.filename,/^cocolon-piece_[0-9a-f]+_[0-9a-f]{12}_4x5\.png$/);
+  assert.match(options.filename,/^emlis-piece_[0-9a-f]+_[0-9a-f]{12}_4x5\.png$/);
   const uri='file://'+h.calls.find(call=>call[0]==='cp')[2];
   assert.deepEqual(options,os==='ios'
     ? {type:'image/png',filename:options.filename,failOnCancel:false,urls:[uri],filenames:[options.filename]}
