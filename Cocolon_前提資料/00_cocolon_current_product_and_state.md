@@ -14,6 +14,8 @@
 
 **12/5 JST・公開前の履歴初期化。** Mashの指示に基づき、本番Supabaseの既存の入力、旧・現行Piece、Emlisの応答、わたしマップ、もしもルート、DeepInsightの履歴と派生通知・集計・既読、画像化の利用履歴を初期化した。認証、プロフィール、購読・購入、フォローとブロック、設定、共通の告知・質問集を保全した。削除後に既存の読み取り経路が空であることを照合し、定期通知の実行でも過去データからの送信はなかった。
 
+**12/5 JST・実機で見つかったPieceとホームの修正。** 本番API `68c46940` では、入力履歴の文頭で時点を示す「このあと」を認識し、元の段落と本人の気持ち・希望を保ってPieceを作成する。「テーマから考える」の人間関係では、口頭で伝える言い方を変えるきっかけを一問で尋ねる。出題済みの該当問も同じ問いIDで読みやすく表示する。次回ビルド用の統合版 `83c974f2` は画像編集の「ロゴ」表示と、ホームの「カテゴリを１つ以上選択してください。」を含む。 [検証と反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-history-theme-wording-20261205)
+
 **12/4 JST・CMEEの通常反映。** API・ワーカー `a7dc0df`。Plusの「テーマから考える」とPremiumの「記録をふりかえる」は、読点で二つの答えを求める文を一問に整える。Free・PlusのPieceは「もし…たら」に続く本人の希望や否定を保つ。Premiumのわたしマップは、過去の選択を説明する本人回答を取り込む。もしもルートは、書かないと明示した対象を書くAI案を確認へ戻す。 [反映・検証結果](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-one-question-reflection-and-constraints-20261204) · [直前の改善](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-choice-sources-paid-map-and-equivalent-questions-20261204)
 
 **12/4 JST・CMEEの通常反映。** API・ワーカー `1a8ff8d`。Plusの初回応答では他者の喜びと本人が選んだ感情を分け、わたしマップは条件の文体差を照合する。長文Pieceでは明示した条件付きの意向を残す。Premiumでは本人の選択を友だちの選択と分け、同じ選択の理由を記録の別欄に書いていた場合は聞き直さない。もしもルートは意向・制約の表記だけを変えた案と、明示した期限を過ぎて始まる案を除く。 [検証と配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-speakers-vouchers-and-route-conditions-20261204)

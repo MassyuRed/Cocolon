@@ -3005,3 +3005,12 @@ Pro華恋の指摘に沿い、通常稼働していた `4f57a42` から、Free�
 - **Google Play。** MashがCloud Shellで既存プロジェクト `coclon-69a3f` に購入検証用サービスアカウントを作成した。旧い検証用鍵を無効化したことを確認し、Mashの承認を受けてEmlisだけにアプリ情報・品質情報の閲覧、売上データの表示、注文と定期購入の管理を付与した。画面でアカウント有効、Emlisの権限4件を確認。新しい検証用鍵をRenderの秘密設定に登録し、既存ビルド `34bad448` を再使用した本番APIの配備が15:04:49 JSTに稼働。Google Play認証、Plusの有効な基本プラン、日本ストアの月額680円、両OSの一般販売停止を照合した。 ライセンステストは既存のMash1名設定を使用する。 [Render配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc9qinu8bjmc7381aob0)
 - **Google Playリアルタイム通知。** 既存Firebaseの `coclon-69a3f` と分け、Mashが通知専用の請求済みGoogle Cloudプロジェクト `emlis-play-rtdn-69a3f` にトピックと認証付きPush購読を用意した。本番API `34bad448` の既存ビルドを再使用し、16:43:34 JSTに通知先と認証用アカウントの設定を反映。両OSの一般販売停止と、通知先が認証を要求することを確認した。Play Consoleからテスト通知1件を送り、16:44:34 JSTにSupabaseの `store_notification_log` で受信と処理済みを確認した。テスト通知に購入トークンは含まれないため、実機での購入・復元・失効は未確認。Play Consoleで「定期購入と取り消し済みの購入のみ」を有効にして保存した。 [Play Consoleの通知設定](https://play.google.com/console/u/0/developers/7752287706870365620/app/4972828192011858581/monetization-setup) · [Render配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc9s12ek1f9s73fuq8bg)
 - **Androidの試験版。** 統合版 `8003c66a` から `1.0.0 (9309)` の署名付きAABを生成した。成果物のハッシュ、署名、対象SDK 36、64ビットライブラリの16 KB整列を照合し、Mash限定の「Plusをテスト購入」が収録されていることを確認した。対象がMash1名のクローズドテスト「Emlis(1)」の9309だけを17:17 JSTに審査へ送信し、送信23の「審査中」を確認した。管理対象の公開はオン。実機での購入後のPlus表示、復元、失効後のFreeへの切り替えは配信後に確認する。 [Androidビルド](https://github.com/MassyuRed/Cocolon/actions/runs/47496966540) · [審査送信の詳細](https://play.google.com/console/u/0/developers/7752287706870365620/app/4972828192011858581/publishing/submission-activity/23/details)
+
+<a id="piece-history-theme-wording-20261205"></a>
+
+## 12/5 JST　入力履歴からのピース作成、人間関係の問い、画面表示
+
+- **入力履歴からのPiece。** 実機の失敗2件は入力履歴を取得し、モデル応答後に422を返していた。「このあと」を参照先のない指示語として拒否する処理を再現。文頭で時点を示す使い方を認識し、本人が書いた3段落を順番どおりに保持した。同じ構造の架空記録でプレビュー、保存、同版再読まで検証し、関連392件が通過した。既存8件は修正前も同じ失敗を確認した。
+- **わたしを知る問い。** 「人に改善してほしいことを口頭で伝えるとき、何をきっかけに言い方を変えようと思いますか？」に整えた。出題済みの該当問の読み直し、同一IDでの回答と再読、次回出題時刻と出題済みの題材の扱いを照合した。
+- **通常反映。** `68c46940` を `mashos-api` に指定し、17:39 JSTに稼働を確認した。公開の初期設定とヘルスチェックは応答し、Pieceと問いの認証も確認した。端末での再試行は未確認。 [APIの差分](https://github.com/MassyuRed/mashos-api/commit/68c46940cb969eb520a442991850a964851ba8c0) · [Render配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc9sr297lnhs739m25j0)
+- **次回ビルド用の統合版。** 画像編集の「あり」「なし」の上に「ロゴ」を表示し、ホームの注意文を「カテゴリを１つ以上選択してください。」に変更した。関連869件が通過した。iOS・Androidのビルドは未実施。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/83c974f2d7750b956bae28da552c9751ebad1bd7)
