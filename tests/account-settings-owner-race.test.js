@@ -47,7 +47,7 @@ function harness(file, exportName, args = {}) {
     AppState: { currentState: 'active' },
     Keyboard: { dismiss: () => { keyboardDismissals++; } },
     useAuth: () => ({ user: currentUser(), authOwnerGeneration: generation, screenReadCache: args.screenReadCache,
-      authLoading: false, signOut: async opts => signouts.push(opts) }),
+      authLoading: false, signOut: async opts => { signouts.push(opts); return args.signOut?.(); } }),
     useTheme: () => ({ colors: {}, themeName: 'default' }), useAnalysisMenuStyles: () => ({ ui: {} }),
     createLocalStyles: () => ({}), THEME_VARIANTS: {},
     useUnread: () => ({ setUnread() {} }), useTutorial: () => ({}), useAppRuntime: () => ({ isFeatureEnabled: () => true }),
@@ -73,7 +73,7 @@ function harness(file, exportName, args = {}) {
   if (exportName.startsWith('Settings')) {
     source = source.slice(source.indexOf('export default function ' + exportName));
     source = source.slice(0, source.indexOf('  const Container = embedded ? View : AnalysisMenuScroll;')) +
-      (exportName === 'SettingsAppSettingsScreen' ? 'return {updatePushEnabled,updateEmotionNotificationEnabled};\n}' : 'return {handleDeleteAccount,executeDeleteAccount};\n}');
+      (exportName === 'SettingsAppSettingsScreen' ? 'return {updatePushEnabled,updateEmotionNotificationEnabled};\n}' : 'return {handleLogout,handleDeleteAccount,executeDeleteAccount};\n}');
   }
   const Component = Function(...Object.keys(bindings), strip(source) + '\nreturn ' + exportName + ';')(...Object.values(bindings));
   const render = () => { cursor = 0; dirty = false; value = Component({ user: currentUser(), targetUserId: owner, isSelf: true, navigation, ...args }); while (effects.length) effects.shift()(); return value; };
@@ -91,6 +91,19 @@ function harness(file, exportName, args = {}) {
     async resolveAllGets(body = {}) { for (const req of gets) req.resolve(body); await this.settle(); },
   };
 }
+
+test('confirming Settings logout uses the signed-in account and tells the user about failures', async () => {
+  const p = harness('screens/SettingsOtherScreen.js', 'SettingsOtherScreen', {
+    signOut: async () => { throw new Error('logout unavailable'); },
+  });
+  p.value.handleLogout();
+  const [title, prompt, actions] = p.alerts[0];
+  assert.equal(title, 'ログアウト');
+  assert.equal(prompt, 'ログアウトしますか？');
+  await actions.find(action => action.style === 'destructive').onPress();
+  assert.deepEqual(p.signouts, [{ rethrow: true, expectedUserId: 'A' }]);
+  assert.equal(p.alerts[1][0], 'ログアウトできませんでした');
+});
 
 for (const next of ['B', null]) test(`name availability response cannot write after A to ${next || 'logout'}`, async () => {
   const p = harness('screens/account/useAccountProfile.js','useAccountProfile'); await p.settle(); await p.resolveAllGets({ display_name: 'A-name' });

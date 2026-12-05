@@ -8,6 +8,46 @@ const deferred = () => { let resolve, reject; const promise = new Promise((a, b)
 const tick = async () => { for (let i = 0; i < 30; i += 1) await Promise.resolve(); };
 const strip = source => source.replace(/^import\s[\s\S]*?;\r?\n/gm, '').replace(/^export\s+(?=(?:async\s+)?(?:function|const)\b)/gm, '');
 
+const createSupabaseLogoutFetch = Function(strip(read('lib/supabaseLogoutFetch.js')) +
+  '\nreturn createSupabaseLogoutFetch;')();
+const AUTH_FIXTURE_URL = 'https://supabase.example.test';
+const localLogoutUrl = AUTH_FIXTURE_URL + '/auth/v1/logout?scope=local';
+
+for (const field of ['code', 'error_code']) {
+  test(`an already absent device session (${field}) reaches the SDK's local sign-out cleanup`, async () => {
+    const body = { [field]: 'session_not_found' };
+    const response = new Response(JSON.stringify(body), { status: 403 });
+    const requests = [];
+    const authFetch = createSupabaseLogoutFetch(AUTH_FIXTURE_URL, async (...args) => {
+      requests.push(args);
+      return response;
+    });
+    const logout = await authFetch(localLogoutUrl, { method: 'POST' });
+    assert.equal(logout.status, 204);
+    assert.equal(await logout.text(), '');
+    assert.deepEqual(requests, [[localLogoutUrl, { method: 'POST' }]]);
+    assert.deepEqual(await response.json(), body);
+  });
+}
+
+test('logout leaves unrelated failures, routes and origins untouched', async () => {
+  const cases = [
+    [localLogoutUrl, 'POST', 403, '{"code":"forbidden"}'],
+    [localLogoutUrl, 'POST', 403, 'not JSON'],
+    [localLogoutUrl, 'POST', 503, '{"code":"session_not_found"}'],
+    [localLogoutUrl, 'GET', 403, '{"code":"session_not_found"}'],
+    [AUTH_FIXTURE_URL + '/auth/v1/user', 'POST', 403, '{"code":"session_not_found"}'],
+    [AUTH_FIXTURE_URL + '/auth/v1/logout?scope=global', 'POST', 403, '{"code":"session_not_found"}'],
+    ['https://different.example.test/auth/v1/logout?scope=local', 'POST', 403, '{"code":"session_not_found"}'],
+  ];
+  for (const [url, method, status, body] of cases) {
+    const response = new Response(body, { status });
+    const authFetch = createSupabaseLogoutFetch(AUTH_FIXTURE_URL, async () => response);
+    assert.equal(await authFetch(url, { method }), response);
+    assert.equal(await response.text(), body);
+  }
+});
+
 // Execute the actual profile adapter and apiClient owner check. Only the
 // session, fetch and native hooks are substituted; no real account/IO is used.
 function transport(owner = 'A') {
@@ -470,8 +510,20 @@ test('a completed old-owner deletion cannot sign out the new owner', async () =>
   assert.equal(p.nativeSignOuts,0); assert.equal(p.value.user.id,'B');
 });
 
-test('same-owner explicit logout still calls native signOut', async () => {
+test('same-owner explicit logout clears the device session without logging out other devices', async () => {
   const p=authProvider('A'); await p.settle();
   await p.value.signOut({skipPushTokenClear:true,rethrow:true,expectedUserId:'A'});
+  await p.settle();
   assert.equal(p.nativeSignOuts,1);
+  assert.deepEqual(p.localSignOuts,[{ scope: 'local' }]);
+  assert.equal(p.value.session,null);
+});
+
+test('a genuine device logout failure is visible to the caller and keeps the session active', async () => {
+  const p=authProvider('A'); await p.settle();
+  p.api.localSignOutResult=Promise.resolve({ error: new Error('logout failed') });
+  await assert.rejects(p.value.signOut({skipPushTokenClear:true,rethrow:true,expectedUserId:'A'}), /logout failed/);
+  await p.settle();
+  assert.equal(p.value.user.id,'A');
+  assert.equal(p.value.authLoading,false);
 });

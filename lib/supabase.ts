@@ -6,6 +6,7 @@ import 'react-native-url-polyfill/auto';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createSupabaseLogoutFetch } from './supabaseLogoutFetch';
 
 export const supabaseUrl = 'https://oeahmpmigszggnkyiivq.supabase.co';
 export const supabaseAnonKey =
@@ -18,6 +19,7 @@ declare global {
 
 const createSupabase = (): SupabaseClient =>
   createClient(supabaseUrl, supabaseAnonKey, {
+    global: { fetch: createSupabaseLogoutFetch(supabaseUrl) },
     auth: {
       storage: AsyncStorage,
       autoRefreshToken: true,

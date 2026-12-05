@@ -414,12 +414,14 @@ export function AuthProvider({ children, initialSceneURL }) {
   const signOut = async (options = {}) => {
     const { skipPushTokenClear = false, rethrow = false, expectedUserId = null } = options || {};
 
-    if (expectedUserId && authOwnerUserIdRef.current !== expectedUserId) return;
+    const currentUserId = expectedUserId || session?.user?.id;
     const startingOwnerGeneration = authOwnerGenerationRef.current;
+    const ownerIsCurrent = () => authOwnerGenerationRef.current === startingOwnerGeneration &&
+      (!currentUserId || authOwnerUserIdRef.current === currentUserId);
+    if (!ownerIsCurrent()) return;
     setAuthError("");
     setAuthLoading(true);
     try {
-      const currentUserId = expectedUserId || session?.user?.id;
       if (currentUserId && !skipPushTokenClear) {
         try {
           await clearAccountProfilePushToken({
@@ -431,12 +433,11 @@ export function AuthProvider({ children, initialSceneURL }) {
         }
       }
 
-      if (authOwnerGenerationRef.current !== startingOwnerGeneration ||
-          (currentUserId && authOwnerUserIdRef.current !== currentUserId)) return;
-      const { error } = await supabase.auth.signOut();
+      if (!ownerIsCurrent()) return;
+      const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) throw error;
-      setRecoveryMode(false);
     } catch (e) {
+      if (!ownerIsCurrent()) return;
       setAuthError(e.message ?? String(e));
       if (rethrow) throw e;
     } finally {

@@ -91,7 +91,7 @@ export default function SettingsOtherScreen({ navigation, embedded = false }) {
   };
 
   const handleLogout = () => {
-    if (isBusy) return;
+    if (isBusy || !user?.id) return;
 
     Alert.alert("ログアウト", "ログアウトしますか？", [
       { text: "キャンセル", style: "cancel" },
@@ -101,7 +101,9 @@ export default function SettingsOtherScreen({ navigation, embedded = false }) {
         onPress: async () => {
           setLocalProcessing(true);
           try {
-            await signOut();
+            await signOut({ rethrow: true, expectedUserId: user.id });
+          } catch {
+            Alert.alert("ログアウトできませんでした", "もう一度お試しください。");
           } finally {
             setLocalProcessing(false);
           }
