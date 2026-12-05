@@ -8,6 +8,8 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
+**12/5 JST・最新の両OSビルドとテスト配布。** 統合ソース `83c61ec7` から、iOS `10901` とAndroid `9308` を作成した。iOSは内部TestFlight「Emlis テスト版配布」のMash1名でTestingを確認した。Androidは既存クローズドテスト「Emlis(1)」のMash1名を確認し、`9308` の変更1件を12:25 JSTに審査へ送信した。送信履歴22番は審査中。 [両OSのビルドと確認記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-ios-10901-and-android-9308-closed-review-20261205)
+
 **12/5 JST・Plusの購入準備と期限切れの反映。** 本番の販売設定を停止に固定し、iOS・AndroidでPlus月額680円、Premium非表示、復元・管理の設定が有効と確認した。Supabase移行 `20261205023402` と本番API `39f6e562` で、購読画面を開かなくても利用期限に基づいて判定する。アプリ統合版 `83c61ec7` では購入・復元の確定後と期限到達時に本人のプランを再取得する。両ストアの日本向け価格を確認し、Google PlayではMashのみライセンステストに登録した。ストア署名の検証と両OSの実機購入・復元・失効、修正版のビルドは残る。 [購読準備の確認記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#plus-verified-expiry-and-store-preflight-20261205)
 
 **12/5 JST・公開前の履歴初期化。** Mashの指示に基づき、本番Supabaseの既存の入力、旧・現行Piece、Emlisの応答、わたしマップ、もしもルート、DeepInsightの履歴と派生通知・集計・既読、画像化の利用履歴を初期化した。認証、プロフィール、購読・購入、フォローとブロック、設定、共通の告知・質問集を保全した。削除後に既存の読み取り経路が空であることを照合し、定期通知の実行でも過去データからの送信はなかった。

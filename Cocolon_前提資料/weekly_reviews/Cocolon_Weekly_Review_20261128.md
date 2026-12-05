@@ -2983,3 +2983,13 @@ Pro華恋の指摘に沿い、通常稼働していた `4f57a42` から、Free�
 - **App Store Connect。** Plus商品はApproved、日本は680円。iOS `10801` は内部TestFlightグループ「Emlis テスト版配布」にあり、公開待ちのiOS 1.0は `5501`。Appleの本番とSandbox通知先はいずれも同じ本番API。Sandboxの通知先と検証設定を試験前に整える。 [公開待ちのiOS版](https://appstoreconnect.apple.com/apps/6757227422/distribution/ios/version/inflight)
 - **Google Play Console。** `emlis` の月額 `plus` 基本プランは有効、日本は680円。クローズドテスト「Emlis(1)」の配信版は `9305`。Mash承認後、ライセンステストで「Mash」1名のリストだけを選択し保存した。リアルタイム課金通知は未設定。 [ライセンステスト](https://play.google.com/console/u/0/developers/7752287706870365620/license-tester)
 - **残件。** 検証用の接続とストア通知を整え、Mashの指示で修正版を両OSのテスト版にする。ストアの試験用購入、本人の復元、解約・失効後にFreeへ戻る画面と利用資格を照合してから販売を開く。
+
+<a id="emlis-ios-10901-and-android-9308-closed-review-20261205"></a>
+
+## 12/5 JST　iOS 10901の内部テスト配布とAndroid 9308のクローズドテスト申請
+
+- **アプリソース。** 両OSとも統合版 `83c61ec78be519635ebf540f02d048e7930027e8` を指定した。iOSの前回ビルド10801は `3bbdadae`、Androidの前回署名版9307は `da0f0476`。今回の版には接続確認表示の削除、ピースの一覧・共鳴・画像共有の待ち時間改善、Plusの購入確定・復元・失効に伴う表示更新を含む。 [統合版](https://github.com/MassyuRed/Cocolon/commit/83c61ec78be519635ebf540f02d048e7930027e8)
+- **iOS 1.0（10901）。** iOS 27シミュレーターでの起動、署名付きアーカイブ、構成検査、IPAの書き出しが通過した。Appleは12:31 JSTに受理。暗号化の実装と依存関係を前回の申告版と照合し、同じApple OS標準の区分を保存した。既存の内部グループ「Emlis テスト版配布」に10901が加わり、テスター1名、状態Testingを確認した。 [ビルド](https://github.com/MassyuRed/Cocolon/actions/runs/47470141417) · [内部テスト](https://appstoreconnect.apple.com/teams/74023f34-b77e-4e39-92fd-618d60dc7904/apps/6757227422/testflight/groups/c79d72cf-8c87-4aaa-af5b-ddf8672248e6/builds)
+- **Android 1.0.0（9308）。** 署名済みAABを12:05 JSTに生成し、パッケージ `com.anonymous.cocolonmvp`、対象API 36、Play Billing権限、前回と同じ署名証明書、64ビットライブラリ26本の16 KB整列を照合した。 [ビルド](https://github.com/MassyuRed/Cocolon/actions/runs/47470258254) · [AAB](https://chatgpt.com/library?file_id=libfile_fde3_f-7af3b7f57a688191982adfd40e510dbd_2f7470f963808191aaebf050935e72de&account_id=personal)
+- **Google Play申請。** Mashの追加指示を受け、既存のクローズドテスト「Emlis(1)」に9308を登録した。選択済みリストはMash1名、管理対象の公開は有効。9308の変更1件を12:25 JSTに送信し、履歴22番の詳細で審査中を確認した。 [送信内容](https://play.google.com/console/u/0/developers/7752287706870365620/app/4972828192011858581/publishing/submission-activity/22/details)
+- **課金検証の残件。** Apple SandboxとGoogle Playの試験用接続を整備し、両OSの実機でPlusの購入・復元・失効と画面・利用資格を照合する。
