@@ -17,7 +17,7 @@ import MainTabs from "./MainTabs";
 export default function RootNavigator() {
   const { session, initializing, recoveryMode, checkingRecoveryLink, authOwnerGeneration } = useAuth();
   const authPending = initializing || checkingRecoveryLink;
-  const { subscriptionBootstrapLoaded, tier, loading, ownerId: subscriptionOwnerId } = useSubscription();
+  const { subscriptionBootstrapLoaded, tier, loading, ownerId: subscriptionOwnerId, refreshTier } = useSubscription();
   const { tutorialResetToken } = useTutorial();
   const ownerId = session?.user?.id;
   const deepInsightTier = getDeepInsightTier(tier, loading, ownerId, subscriptionOwnerId);
@@ -31,19 +31,17 @@ export default function RootNavigator() {
     setDeepInsightNotificationAccess(ownerId, deepInsightTier);
   }, [ownerId, deepInsightTier, initializing, recoveryMode, authOwnerGeneration]);
 
-  useEffect(() => {
-    if (!session || authPending || recoveryMode || !subscriptionBootstrapLoaded) {
-      stopIapPurchaseObserver();
-      return;
-    }
-    startIapPurchaseObserver().catch((e) => {
+  useLayoutEffect(() => {
+    if (!ownerId || authPending || recoveryMode || !subscriptionBootstrapLoaded) return;
+    startIapPurchaseObserver({
+      expectedUserId: ownerId,
+      onVerifiedPurchase: (afterStoreVerification) => refreshTier({ force: true, afterStoreVerification }),
+    }).catch((e) => {
       console.log("IAP observer start failed:", e?.message || e);
       captureClientError(e, { event_name: "iap_observer_start_failed", scope: "iap" });
     });
-    return () => {
-      stopIapPurchaseObserver();
-    };
-  }, [!!session, authPending, recoveryMode, subscriptionBootstrapLoaded]);
+    return stopIapPurchaseObserver;
+  }, [ownerId, authOwnerGeneration, authPending, recoveryMode, subscriptionBootstrapLoaded, refreshTier]);
 
   useEffect(() => {
     if (!session || authPending || recoveryMode) return;

@@ -25,6 +25,8 @@ const VALID_TIERS = new Set(["free", "plus", "premium"]);
 const DEFAULT_TIER = "free";
 const REFRESH_TTL_MS = 10 * 1000;
 const BOOTSTRAP_REFRESH_TTL_MS = 30 * 1000;
+const EXPIRY_RETRY_DELAY_MS = 15 * 1000;
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 function normalizeTier(raw) {
   const t = String(raw || "").trim().toLowerCase();
@@ -38,6 +40,10 @@ function normalizeStringOrNull(raw) {
 
 function normalizeBoolean(raw) {
   return !!raw;
+}
+
+function isDeadlineDue(deadline, now = Date.now()) {
+  return deadline > 0 && deadline <= now;
 }
 
 const SubscriptionContext = createContext(null);
@@ -61,6 +67,7 @@ export function SubscriptionProvider({ children }) {
   const [subscriptionBootstrapError, setSubscriptionBootstrapError] = useState(null);
 
   const tierRef = useRef("unknown");
+  const accessDeadlineRef = useRef(0);
   const lastFetchedAtRef = useRef(0);
   const inFlightRef = useRef(null);
   const lastBootstrapFetchedAtRef = useRef(0);
@@ -91,9 +98,12 @@ export function SubscriptionProvider({ children }) {
   const applySubscriptionState = useCallback((payload) => {
     if (!mountedRef.current) return;
 
+    const nextExpiresAt = normalizeStringOrNull(payload?.expires_at);
+    const isPaid = normalizeTier(payload?.subscription_tier) !== DEFAULT_TIER;
+    accessDeadlineRef.current = isPaid ? Date.parse(nextExpiresAt) || 0 : 0;
     setPlanCode(normalizeStringOrNull(payload?.plan_code));
     setEntitlementStatus(normalizeStringOrNull(payload?.entitlement_status) || "none");
-    setExpiresAt(normalizeStringOrNull(payload?.expires_at));
+    setExpiresAt(nextExpiresAt);
     setAutoRenew(normalizeBoolean(payload?.auto_renew));
     setStore(normalizeStringOrNull(payload?.store));
     setProductId(normalizeStringOrNull(payload?.product_id));
@@ -106,6 +116,7 @@ export function SubscriptionProvider({ children }) {
   const resetSubscriptionState = useCallback(() => {
     if (!mountedRef.current) return;
 
+    accessDeadlineRef.current = 0;
     setPlanCode(null);
     setEntitlementStatus("none");
     setExpiresAt(null);
@@ -226,7 +237,7 @@ export function SubscriptionProvider({ children }) {
       selectOwner(userId);
       const epoch = ownerEpochRef.current;
       const isCurrent = () => mountedRef.current && ownerEpochRef.current === epoch && ownerRef.current === userId;
-      const resultFor = (value) => ({ tier: value, epoch });
+      const resultFor = (value, confirmed = true) => ({ tier: value, epoch, confirmed });
       const stale = () => ({ tier: DEFAULT_TIER, epoch: -1 });
       if (!userId || !session?.access_token) {
         setTier(DEFAULT_TIER);
@@ -236,27 +247,31 @@ export function SubscriptionProvider({ children }) {
       }
       const now = Date.now();
       const cur = tierRef.current;
+      const deadline = accessDeadlineRef.current;
+      const deadlineDue = isDeadlineDue(deadline, now);
 
       if (
         !force && !afterStoreVerification &&
         cur &&
         cur !== "unknown" &&
+        !deadlineDue &&
         now - (Number(lastFetchedAtRef.current || 0) || 0) < REFRESH_TTL_MS
       ) {
         return resultFor(cur);
       }
 
-      if (inFlightRef.current && !afterStoreVerification) {
+      if (inFlightRef.current && !afterStoreVerification &&
+          (!deadlineDue || inFlightRef.current.startedAt >= deadline)) {
         try {
           const result = await inFlightRef.current.promise;
           return isCurrent() ? result : stale();
         } catch {
-          return isCurrent() ? resultFor(tierRef.current) : stale();
+          return isCurrent() ? resultFor(tierRef.current, false) : stale();
         }
       }
 
-      // A read already in flight may describe the plan before store verification was saved.
-      const flight = { promise: null };
+      // A read already in flight may describe the plan before verification or expiry.
+      const flight = { promise: null, startedAt: now };
       inFlightRef.current = flight;
       const isLatestRead = () => isCurrent() && inFlightRef.current === flight;
       flight.promise = (async () => {
@@ -285,7 +300,7 @@ export function SubscriptionProvider({ children }) {
             return resultFor(DEFAULT_TIER);
           }
           // Keep the current owner's last confirmed tier and its details together.
-          return resultFor(prev);
+          return resultFor(prev, false);
         } finally {
           if (isLatestRead()) setLoading(false);
         }
@@ -340,8 +355,11 @@ export function SubscriptionProvider({ children }) {
 
   const ensureTierState = useCallback(async () => {
     const cur = tierRef.current;
-    if (cur && cur !== "unknown") return { tier: cur, epoch: ownerEpochRef.current };
-    return await refreshTierState({ force: true });
+    const deadlineDue = isDeadlineDue(accessDeadlineRef.current);
+    if (cur && cur !== "unknown" && !deadlineDue) return { tier: cur, epoch: ownerEpochRef.current };
+    const result = await refreshTierState({ force: true });
+    // An unavailable status read can preserve the last display snapshot, but cannot extend access.
+    return deadlineDue && result.confirmed === false ? { ...result, tier: DEFAULT_TIER } : result;
   }, [refreshTierState]);
 
   const ensureTier = useCallback(async () => {
@@ -362,16 +380,54 @@ export function SubscriptionProvider({ children }) {
   useEffect(() => {
     refreshSubscriptionBootstrap({ force: true }).catch(() => null);
     refreshTier({ force: true }).catch(() => null);
+  }, [refreshSubscriptionBootstrap, refreshTier]);
 
-    const handler = (state) => {
-      if (state === "active") {
-        refreshSubscriptionBootstrap({ force: false }).catch(() => null);
-        refreshTier({ force: false }).catch(() => null);
-      }
+  const accessDeadline = accessDeadlineRef.current;
+  const ownerEpoch = ownerEpochRef.current;
+  useEffect(() => {
+    let timer = null;
+    let retired = false;
+    let foreground = AppState?.currentState == null || AppState.currentState === "active";
+    const canCheck = () => !retired && foreground && mountedRef.current && accessDeadline > 0
+      && ownerEpochRef.current === ownerEpoch && accessDeadlineRef.current === accessDeadline;
+
+    const scheduleCheck = (delay, retry = false) => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        timer = null;
+        if (!canCheck()) return;
+        const remaining = accessDeadline - Date.now();
+        if (remaining > 0) {
+          scheduleCheck(remaining, retry);
+          return;
+        }
+        // The server can find a renewal or a grace period that extends the last known date.
+        await refreshTier({ force: true }).catch(() => null);
+        if (!retry && timer == null && canCheck()) scheduleCheck(EXPIRY_RETRY_DELAY_MS, true);
+      }, Math.min(delay, MAX_TIMER_DELAY_MS));
     };
 
+    const scheduleDeadline = () => {
+      if (canCheck()) scheduleCheck(Math.max(0, accessDeadline - Date.now()));
+    };
+
+    const handler = (state) => {
+      foreground = state === "active";
+      if (!foreground) {
+        clearTimeout(timer);
+        timer = null;
+        return;
+      }
+      refreshSubscriptionBootstrap({ force: false }).catch(() => null);
+      if (!canCheck() || !isDeadlineDue(accessDeadline)) refreshTier({ force: false }).catch(() => null);
+      scheduleDeadline();
+    };
+
+    scheduleDeadline();
     const sub = AppState?.addEventListener ? AppState.addEventListener("change", handler) : null;
     return () => {
+      retired = true;
+      clearTimeout(timer);
       try {
         if (sub && typeof sub.remove === "function") sub.remove();
         else if (AppState?.removeEventListener) AppState.removeEventListener("change", handler);
@@ -379,7 +435,7 @@ export function SubscriptionProvider({ children }) {
         // noop
       }
     };
-  }, [refreshSubscriptionBootstrap, refreshTier]);
+  }, [accessDeadline, ownerEpoch, refreshSubscriptionBootstrap, refreshTier]);
 
   useEffect(() => {
     let authSub = null;

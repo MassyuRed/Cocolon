@@ -532,7 +532,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
     ? "有料プラン" : SUB_TIER_LABEL[tier];
   const plusPriceLabel = asStringOrNull(plusPlan?.price_label) || "月額680円";
   const premiumPriceLabel = asStringOrNull(premiumPlan?.price_label) || "月額1480円";
-  const expiresAtLabel = formatExpiresAtLabel(expiresAt);
+  const expiresAtLabel = tier === "plus" || tier === "premium" ? formatExpiresAtLabel(expiresAt) : null;
 
   const plusPurchaseSku = getPurchaseSku("plus", Platform.OS);
   const premiumPurchaseSku = getPurchaseSku("premium", Platform.OS);
@@ -713,7 +713,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
       Alert.alert("ログインが必要です", "お申し込みにはログインが必要です。");
       return;
     }
-    if (sessionData?.session?.user?.id !== user?.id) return;
+    if (!isRestoreScopeCurrent(restoreScope) || sessionData?.session?.user?.id !== restoreScope.owner) return;
 
     if (tier === "premium") {
       Alert.alert(
@@ -753,6 +753,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
       }
 
       const latestBootstrap = await refreshSubscriptionBootstrap({ force: true });
+      if (!isRestoreScopeCurrent(restoreScope)) return;
       if (latestBootstrap?.sales_enabled === false || latestBootstrap?.client_sales_enabled !== true ||
           latestBootstrap.plans?.plus?.visible === false || latestBootstrap.plans?.plus?.purchasable !== true) {
         Alert.alert(
@@ -767,7 +768,8 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
         updateRes,
         purchaseInitiated,
         listenerCompletionPending,
-      } = await requestSubscriptionForPlan("plus", { expectedUserId: sessionData?.session?.user?.id });
+      } = await requestSubscriptionForPlan("plus", restoreScope.options);
+      if (!isRestoreScopeCurrent(restoreScope)) return;
 
       if (!p && purchaseInitiated) {
         Alert.alert(
@@ -791,8 +793,9 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
 
       Alert.alert(completionTitle, completionMessage);
 
-      await refreshScreenState({ force: true });
+      await refreshScreenState({ force: true, afterStoreVerification: restoreScope.options });
     } catch (e) {
+      if (!isRestoreScopeCurrent(restoreScope)) return;
       if (
         PREMIUM_UI_ENABLED &&
         Platform.OS === "android" &&
@@ -825,16 +828,17 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
     actionBusy,
     effectiveSalesEnabled,
     iapReady,
+    isRestoreScopeCurrent,
     loading,
     plusPlan,
     plusPurchaseSku,
     onOpenManageSubscription,
     refreshScreenState,
     refreshSubscriptionBootstrap,
+    restoreScope,
     salesDisabledReason,
     subscriptionBootstrapLoading,
     tier,
-    user?.id,
   ]);
 
   const onSelectPremium = useCallback(async () => {

@@ -9,23 +9,46 @@ const flush = async () => { for (let i = 0; i < 12; i += 1) await Promise.resolv
 // Run the real provider with deterministic hook/store/network doubles. No
 // second implementation of the owner or asynchronous request logic is used.
 function provider(initialOwner = null, initialReader = null) {
-  const slots = [], effects = [], timers = [], requests = [], downgrades = [], bootstraps = [];
+  const slots = [], effects = [], requests = [], downgrades = [], bootstraps = [];
+  const timers = new Map(), appListeners = new Set();
+  let now = Date.parse('2026-12-05T00:00:00Z'), nextTimer = 1;
   let cursor = 0, session = initialOwner ? { user: { id: initialOwner }, access_token: 'synthetic-' + initialOwner } : null, auth, sessionRead = initialReader;
   const slot = initial => { const i = cursor++; if (!(i in slots)) slots[i] = initial(); return i; };
+  const sameDeps = (previous, next) => previous?.length === next?.length &&
+    previous?.every((value, i) => Object.is(value, next[i]));
+  const appState = {
+    currentState: 'active',
+    addEventListener(_event, fn) { appListeners.add(fn); return { remove: () => appListeners.delete(fn) }; },
+  };
   const bindings = {
     createContext: () => ({}), useContext: () => null,
     useRef: value => slots[slot(() => ({ current: value }))],
     useState: value => { const i = slot(() => typeof value === 'function' ? value() : value); return [slots[i], next => { slots[i] = typeof next === 'function' ? next(slots[i]) : next; }]; },
-    useCallback: fn => fn, useMemo: fn => fn(),
-    useEffect: fn => { slot(() => { effects.push(fn); return true; }); },
-    AppState: { addEventListener: () => ({ remove() {} }) },
+    useCallback: (fn, deps) => {
+      const i = slot(() => ({ fn, deps }));
+      if (!sameDeps(slots[i].deps, deps)) slots[i] = { fn, deps };
+      return slots[i].fn;
+    },
+    useMemo: fn => fn(),
+    useEffect: (fn, deps) => {
+      const i = slot(() => ({}));
+      if (!sameDeps(slots[i].deps, deps)) {
+        effects.push(() => {
+          slots[i].cleanup?.();
+          slots[i] = { deps, cleanup: fn() };
+        });
+      }
+    },
+    AppState: appState,
     supabase: { auth: { getSession: () => sessionRead ? sessionRead() : Promise.resolve({ data: { session } }), onAuthStateChange: fn => { auth = fn; return { data: { subscription: { unsubscribe() {} } } }; } } },
     buildFallbackSubscriptionBootstrap: () => ({}), clearSubscriptionRuntimeCatalog() {}, hydrateSubscriptionRuntimeCatalog: x => x,
     getSubscriptionBootstrap: async () => { const snapshot = {}; bootstraps.push(snapshot); return snapshot; },
     getSubscriptionMe: opts => { const d = deferred(); requests.push({ ...d, opts }); return d.promise; },
     postSubscriptionDowngradeToFree: opts => { const d = deferred(); downgrades.push({ ...d, opts }); return d.promise; },
     readAllowedSelfStructureModes: json => json.modes || [],
-    setTimeout: fn => { timers.push(fn); return timers.length; },
+    Date: { parse: Date.parse, now: () => now },
+    setTimeout: (fn, delay = 0) => { const id = nextTimer++; timers.set(id, { fn, at: now + delay }); return id; },
+    clearTimeout: id => { timers.delete(id); },
   };
   let source = fs.readFileSync(path.join(__dirname, '../SubscriptionContext.js'), 'utf8')
     .replace(/^import\s[\s\S]*?;\r?\n/gm, '')
@@ -33,10 +56,31 @@ function provider(initialOwner = null, initialReader = null) {
     .replace('return <SubscriptionContext.Provider value={value}>{children}</SubscriptionContext.Provider>;', 'return value;');
   assert.doesNotMatch(source, /<SubscriptionContext\.Provider|^\s*(?:import|export)\s/m);
   const Component = Function(...Object.keys(bindings), source + '\nreturn SubscriptionProvider;')(...Object.values(bindings));
-  const render = () => { cursor = 0; return Component({ children: null }); };
+  const render = () => {
+    cursor = 0;
+    const value = Component({ children: null });
+    for (const effect of effects.splice(0)) effect();
+    return value;
+  };
   const switchTo = id => { session = id ? { user: { id }, access_token: 'synthetic-' + id } : null; auth('SIGNED_IN', session); };
-  render(); effects.forEach(fn => fn());
-  return { render, requests, downgrades, bootstraps, switchTo, timers, setSessionReader: fn => { sessionRead = fn; }, async drain() { while (timers.length) timers.shift()(); await flush(); } };
+  render();
+  return {
+    render, requests, downgrades, bootstraps, switchTo,
+    setSessionReader: fn => { sessionRead = fn; },
+    setAppState: state => {
+      appState.currentState = state;
+      for (const listener of [...appListeners]) listener(state);
+    },
+    async drain(elapsed = 0) {
+      now += elapsed;
+      for (const [id, timer] of timers) {
+        if (timer.at > now) continue;
+        timers.delete(id);
+        timer.fn();
+      }
+      await flush();
+    },
+  };
 }
 
 const paid = { subscription_tier: 'premium', plan_code: 'premium', entitlement_status: 'active', expires_at: '2030-01-01', auto_renew: true, store: 'ios', product_id: 'test-premium', modes: ['deep'] };
@@ -95,6 +139,156 @@ test('a temporary status refresh failure preserves the same owner’s confirmed 
   assert.equal(p.render().entitlementStatus, 'expired');
   assert.equal(p.render().expiresAt, null);
   assert.equal(p.render().autoRenew, false);
+});
+
+const duePlus = { ...paid, subscription_tier: 'plus', plan_code: 'plus',
+  expires_at: '2026-12-05T00:00:05Z', modes: ['standard'] };
+const expiredPlus = { ...duePlus, subscription_tier: 'free', entitlement_status: 'expired',
+  auto_renew: false, modes: ['light'] };
+
+test('a foreground deadline bypasses the cache and changes the plan and feature gates together', async () => {
+  const p = provider('A');
+  await flush();
+  p.requests[0].resolve(duePlus);
+  await flush();
+  assert.equal(p.render().pieceEffectiveTier, 'standard');
+  await p.drain(4_999);
+  assert.equal(p.requests.length, 1);
+
+  await p.drain(1);
+  const action = p.render().ensurePaid();
+  await flush();
+  assert.equal(p.requests.length, 2);
+  assert.equal(p.requests[1].opts.expectedUserId, 'A');
+  p.requests[1].resolve(expiredPlus);
+  assert.equal(await action, false);
+  const state = p.render();
+  assert.equal(state.tier, 'free');
+  assert.equal(state.entitlementStatus, 'expired');
+  assert.equal(state.pieceEffectiveTier, 'light');
+  assert.deepEqual(state.allowedSelfStructureModes, ['light']);
+  await p.drain(15_000);
+  assert.equal(p.requests.length, 2);
+});
+
+test('returning to the foreground rechecks a deadline that elapsed in the background', async () => {
+  const p = provider('A');
+  await flush();
+  p.requests[0].resolve({ ...duePlus, entitlement_status: 'cancelled', auto_renew: false });
+  await flush();
+  assert.equal(p.render().tier, 'plus');
+  assert.equal(await p.render().ensurePaid(), true);
+  p.setAppState('background');
+  await p.drain(5_000);
+  assert.equal(p.requests.length, 1);
+
+  p.setAppState('active');
+  await p.drain();
+  assert.equal(p.requests.length, 2);
+  p.requests[1].resolve(expiredPlus);
+  await flush();
+  assert.equal(p.render().tier, 'free');
+});
+
+test('a return before expiry rearms the timer and observes an API-confirmed grace period and renewal', async () => {
+  const p = provider('A');
+  await flush();
+  p.requests[0].resolve(duePlus);
+  await flush();
+  p.render();
+  p.setAppState('background');
+  await p.drain(1_000);
+  p.setAppState('active');
+  await p.drain(4_000);
+  assert.equal(p.requests.length, 2);
+
+  const grace = { ...duePlus, entitlement_status: 'grace_period', expires_at: '2026-12-05T00:00:22Z' };
+  p.requests[1].resolve(grace);
+  await flush();
+  assert.equal(p.render().entitlementStatus, 'grace_period');
+  assert.equal(await p.render().ensurePaid(), true);
+  await p.drain(15_000);
+  assert.equal(p.requests.length, 2);
+  await p.drain(2_000);
+  assert.equal(p.requests.length, 3);
+
+  const renewed = { ...duePlus, expires_at: '2026-12-06T00:00:00Z' };
+  p.requests[2].resolve(renewed);
+  await flush();
+  assert.equal(p.render().tier, 'plus');
+  assert.equal(p.render().expiresAt, renewed.expires_at);
+});
+
+test('an unavailable expiry read preserves display, cannot extend paid access, and retries once', async () => {
+  const p = provider('A');
+  await flush();
+  p.requests[0].resolve(duePlus);
+  await flush();
+  p.render();
+  await p.drain(5_000);
+  const action = p.render().ensurePaid();
+  await flush();
+  p.requests[1].reject(Error('connection unavailable'));
+  assert.equal(await action, false);
+  assert.equal(p.render().tier, 'plus');
+  assert.equal(p.render().expiresAt, duePlus.expires_at);
+
+  await p.drain(14_999);
+  assert.equal(p.requests.length, 2);
+  await p.drain(1);
+  assert.equal(p.requests.length, 3);
+  p.requests[2].reject(Error('connection still unavailable'));
+  await flush();
+  await p.drain(60_000);
+  assert.equal(p.requests.length, 3);
+
+  p.setAppState('background');
+  p.setAppState('active');
+  await p.drain();
+  p.requests[3].resolve(expiredPlus);
+  await flush();
+  assert.equal(p.render().tier, 'free');
+});
+
+test('a deadline read cannot reuse a pre-expiry read or apply its result after an owner change', async () => {
+  const p = provider('A');
+  await flush();
+  p.requests[0].resolve(duePlus);
+  await flush();
+  await p.drain(4_999);
+  const beforeExpiry = p.render().refreshTier({ force: true });
+  await flush();
+  await p.drain(1);
+  assert.equal(p.requests.length, 3);
+  p.requests[1].resolve(duePlus);
+  await beforeExpiry;
+  assert.equal(p.render().loading, true);
+
+  p.switchTo('B');
+  await p.drain();
+  p.requests[2].resolve(expiredPlus);
+  p.requests[3].resolve(paid);
+  await flush();
+  assert.equal(p.render().tier, 'premium');
+  await p.drain(15_000);
+  assert.equal(p.requests.length, 4);
+});
+
+test('a deadline farther than the native timer limit waits for the remaining interval', async () => {
+  const p = provider('A');
+  await flush();
+  const farPlus = { ...duePlus, expires_at: '2027-01-04T00:00:00Z' };
+  const duration = 30 * 24 * 60 * 60 * 1_000;
+  p.requests[0].resolve(farPlus);
+  await flush();
+  p.render();
+  await p.drain(2_147_483_647);
+  assert.equal(p.requests.length, 1);
+  await p.drain(duration - 2_147_483_647);
+  assert.equal(p.requests.length, 2);
+  p.requests[1].resolve(expiredPlus);
+  await flush();
+  assert.equal(p.render().tier, 'free');
 });
 
 test('a read after store verification cannot reuse or be overwritten by a pre-verification read', async () => {

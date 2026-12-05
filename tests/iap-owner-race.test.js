@@ -10,6 +10,11 @@ const sku='test.plus', purchase={ productId:sku,transactionId:'synthetic-tx',tra
 function service(platform='ios') {
   let owner='A', connectHold=null, lookupHold=null, restoreHold=null, authHold=null, authHoldAt=0, authCalls=0, nativeHandler=null, postHold=null, updateResponse=null;
   const posts=[], native=[], finishes=[], alerts=[], restoreLookups=[];
+  const purchaseListeners = new Set(), purchaseErrorListeners = new Set();
+  const addListener = (listeners, callback) => {
+    listeners.add(callback);
+    return { remove: () => listeners.delete(callback) };
+  };
   const supabase={auth:{getSession:async()=>{authCalls++;if(authHold&&authCalls===authHoldAt)await authHold.promise;return {data:{session:owner?{user:{id:owner},access_token:'synthetic-'+owner}:null}};}}};
   const bindings={Platform:{OS:platform},supabase,readRuntimeApiBaseUrl:()=> 'https://example.test',captureApiError(){},AbortController,
     setTimeout:(fn,ms)=>{const t=setTimeout(fn,ms);t.unref();return t;},clearTimeout,process:{env:{}},
@@ -19,12 +24,17 @@ function service(platform='ios') {
     RNIap:{initConnection:async()=>{if(connectHold)await connectHold.promise;return true;},
       getSubscriptions:async()=>{if(lookupHold)await lookupHold.promise;return [{productId:sku}];},
       requestSubscription:async args=>{native.push(args);if(nativeHandler)return nativeHandler(args,native.length);return purchase;},finishTransaction:async args=>finishes.push(args),
-      getAvailablePurchases:async()=>{restoreLookups.push(owner);if(restoreHold)await restoreHold.promise;return [purchase];}},
+      getAvailablePurchases:async()=>{restoreLookups.push(owner);if(restoreHold)await restoreHold.promise;return [purchase];},
+      purchaseUpdatedListener: callback => addListener(purchaseListeners, callback),
+      purchaseErrorListener: callback => addListener(purchaseErrorListeners, callback)},
     getAllSkus:()=>[sku],getPlanSku:()=>sku,SUBSCRIPTION_PUBLIC_CONFIG:{},getPlanForProductAndBasePlan:()=> 'plus',getPlanForProductId:()=> 'plus',getPurchaseBasePlanId:()=>'',
     getPurchaseSku:()=>sku,getRecognizedBasePlanIdsForPlan:()=>[],getRecognizedSkus:()=>[sku],getRecognizedSkusForPlan:()=>[sku]};
-  const api=Function(...Object.keys(ib),strip(read('lib/iap/iapService.js'))+'\nreturn {syncPurchaseToSubscriptionTier,requestSubscriptionForPlan,restoreAvailablePurchases};')(...Object.values(ib));
+  const api=Function(...Object.keys(ib),strip(read('lib/iap/iapService.js'))+'\nreturn {syncPurchaseToSubscriptionTier,requestSubscriptionForPlan,restoreAvailablePurchases,startIapPurchaseObserver,stopIapPurchaseObserver};')(...Object.values(ib));
   return {...api,platform,posts,native,finishes,alerts,restoreLookups,supabase,setOwner:id=>{owner=id;},get authCalls(){return authCalls;},
     setUpdateResponse(response){updateResponse=response;},
+    get purchaseListeners() { return [...purchaseListeners]; },
+    get purchaseErrorListenerCount() { return purchaseErrorListeners.size; },
+    emitPurchase: event => Promise.all([...purchaseListeners].map(listener => listener(event))),
     onNative(handler){nativeHandler=handler;},holdAuthAt(call){authHoldAt=call;authHold=deferred();return authHold;},holdPost(){postHold=deferred();return postHold;},
     holdConnect(){connectHold=deferred();return connectHold;},holdLookup(){lookupHold=deferred();return lookupHold;},holdRestore(){restoreHold=deferred();return restoreHold;}};
 }
@@ -92,6 +102,133 @@ test('same-owner purchase preserves native account token and server verification
   const p=service();await p.requestSubscriptionForPlan('plus',{expectedUserId:'A'});
   assert.equal(p.native[0].appAccountToken,'A');assert.equal(p.posts[0].owner,'Bearer synthetic-A');assert.equal(p.finishes.length,1);
 });
+
+test('deferred native purchase requests one same-owner refresh after verification', async () => {
+  const p = service(), refreshes = [];
+  await p.startIapPurchaseObserver({ expectedUserId: 'A', onVerifiedPurchase: scope => refreshes.push(scope) });
+  p.onNative(() => null);
+  const pending = await p.requestSubscriptionForPlan('plus', { expectedUserId: 'A' });
+  assert.equal(pending.listenerCompletionPending, true);
+  assert.deepEqual(p.posts, []);
+  assert.deepEqual(refreshes, []);
+
+  const server = p.holdPost();
+  const event = { ...purchase, appAccountToken: 'a' };
+  const firstDelivery = p.emitPurchase(event);
+  const duplicateDelivery = p.emitPurchase(event);
+  await tick();
+  assert.deepEqual(p.posts.map(post => post.owner), ['Bearer synthetic-A']);
+  assert.deepEqual(refreshes, []);
+  server.resolve();
+  await Promise.all([firstDelivery, duplicateDelivery]);
+  await p.emitPurchase(event);
+  assert.equal(p.finishes.length, 1);
+  assert.equal(refreshes.length, 1);
+  assert.equal(refreshes[0].expectedUserId, 'A');
+  assert.equal(refreshes[0].signal.aborted, false);
+});
+
+test('changing observer owners while the store connects installs only the new listener', async () => {
+  const p = service(), connection = p.holdConnect(), refreshedOwners = [];
+  const onVerifiedPurchase = scope => refreshedOwners.push(scope.expectedUserId);
+  const previousStart = p.startIapPurchaseObserver({ expectedUserId: 'A', onVerifiedPurchase });
+  p.stopIapPurchaseObserver();
+  p.setOwner('B');
+  const currentStart = p.startIapPurchaseObserver({ expectedUserId: 'B', onVerifiedPurchase });
+  connection.resolve();
+  await Promise.all([previousStart, currentStart]);
+  assert.equal(p.purchaseListeners.length, 1);
+  assert.equal(p.purchaseErrorListenerCount, 1);
+  await p.emitPurchase({ ...purchase, appAccountToken: 'B' });
+  assert.deepEqual(p.posts.map(post => post.owner), ['Bearer synthetic-B']);
+  assert.deepEqual(refreshedOwners, ['B']);
+});
+
+for (const [platform, ownerField] of [['ios', 'appAccountToken'], ['android', 'obfuscatedAccountIdAndroid']]) {
+  test(`${platform} observer leaves a different owner's delayed store event untouched`, async () => {
+    const p = service(platform), refreshes = [];
+    p.setOwner('B');
+    await p.startIapPurchaseObserver({
+      expectedUserId: 'B',
+      onVerifiedPurchase: scope => refreshes.push(scope),
+    });
+    await p.emitPurchase({ ...purchase, [ownerField]: 'A' });
+    assert.deepEqual(p.posts, []);
+    assert.deepEqual(p.finishes, []);
+    assert.deepEqual(refreshes, []);
+  });
+}
+
+test('an observed verification awaiting auth cannot use the next owner session', async () => {
+  const p = service(), auth = p.holdAuthAt(1), refreshes = [];
+  await p.startIapPurchaseObserver({
+    expectedUserId: 'A',
+    onVerifiedPurchase: scope => refreshes.push(scope),
+  });
+  const event = p.emitPurchase(purchase);
+  p.setOwner('B');
+  auth.resolve();
+  await event;
+  assert.deepEqual(p.posts, []);
+  assert.deepEqual(p.finishes, []);
+  assert.deepEqual(refreshes, []);
+});
+
+test('a retired observer can finish a verified transaction without refreshing a returning owner', async () => {
+  const p = service(), server = p.holdPost(), refreshes = [];
+  const options = { expectedUserId: 'A', onVerifiedPurchase: scope => refreshes.push(scope) };
+  await p.startIapPurchaseObserver(options);
+  const retiredListener = p.purchaseListeners[0];
+  const queuedEvent = p.emitPurchase(purchase);
+  await tick();
+  assert.deepEqual(p.posts.map(post => post.owner), ['Bearer synthetic-A']);
+  p.stopIapPurchaseObserver();
+  p.setOwner('B');
+  p.setOwner('A');
+  await p.startIapPurchaseObserver(options);
+  server.resolve();
+  await queuedEvent;
+  await retiredListener({ ...purchase, purchaseToken: 'another-delayed-event' });
+  assert.equal(p.posts.length, 1);
+  assert.equal(p.finishes.length, 1);
+  assert.deepEqual(refreshes, []);
+  await p.emitPurchase({ ...purchase, purchaseToken: 'current-observation' });
+  assert.equal(refreshes.length, 1);
+  assert.equal(refreshes[0].expectedUserId, 'A');
+});
+
+test('completed Plus checkout refreshes the same owner after store verification', async () => {
+  const p = service();
+  const options = { expectedUserId: 'A', signal: new AbortController().signal };
+  const restoreScope = { owner: 'A', options };
+  const refreshes = [];
+  const bindings = {
+    ...p,
+    actionBusy: false,
+    loading: false,
+    subscriptionBootstrapLoading: false,
+    iapReady: true,
+    effectiveSalesEnabled: true,
+    plusPlan: { purchasable: true },
+    plusPurchaseSku: sku,
+    tier: 'free',
+    restoreScope,
+    isRestoreScopeCurrent: candidate => candidate === restoreScope && !options.signal.aborted,
+    setPurchaseBusyPlan() {},
+    Alert: { alert: (...args) => p.alerts.push(args) },
+    refreshSubscriptionBootstrap: async () => ({ client_sales_enabled: true, plans: { plus: { purchasable: true } } }),
+    refreshScreenState: async opts => refreshes.push(opts),
+  };
+  const source = read('screens/SubscriptionSelectScreen.js')
+    .split('  const onSelectPlus = useCallback(async () => {')[1].split('  }, [\n    actionBusy,')[0];
+  const run = Function(...Object.keys(bindings), 'return async function(){' + source + '\n};')(...Object.values(bindings));
+  await run();
+  assert.equal(p.posts.length, 1);
+  assert.equal(p.finishes.length, 1);
+  assert.deepEqual(refreshes, [{ force: true, afterStoreVerification: options }]);
+  assert.equal(p.alerts[0][0], 'お申し込みが完了しました');
+});
+
 function restoreFromScreen(p, caller = 'subscription') {
   const controller = new AbortController();
   const restoreScope = { owner: 'A', options: { expectedUserId: 'A', signal: controller.signal } };

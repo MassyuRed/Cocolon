@@ -978,6 +978,40 @@ test('account changes remount private tab state; old hook callbacks cannot mutat
   await act(async()=>h.root.unmount());
 });
 
+test('root observes the authenticated account and requests a fresh provider read on verified purchase', async () => {
+  let auth = { session: { user: { id: 'A' } }, authOwnerGeneration: 1 };
+  const lifecycle = [], refreshes = [];
+  const refreshTier = async options => refreshes.push(options);
+  const observer = {
+    startIapPurchaseObserver: async options => lifecycle.push(options),
+    stopIapPurchaseObserver: () => lifecycle.push('stop'),
+  };
+  const { default: Root } = load('navigation/RootNavigator.js', {
+    'react-native': {}, '../AuthContext': { useAuth: () => auth }, '../AuthScreen': () => null,
+    '../SubscriptionContext': { useSubscription: () => ({ subscriptionBootstrapLoaded: true, refreshTier }) },
+    '../TutorialContext': { useTutorial: () => ({}) }, '../UnreadContext': { UnreadProvider: p => p.children },
+    '../lib/iap/iapService': observer, '../lib/pushToken': { syncPushTokenOnce: async () => {}, startPushTokenSync: () => {} },
+    '../lib/monitoring': { captureClientError: () => {} },
+    './navigationRef': { setDeepInsightNotificationAccess() {}, setNotificationNavigationOwner() {}, tryOpenRouteIfPending() {} },
+    '../features/home/deepInsightAccess': { getDeepInsightTier: () => 'free' },
+    '../runtime/AppStartupLoadingView': () => null, './MainTabs': () => null,
+  });
+  let root;
+  await act(async () => { root = Renderer.create(React.createElement(Root)); });
+  assert.equal(lifecycle.length, 1);
+  assert.equal(lifecycle[0].expectedUserId, 'A');
+  const afterStoreVerification = { expectedUserId: 'A', signal: new AbortController().signal };
+  await act(async () => lifecycle[0].onVerifiedPurchase(afterStoreVerification));
+  assert.deepEqual(refreshes, [{ force: true, afterStoreVerification }]);
+
+  auth = { session: { user: { id: 'B' } }, authOwnerGeneration: 2 };
+  await act(async () => root.update(React.createElement(Root)));
+  auth = { ...auth, authOwnerGeneration: 4 };
+  await act(async () => root.update(React.createElement(Root)));
+  await act(async () => root.unmount());
+  assert.deepEqual(lifecycle.map(step => step.expectedUserId ?? step), ['A', 'stop', 'B', 'stop', 'B', 'stop']);
+});
+
 test('unknown ACK labels the cached body as last confirmed, never current', async () => {
   const native=Object.fromEntries(['ActivityIndicator','KeyboardAvoidingView','Modal','ScrollView','Text','TextInput','View'].map(x=>[x,x]));Object.assign(native,{Platform:{OS:'ios'},StyleSheet:{create:x=>x}});
   const {default:Modal}=load('screens/input/EmlisThreadModal.js',{'react-native':native,'../../components/CocolonButton':p=>React.createElement('Button',p,p.children)});
