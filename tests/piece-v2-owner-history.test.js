@@ -2173,10 +2173,10 @@ function exportHost({prepareWait, fresh, captureWait, send=ownerSend, result={ou
 }
 test('iOS prepares and opens the share sheet from the editor even when the saved preview fit failed', async () => {
   const u = exportHost({ result: { outcome: 'share_result_returned' } });
-  let presented, finishShare;
-  u.asset.openShare = ({ onPresented }) => {
+  let dispatched, finishShare;
+  u.asset.openShare = ({ onDispatched }) => {
     u.events.push('share');
-    presented = onPresented;
+    dispatched = onDispatched;
     return new Promise(resolve => { finishShare = resolve; });
   };
   u.host.componentDidMount();
@@ -2192,7 +2192,7 @@ test('iOS prepares and opens the share sheet from the editor even when the saved
   assert.equal(u.events[0][1].expectedUserId, OWNER);
   assert.equal(imageEditorModal(u.host).props.visible, true);
   assert.equal(imageEditorModal(u.host).props.savedAppearance.sharing, true);
-  assert.equal(imageEditorModal(u.host).props.savedAppearance.sharePresented, false);
+  assert.equal(imageEditorModal(u.host).props.savedAppearance.shareDispatched, false);
   assert.equal(button(u.host, '画像の準備をやめる'), undefined);
   assert.ok(!texts(u.host.render()).some(value => value.includes('回収できません')));
   const tree = u.host.render();
@@ -2203,8 +2203,8 @@ test('iOS prepares and opens the share sheet from the editor even when the saved
   const work = canvas.props.onCaptureTargetChange(u.target, null);
   await tick();
   assert.deepEqual(u.events.map(event => Array.isArray(event) ? event[0] : event), ['prepare', 'capture', 'share']);
-  presented();
-  assert.equal(imageEditorModal(u.host).props.savedAppearance.sharePresented, true);
+  dispatched();
+  assert.equal(imageEditorModal(u.host).props.savedAppearance.shareDispatched, true);
   finishShare({ outcome: 'share_result_returned' });
   await work;
   assert.equal(imageEditorModal(u.host), undefined);

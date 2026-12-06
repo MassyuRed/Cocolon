@@ -428,7 +428,7 @@ export class PieceOwnerHistoryHost extends React.Component {
         (editor.needsRefresh && !editor.capabilities) ||
         (editor.draft && editor.unfittedRecipes.has(editor.draft.visual_recipe_hash))) return;
     editor.sharing = true;
-    editor.sharePresented = false;
+    editor.shareDispatched = false;
     editor.message = '';
     this.setState(s => ({ revision: s.revision + 1 }));
     const retry = this.exportAttempt;
@@ -620,9 +620,9 @@ export class PieceOwnerHistoryHost extends React.Component {
         targetKey: this.targetKey(), action, phase: 'running', outcome: null, suspended: false,
         fromEditor: !!attempt.editor };
       this.exportOperation = operation;
-      const result = attempt.editor ? await attempt.asset.openShare({ onPresented: () => {
+      const result = attempt.editor ? await attempt.asset.openShare({ onDispatched: () => {
         if (this.exportCurrent(attempt)) {
-          attempt.editor.sharePresented = true;
+          attempt.editor.shareDispatched = true;
           this.setState(s => ({ revision: s.revision + 1 }));
         }
       } }) : await attempt.asset[action]();

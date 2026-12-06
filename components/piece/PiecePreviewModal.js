@@ -470,7 +470,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
           element(Button, { variant: 'primary', style: actionSize,
             title: onReloadSavedAppearance ? '詳細を読み直す' : '共有',
             accessibilityLabel: onReloadSavedAppearance ? '詳細を読み直す' : '共有',
-            loading: savedAppearance.sharing === true && !savedAppearance.sharePresented,
+            loading: savedAppearance.sharing === true && !savedAppearance.shareDispatched,
             keepPrimaryColorsWhenDisabled: savedAppearance.sharing === true,
             disabled: savedAppearance.busy || savedAppearance.sharing || (!onReloadSavedAppearance &&
               (!onSaveImage || !!savedAppearance.draft && savedAppearance.fit?.isCurrent() !== true)),

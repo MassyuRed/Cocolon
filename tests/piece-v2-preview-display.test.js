@@ -220,7 +220,7 @@ test('the saved image editor allows closing while reading options and waits for 
 test('the share canvas stays inside the full-screen image editor during preparation', () => {
   const u = previewUiHarness();
   const canvas = { type: 'View', props: { testID: 'share-export-canvas' }, children: [] };
-  const savedAppearance = { busy: false, sharing: true, sharePresented: false };
+  const savedAppearance = { busy: false, sharing: true, shareDispatched: false };
   const props = { display: { phase: 'received' }, savedAppearance, children: canvas, onSaveImage() {} };
   const modal = u.renderModal({ ...props, visible: true });
   assert.equal(modal.type, 'Modal');

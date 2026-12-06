@@ -1,22 +1,39 @@
 diff --git a/node_modules/react-native-share/ios/RNShare.mm b/node_modules/react-native-share/ios/RNShare.mm
 --- a/node_modules/react-native-share/ios/RNShare.mm
 +++ b/node_modules/react-native-share/ios/RNShare.mm
-@@ -403,2 +403,17 @@
--    [controller presentViewController:shareController animated:YES completion:nil];
-+    NSString *piecePresentationId = [RCTConvert NSString:options[@"cocolonPiecePresentationId"]];
-+    void (^onPresented)(void) = nil;
-+    if (piecePresentationId.length > 0) {
-+        if (!controller.viewIfLoaded.window || controller.isBeingDismissed || controller.presentedViewController) {
-+            shareController.completionWithItemsHandler = nil;
-+            reject(@"error", @"Share presenter unavailable", nil);
-+            return;
-+        }
-+        onPresented = ^{
-+            [self.bridge enqueueJSCall:@"RCTDeviceEventEmitter"
-+                               method:@"emit"
-+                                 args:@[@"CocolonPieceSharePresented", piecePresentationId]
-+                           completion:NULL];
-+        };
+@@ -348,2 +348,10 @@
+ {
++    BOOL pieceShare = [RCTConvert BOOL:options[@"cocolonPieceShare"]];
++    if (pieceShare &&
++        (!controller.viewIfLoaded.window || controller.isBeingPresented || controller.isBeingDismissed ||
++         controller.presentedViewController)) {
++        reject(@"error", @"Share presenter unavailable", nil);
++        return;
 +    }
-+    [controller presentViewController:shareController animated:YES completion:onPresented];
-     shareController.view.tintColor = [RCTConvert UIColor:options[@"tintColor"]];
++
+     UIActivityViewController *shareController = [[UIActivityViewController alloc] initWithActivityItems:items applicationActivities:nil];
+@@ -368,10 +376,18 @@
+     __weak UIActivityViewController* weakShareController = shareController;
++    __block BOOL pieceCompletionHandled = NO;
+     shareController.completionWithItemsHandler = ^(NSString *activityType, BOOL completed, __unused NSArray *returnedItems, NSError *activityError) {
+-        // always dismiss since this may be called from cancelled shares
+-        // but the share menu would remain open, and our callback would fire again on close
+-        if(weakShareController){
+-            // closing activity view controller
+-            [weakShareController dismissViewControllerAnimated:true completion:nil];
++        if (pieceShare) {
++            // UIKit calls this after dismissing the share sheet. Dismissing
++            // again can close the screen it was presented from.
++            if (pieceCompletionHandled) return;
++            pieceCompletionHandled = YES;
+         } else {
+-            [controller dismissViewControllerAnimated:true completion:nil];
++            // always dismiss since this may be called from cancelled shares
++            // but the share menu would remain open, and our callback would fire again on close
++            if(weakShareController){
++                // closing activity view controller
++                [weakShareController dismissViewControllerAnimated:true completion:nil];
++            } else {
++                [controller dismissViewControllerAnimated:true completion:nil];
++            }
+         }

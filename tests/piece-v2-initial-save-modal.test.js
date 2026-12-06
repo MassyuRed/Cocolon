@@ -673,11 +673,11 @@ test('saved image fit failure reports the displayed recipe and disables continui
 test('the visible image editor shares its button loading state with native presentation', async () => {
   const { preview } = fixture();
   const record = { ...preview, piece_id: '11111111-1111-4111-8111-111111111111' };
-  const appearance = { record, capabilities: preview.plan_capabilities, busy: false, sharing: true, sharePresented: false };
+  const appearance = { record, capabilities: preview.plan_capabilities, busy: false, sharing: true, shareDispatched: false };
   const surface = await editor({ phase: 'received' }, { savedAppearance: appearance, onSaveImage() {} });
   assert.equal(button(surface.draw(), '共有').props.loading, true);
   assert.equal(button(surface.draw(), '共有').props.disabled, true);
-  surface.update({ savedAppearance: { ...appearance, sharePresented: true } });
+  surface.update({ savedAppearance: { ...appearance, shareDispatched: true } });
   assert.equal(button(surface.draw(), '共有').props.loading, false);
   assert.equal(button(surface.draw(), '共有').props.disabled, true);
 });
