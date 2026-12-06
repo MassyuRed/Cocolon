@@ -229,6 +229,7 @@ test('today uses the same weighted donut and time-band records from the API', as
   assert.match(h.text(), /喜び・中　不安・弱/);
   assert.equal(h.calls.length, 1);
   assert.doesNotMatch(h.text(), /こころ温度|原因|性格|アドバイス/);
+  assert.doesNotMatch(h.text(), /入力した感情の記録を表示しています。|記録のない時間・日は補っていません。/);
 });
 
 test('report confirms an exact range before saving one PDF without private text', async t => {
@@ -689,6 +690,7 @@ test('week shows seven dates and the five emotions as presence, retaining the se
   assert.match(h.text(), /11\/3の記録.*記録なし/);
   assert.doesNotMatch(h.text(), /08:10/);
   assert.equal(datedReads(h, 'today').length, 1, 'an empty day does not retrieve record details');
+  assert.doesNotMatch(h.text(), /入力した感情の記録を表示しています。|記録のない時間・日は補っていません。/);
 });
 
 test('month fills out a calendar, keeps markers when highlighting one emotion, and handles a 31-day month', async t => {
@@ -728,6 +730,7 @@ test('month fills out a calendar, keeps markers when highlighting one emotion, a
   assert.equal(h.byId('day-31').props.accessibilityState.selected, true, 'without records, select the latest eligible day');
   assert.match(h.text(), /10\/31の記録.*記録なし/);
   assert.equal(datedReads(h, 'today').length, 1);
+  assert.doesNotMatch(h.text(), /入力した感情の記録を表示しています。|記録のない時間・日は補っていません。/);
 });
 
 test('week distinguishes unavailable dates from empty dates and defaults to the latest actual recording', async t => {

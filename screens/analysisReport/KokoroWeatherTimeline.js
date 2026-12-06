@@ -184,7 +184,6 @@ export default function KokoroWeatherTimeline({
             <Text style={styles.body}>{record.emotions.map(emotion => `${WEATHER_EMOTIONS.find(value => value.key === emotion.key)?.label || ""}・${strength(emotion.weight)}`).join("　")}</Text>
           </View>)}
         </View> : null}
-        <Text style={styles.footer}>入力した感情の記録を表示しています。記録のない時間・日は補っていません。</Text>
         {!isSample && selectedReportDate && reportAvailability ? (
           <CocolonPressable style={styles.reportButton} accessibilityRole="button" accessibilityLabel="こころグラフをPDF保存"
             onPress={() => setReportSelection({ date: selectedReportDate, availability: reportAvailability })}>
@@ -229,9 +228,9 @@ function createStyles(colors, ui) {
     bandTitle: { color: colors.TEXT_ON_LIGHT, marginBottom: 8 }, bandCount: { fontSize: 17, color: colors.TEXT_ON_LIGHT },
     bandMeta: { color: colors.TEXT_SUBTLE, fontSize: 10, marginTop: 8, textAlign: "center" },
     record: { borderTopWidth: 1, borderColor: colors.CARD_BORDER, paddingTop: 10, marginTop: 10, gap: 5 },
-    footer: { color: colors.TEXT_SUBTLE, marginHorizontal: 6 }, retry: { minHeight: 44, justifyContent: "center", marginTop: 10 }, link: { color: colors.TITLE_GOLD },
+    retry: { minHeight: 44, justifyContent: "center", marginTop: 10 }, link: { color: colors.TITLE_GOLD },
     reportButton: { minHeight: 44, marginTop: 12, paddingHorizontal: 14, borderRadius: 18,
       backgroundColor: colors.FIELD_BG, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, ...frame },
     reportButtonLabel: { flexShrink: 1, textAlign: "center" },
-  }, ui, { tabText: "button", title: "sectionTitle", body: "description", meta: "meta", note: "description", percent: "meta", section: "sectionTitle", bandTitle: "meta", footer: "meta", link: "button" }));
+  }, ui, { tabText: "button", title: "sectionTitle", body: "description", meta: "meta", note: "description", percent: "meta", section: "sectionTitle", bandTitle: "meta", link: "button" }));
 }
