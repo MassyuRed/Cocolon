@@ -58,6 +58,13 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       Object.assign(target, JSON.parse(options.body));
       return target;
     }
+    if (sharingPath.endsWith('/content-reception')) {
+      const id = decodeURIComponent(sharingPath.split('/').at(-2));
+      const settings = control.receptionSettings ??= {};
+      const target = settings[id] ??= { owner_user_id: id, receive_piece_posts: true, receive_emotion_notifications: true };
+      if (options.method === 'PATCH') Object.assign(target, JSON.parse(options.body));
+      return { ...target };
+    }
     if (options.method !== 'GET') return control.writeResponse?.(sharingPath, options)
       ?? { unread_count: 0, resonated: true, resonances: 1 };
     const p = new URL(url).pathname;
@@ -361,8 +368,12 @@ test('follower permission reads cannot reopen an obsolete owner menu', async t =
   assert.equal(h.mutations().length, 0);
 });
 
-test('following row puts its only settings button at the trailing edge and changes receipt from within the menu', async t => {
-  const h = await harness(t, 'screens/FollowListScreen.js', 'following');
+test('following rows have two independent reception settings and one trailing entry point', async t => {
+  const h = await harness(t, 'screens/FollowListScreen.js', 'following', {
+    receptionSettings: {
+      C: { owner_user_id: 'C', receive_piece_posts: true, receive_emotion_notifications: false },
+    },
+  });
   const settings = h.root.root.findByProps({ accessibilityLabel: 'C-nameのフォロー設定' });
   const profile = h.root.root.findByProps({ accessibilityLabel: 'C-nameのアカウントを開く' });
   assert.deepEqual(settings.parent.children, [profile, settings]);
@@ -374,16 +385,29 @@ test('following row puts its only settings button at the trailing edge and chang
   await act(async () => { profile.props.onPress(); });
   assert.equal(h.routes.at(-1)[1].viewedUserId, 'C');
   await openFollowSettings(h);
-  const switchFor = enabled => h.root.root.findByProps({
-    accessibilityLabel: `C-nameからの感情通知を${enabled ? 'オフ' : 'オン'}にする`,
-  });
-  for (const enabled of [false, true]) {
-    await act(async () => { await switchFor(!enabled).props.onValueChange(enabled); });
+  const switchFor = label => h.root.root.findAllByType('CocolonSwitch')
+    .find(node => node.props.accessibilityLabel === label);
+  const receivePiece = () => switchFor('ピース投稿');
+  const receiveEmotions = () => switchFor('感情通知');
+  assert.equal(receivePiece().props.value, true);
+  assert.equal(receiveEmotions().props.value, false);
+  assert.equal(h.root.root.findAllByProps({ children: '受け取る' }).length >= 1, true);
+  assert.equal(h.root.root.findAllByProps({ children: '受け取らない' }).length >= 1, true);
+  for (const [control, key, enabled] of [
+    [receivePiece, 'receive_piece_posts', false],
+    [receiveEmotions, 'receive_emotion_notifications', true],
+  ]) {
+    await act(async () => { control().props.onValueChange(enabled); await tick(); });
     const write = h.mutations().at(-1);
-    assert.match(write.path, /emotion-notification.*\/C$/);
-    assert.deepEqual(JSON.parse(write.options.body), { is_enabled: enabled });
-    assert.equal(switchFor(enabled).props.value, enabled);
+    assert.equal(write.path, '/follow/following/C/content-reception');
+    assert.equal(write.options.method, 'PATCH');
+    assert.deepEqual(JSON.parse(write.options.body), { [key]: enabled });
+    assert.equal(control().props.value, enabled);
   }
+  await act(async () => { followButton(h, '閉じる').props.onPress(); await tick(); });
+  await openFollowSettings(h);
+  assert.equal(receivePiece().props.value, false);
+  assert.equal(receiveEmotions().props.value, true);
   const deleteFollowing = h.root.root.findByProps({ accessibilityLabel: 'C-name：フォローを解除' });
   const beforeUnfollow = h.mutations().length;
   await act(async () => { deleteFollowing.props.onPress(); });
@@ -484,7 +508,8 @@ for (const [tab, label] of [['following', 'フォロー中'], ['followers', 'フ
 }
 
 const followActions = [
-  ['following', 'C-nameからの感情通知をオフにする'],
+  ['following', 'ピース投稿'],
+  ['following', '感情通知'],
   ['following', 'C-name：フォローを解除', '解除する'],
   ['followers', 'C-name：フォロワーから削除', '削除する'],
   ['requests', 'C-name：承認'],

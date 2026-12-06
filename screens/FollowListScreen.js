@@ -31,10 +31,7 @@ import { apiFetch, apiPost } from "../lib/apiClient";
 import { notifyNexusFeedChange } from "../lib/nexusFeedChanges";
 import { publishFollowRequestReadChange } from "../lib/followRequestReadChanges";
 import { EMOTION_LOG_UNREAD_POLL_MS } from "../navigation/navigationConstants";
-import { CONNECT_WIRE, EMOTION_NOTIFICATION_WIRE, FOLLOW_WIRE, buildFollowListPath, buildFollowRequestsPath, buildFollowStatsPath, readEmotionNotificationOwnerId, readRelatedConnectCode } from "../lib/compat/legacyWireContracts";
-
-const EMOTION_NOTIFICATION_SETTINGS_ENDPOINT = EMOTION_NOTIFICATION_WIRE.routes.settings;
-const EMOTION_NOTIFICATION_GLOBAL_OWNER_ID = EMOTION_NOTIFICATION_WIRE.globalOwnerCompatId;
+import { CONNECT_WIRE, FOLLOW_WIRE, buildFollowListPath, buildFollowRequestsPath, buildFollowStatsPath, readRelatedConnectCode } from "../lib/compat/legacyWireContracts";
 
 /**
  * FollowListScreen
@@ -70,44 +67,6 @@ function normalizeTab(t) {
 function safeString(v) {
   return typeof v === "string" ? v : "";
 }
-
-function extractEmotionNotificationMap(payload) {
-  const rows = Array.isArray(payload)
-    ? payload
-    : Array.isArray(payload?.settings)
-    ? payload.settings
-    : Array.isArray(payload?.data)
-    ? payload.data
-    : [];
-
-  const map = {};
-
-  for (const row of rows) {
-    if (!row || typeof row !== "object") continue;
-
-    const ownerUserId = readEmotionNotificationOwnerId(row, "");
-
-    if (!ownerUserId || ownerUserId === EMOTION_NOTIFICATION_GLOBAL_OWNER_ID) {
-      continue;
-    }
-
-    const enabled =
-      row?.is_enabled ??
-      row?.isEnabled ??
-      row?.enabled ??
-      row?.is_on ??
-      row?.isOn;
-
-    if (typeof enabled === "boolean") {
-      map[ownerUserId] = enabled;
-    }
-  }
-
-  return map;
-}
-
-
-
 
 // navigation の state を再帰的に探索して、指定 routeName が存在するか確認
 function hasRouteNameInState(state, routeName) {
@@ -167,9 +126,6 @@ export default function FollowListScreen({ navigation, route }) {
   const [requestCount, setRequestCount] = useState(0);
   const [requestedCount, setRequestedCount] = useState(0);
   const [requestActionLoadingId, setRequestActionLoadingId] = useState(null);
-  const [emotionNotifMap, setEmotionNotifMap] = useState({});
-  const [emotionNotifLoading, setEmotionNotifLoading] = useState(false);
-  const [emotionNotifBusyId, setEmotionNotifBusyId] = useState(null);
   const [sharingTarget, setSharingTarget] = useState(null);
 
   const isDark = themeName === "dark";
@@ -193,7 +149,6 @@ export default function FollowListScreen({ navigation, route }) {
   useEffect(() => { setSharingTarget(null); }, [selection, canManageRelationship]);
   useEffect(() => navigation?.addListener?.("blur", () => setSharingTarget(null)), [navigation]);
   const listRequestSeq = useRef(0);
-  const notificationRequestSeq = useRef(0);
   const countRequestSeq = useRef(0);
   const countScopeRef = useRef(null);
   if (!countScopeRef.current || countScopeRef.current.owner !== ownerRequest || countScopeRef.current.target !== viewedUserId) {
@@ -202,7 +157,6 @@ export default function FollowListScreen({ navigation, route }) {
   const countScope = countScopeRef.current;
   useEffect(() => {
     setRequestActionLoadingId(null);
-    setEmotionNotifBusyId(null);
   }, [ownerRequest]);
   const requestsUnread = isSelfList && !!getFeatureUnread("EmotionLog", "requests");
   const followRequestRefresh = tab === TAB_REQUESTS ? route?.params?.followRequestNotificationAt : undefined;
@@ -539,67 +493,6 @@ export default function FollowListScreen({ navigation, route }) {
     });
   }, [ownerRequest.owner, authOwnerGeneration, viewedUserId, isSelfList, refreshCounts, loadList]);
 
-  const loadEmotionNotificationSettings = useCallback(async () => {
-    if (!isOwnerCurrent(ownerRequest)) return;
-    const sequence = ++notificationRequestSeq.current;
-    const isFresh = () => isOwnerCurrent(ownerRequest) && selectionRef.current === selection &&
-      notificationRequestSeq.current === sequence;
-    if (!user || !isSelfList || tab !== TAB_FOLLOWING) {
-      setEmotionNotifMap({});
-      setEmotionNotifLoading(false);
-      return;
-    }
-
-    setEmotionNotifLoading(true);
-    try {
-      let accessToken = null;
-      try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        accessToken = sessionData?.session?.access_token ?? null;
-        if (!isOwnerCurrent(ownerRequest)) return;
-      } catch {
-        accessToken = null;
-      }
-
-      if (!accessToken) {
-        throw new Error("ログイン情報が取得できませんでした。再ログインしてください。");
-      }
-
-      const res = await apiFetch(EMOTION_NOTIFICATION_SETTINGS_ENDPOINT, {
-        ...ownerRequest.options,
-          method: "GET",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      });
-
-      if (!res.ok) {
-        let msg = `HTTP ${res.status}`;
-        try {
-          const j = await res.json();
-          if (j && typeof j.detail === "string") msg = j.detail;
-        } catch {
-          // ignore
-        }
-        throw new Error(msg);
-      }
-
-      const json = await res.json().catch(() => ({}));
-      if (!isFresh()) return;
-      setEmotionNotifMap(extractEmotionNotificationMap(json));
-    } catch (e) {
-      if (!isFresh()) return;
-      console.warn("FollowListScreen loadEmotionNotificationSettings error:", e);
-      setEmotionNotifMap({});
-    } finally {
-      if (isFresh()) setEmotionNotifLoading(false);
-    }
-  }, [user, isSelfList, tab, ownerRequest, isOwnerCurrent, selection]);
-
-  useEffect(() => {
-    loadEmotionNotificationSettings();
-  }, [loadEmotionNotificationSettings]);
-
   const openProfile = (targetId) => {
     if (!navigation?.navigate || !targetId) return;
 
@@ -873,71 +766,6 @@ export default function FollowListScreen({ navigation, route }) {
     }
   };
 
-  const toggleEmotionNotification = async (targetUserId) => {
-    const ownerUserId = String(targetUserId || "").trim();
-    if (!ownerUserId) return;
-    if (!user || !isSelfList || tab !== TAB_FOLLOWING || !isMenuRequestCurrent(ownerRequest)) return;
-    if (emotionNotifBusyId) return;
-
-    const currentEnabled = emotionNotifMap?.[ownerUserId] !== false;
-    const nextEnabled = !currentEnabled;
-
-    setEmotionNotifMap((prev) => ({ ...(prev || {}), [ownerUserId]: nextEnabled }));
-    setEmotionNotifBusyId(ownerUserId);
-
-    try {
-      setErrorText("");
-
-      let accessToken = null;
-      try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        accessToken = sessionData?.session?.access_token ?? null;
-        if (!isMenuRequestCurrent(ownerRequest)) return;
-      } catch {
-        accessToken = null;
-      }
-
-      if (!accessToken) {
-        throw new Error("ログイン情報が取得できませんでした。再ログインしてください。");
-      }
-
-      const res = await apiFetch(
-        `${EMOTION_NOTIFICATION_SETTINGS_ENDPOINT}/${encodeURIComponent(ownerUserId)}`,
-        {
-          ...ownerRequest.options,
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({ is_enabled: nextEnabled }),
-        }
-      );
-
-      if (!res.ok) {
-        let msg = `HTTP ${res.status}`;
-        try {
-          const j = await res.json();
-          if (j && typeof j.detail === "string") msg = j.detail;
-        } catch {
-          // ignore
-        }
-        throw new Error(msg);
-      }
-      if (isOwnerCurrent(ownerRequest)) {
-        notifyNexusFeedChange(ownerRequest.owner, ["emotion_log"]);
-        return true;
-      }
-    } catch (e) {
-      if (!isOwnerCurrent(ownerRequest)) return;
-      console.warn("toggleEmotionNotification error:", e);
-      setEmotionNotifMap((prev) => ({ ...(prev || {}), [ownerUserId]: currentEnabled }));
-      setErrorText(String(e?.message || e));
-    } finally {
-      if (isOwnerCurrent(ownerRequest)) setEmotionNotifBusyId(null);
-    }
-  };
-
   const renderItem = ({ item }) => {
     const name = safeString(item?.display_name) || "（未設定）";
     const isSelf = !!user && String(item?.id || "") === String(user.id);
@@ -1195,12 +1023,11 @@ export default function FollowListScreen({ navigation, route }) {
           onClose={() => setSharingTarget(null)}
           isFollowing={tab === TAB_FOLLOWING}
           allowVisibility={canManageSharing}
-          receiveNotifications={tab === TAB_FOLLOWING ? {
-            enabled: emotionNotifMap?.[activeSharingTarget.id] !== false,
-            disabled: emotionNotifLoading || !!emotionNotifBusyId,
-            busy: emotionNotifBusyId === activeSharingTarget.id,
-            toggle: () => toggleEmotionNotification(activeSharingTarget.id),
-          } : null}
+          onReceptionChanged={key => {
+            if (isOwnerCurrent(ownerRequest)) {
+              notifyNexusFeedChange(ownerRequest.owner, [key === "receive_piece_posts" ? "piece" : "emotion_log"]);
+            }
+          }}
           onRemove={() => removeFollowLink(activeSharingTarget.id)}
           colors={colors}
           ui={ui}

@@ -3,7 +3,7 @@
  * canvas and establishes renderer admission before exposing actions.
  * A receipt records render evidence before the later OS operation.
  */
-import { Platform, PermissionsAndroid, NativeModules } from 'react-native';
+import { Platform, PermissionsAndroid, NativeModules, DeviceEventEmitter } from 'react-native';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import { FileSystem } from 'react-native-file-access';
@@ -223,7 +223,7 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
           }
           return Object.freeze({ outcome: 'saved_to_photos', ...(cleanupFailed ? { cleanup_failed: true } : {}) });
         },
-        async openShare() {
+        async openShare({ onPresented } = {}) {
           begin();
           let outcome = null, cleanupFailed = false, retryReceipt = false, featureStopped = false;
           try {
@@ -239,16 +239,26 @@ export async function preparePieceExportPrototype({ pieceId, expectedUserId, isC
             // native open, allowing a revoked attempt to open afterwards.
             // Dispatch directly at this checked boundary, retaining its
             // exact iOS option normalization and failOnCancel:false result.
+            const observePresentation = Platform.OS === 'ios' && typeof onPresented === 'function';
             const options = { type: 'image/png', filename, failOnCancel: false,
-              ...(Platform.OS === 'ios' ? { urls: [uri], filenames: [filename] } : { url: uri }) };
+              ...(Platform.OS === 'ios' ? { urls: [uri], filenames: [filename],
+                ...(observePresentation ? { cocolonPiecePresentationId: token } : {}) } : { url: uri }) };
             // Android reports target selection before the recipient has read
             // the file. Start the cache grace period at the actual handoff.
             await copy.markActivity();
             check(); if (disposed) throw failed();
             handedOff = true;
-            const sharing = NativeModules.RNShare.open(options);
-            nativeStatus = 'started';
-            const returned = await sharing;
+            const presentation = observePresentation ? DeviceEventEmitter.addListener('CocolonPieceSharePresented', id => {
+              if (id === token) onPresented();
+            }) : null;
+            let returned;
+            try {
+              const sharing = NativeModules.RNShare.open(options);
+              nativeStatus = 'started';
+              returned = await sharing;
+            } finally {
+              presentation?.remove();
+            }
             const result = !returned.success ? { dismissedAction: true,
               success: returned.success, message: returned.message } : returned;
             const cancelled = result?.success === false && result.dismissedAction === true;

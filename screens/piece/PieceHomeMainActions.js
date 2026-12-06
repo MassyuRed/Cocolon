@@ -2,7 +2,6 @@ import React from "react";
 import { ScrollView, Text, View } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
-import CocolonButton from "../../components/CocolonButton";
 import PieceScreenIntro from "./PieceScreenIntro";
 import PieceHomeActionCard from "./PieceHomeActionCard";
 import { TUTORIAL_PIECE_QUESTION } from "./usePieceHomeTutorial";
@@ -20,7 +19,6 @@ export default function PieceHomeMainActions({
   unreadEmotionLog,
   refs,
   onScroll,
-  onPressGuide,
   onOpenPieceLibrary,
   onOpenEmotionLog,
   onOpenPieceCreate,
@@ -129,7 +127,6 @@ export default function PieceHomeMainActions({
           accessibilityLabel="履歴を確認する"
         />
       </View>
-      <CocolonButton variant="secondary" style={styles.guideFooter} title="ピースについて" onPress={onPressGuide} />
     </ScrollView>
   );
 }

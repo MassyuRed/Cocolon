@@ -488,7 +488,10 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         savedAppearance ? element(View, { style: { flex: 1, minWidth: 0 } },
           element(Button, { variant: 'primary', style: actionSize,
             title: onReloadSavedAppearance ? '詳細を読み直す' : '共有',
-            disabled: savedAppearance.busy || (!onReloadSavedAppearance &&
+            accessibilityLabel: onReloadSavedAppearance ? '詳細を読み直す' : '共有',
+            loading: savedAppearance.sharing === true && !savedAppearance.sharePresented,
+            keepPrimaryColorsWhenDisabled: savedAppearance.sharing === true,
+            disabled: savedAppearance.busy || savedAppearance.sharing || (!onReloadSavedAppearance &&
               (!onSaveImage || !!savedAppearance.draft && savedAppearance.fit?.isCurrent() !== true)),
             onPress: onReloadSavedAppearance ?? onSaveImage })) :
           preview ? element(ScrollView, { horizontal: true, style: { flex: 1 },

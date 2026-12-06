@@ -22,7 +22,6 @@ import TutorialOverlay, {
   syncTutorialSpotlightTarget,
   waitForTutorialFrames,
 } from "../components/TutorialOverlay";
-import CocolonButton from "../components/CocolonButton";
 import { useTutorial } from "../TutorialContext";
 import { useAuth } from "../AuthContext";
 import { useSubscription } from "../SubscriptionContext";
@@ -896,30 +895,6 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
     }
   }, [invalidateReads, loadActiveTab, navigation, refreshing]);
 
-  const handlePressGuide = useCallback(() => {
-    try {
-      if (navigation?.navigate) {
-        navigation.navigate("CocolonGuide", { screenId: "piece" });
-        return;
-      }
-    } catch (e) {
-      console.warn("NexusScreen: navigate CocolonGuide failed", e);
-    }
-
-    try {
-      const parent =
-        typeof navigation?.getParent === "function" ? navigation.getParent() : null;
-      if (parent && typeof parent.navigate === "function") {
-        parent.navigate("CocolonGuide", { screenId: "piece" });
-        return;
-      }
-    } catch (e) {
-      console.warn("NexusScreen: parent navigate CocolonGuide failed", e);
-    }
-
-    Alert.alert("ガイド", "ガイド画面を開けませんでした。");
-  }, [navigation]);
-
   const handleOpenOwner = useCallback(
     (userId) => {
       if (isTutorialMode) return;
@@ -1467,7 +1442,6 @@ export default function NexusScreen({ navigation, route, pieceUnreadStatus, onPi
             />
           ) : null}
         </View>
-        <CocolonButton variant="secondary" style={styles.guideFooter} title="ピースについて" onPress={handlePressGuide} />
       </ScrollView>
 
       {activeOwnPieceAction ? (
@@ -1535,7 +1509,6 @@ function createStyles(COLORS, ui) {
       maxWidth: CONTENT_MAX_WIDTH,
       alignSelf: 'center',
     },
-        guideFooter: { marginTop: 16 },
         tabBar: {
       marginBottom: 16,
     },

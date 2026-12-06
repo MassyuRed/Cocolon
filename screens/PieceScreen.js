@@ -131,30 +131,6 @@ export default function PieceScreen({ route, pieceUnreadStatus, emotionLogUnread
     }
   }, [navigation]);
 
-  const handlePressGuide = useCallback(() => {
-    try {
-      if (navigation && typeof navigation.navigate === "function") {
-        navigation.navigate("CocolonGuide", { screenId: "piece" });
-        return;
-      }
-    } catch {
-      // noop
-    }
-
-    try {
-      const parent =
-        typeof navigation?.getParent === "function" ? navigation.getParent() : null;
-      if (parent && typeof parent.navigate === "function") {
-        parent.navigate("CocolonGuide", { screenId: "piece" });
-        return;
-      }
-    } catch {
-      // noop
-    }
-
-    Alert.alert("ガイド", "ガイド画面へのナビゲーションがまだ設定されていません。");
-  }, [navigation]);
-
   return (
     <View ref={screenRootRef} collapsable={false} style={styles.container}>
       <StatusBar
@@ -181,7 +157,6 @@ export default function PieceScreen({ route, pieceUnreadStatus, emotionLogUnread
             createButtonRef: tutorial.createButtonRef,
           }}
           onScroll={tutorial.handleTutorialScroll}
-          onPressGuide={handlePressGuide}
           onOpenPieceLibrary={tutorial.openPieceLibrary}
           onOpenEmotionLog={openEmotionLog}
           onOpenPieceCreate={openPieceCreateFromHome}
@@ -263,7 +238,6 @@ function createStyles(COLORS, ui) {
       alignSelf: 'center',
     },
 
-    guideFooter: { marginTop: 16 },
     globalSummaryBlock: {
       marginBottom: 20,
     },

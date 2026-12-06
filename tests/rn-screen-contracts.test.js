@@ -1527,8 +1527,8 @@ test('Piece RN surfaces preserve entry routing, read-side feed, tutorial pieces,
     'PieceTutorialCreateModal',
     'navigation.navigate("PieceHistory")',
     'navigation.navigate("EmotionLog")',
-    'navigation.navigate("CocolonGuide", { screenId: "piece" })',
   ], 'PieceScreen.js Phase 8 split guard');
+  assertNotIncludes(piece + pieceHomeMainActions + nexus, ['ピースについて'], 'Piece no longer renders a guide footer');
 
   assertIncludes(pieceGlobalSummary, [
     'export function usePieceHomeGlobalSummary',

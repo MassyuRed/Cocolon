@@ -901,8 +901,6 @@ test('publication approval only works once for the authenticated saved body', as
 });
 async function pressImageEditorShare(host) {
   await imageEditorModal(host).props.onSaveImage();
-  const dismissed = imageEditorModal(host);
-  if (dismissed?.props.visible === false) await dismissed.props.onDismiss();
   await tick();
 }
 async function prepareImageFromEditor(host) {
@@ -1044,7 +1042,7 @@ for (const appearanceUnavailable of [false, true]) {
       assert.match(original.message, /保存済みの見た目で画像を準備できます/);
     }
     await pressImageEditorShare(host);
-    assert.equal(imageEditorModal(host), undefined);
+    assert.equal(imageEditorModal(host).props.savedAppearance.sharing, true);
     assert.equal(prepared.length, 1);
     assert.equal(prepared[0].piece_text, checkedText);
     assert.equal(prepared[0].visual_recipe.theme.theme_id, appearanceUnavailable ? 'soft_paper' : 'quiet_night');
@@ -1132,7 +1130,7 @@ test('a creation route with missing or mismatched publication approval never wri
 });
 
 for (const os of ['ios', 'android']) for (const outcome of ['cancelled', 'share_result_returned']) {
-  test(`a private creation on ${os} goes straight to native share and closes on ${outcome}`, async () => {
+  test(`a private creation on ${os} returns on selection and keeps the editor on cancellation (${outcome})`, async () => {
     const saved = record(), effects = [];
     const h = harness({ os, send: url => url.endsWith('/appearance') ? packet({ piece_id: PID,
       row_version: saved.row_version, plan_capabilities: { format_selection: 'automatic',
@@ -1153,8 +1151,9 @@ for (const os of ['ios', 'android']) for (const outcome of ['cancelled', 'share_
     await pressImageEditorShare(host);
     assert.deepEqual(effects, []);
     await host.exportAttempt.onTarget({ isCurrent: () => true }, null);
-    assert.deepEqual(effects, ['native share', 'return']);
-    assert.equal(host.render(), null);
+    assert.deepEqual(effects, outcome === 'cancelled' ? ['native share'] : ['native share', 'return']);
+    if (outcome === 'cancelled') assert.equal(imageEditorModal(host).props.savedAppearance.sharing, false);
+    else assert.equal(host.render(), null);
     assert.deepEqual(h.calls.map(([url, init]) => [url, init.method]), [
       [`/emotion/piece/${PID}`, 'GET'], [`/emotion/piece/${PID}/appearance`, 'GET']]);
     host.componentWillUnmount();
@@ -1273,7 +1272,7 @@ for (const outcome of ['confirmed', 'response lost', 'not committed', 'different
   await pressImageEditorShare(host);
   assert.equal(h.calls.filter(([, init]) => init.method === 'PATCH').length, 1);
   if (outcome === 'confirmed' || outcome === 'response lost') {
-    assert.equal(imageEditorModal(host), undefined);
+    assert.equal(imageEditorModal(host).props.savedAppearance.sharing, true);
     const current = host.controller.getView().record;
     assert.equal(current.piece_id, PID);
     assert.equal(current.row_version, 3);
@@ -1362,12 +1361,14 @@ for (const concurrentChange of ['appearance', 'visibility']) {
     const { savedAppearance: editor } = imageEditorModal(host).props;
     editor.onFit({ key: h.preparePieceNativeSavedDisplay(editor.draft).key, isCurrent: () => true }, null);
     await pressImageEditorShare(host);
-    assert.equal(imageEditorModal(host), undefined);
+    const conflict = imageEditorModal(host);
+    assert.equal(conflict.props.savedAppearance.sharing, false);
     assert.deepEqual(events.map(event => event.slice(0, 2)), [['prepare', 4]]);
     assert.equal(host.exportAttempt, null);
     assert.equal(host.controller.getView().record.row_version, 3);
-    assert.match(texts(host.render()).join(' '), /保存済みのPieceが更新されています/);
-    await button(host, '同じPieceを読み込み直す').props.onPress();
+    assert.match(conflict.props.savedAppearance.message, /保存済みのPieceが更新されています/);
+    await conflict.props.onReloadSavedAppearance();
+    assert.equal(imageEditorModal(host), undefined);
     assert.equal(host.controller.getView().record.row_version, 4);
     assert.equal(host.controller.getView().record.piece_text, original.piece_text);
     assert.equal(host.controller.getView().record.visual_recipe_hash, saved.visual_recipe_hash);
@@ -1871,16 +1872,12 @@ test('a redirected legacy history request opens the inline posted history on foc
   n.dispose();
 });
 
-test('the ordinary Piece screen opens its guide chapter from the end of every tab', () => {
+test('Piece tabs no longer add a guide button to the footer', () => {
   const n = nexusEntryHarness();
-  assert.ok(!nodes(n.header()).some(node => node.props.accessibilityLabel === 'ピースのガイドを開く'));
   for (const tab of ['piece', 'emotion_log', 'history', 'posted_history']) {
     n.tab(tab);
-    const guide = n.find('ScrollView').children.at(-1);
-    assert.equal(guide.props.title, 'ピースについて');
-    guide.props.onPress();
+    assert.ok(!nodes(n.find('ScrollView')).some(node => node.props.title === 'ピースについて'));
   }
-  assert.deepEqual(n.routes, Array.from({ length: 4 }, () => ['CocolonGuide', { screenId: 'piece' }]));
   n.dispose();
 });
 
@@ -2164,11 +2161,11 @@ test('owner entry remains available independently of public and resonance loadin
   n.dispose();
 });
 
-function exportHost({prepareWait, fresh, captureWait, send=ownerSend, result={outcome:'saved_to_photos'}, pieceTextMetrics}={}) {
+function exportHost({prepareWait, fresh, captureWait, send=ownerSend, result={outcome:'saved_to_photos'}, pieceTextMetrics, os}={}) {
   const events=[];
   const asset={dispose:async()=>events.push('dispose'),saveToPhotos:async()=>{events.push('photos');return result;},
     openShare:async()=>{events.push('share');return result;}};
-  const h=harness({send,pieceTextMetrics,exportPrepare:async options=>{events.push(['prepare',options]);if(prepareWait)await prepareWait;
+  const h=harness({send,pieceTextMetrics,os,exportPrepare:async options=>{events.push(['prepare',options]);if(prepareWait)await prepareWait;
     return {record:fresh||record(),capture:async target=>{events.push(['capture',target]);if(captureWait)await captureWait;return asset;}};}});
   const host=ownerHost(h,savedEntry(),{flags:{piece_v2_owner_read_enabled:true,piece_v2_export_enabled:true}});
   const target={isCurrent:()=>true};
@@ -2176,11 +2173,16 @@ function exportHost({prepareWait, fresh, captureWait, send=ownerSend, result={ou
     host.exportAttempt?.onTarget(target,null);return host.exportAttempt;};
   return {h,host,events,asset,target,ready};
 }
-test('image editor prepares the checked canvas during iOS dismissal and opens the native sheet once', async () => {
-  const h=harness(),host=ownerHost(h);host.componentDidMount();await tick();
-  assert.equal(canOpenCheckedImage(host), false);host.componentWillUnmount();
-  const u=exportHost({ result: { outcome: 'share_result_returned' } });
-  u.host.componentDidMount(); await tick(); assert.equal(u.events.length, 0);
+test('iOS keeps the image editor open and busy until native presentation, then exits after sharing', async () => {
+  const u = exportHost({ result: { outcome: 'share_result_returned' } });
+  let presented, finishShare;
+  u.asset.openShare = ({ onPresented }) => {
+    u.events.push('share');
+    presented = onPresented;
+    return new Promise(resolve => { finishShare = resolve; });
+  };
+  u.host.componentDidMount();
+  await tick();
   const displayed = u.host.controller.getView().record;
   await openCheckedImage(u.host);
   const editor = imageEditorModal(u.host);
@@ -2189,46 +2191,43 @@ test('image editor prepares the checked canvas during iOS dismissal and opens th
   assert.equal(u.events.length, 1);
   assert.equal(u.events[0][1].pieceId, PID);
   assert.equal(u.events[0][1].expectedUserId, OWNER);
-  const dismissal = imageEditorModal(u.host);
-  assert.equal(dismissal.props.visible, false);
-  assert.equal(dismissal.props.retainDismiss, true);
-  assert.equal(dismissal.props.savedAppearance, undefined);
-  assert.equal(button(u.host, '共有する'), undefined);
+  assert.equal(imageEditorModal(u.host).props.visible, true);
+  assert.equal(imageEditorModal(u.host).props.savedAppearance.sharing, true);
+  assert.equal(imageEditorModal(u.host).props.savedAppearance.sharePresented, false);
+  assert.equal(button(u.host, '画像の準備をやめる'), undefined);
+  assert.ok(!texts(u.host.render()).some(value => value.includes('回収できません')));
   const canvas = nodes(u.host.render()).find(node => node.type === 'PieceExportCanvas');
   assert.equal(canvas.props.savedRecord, displayed);
-  await canvas.props.onCaptureTargetChange(u.target, null);
-  assert.deepEqual(u.events.map(event => event[0]), ['prepare', 'capture']);
-  const attempt = u.host.exportAttempt;
-  const share = dismissal.props.onDismiss();
-  await dismissal.props.onDismiss();
-  attempt.onTarget(u.target, null);
-  await share;
-  assert.equal(u.events.filter(event => event === 'share').length, 1);
-  assert.equal(u.events.filter(event => Array.isArray(event) && event[0] === 'capture').length, 1);
-  assert.equal(u.h.alerts.length, 0);
-  assert.ok(texts(u.host.render()).includes('共有画面を閉じました。'));
+  const work = canvas.props.onCaptureTargetChange(u.target, null);
+  await tick();
+  assert.deepEqual(u.events.map(event => Array.isArray(event) ? event[0] : event), ['prepare', 'capture', 'share']);
+  presented();
+  assert.equal(imageEditorModal(u.host).props.savedAppearance.sharePresented, true);
+  finishShare({ outcome: 'share_result_returned' });
+  await work;
+  assert.equal(imageEditorModal(u.host), undefined);
   assert.equal(u.host.controller.getView().record, displayed);
+  assert.equal(u.h.alerts.length, 0);
   u.host.componentWillUnmount();
 });
-test('dismissing the iOS editor during PNG capture opens the sheet when capture finishes', async () => {
+
+test('the editor waits for PNG capture without launching the native sheet early', async () => {
   let finishCapture;
   const captureWait = new Promise(resolve => { finishCapture = resolve; });
   const u = exportHost({ captureWait, result: { outcome: 'share_result_returned' } });
   u.host.componentDidMount(); await tick();
   await openCheckedImage(u.host);
   await imageEditorModal(u.host).props.onSaveImage();
-  const dismissal = imageEditorModal(u.host);
   const exportWork = u.host.exportAttempt.onTarget(u.target, null);
   assert.deepEqual(u.events.map(event => event[0]), ['prepare', 'capture']);
-
-  await dismissal.props.onDismiss();
-  assert.equal(u.events.length, 2);
+  assert.equal(imageEditorModal(u.host).props.savedAppearance.sharing, true);
   finishCapture(); await exportWork;
   assert.deepEqual(u.events.map(event => Array.isArray(event) ? event[0] : event),
     ['prepare', 'capture', 'share', 'dispose']);
   u.host.componentWillUnmount();
 });
-test('a ready export canvas and dismissed iOS editor still wait for the authorized export read', async () => {
+
+test('the editor and a ready export canvas still wait for the authorized owner read', async () => {
   let ready;
   const prepareWait = new Promise(resolve => { ready = resolve; });
   const u = exportHost({ prepareWait, result: { outcome: 'share_result_returned' } });
@@ -2237,8 +2236,8 @@ test('a ready export canvas and dismissed iOS editor still wait for the authoriz
   await imageEditorModal(u.host).props.onSaveImage();
   const canvas = nodes(u.host.render()).find(node => node.type === 'PieceExportCanvas');
   await canvas.props.onCaptureTargetChange(u.target, null);
-  await imageEditorModal(u.host).props.onDismiss();
   assert.deepEqual(u.events.map(event => event[0]), ['prepare']);
+  assert.equal(imageEditorModal(u.host).props.savedAppearance.sharing, true);
   ready(); await tick();
   assert.deepEqual(u.events.map(event => Array.isArray(event) ? event[0] : event), ['prepare', 'capture', 'share', 'dispose']);
   u.host.componentWillUnmount();
@@ -2254,15 +2253,14 @@ test('an early iOS export canvas failure preserves the authorized export read fa
   const canvas = nodes(host.render()).find(node => node.type === 'PieceExportCanvas');
   canvas.props.onCaptureUnavailable();
   assert.equal(host.exportAttempt.abort.signal.aborted, false);
-  await imageEditorModal(host).props.onDismiss();
   rejectPrepare({ code: 'PIECE_FEATURE_DISABLED' }); await tick();
   assert.equal(host.exportAttempt, null);
   assert.equal(refreshes, 1);
   assert.ok(texts(host.render()).includes('画像の保存・共有は現在利用できません。'));
   host.componentWillUnmount();
 });
-for (const dismissFirst of [true, false]) {
-  test(`an approved appearance avoids a repeat detail read even when iOS dismissal races export (dismiss first: ${dismissFirst})`, async () => {
+for (const canvasFirst of [true, false]) {
+  test(`an approved appearance avoids a repeat detail read regardless of when the canvas is ready (canvas first: ${canvasFirst})`, async () => {
     let fresh = record(), reads = 0, finishExportRead;
     const pendingExportRead = new Promise(resolve => { finishExportRead = resolve; });
     const events = [];
@@ -2299,29 +2297,23 @@ for (const dismissFirst of [true, false]) {
     const editor = modal.props.savedAppearance;
     editor.onFit({ key: h.preparePieceNativeSavedDisplay(editor.draft).key, isCurrent: () => true }, null);
     await modal.props.onSaveImage(); await tick();
-    const dismissal = imageEditorModal(host);
-    assert.equal(dismissal.props.visible, false);
+    assert.equal(imageEditorModal(host).props.visible, true);
     assert.equal(reads, 2, 'one initial read plus one after the appearance write');
     assert.deepEqual(events, ['prepare']);
-    if (dismissFirst) {
-      await dismissal.props.onDismiss();
-      assert.deepEqual(events, ['prepare']);
-    }
+    const target = { isCurrent: () => true };
+    if (canvasFirst) await host.exportAttempt.onTarget(target, null);
     finishExportRead(); await tick();
     assert.equal(host.controller.getView().record.visual_recipe.theme.theme_id, 'quiet_night');
-    await host.exportAttempt.onTarget({ isCurrent: () => true }, null);
-    if (!dismissFirst) {
-      assert.deepEqual(events, ['prepare', 'capture']);
-      await dismissal.props.onDismiss();
-    }
+    if (!canvasFirst) await host.exportAttempt.onTarget(target, null);
     assert.deepEqual(events, ['prepare', 'capture', 'share']);
     host.componentWillUnmount();
   });
 }
-test('an action-only iOS share returns to its list after native completion across backgrounding', async () => {
+for (const os of ['ios', 'android']) for (const outcome of ['share_result_returned', 'cancelled']) test(
+  `an action-only ${os} share hides the interim panel and handles ${outcome} after backgrounding`, async () => {
   const saved = record({ visibility_scope: 'public' });
   const finished = [];
-  const u = exportHost({ fresh: saved, send: url => url.endsWith('/appearance')
+  const u = exportHost({ os, fresh: saved, send: url => url.endsWith('/appearance')
     ? packet({ piece_id: PID, row_version: saved.row_version, plan_capabilities: {
       format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
       aspect_ratios: ['4:5'], branding_modes: ['required_subtle'] } }) : packet(saved) });
@@ -2334,33 +2326,41 @@ test('an action-only iOS share returns to its list after native completion acros
   };
   u.host.componentDidMount(); await tick();
   await imageEditorModal(u.host).props.onSaveImage();
-  const dismissal = imageEditorModal(u.host);
-  assert.equal(dismissal.props.visible, false);
+  assert.equal(imageEditorModal(u.host).props.visible, true);
   assert.equal(u.events.length, 1);
   assert.equal(u.events[0][0], 'prepare');
-  await dismissal.props.onDismiss(); await tick();
   const shared = u.host.exportAttempt.onTarget(u.target, null); await tick();
-  u.h.background('background'); u.h.background('active'); await tick();
+  u.h.background('background');
+  assert.equal(u.host.render(), null, 'no private detail or unavailable panel behind the system sheet');
+  u.h.background('active'); await tick();
   assert.equal(u.h.calls.length, 2);
   assert.equal(imageEditorModal(u.host), undefined);
   assert.ok(!texts(u.host.render()).includes(saved.piece_text));
-  finishShare({ outcome: 'share_result_returned' }); await shared;
-  assert.deepEqual(finished, [undefined]);
+  finishShare({ outcome }); await shared; await tick();
   assert.equal(u.events.filter(event => event === 'share').length, 1);
-  assert.equal(u.host.render(), null);
+  if (outcome === 'cancelled') {
+    assert.deepEqual(finished, []);
+    assert.equal(imageEditorModal(u.host).props.savedAppearance.sharing, undefined);
+    assert.equal(imageEditorModal(u.host).props.savedAppearance.record.piece_id, saved.piece_id);
+    assert.equal(u.h.calls.length, 4, 're-read detail and appearance for the same Piece');
+  } else {
+    assert.deepEqual(finished, [undefined]);
+    assert.equal(u.host.render(), null);
+  }
   u.host.componentWillUnmount();
 });
-test('a late iOS editor dismissal cannot share a prepared PNG after leaving the Piece', async () => {
-  const { host, events, target } = exportHost();
+test('a delayed capture cannot open the native sheet after leaving the editor', async () => {
+  let finishCapture;
+  const captureWait = new Promise(resolve => { finishCapture = resolve; });
+  const { host, events, target } = exportHost({ captureWait });
   host.componentDidMount(); await tick();
   await openCheckedImage(host);
   await imageEditorModal(host).props.onSaveImage();
-  const oldDismissal = imageEditorModal(host).props.onDismiss;
-  await host.exportAttempt.onTarget(target, null);
+  const work = host.exportAttempt.onTarget(target, null);
   const props = host.props;
   host.props = { ...props, enabled: false }; host.componentDidUpdate();
   host.props = props; host.componentDidUpdate();
-  await oldDismissal();
+  finishCapture(); await work;
   assert.deepEqual(events.map(event => Array.isArray(event) ? event[0] : event), ['prepare', 'capture', 'dispose']);
   assert.equal(events[0][1].signal.aborted, true);
   assert.equal(host.exportAttempt, null);
@@ -2396,12 +2396,10 @@ for (const os of ['ios', 'android']) for (const [tier, ratio] of [
     assert.deepEqual(copy(imageEditorModal(host).props.savedAppearance.capabilities), caps);
     await pressImageEditorShare(host);
     const waiting = host.exportAttempt;
-    const stop = button(host, '画像の準備をやめる');
-    assert.ok(stop, 'the owner can return to the saved body during the initial read');
-    assert.equal(stop.props.disabled, false);
-    await open();
-    assert.equal(imageEditorModal(host), undefined);
-    stop.props.onPress();
+    const editor = imageEditorModal(host);
+    assert.equal(editor.props.savedAppearance.sharing, true);
+    assert.equal(button(host, '画像の準備をやめる'), undefined);
+    await editor.props.onClose();
     assert.equal(waiting.abort.signal.aborted, true);
     releaseFirst(); await tick();
     assert.equal(host.exportAttempt, null);
@@ -2409,7 +2407,7 @@ for (const os of ['ios', 'android']) for (const [tier, ratio] of [
 
     await prepareImageFromEditor(host);
     const next = host.exportAttempt;
-    button(host, '画像の準備をやめる').props.onPress();
+    await imageEditorModal(host).props.onClose();
     await next.onTarget(native.target(), null);
     assert.equal(host.exportAttempt, null);
     assert.equal(host.controller.getView().record.piece_text, saved.piece_text);
@@ -2417,19 +2415,19 @@ for (const os of ['ios', 'android']) for (const [tier, ratio] of [
     assert.equal(native.calls.filter(([kind]) => ['capture', 'image-use', 'share', 'photo'].includes(kind)).length, 0);
 
     await prepareImageFromEditor(host);
-    const staleStop = button(host, '画像の準備をやめる').props.onPress;
+    const staleClose = imageEditorModal(host).props.onClose;
     let closeShare;
     native.state.shareWait = { promise: new Promise(resolve => { closeShare = resolve; }) };
     native.state.shareResult = { success: false };
     const sharing = host.exportAttempt.onTarget(native.target(), null);
     await tick();
     assert.equal(native.calls.filter(([kind]) => kind === 'share').length, 1);
-    assert.equal(button(host, '画像の準備をやめる').props.disabled, true);
-    staleStop(); await open();
+    assert.equal(button(host, '画像の準備をやめる'), undefined);
+    await staleClose(); await open();
     assert.equal(host.exportOperation.phase, 'running');
-    assert.equal(imageEditorModal(host), undefined);
+    assert.equal(imageEditorModal(host).props.visible, true);
     closeShare(); await sharing;
-    assert.ok(texts(host.render()).includes('共有をキャンセルしました。'));
+    assert.equal(imageEditorModal(host).props.savedAppearance.sharing, false);
     assert.equal(host.controller.getView().record, displayed);
     assert.deepEqual(Array.from(native.calls, ([kind]) => kind).filter(kind => ['capture', 'image-use', 'share', 'photo'].includes(kind)),
       ['capture', 'image-use', 'share']);
@@ -2469,7 +2467,7 @@ test('a tall patterned Piece mounts one capture canvas at a time and preserves i
   assert.deepEqual(canvases(), ['PieceExportCanvas']);
   assert.equal(u.host.controller.getView().record.piece_text, saved.piece_text);
   const attempt = u.host.exportAttempt;
-  button(u.host, '画像の準備をやめる').props.onPress();
+  await imageEditorModal(u.host).props.onClose();
   assert.equal(attempt.abort.signal.aborted, true);
   assert.deepEqual(canvases(), []);
   u.host.componentWillUnmount();
@@ -3102,7 +3100,7 @@ for (const stage of ['appearance', 'export preparation']) test(`a Piece removed 
     removed = true;
     await pressImageEditorShare(host);
     assert.equal(!canOpenCheckedImage(host), true);
-    await button(host, '同じPieceを読み込み直す').props.onPress();
+    await imageEditorModal(host).props.onReloadSavedAppearance();
   }
   assert.equal(h.calls.at(-1)[0], '/emotion/piece/' + PID);
   assert.equal(host.controller.getView().code, 'PIECE_NOT_FOUND');

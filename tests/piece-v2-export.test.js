@@ -70,6 +70,11 @@ function harness({os='ios', version=35, record=fixture(), confirmImageUse=false}
     return state.shareResult;
   };
   const context = vm.createContext({ crypto:crypto.webcrypto, Uint8Array, FileSystem, Dirs:{CacheDir:'/cache'},
+    DeviceEventEmitter: { addListener(event, callback) {
+      assert.equal(event, 'CocolonPieceSharePresented');
+      state.onSharePresented = callback;
+      return { remove() { state.onSharePresented = null; } };
+    } },
     Date: class extends Date { static now() { return state.now; } },
     Platform:{OS:os,Version:version},
     PermissionsAndroid:{PERMISSIONS:{WRITE_EXTERNAL_STORAGE:'write'},RESULTS:{GRANTED:'granted'},request:async()=>{
@@ -805,3 +810,22 @@ for (const action of ['saveToPhotos', 'openShare']) {
     });
   }
 }
+
+test('iOS share reports presentation only for its own operation and removes the listener on return', async () => {
+  const h = harness();
+  const piece = await image(h);
+  let closeShare, presented = 0;
+  h.state.shareWait = { promise: new Promise(resolve => { closeShare = resolve; }) };
+  h.state.shareResult = { success: true };
+  const result = piece.openShare({ onPresented: () => { presented++; } });
+  while (!h.state.onSharePresented) await new Promise(resolve => setImmediate(resolve));
+  const options = h.calls.find(([kind]) => kind === 'share')[1];
+  assert.match(options.cocolonPiecePresentationId, /^[0-9a-f]{32}$/);
+  h.state.onSharePresented('different-operation');
+  assert.equal(presented, 0);
+  h.state.onSharePresented(options.cocolonPiecePresentationId);
+  assert.equal(presented, 1);
+  closeShare();
+  assert.equal((await result).outcome, 'share_result_returned');
+  assert.equal(h.state.onSharePresented, null);
+});

@@ -1,0 +1,22 @@
+diff --git a/node_modules/react-native-share/ios/RNShare.mm b/node_modules/react-native-share/ios/RNShare.mm
+--- a/node_modules/react-native-share/ios/RNShare.mm
++++ b/node_modules/react-native-share/ios/RNShare.mm
+@@ -403,2 +403,17 @@
+-    [controller presentViewController:shareController animated:YES completion:nil];
++    NSString *piecePresentationId = [RCTConvert NSString:options[@"cocolonPiecePresentationId"]];
++    void (^onPresented)(void) = nil;
++    if (piecePresentationId.length > 0) {
++        if (!controller.viewIfLoaded.window || controller.isBeingDismissed || controller.presentedViewController) {
++            shareController.completionWithItemsHandler = nil;
++            reject(@"error", @"Share presenter unavailable", nil);
++            return;
++        }
++        onPresented = ^{
++            [self.bridge enqueueJSCall:@"RCTDeviceEventEmitter"
++                               method:@"emit"
++                                 args:@[@"CocolonPieceSharePresented", piecePresentationId]
++                           completion:NULL];
++        };
++    }
++    [controller presentViewController:shareController animated:YES completion:onPresented];
+     shareController.view.tintColor = [RCTConvert UIColor:options[@"tintColor"]];
