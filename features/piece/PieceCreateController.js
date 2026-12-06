@@ -177,7 +177,7 @@ export function createPieceCreateController(configuration = {}) {
               ? '操作の結果を確認できませんでした。もう一度結果を確認できます。'
               : '保存結果を確認できませんでした。同じ保存要求で結果を確認できます。'
             : saveCode === 'PIECE_QUOTA_EXHAUSTED'
-              ? '今月のPiece保存回数の上限に達したため、このPieceは保存されていません。保存枠が変わった後に、同じ保存要求で再試行できます。'
+              ? 'ピースは保存されていません。もう一度お試しください。'
             : saveCode ? new PieceApiError(saveCode).message : '' });
     }
     if (!disposed && enabled && cancelIntent) {

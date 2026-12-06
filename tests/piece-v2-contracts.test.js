@@ -385,17 +385,22 @@ for (const tier of ['free', 'plus', 'premium']) {
     assert.deepEqual(copy(received), raw);
     assert.ok(Object.isFrozen(received.quota)); assert.ok(Object.isFrozen(received.plan_capabilities.theme_ids));
     assert.equal(api.calls.length, 1);
-    assert.equal(api.calls[0][1].headers['X-Piece-Image-Quota'], '1');
+    assert.equal(api.calls[0][1].headers['X-Piece-Image-Quota'], '2');
   });
 }
 
-test('a Plus snapshot from before the rollout remains readable, while unlimited metadata must be consistent', async () => {
-  const raw = subscriberVisualPreview('plus');
-  raw.quota = { ...raw.quota, save_limit: 30, saved_count: 32, remaining_count: 0, can_save: false };
-  const api = load({ send: async () => ({ status: 200, json: async () => raw }) });
-  assert.deepEqual(copy(await api.requestPiecePreview(request(), options())), raw);
-  raw.quota.save_limit = null;
-  await assert.rejects(api.requestPiecePreview(request(), options()), isCode('PIECE_TEMPORARILY_UNAVAILABLE'));
+test('old Free and Plus snapshots remain readable and new unlimited metadata stays consistent', async () => {
+  for (const [tier, oldLimit] of [['free', 5], ['plus', 30]]) {
+    const raw = subscriberVisualPreview(tier);
+    raw.quota = { ...raw.quota, save_limit: oldLimit, saved_count: 32, remaining_count: 0, can_save: false };
+    const api = load({ send: async () => ({ status: 200, json: async () => raw }) });
+    assert.deepEqual(copy(await api.requestPiecePreview(request(), options())), raw);
+
+    raw.quota.save_limit = null;
+    await assert.rejects(api.requestPiecePreview(request(), options()), isCode('PIECE_TEMPORARILY_UNAVAILABLE'));
+    Object.assign(raw.quota, { remaining_count: null, can_save: true });
+    assert.deepEqual(copy(await api.requestPiecePreview(request(), options())), raw);
+  }
 });
 const expandedThemes = ['soft_paper', 'quiet_night', 'rose_paper', 'rose_berry', 'sand_umber', 'sand_olive',
   'mist_slate', 'mist_teal', 'lavender_ink', 'lavender_plum', 'forest_mint', 'ocean_ice'];
@@ -541,7 +546,7 @@ test('PATCH reuses authenticated transport/session recheck with exact2 body, no 
   assert.equal(api.calls[0][0], '/emotion/piece/preview/' + expected.preview_id);
   const sent = api.calls[0][1]; assert.equal(sent.method, 'PATCH'); assert.equal(sent.auth, true);
   assert.equal(sent.expectedUserId, OWNER); assert.equal(sent.headers['Idempotency-Key'], undefined);
-  assert.equal(sent.headers['X-Piece-Image-Quota'], '1');
+  assert.equal(sent.headers['X-Piece-Image-Quota'], '2');
   assert.deepEqual(JSON.parse(sent.body), { expected_preview_revision: 1, visual_selection: visualRequest().visual_selection });
   assert.deepEqual(api.sessions, [OWNER, OWNER]);
 });
@@ -803,7 +808,7 @@ test('save returns only matching closed server errors and does not infer public 
 test('quota exhaustion is a save error and never a preview rejection or save admission', async () => {
   const api = load({ send: async () => ({ status: 409, json: async () => ({ code: 'PIECE_QUOTA_EXHAUSTED' }) }) });
   await assert.rejects(api.requestPieceSave(saveRequest(), options()), error => {
-    assert.equal(error.message, '今月のピースの画像化回数が上限に達しました。日本時間の毎月1日に5件へ戻ります。');
+    assert.equal(error.message, 'ピースの画像化を完了できませんでした。もう一度お試しください。');
     return isCode('PIECE_QUOTA_EXHAUSTED')(error);
   });
   await assert.rejects(api.requestPiecePreview(request(), options()), isCode('PIECE_TEMPORARILY_UNAVAILABLE'));

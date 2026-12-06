@@ -3,8 +3,6 @@ import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
 import { WATASHI_MAP_PAID_NOTICE } from "../components/selfStructure/watashiMapAccessPolicy";
 import { CATEGORY_OPTIONS } from "../screens/input/inputOptions";
 
-const paidPlans = PREMIUM_UI_ENABLED ? "Plus・Premium" : "Plus";
-
 export function normalizeGuideScreenId(raw) {
   const source = String(raw || "").trim();
   if (!source) return "unknown";
@@ -147,10 +145,6 @@ export const guidesJa = Object.freeze({
       {
         type: "p",
         text: "ピース画面のタブを横にスライドし、右端の「履歴」を選ぶと、現在投稿しているピースを見返せます。「投稿」と「履歴」では、自分のピースの右下にあるメニューを開き、「画像化」で画像編集を開けます。「削除」を選ぶと、削除する前に確認が表示されます。",
-      },
-      {
-        type: "note",
-        text: `Freeでは画像化が月5件までで、毎月1日（日本時間）に利用件数がリセットされます。${paidPlans}では画像化の件数は無制限です。`,
       },
     ],
   },

@@ -1655,7 +1655,7 @@ for (const ordinary of [false, true]) {
         u.finishFirst(packet({ piece_id: PID, receipt_id: RID, outcome: 'succeeded', idempotency_replayed: false }));
         await u.pending;
         assert.equal(u.host.controller.getView().canRetryDelete, true);
-        assert.ok(!texts(u.host.render()).includes('ピースを削除しました。使用済みの画像化回数は戻りません。'));
+        assert.ok(!texts(u.host.render()).includes('ピースを削除しました。'));
       }
       const retry = button(u.host, '同じ削除要求で結果を確認');
       const next = retry.props.onPress();
@@ -1666,7 +1666,7 @@ for (const ordinary of [false, true]) {
       assert.equal(requests[1][0], u.originalRequest[0]);
       assert.equal(requests[1][1].body, u.originalRequest[1].body);
       assert.equal(requests[1][1].headers['Idempotency-Key'], u.originalRequest[1].headers['Idempotency-Key']);
-      assert.ok(texts(u.host.render()).includes('ピースを削除しました。使用済みの画像化回数は戻りません。'));
+      assert.ok(texts(u.host.render()).includes('ピースを削除しました。'));
       assert.equal(u.host.controller.getView().canRetryDelete, false);
       assert.equal(button(u.host, '保存したPieceを読み込む'), undefined);
       if (!ordinary) {

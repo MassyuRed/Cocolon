@@ -124,7 +124,7 @@ export function createPieceOwnerHistoryController(configuration = {}) {
         const wasPublic = deletion?.wasPublic;
         deletion = null;
         state = { ...empty(), phase: 'idle', deletedPieceId: result.piece_id,
-          message: 'ピースを削除しました。使用済みの画像化回数は戻りません。' };
+          message: 'ピースを削除しました。' };
         if (wasPublic) notifyNexusFeedChange(ticket.context.expectedUserId, ['piece']);
       } else {
         // Fetch the current saved record after visibility acknowledgement.

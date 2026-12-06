@@ -212,9 +212,9 @@ test('Plus purchase waits for a current sales decision while restore stays avail
     assert.match(detailedText, /記録1件につき最大1問が届きます。答えずに進むこともできます/);
     assert.match(detailedText, /気になるテーマを選んで問いを受け取り/);
     assert.match(detailedText, /保存済みの月次マップを全期間/);
-    assert.match(detailedText, /ピースの画像化は無制限/);
+    assert.match(detailedText, /配色、書体、文字の大きさや揃え方/);
     assert.match(detailedText, /専用のカラーテーマ6種類/);
-    assert.doesNotMatch(detailedText, /Free|Plus|Premium|日本時間の毎月1日/);
+    assert.doesNotMatch(detailedText, /Free|Plus|Premium|日本時間の毎月1日|無制限/);
     await Renderer.act(async () => buttonByText('詳細を閉じる').props.onPress());
     assert.equal(visibleText(), initialText);
 
@@ -703,8 +703,7 @@ test('the release manual switches between all four chapters and resets the chapt
       '全プランで記録の全期間を見返せます']],
     ['ピース', ['ピースを作って行き先を選ぶ', 'Emlisに投稿', '画像化する', '「共有」を押すと端末の共有画面が開きます', '自分のピースの右下にあるメニュー', '「削除」を選ぶと、削除する前に確認が表示されます',
       '投稿履歴', '現在投稿しているピース',
-      'Freeでは「ソフトペーパー」「静かな夜」の2色', 'Plusプランでは、選べる配色が増え',
-      'Freeでは画像化が月5件まで', '毎月1日（日本時間）', 'Plusでは画像化の件数は無制限']],
+      'Freeでは「ソフトペーパー」「静かな夜」の2色', 'Plusプランでは、選べる配色が増え']],
     ['フォロー機能', ['ID検索', 'フォローする', '申請必要', '相手の歯車', '感情通知を受け取る', '自分が投稿したピースと、フォロー中の人があなたに公開したピース', '感情・強さ・時刻']],
   ]) {
     const previousBody = h.root.root.findByType('ScrollView');
@@ -718,6 +717,7 @@ test('the release manual switches between all four chapters and resets the chapt
       )).join('')
     )).join('\n');
     for (const excerpt of excerpts) assert.ok(visibleText.includes(excerpt), excerpt);
+    if (label === 'ピース') assert.doesNotMatch(visibleText, /月5件|毎月1日|無制限/);
     assert.doesNotMatch(visibleText, /Emlisからの問いを受け取る/);
     assert.doesNotMatch(visibleText, /もしもルート|Premium|プレミアム/);
     assert.doesNotMatch(visibleText, /非公開アカウント|ベルのボタン|三点ボタン/);

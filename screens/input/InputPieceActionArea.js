@@ -821,7 +821,7 @@ export default class InputPieceActionArea extends React.Component {
     };
     const onPost = destination('post'), onSaveImage = destination('image');
     const saveRetryLabel = textFirst ? '操作の結果を確認' :
-      display.saveQuotaRejected === true ? '保存枠を確認して再試行' : '同じ保存要求で結果を確認';
+      display.saveQuotaRejected === true ? 'ピースの保存を再試行' : '同じ保存要求で結果を確認';
     if (textFirst && display.phase === 'saved' && !this.state.open && !this.state.modalRetained) return null;
     if (this.savedMode && this.sourcePhase !== 'ready' && !display.previewRestartToken &&
         !['cancel', 'save'].includes(display.retryKind)) {

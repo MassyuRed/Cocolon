@@ -711,7 +711,7 @@ export class PieceOwnerHistoryHost extends React.Component {
       }
     };
     Alert.alert('Pieceを削除しますか？',
-      'Emlis内のこのピースを削除します。すでに端末へ保存・外部共有された画像は回収できません。削除しても使用済みの画像化回数は戻りません。',
+      'Emlis内のこのピースを削除します。すでに端末へ保存・外部共有された画像は回収できません。',
       [{ text: 'キャンセル', style: 'cancel', onPress: cancel }, { text: '削除する', style: 'destructive',
         onPress: () => {
           if (!current() || this.actionConfirmation !== confirmation) return;

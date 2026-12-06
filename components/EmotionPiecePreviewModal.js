@@ -14,27 +14,6 @@ import CocolonButton from "./CocolonButton";
 import { makeUiTokens, MODAL_ORIENTATIONS } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 
-function toJapaneseDigit(value) {
-  const digits = { 0: "０", 1: "１", 2: "２", 3: "３", 4: "４", 5: "５", 6: "６", 7: "７", 8: "８", 9: "９" };
-  return String(value).replace(/[0-9]/g, (ch) => digits[ch] || ch);
-}
-
-function removeFreePrefix(value) {
-  return String(value || "")
-    .replace(/Piece/g, "ピース")
-    .replace(/Freeの([0-9０-９]+回)/g, "$1")
-    .trim();
-}
-
-function formatRemainingText(quota) {
-  const displayText = removeFreePrefix(quota?.display_text);
-  if (displayText) return displayText;
-
-  const limit = quota?.publish_limit;
-  if (limit == null) return "今月のピース生成回数：無制限";
-  return `今月のピース生成回数：${toJapaneseDigit(limit)}回`;
-}
-
 export default function EmotionPiecePreviewModal({
   visible,
   preview,
@@ -49,7 +28,6 @@ export default function EmotionPiecePreviewModal({
 
   const pieceText = String(preview?.piece_text || preview?.reflection_text || "").trim();
   const questionText = String(preview?.question || "").trim();
-  const remainingText = formatRemainingText(preview?.quota || {});
 
   return (
     <Modal
@@ -85,16 +63,6 @@ export default function EmotionPiecePreviewModal({
             <View style={styles.block}>
               <Text style={styles.blockLabel}>答え</Text>
               <Text style={styles.blockText}>{pieceText || "—"}</Text>
-            </View>
-
-            <View style={styles.quotaCard}>
-              <Ionicons
-                name="stats-chart-outline"
-                size={16}
-                color={colors.TITLE_GOLD}
-                style={styles.quotaIcon}
-              />
-              <Text style={styles.quotaText}>{remainingText}</Text>
             </View>
           </ScrollView>
 
@@ -211,27 +179,6 @@ function createStyles(COLORS, ui) {
       fontWeight: "600",
       color: text.primary ?? COLORS.TEXT_ON_LIGHT,
     },
-    quotaCard: {
-      flexDirection: "row",
-      alignItems: "center",
-      borderRadius: 14,
-      borderWidth: 0,
-      borderColor: COLORS.CARD_BORDER,
-      backgroundColor: COLORS.SURFACE_TONAL,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      marginTop: 4,
-    },
-    quotaIcon: {
-      marginRight: 6,
-    },
-    quotaText: {
-      flex: 1,
-      fontSize: 12,
-      lineHeight: 18,
-      fontWeight: "700",
-      color: text.primary ?? COLORS.TEXT_ON_LIGHT,
-    },
     actions: {
       marginTop: 16,
       width: "100%",
@@ -243,7 +190,6 @@ function createStyles(COLORS, ui) {
   "title": "modalTitle",
   "lead": "description",
   "blockLabel": "description",
-  "blockText": "body",
-  "quotaText": "description"
+  "blockText": "body"
 }));
 }

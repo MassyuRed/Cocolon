@@ -101,7 +101,7 @@ const MESSAGES = Object.freeze({
   PIECE_PREVIEW_EXPIRED: 'プレビューの有効期限が切れています。',
   PIECE_CONFLICT: '入力またはプレビューの状態が変わっています。',
   PIECE_HASH_MISMATCH: 'プレビューの内容を確認できませんでした。',
-  PIECE_QUOTA_EXHAUSTED: '今月のピースの画像化回数が上限に達しました。日本時間の毎月1日に5件へ戻ります。',
+  PIECE_QUOTA_EXHAUSTED: 'ピースの画像化を完了できませんでした。もう一度お試しください。',
   PIECE_SOURCE_NOT_ELIGIBLE: 'この入力からは現在Pieceを作成できません。',
   PIECE_PUBLICATION_NOT_ALLOWED: 'このピースはEmlisに投稿できません。',
   PIECE_FORMAT_NOT_ELIGIBLE: 'この形式は現在選択できません。',
@@ -278,9 +278,8 @@ function validatePreviewPlan(value) {
   }
   const tier = quota.subscription_tier;
   const limit = quota.save_limit;
-  // A server from before quota negotiation can still report a finite Plus
-  // limit. Keep reading that snapshot during rollout; enforcement is server-side.
-  const supportedLimit = tier === 'free' ? limit === 5 : limit === null || tier === 'plus' && limit === 30;
+  // Older servers can return a finite Free or Plus snapshot during rollout.
+  const supportedLimit = limit === null || (tier === 'free' && limit === 5) || (tier === 'plus' && limit === 30);
   const allowed = allowedPlanCapabilities(tier, caps, value.format_type);
   // An open preview can retain a ratio, color or size from its earlier policy.
   const plusEditor = hasPiecePlusEditorOptions(allowed);
@@ -502,7 +501,7 @@ async function requestPieceData(value, options = {}, savedInputId = null, visual
     const response = await apiFetch(endpoint, {
       method: sourceRead ? 'GET' : mutation ? 'PATCH' : 'POST', auth: true, expectedUserId,
       headers: { ...rendererHeaders(),
-        ...(!sourceRead ? { 'X-Piece-Image-Quota': '1', 'X-Piece-Layout-Fit': '1' } : {}),
+        ...(!sourceRead ? { 'X-Piece-Image-Quota': '2', 'X-Piece-Layout-Fit': '1' } : {}),
         ...(sourceRead || mutation ? { 'Cache-Control': 'no-store' } : { 'Idempotency-Key': idempotencyKey }) },
       body, signal,
       // Shared 4B may wait for the existing GPU lock before generating. Only
