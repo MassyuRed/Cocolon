@@ -19,6 +19,8 @@ import NexusPieceCard from "../nexus/NexusPieceCard";
 
 const FOLLOWED_POST_TEXT = "朝に窓を開けると、空気がひんやりしていました。少しだけ早く起きて、ゆっくりお茶を飲みました。";
 const FOLLOWED_PERSON = "かれん";
+const SOFT_PAPER_EXAMPLE_MAX_WIDTH = 248;
+const SOFT_PAPER_EXAMPLE_RATIO = 9 / 16;
 const OWN_POST = {
   source_type: "piece_v2",
   owner: { display_name: "自分" },
@@ -488,7 +490,13 @@ function makeStyles(colors, ui) {
     settingDescription: { ...ui.typography.meta, color: colors.TEXT_SUBTLE },
     homeSettingTitle: { fontSize: 13, fontWeight: "700", color: colors.TEXT_ON_LIGHT },
     homeSettingDescription: { ...ui.typography.description, marginTop: 2, color: ui.text.description ?? colors.TEXT_SUBTLE },
-    softPaperExample: { width: "100%", maxWidth: 248, aspectRatio: 9 / 16, alignSelf: "center" },
+    softPaperExample: {
+      // Clear the bundled image's intrinsic height before fitting the preview.
+      width: "100%", height: "auto", alignSelf: "center",
+      maxWidth: SOFT_PAPER_EXAMPLE_MAX_WIDTH,
+      maxHeight: SOFT_PAPER_EXAMPLE_MAX_WIDTH / SOFT_PAPER_EXAMPLE_RATIO,
+      aspectRatio: SOFT_PAPER_EXAMPLE_RATIO,
+    },
     feedTabs: {
       flexDirection: "row", gap: 4, padding: 4, borderWidth: 1,
       borderColor: colors.CARD_BORDER, borderRadius: ui.radius.card, backgroundColor: colors.FIELD_BG,

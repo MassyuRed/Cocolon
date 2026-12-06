@@ -985,7 +985,7 @@ for (const stoppedMethod of ['GET', 'PATCH']) {
 
 for (const appearanceUnavailable of [false, true]) {
   test(appearanceUnavailable ? 'an unmeasured saved Piece keeps its image fallback when appearance cannot load' :
-    'a known-unfitted saved recipe blocks the image path and permits another checked recipe', async () => {
+    'an unfitted draft blocks an appearance change but leaves the saved version available', async () => {
     let saved = record({ visibility_scope: 'public' });
     const prepared = [];
     const caps = { format_selection: 'automatic', theme_ids: ['soft_paper', 'quiet_night'],
@@ -1014,11 +1014,7 @@ for (const appearanceUnavailable of [false, true]) {
     assert.equal(original.draft, null);
     if (!appearanceUnavailable) {
       original.onUnfitted(original.record);
-      assert.match(imageEditorModal(host).props.savedAppearance.message, /この設定では画像を準備できませんでした/);
-      assert.equal(imageEditorModal(host).props.onSaveImage, null);
-      await modal.props.onSaveImage();
-      assert.ok(imageEditorModal(host));
-      assert.equal(prepared.length, 0);
+      assert.equal(typeof imageEditorModal(host).props.onSaveImage, 'function');
       assert.equal(host.controller.getView().record.piece_text, checkedText);
       assert.ok(!texts(host.render()).includes(checkedText));
 
@@ -1029,12 +1025,14 @@ for (const appearanceUnavailable of [false, true]) {
       original.onUnfitted(original.record);
       assert.equal(imageEditorModal(host).props.savedAppearance.message, '', 'ignore an older render result');
       select('soft_paper');
-      assert.equal(imageEditorModal(host).props.onSaveImage, null, 'remeasuring the original cannot bypass the known failure');
+      assert.equal(typeof imageEditorModal(host).props.onSaveImage, 'function');
       select('quiet_night');
       const active = imageEditorModal(host).props.savedAppearance;
       const checked = { key: h.preparePieceNativeSavedDisplay(active.draft).key, isCurrent: () => true };
       active.onUnfitted(active.draft);
       assert.equal(imageEditorModal(host).props.onSaveImage, null);
+      await modal.props.onSaveImage();
+      assert.equal(prepared.length, 0);
       active.onFit(checked, null);
       assert.equal(imageEditorModal(host).props.savedAppearance.message, '');
     } else {
@@ -2173,7 +2171,7 @@ function exportHost({prepareWait, fresh, captureWait, send=ownerSend, result={ou
     host.exportAttempt?.onTarget(target,null);return host.exportAttempt;};
   return {h,host,events,asset,target,ready};
 }
-test('iOS keeps the image editor open and busy until native presentation, then exits after sharing', async () => {
+test('iOS prepares and opens the share sheet from the editor even when the saved preview fit failed', async () => {
   const u = exportHost({ result: { outcome: 'share_result_returned' } });
   let presented, finishShare;
   u.asset.openShare = ({ onPresented }) => {
@@ -2186,6 +2184,7 @@ test('iOS keeps the image editor open and busy until native presentation, then e
   const displayed = u.host.controller.getView().record;
   await openCheckedImage(u.host);
   const editor = imageEditorModal(u.host);
+  editor.props.savedAppearance.onUnfitted(displayed);
   await editor.props.onSaveImage();
   await editor.props.onSaveImage();
   assert.equal(u.events.length, 1);
@@ -2196,7 +2195,10 @@ test('iOS keeps the image editor open and busy until native presentation, then e
   assert.equal(imageEditorModal(u.host).props.savedAppearance.sharePresented, false);
   assert.equal(button(u.host, '画像の準備をやめる'), undefined);
   assert.ok(!texts(u.host.render()).some(value => value.includes('回収できません')));
-  const canvas = nodes(u.host.render()).find(node => node.type === 'PieceExportCanvas');
+  const tree = u.host.render();
+  const [canvas] = nodes(imageEditorModal(u.host)).filter(node => node.type === 'PieceExportCanvas');
+  assert.deepEqual(nodes(tree).filter(node => node.type === 'PieceExportCanvas'), [canvas]);
+  assert.equal(nodes(tree.children[0]).some(node => node.type === 'PieceExportCanvas'), false);
   assert.equal(canvas.props.savedRecord, displayed);
   const work = canvas.props.onCaptureTargetChange(u.target, null);
   await tick();

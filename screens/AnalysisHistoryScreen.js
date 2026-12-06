@@ -18,6 +18,7 @@ import { makeUiTokens } from "../ui/uiTokens";
 import { useSubscription } from "../SubscriptionContext";
 import { apiJson, apiFetch } from "../lib/apiClient";
 import { getHistoryRetentionLabel } from "../lib/historyRetentionLabel";
+import { hasUserText } from "../lib/userText";
 import { getEmotionRecordRevision, notifyEmotionRecordsChanged } from "../lib/emotionRecordChanges";
 import { notifyNexusFeedChange } from "../lib/nexusFeedChanges";
 import { useOwnerRequestScope } from "../hooks/useOwnerRequestScope";
@@ -981,7 +982,10 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
             const expanded = expandedRows.get(item.id) ?? initiallyExpanded;
             const recordLabel = item.date ? `${item.date}の記録` : "この記録";
             const toggleLabel = expanded ? "閉じる" : "開く";
-            const primaryMemo = item.memo || item.memoAction;
+            const memoFields = [
+              ["考えたこと・感じたこと", item.memo],
+              ["出来事・行動", item.memoAction],
+            ].filter(([, value]) => hasUserText(value));
 
             return (
               <View style={styles.row}>
@@ -1006,28 +1010,22 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
                   </View>
                 </TouchableOpacity>
 
-                <View style={styles.memoBlock}>
-                  {primaryMemo ? (
-                    <>
-                      <Text style={styles.memoLabel}>{item.memo ? "考えたこと・感じたこと" : "出来事・行動"}</Text>
-                      <Text style={styles.memo} numberOfLines={expanded ? undefined : 3}>
-                        {renderHitText(primaryMemo)}
-                      </Text>
-                    </>
-                  ) : (
+                {memoFields.map(([label, value]) => (
+                  <View key={label} style={styles.memoBlock}>
+                    <Text style={styles.memoLabel}>{label}</Text>
+                    <Text style={styles.memo} numberOfLines={expanded ? undefined : 3}>
+                      {renderHitText(value)}
+                    </Text>
+                  </View>
+                ))}
+                {memoFields.length === 0 && (
+                  <View style={styles.memoBlock}>
                     <Text style={styles.memoLabel}>文章の記録なし</Text>
-                  )}
-                </View>
+                  </View>
+                )}
 
                 {expanded && (
                   <>
-                    {item.memo && item.memoAction ? (
-                      <View style={styles.memoBlock}>
-                        <Text style={styles.memoLabel}>出来事・行動</Text>
-                        <Text style={styles.memo}>{renderHitText(item.memoAction)}</Text>
-                      </View>
-                    ) : null}
-
                     <View style={styles.recordDetails}>
                       {(item.details.length > 0 || item.emotions.length > 0) && (
                         <Text style={styles.emotions}>

@@ -428,6 +428,10 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.ok(postExample.findAllByType('Text').some(({ props }) => props.children === textBody));
   assert.equal(imageExample.props.accessibilityLabel, textBody);
   assert.equal(imageExample.props.source, 'soft-paper-sample');
+  const imageStyle = imageExample.props.style;
+  assert.equal(imageStyle.height, 'auto', 'the bundled PNG height does not set the scroll content height');
+  assert.equal(imageStyle.aspectRatio, 9 / 16);
+  assert.equal(imageStyle.maxHeight, imageStyle.maxWidth / imageStyle.aspectRatio);
   assert.equal(postExample.parent, imageExample.parent);
   assert.equal(postExample.parent.children.indexOf(imageExample), postExample.parent.children.indexOf(postExample) + 1);
   assert.deepEqual(calls, ['seen']);

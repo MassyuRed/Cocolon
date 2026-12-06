@@ -321,7 +321,7 @@ export class PieceOwnerHistoryHost extends React.Component {
       this.setState(s => ({ revision: s.revision + 1 }));
     };
     editor.onUnfitted = candidate => {
-      if (!this.imageEditorCurrent(editor) || editor.busy || candidate !== (editor.draft ?? editor.record) ||
+      if (!this.imageEditorCurrent(editor) || editor.busy || !editor.draft || candidate !== editor.draft ||
           editor.unfittedRecipes.has(candidate.visual_recipe_hash)) return;
       editor.unfittedRecipes.add(candidate.visual_recipe_hash);
       editor.fit = null;
@@ -380,7 +380,7 @@ export class PieceOwnerHistoryHost extends React.Component {
     editor.draft = visualRecipeHash === record.visual_recipe_hash ? null : draft;
     editor.selection = editor.draft ? selection : null;
     editor.fit = null;
-    editor.message = editor.unfittedRecipes.has(visualRecipeHash) ? imageFitUnavailable : '';
+    editor.message = editor.draft && editor.unfittedRecipes.has(visualRecipeHash) ? imageFitUnavailable : '';
     this.setState(s => ({ revision: s.revision + 1 }));
   }
   async applyImageAppearance(editor) {
@@ -426,7 +426,7 @@ export class PieceOwnerHistoryHost extends React.Component {
   async shareImageEditor(editor) {
     if (!this.imageEditorCurrent(editor) || editor.busy || editor.sharing ||
         (editor.needsRefresh && !editor.capabilities) ||
-        editor.unfittedRecipes.has((editor.draft ?? editor.record).visual_recipe_hash)) return;
+        (editor.draft && editor.unfittedRecipes.has(editor.draft.visual_recipe_hash))) return;
     editor.sharing = true;
     editor.sharePresented = false;
     editor.message = '';
@@ -735,7 +735,7 @@ export class PieceOwnerHistoryHost extends React.Component {
     const imageEditor = this.imageEditorCurrent(this.imageEditor) ? this.imageEditor : null;
     const dismissal = this.imageEditorDismissal;
     const rereadBeforeExport = imageEditor?.needsRefresh === true && !imageEditor.capabilities;
-    const imageFitFailed = imageEditor?.unfittedRecipes.has((imageEditor.draft ?? imageEditor.record).visual_recipe_hash);
+    const imageDraftFitFailed = imageEditor?.draft && imageEditor.unfittedRecipes.has(imageEditor.draft.visual_recipe_hash);
     const operation = this.exportOperationFor(record);
     const pendingOperation = operation?.phase === 'running';
     const exportStopped = this.current() && this.exportStopStamp === this.stamp();
@@ -759,6 +759,11 @@ export class PieceOwnerHistoryHost extends React.Component {
     const nativeShare = this.ownsExportOperation(this.exportOperation) && this.exportOperation.fromEditor
       ? this.exportOperation : null;
     if (!imageEditor && (nativeShare?.phase === 'running' || nativeShare?.outcome === 'cancelled')) return null;
+    const exportCanvas = attempt ? h(View, { collapsable: false, pointerEvents: 'none', accessible: false,
+      accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants',
+      style: { position: 'absolute', left: -10000, top: 0, width: 1080 } },
+      h(PieceExportCanvas, { key: attempt.serial, savedRecord: attempt.displayed,
+        onCaptureTargetChange: attempt.onTarget, onCaptureUnavailable: attempt.onUnavailable })) : null;
     const content = h(View, null,
           !available && !nativeShare ? h(Text, { accessibilityRole: 'alert', style: { ...ui?.typography?.body, color: colors.TEXT_ON_LIGHT } },
             target ? '現在、このピースを確認できません。' : '現在、投稿履歴を確認できません。') : null,
@@ -789,10 +794,7 @@ export class PieceOwnerHistoryHost extends React.Component {
             'この端末では、このPieceの画像を表示・保存・共有できません。') : null,
           needsReread ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '同じPieceを読み込み直す',
             onPress: () => actionOnly ? this.retrySavedAction() : this.rereadExportRecord(record) }) : null,
-          attempt ? h(View, { pointerEvents: 'none', accessible: false,
-            accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants',
-            style: { position: 'absolute', left: -10000, top: 0, width: 1080 } },
-            h(PieceExportCanvas, { key: attempt.serial, savedRecord: attempt.displayed, onCaptureTargetChange: attempt.onTarget, onCaptureUnavailable: attempt.onUnavailable })) : null,
+          attempt && !attempt.editor ? exportCanvas : null,
            attempt?.started && !attempt.editor && !exporting ? h(Button, { variant: 'primary',
              style: { marginTop: 12 }, title: attempt.action === 'saveToPhotos' ? '写真への保存を再試行' : '共有を再試行',
              disabled: !exportReady, onPress: () => this.exportImage(attempt, attempt.action) }) : null,
@@ -843,9 +845,10 @@ export class PieceOwnerHistoryHost extends React.Component {
         display: { phase: imageEditor.busy ? 'loading' : imageEditor.capabilities ? 'received' : 'unavailable',
           message: imageEditor.message },
         onClose: () => this.closeImageEditor(imageEditor),
-        onSaveImage: rereadBeforeExport || imageFitFailed ? null : () => this.shareImageEditor(imageEditor),
+        onSaveImage: rereadBeforeExport || imageDraftFitFailed ? null : () => this.shareImageEditor(imageEditor),
         onReloadSavedAppearance: rereadBeforeExport ? () => this.closeImageEditor(imageEditor, true) : null,
-        onVisualChange: !imageEditor.busy && !imageEditor.sharing ? selection => this.chooseImageAppearance(imageEditor, selection) : null }) :
+        onVisualChange: !imageEditor.busy && !imageEditor.sharing ? selection => this.chooseImageAppearance(imageEditor, selection) : null
+      }, attempt?.editor === imageEditor ? exportCanvas : null) :
       dismissal ? h(PiecePreviewModal, { visible: false, retainDismiss: true,
         onDismiss: () => this.imageEditorDismissed(dismissal) }) : null;
     return h(View, null, content, editor);

@@ -217,6 +217,22 @@ test('the saved image editor allows closing while reading options and waits for 
   }
 });
 
+test('the share canvas stays inside the full-screen image editor during preparation', () => {
+  const u = previewUiHarness();
+  const canvas = { type: 'View', props: { testID: 'share-export-canvas' }, children: [] };
+  const savedAppearance = { busy: false, sharing: true, sharePresented: false };
+  const props = { display: { phase: 'received' }, savedAppearance, children: canvas, onSaveImage() {} };
+  const modal = u.renderModal({ ...props, visible: true });
+  assert.equal(modal.type, 'Modal');
+  assert.equal(modal.props.presentationStyle, 'fullScreen');
+  assert.ok(u.nodes(modal).some(node => node.props.testID === 'share-export-canvas'));
+  const share = u.nodes(modal).find(node => node.type === 'Button' && node.props.title === '共有');
+  assert.equal(share.props.loading, true);
+  assert.equal(share.props.disabled, true);
+  const dismissed = u.renderModal({ ...props, visible: false, retainDismiss: true });
+  assert.deepEqual(dismissed.children, []);
+});
+
 test('a stale saved appearance shows a detail reread action in place of sharing', () => {
   const u = previewUiHarness();
   let rereads = 0;

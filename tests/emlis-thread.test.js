@@ -374,7 +374,7 @@ function load(relative, mocks = {}, dev = true) {
   Function('require', 'module', 'exports', '__DEV__', transformed)(name => {
     if (Object.hasOwn(mocks, name)) return mocks[name];
     if (name === '../../ui/uiTokens') return load('ui/uiTokens.js');
-    if (name === '../../lib/userText') return load('lib/userText.js');
+    if (name === '../../lib/userText' || name === '../lib/userText') return load('lib/userText.js');
     if (name === '../hooks/useOwnerRequestScope') return load('hooks/useOwnerRequestScope.js', { 'react-native': mocks['react-native'] });
     if (name === '../../runtime/interpretationCorrectionUi') return require('../runtime/interpretationCorrectionUi');
     if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
@@ -1184,6 +1184,64 @@ for (const configuredBase of [null, 'https://emlis-development.invalid///']) {
     assert.deepEqual(JSON.parse(calls[7].options.body), { emotion_id: row.id, is_secret: true, created_at: row.created_at });
   });
 }
+
+test('collapsed emotion history previews each entered field under its own label', async t => {
+  const native = Object.fromEntries(['ActivityIndicator', 'RefreshControl', 'Text', 'TextInput',
+    'TouchableOpacity', 'View'].map(name => [name, name]));
+  Object.assign(native, {
+    StyleSheet: { create: styles => styles },
+    FlatList: ({ data, renderItem }) => React.createElement('List', null, data.map(item =>
+      React.createElement('HistoryRecord', { key: item.id, recordId: item.id }, renderItem({ item })))),
+  });
+  const thoughtLabel = '考えたこと・感じたこと';
+  const actionLabel = '出来事・行動';
+  const thought = ' まだ迷いは残っています。\n次の機会に考えたいと思いました。';
+  const action = '昨日、相談しました。\n今日は返事を書きました。';
+  const fixtures = [
+    { id: 'latest', memo: '先頭の記録' },
+    { id: 'both', memo: thought, memo_action: action },
+    { id: 'action', memo_action: '話を聞きに行った。' },
+    { id: 'thought', memo: '少し落ち着いた。', memo_action: ' \n　' },
+    { id: 'empty', memo_action: null },
+  ];
+  const Screen = load('screens/AnalysisHistoryScreen.js', {
+    'react-native': native, 'react-native-vector-icons/Ionicons': 'Icon',
+    '../components/CocolonBackButton': () => null,
+    '../theme/ThemeContext': { useTheme: () => ({ themeName: 'light', colors: {} }) },
+    '../ui/uiTokens': load('ui/uiTokens.js'),
+    '../SubscriptionContext': { useSubscription: () => ({ tier: 'plus', loading: false }) },
+    '../lib/apiClient': { apiFetch: async () => ({ ok: true, json: async () => ({
+      user_id: 'owner', items: fixtures, meta: { has_more: false },
+    }) }) },
+    '../lib/historyRetentionLabel': { getHistoryRetentionLabel: () => '' },
+    '../AuthContext': { useAuth: () => ({ session: { user: { id: 'owner' } } }) },
+    './input/useEmlisThread': { useEmlisThread: () => ({ enabled: false }) }, './input/EmlisThreadModal': () => null,
+    '../AppRuntimeContext': { useAppRuntime: () => ({ isFeatureEnabled: () => false }) },
+  }).default;
+  let root;
+  t.after(async () => { if (root) await act(async () => root.unmount()); });
+  await act(async () => { root = Renderer.create(React.createElement(Screen)); });
+
+  const record = id => root.root.findByProps({ recordId: id });
+  const texts = id => record(id).findAllByType('Text').map(node => node.props.children);
+  const toggle = id => record(id).findAllByType('TouchableOpacity')[0];
+  const bodies = () => record('both').findAllByType('Text').filter(node =>
+    node.props.children === thought || node.props.children === action);
+  assert.equal(toggle('both').props.accessibilityState.expanded, false);
+  assert.deepEqual(texts('both').filter(Boolean), ['開く', thoughtLabel, thought, actionLabel, action]);
+  assert.deepEqual(bodies().map(node => node.props.numberOfLines), [3, 3]);
+  assert.deepEqual(texts('action').filter(Boolean), ['開く', actionLabel, '話を聞きに行った。']);
+  assert.deepEqual(texts('thought').filter(Boolean), ['開く', thoughtLabel, '少し落ち着いた。']);
+  assert.deepEqual(texts('empty').filter(Boolean), ['開く', '文章の記録なし']);
+
+  await act(async () => toggle('both').props.onPress());
+  assert.equal(toggle('both').props.accessibilityState.expanded, true);
+  assert.deepEqual(bodies().map(node => [node.props.children, node.props.numberOfLines]),
+    [[thought, undefined], [action, undefined]]);
+  await act(async () => toggle('both').props.onPress());
+  assert.equal(toggle('both').props.accessibilityState.expanded, false);
+  assert.deepEqual(bodies().map(node => node.props.numberOfLines), [3, 3]);
+});
 
 test('Home emotion history reuses only its still-authorized initial page across navigation', async t => {
   let now = new Date('2026-11-26T02:00:00Z').getTime();

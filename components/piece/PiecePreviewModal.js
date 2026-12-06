@@ -36,7 +36,7 @@ const textSwatches = { '#111827': '墨色', '#FFFFFF': '白', '#334155': 'スレ
 const backgroundSwatches = { '#FFFFFF': '白', '#FAF1DF': 'アイボリー', '#F8E4E8': 'ローズ',
   '#EFE6FF': 'ラベンダー', '#E3F0FA': 'ミストブルー', '#E6F1E2': 'セージ', '#182745': 'ネイビー', '#102821': '深緑' };
 
-export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, inline = false, displayName, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, onLayoutFitResult }) {
+export default function PiecePreviewModal({ visible = false, retainDismiss = false, onDismiss, display, textFirst = false, inline = false, displayName, savedAppearance, onClose, onRetry, onRefreshSource, onRestartExpired, onVisualChange, onFormatChange, onReturnToFormat, onCancel, onSave, onPost, onSaveImage, onReloadSavedAppearance, onSaveFitChange, onLayoutFitResult, children }) {
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
   const window = useWindowDimensions();
@@ -481,6 +481,9 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
           ...nextActions.map(({ title, label, press }) => actionItem(label, element(Button, { variant: 'secondary', style: actionSize,
             title, children: label, accessibilityLabel: title, onPress: () => press(saveIdentity, saveToken) })))) : null,
       ),
-    ),
-  )));
+    )),
+    // On iOS the full-screen editor detaches the presenting screen. The
+    // share canvas needs to stay attached here until image capture completes.
+    ...(savedAppearance && children ? [children] : []),
+  ));
 }
