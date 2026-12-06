@@ -126,6 +126,8 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
       useWindowDimensions: () => dimensions,
       ScrollView,
       TextInput: 'TextInput',
+      Image: 'Image',
+      Switch: 'Switch',
       Platform: { OS: 'ios' },
       Modal: ({ visible, children }) => visible ? React.createElement('Modal', null, children) : null,
       StyleSheet: { create: (styles) => styles, hairlineWidth: 1, flatten: (style) => (
@@ -148,6 +150,7 @@ function renderTutorial(entry, calls, dimensions = { width: 390, height: 844, fo
     'react-native-svg': { __esModule: true, default: 'Svg', Circle: 'Circle', G: 'G', Path: 'Path' },
     'react-native-webview': { WebView: 'WebView' },
     'react-native-vector-icons/Ionicons': () => null,
+    '../../assets/tutorial/piece-soft-paper.png': 'soft-paper-sample',
     '../components/CocolonBackButton': (props) => React.createElement('TutorialBack', props),
     '../components/CocolonButton': (props) => React.createElement('TutorialButton', props),
     '../components/CocolonPressable': (props) => React.createElement('TutorialPressable', props),
@@ -222,7 +225,7 @@ async function enterTutorialPiece({ button, byId, press }) {
   await press(byId('emlis-tutorial-open-piece'));
 }
 
-test('Emlis tutorial takes one local record through response, graph and PDF, posting, and emotion notifications in order', async t => {
+test('Emlis tutorial takes one local record through response, graph and PDF, posting, notifications and sharing scope in order', async t => {
   const calls = [];
   let view;
   await act(async () => { view = renderTutorial('first', calls); });
@@ -338,7 +341,7 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
     props.children === 'あなたが誰かに見せたいと思った文章だけを、自分の欠片（ピース）としてEmlisに投稿したり、画像にして保存や共有したりできます。'
   ));
   assert.equal(piecePrivacy?.props.style.fontWeight, '700');
-  assert.ok(includesText('下に表示しているのは、先ほど入力した文章から作ったピースです。チュートリアルでは投稿の説明のみご案内します。'));
+  assert.ok(includesText('下に表示しているのは、先ほど入力した文章から作ったピースです。この画面では投稿の操作をご案内します。'));
   assert.ok(includesText('資料の確認だけ引き受けた'));
   const textBody = byId('piece-canonical-text').props.children;
   assert.ok(!button('画像化'));
@@ -400,6 +403,35 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.ok(!includesText('自分の感情通知を届ける'));
   assert.deepEqual(calls, ['seen']);
   await press(byId('emlis-tutorial-open-summary'));
+  assert.deepEqual(view.root.findAllByType('Text').filter(({ props }) => props.accessibilityRole === 'header')
+    .map(({ props }) => props.children), [
+    '入力の公開範囲まとめ', '１．誰にも見せない', '２．感情だけ送る', '３．文章を共有する',
+  ]);
+  assert.ok(!button('自分の記録をはじめる'));
+  assert.ok(includesText('「今回だけ感情通知を送らない」がオフのときは、フォロワーに選んだ感情とその強さだけが届きます。ホームで書いた文章は、送信されません。'));
+  assert.ok(includesText('共有したい記録からピースを作り、内容を確認してEmlisに投稿すると、フォロワーが閲覧できます。ピースを画像にして、SNSで共有したり、メッセージで知り合いに送ったりすることもできます。'));
+  const examples = ['home-notification', 'follower-notification', 'follower-post']
+    .map(name => byId(`emlis-tutorial-${name}-example`));
+  assert.deepEqual(examples.map(example => example.props.accessibilityLabel), [
+    'ホーム。 今回だけ感情通知を送らない、オン',
+    'かれんのフォロー設定。 感情通知、非公開',
+    'かれんのフォロー設定。 ピース投稿、非公開',
+  ]);
+  assert.deepEqual(examples.map(example => example.findByType('Switch').props.value), [true, false, false]);
+  for (const example of examples) {
+    assert.equal(example.props.accessibilityRole, 'image');
+    assert.equal(example.props.pointerEvents, 'none');
+    assert.equal(example.findByType('Switch').props.onValueChange, undefined);
+  }
+  const postExample = byId('emlis-tutorial-sharing-post-example');
+  const imageExample = byId('emlis-tutorial-soft-paper-example');
+  assert.ok(postExample.findAllByType('Text').some(({ props }) => props.children === textBody));
+  assert.equal(imageExample.props.accessibilityLabel, textBody);
+  assert.equal(imageExample.props.source, 'soft-paper-sample');
+  assert.equal(postExample.parent, imageExample.parent);
+  assert.equal(postExample.parent.children.indexOf(imageExample), postExample.parent.children.indexOf(postExample) + 1);
+  assert.deepEqual(calls, ['seen']);
+  await press(byId('emlis-tutorial-open-feature-list'));
   assert.ok(includesText('Emlisの機能一覧'));
   assert.ok(includesText('フォローした人の投稿や感情通知をみたり、自分の気持ちをフォロワーに届けたりできます。'));
   assert.ok(includesText('感情入力とEmlisの応答'));
@@ -446,7 +478,7 @@ test('each tutorial explanation starts at the top while controls within a page k
   t.after(async () => { await act(async () => view.unmount()); });
   const { button, byId, choice, press } = tutorialControls(view);
   const scroll = () => view.root.findByType('TutorialScrollView').props;
-  const heading = () => view.root.findByProps({ accessibilityRole: 'header' }).props.children;
+  const heading = () => view.root.findAllByType('Text').find(({ props }) => props.accessibilityRole === 'header').props.children;
   const expectAtTop = (title) => {
     assert.equal(heading(), title);
     assert.equal(scroll().readOffset(), 0, title);
@@ -506,7 +538,9 @@ test('each tutorial explanation starts at the top while controls within a page k
   await openPage(byId('emlis-tutorial-tab-posts'), 'ピース');
   assert.ok(byId('emlis-tutorial-post-feed'));
   await openPage(byId('emlis-tutorial-tab-notifications'), 'ピース');
-  await openPage(byId('emlis-tutorial-open-summary'), 'Emlisの機能一覧');
+  await openPage(byId('emlis-tutorial-open-summary'), '入力の公開範囲まとめ');
+  await openPage(byId('emlis-tutorial-open-feature-list'), 'Emlisの機能一覧');
+  await back('入力の公開範囲まとめ');
   await back('ピース');
   assert.ok(byId('emlis-tutorial-notification-feed'));
   await back('ピースの作成');

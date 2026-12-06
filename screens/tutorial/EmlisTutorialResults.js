@@ -1,9 +1,11 @@
 import React, { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Image, Platform, StyleSheet, Text, View } from "react-native";
+import Ionicons from "react-native-vector-icons/Ionicons";
 import { WebView } from "react-native-webview";
 
 import CocolonButton from "../../components/CocolonButton";
 import CocolonPressable from "../../components/CocolonPressable";
+import CocolonSwitch from "../../components/CocolonSwitch";
 import {
   buildKokoroGraphReport, buildKokoroGraphReportHtml, formatKokoroReportDate, isKokoroReportRange,
 } from "../../features/analysis/kokoroGraphPdf";
@@ -240,6 +242,83 @@ function ChartReportPractice({ colors, ui, styles, report, updateReport, onOpenP
   );
 }
 
+function SharingSettingExample({ title, subtitle, enabled, home = false, testID, styles, colors }) {
+  const label = home ? `ホーム。 ${title}、オン` : `${FOLLOWED_PERSON}のフォロー設定。 ${title}、${subtitle}`;
+
+  return (
+    <View testID={testID} accessible accessibilityRole="image" accessibilityLabel={label} pointerEvents="none">
+      <View
+        style={[styles.settingExample, home && styles.homeSettingExample]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {home && <Ionicons name="notifications-outline" size={18} color={colors.TEXT_SUBTLE} style={styles.settingIcon} />}
+        <View style={styles.settingText}>
+          <Text style={home ? styles.homeSettingTitle : styles.body}>{title}</Text>
+          <Text style={home ? styles.homeSettingDescription : styles.settingDescription}>{subtitle}</Text>
+        </View>
+        <CocolonSwitch value={enabled} thumbColor={home && Platform.OS === "android" ? "#FFFFFF" : undefined} />
+      </View>
+    </View>
+  );
+}
+
+function SharingSummary({ onAdvance, styles, colors }) {
+  return (
+    <View style={styles.stage}>
+      <Text accessibilityRole="header" style={styles.title}>入力の公開範囲まとめ</Text>
+      <Text style={styles.instruction}>
+        ホームで書いた文章は、あなた自身の記録です。フォロワーに感情を届けるか、ピースにして文章を共有するかは、それぞれ自分で選べます。
+      </Text>
+      <View style={styles.sharingSection}>
+        <Text accessibilityRole="header" style={styles.sharingSectionTitle}>１．誰にも見せない</Text>
+        <Text style={styles.body}>
+          ホームで「今回だけ感情通知を送らない」をオンにすると、その記録の感情通知は誰にも届きません。フォロワーがいないときも、入力は自分だけの記録として残ります。
+        </Text>
+        <SharingSettingExample title="今回だけ感情通知を送らない"
+          subtitle="この記録の感情通知を、フォロワーにも送りません。" home enabled
+          testID="emlis-tutorial-home-notification-example" styles={styles} colors={colors} />
+      </View>
+      <View style={[styles.sharingSection, styles.sharingSectionDivider]}>
+        <Text accessibilityRole="header" style={styles.sharingSectionTitle}>２．感情だけ送る</Text>
+        <Text style={styles.body}>
+          「今回だけ感情通知を送らない」がオフのときは、フォロワーに選んだ感情とその強さだけが届きます。ホームで書いた文章は、送信されません。
+        </Text>
+        <Text style={styles.caption}>
+          ※ フォローリストの「フォロワー」で相手の設定を開き、「感情通知」を「非公開」にすると、その人には通知が届きません。
+        </Text>
+        <SharingSettingExample title="感情通知" subtitle="非公開" enabled={false}
+          testID="emlis-tutorial-follower-notification-example" styles={styles} colors={colors} />
+      </View>
+      <View style={[styles.sharingSection, styles.sharingSectionDivider]}>
+        <Text accessibilityRole="header" style={styles.sharingSectionTitle}>３．文章を共有する</Text>
+        <Text style={styles.body}>
+          共有したい記録からピースを作り、内容を確認してEmlisに投稿すると、フォロワーが閲覧できます。ピースを画像にして、SNSで共有したり、メッセージで知り合いに送ったりすることもできます。
+        </Text>
+        <View testID="emlis-tutorial-sharing-post-example">
+          <NexusPieceCard item={OWN_POST} />
+        </View>
+        <Image
+          testID="emlis-tutorial-soft-paper-example"
+          source={require("../../assets/tutorial/piece-soft-paper.png")}
+          resizeMode="contain"
+          style={styles.softPaperExample}
+          accessible
+          accessibilityLabel={OWN_POST.body}
+        />
+        <Text style={styles.caption}>
+          ※ フォローリストの「フォロワー」で相手の設定を開き、「ピース投稿」を「非公開」にすると、その人にはEmlis内であなたのピース投稿が表示されません。
+        </Text>
+        <SharingSettingExample title="ピース投稿" subtitle="非公開" enabled={false}
+          testID="emlis-tutorial-follower-post-example" styles={styles} colors={colors} />
+      </View>
+      <CocolonButton testID="emlis-tutorial-open-feature-list" onPress={onAdvance}>
+        Emlisの機能一覧へ
+      </CocolonButton>
+    </View>
+  );
+}
+
 export default function EmlisTutorialResults({ stage, onAdvance, report, setReport, chart, setChart,
   notificationPreview, setNotificationPreview }) {
   const { colors, themeName } = useTheme();
@@ -251,6 +330,10 @@ export default function EmlisTutorialResults({ stage, onAdvance, report, setRepo
   const sampleDayOpened = selectedDay === SAMPLE_DATE;
   const updateReport = changes => setReport(current => ({ ...current, ...changes }));
 
+  if (stage === "sharingSummary") {
+    return <SharingSummary onAdvance={onAdvance} styles={styles} colors={colors} />;
+  }
+
   if (stage === "pieceCreate") {
     return (
       <View style={styles.stage}>
@@ -258,7 +341,7 @@ export default function EmlisTutorialResults({ stage, onAdvance, report, setRepo
         <Text style={styles.instruction}>
           {"ホームで文章を入力したあと、「ピースの作成」を押すと、その文章をもとにピースを作れます。\n\n"}
           <Text style={{ fontWeight: "700" }}>あなたが誰かに見せたいと思った文章だけを、自分の欠片（ピース）としてEmlisに投稿したり、画像にして保存や共有したりできます。</Text>
-          {"\n\n下に表示しているのは、先ほど入力した文章から作ったピースです。チュートリアルでは投稿の説明のみご案内します。"}
+          {"\n\n下に表示しているのは、先ほど入力した文章から作ったピースです。この画面では投稿の操作をご案内します。"}
         </Text>
         <View testID="emlis-tutorial-piece-body">
           <NexusPieceCard draft item={OWN_POST} />
@@ -391,6 +474,21 @@ function makeStyles(colors, ui) {
       gap: 12, padding: 16, borderWidth: 1, borderRadius: ui.radius.card,
       borderColor: colors.CARD_BORDER, backgroundColor: colors.FIELD_BG,
     },
+    sharingSection: { gap: 12 },
+    sharingSectionDivider: { paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.CARD_BORDER },
+    sharingSectionTitle: { ...ui.typography.sectionTitle, color: colors.TEXT_ON_LIGHT },
+    settingExample: {
+      minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12,
+      paddingVertical: 8, paddingHorizontal: 16, borderRadius: ui.radius.md,
+      borderWidth: 1, borderColor: colors.CARD_BORDER, backgroundColor: colors.FIELD_BG,
+    },
+    homeSettingExample: { ...ui.sectionFrame, backgroundColor: colors.BG_SILVER, borderRadius: 16, paddingHorizontal: 12 },
+    settingIcon: { alignSelf: "flex-start", marginTop: 2 },
+    settingText: { flex: 1, minWidth: 0 },
+    settingDescription: { ...ui.typography.meta, color: colors.TEXT_SUBTLE },
+    homeSettingTitle: { fontSize: 13, fontWeight: "700", color: colors.TEXT_ON_LIGHT },
+    homeSettingDescription: { ...ui.typography.description, marginTop: 2, color: ui.text.description ?? colors.TEXT_SUBTLE },
+    softPaperExample: { width: "100%", maxWidth: 248, aspectRatio: 9 / 16, alignSelf: "center" },
     feedTabs: {
       flexDirection: "row", gap: 4, padding: 4, borderWidth: 1,
       borderColor: colors.CARD_BORDER, borderRadius: ui.radius.card, backgroundColor: colors.FIELD_BG,

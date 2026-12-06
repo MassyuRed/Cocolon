@@ -13,7 +13,7 @@ import { SELF_INSIGHT } from "./input/inputOptions";
 import EmlisTutorialResults from "./tutorial/EmlisTutorialResults";
 
 const STAGES = [
-  "welcome", "record", "reply", "chart", "pieceCreate", "notifications", "summary",
+  "welcome", "record", "reply", "chart", "pieceCreate", "notifications", "sharingSummary", "summary",
 ];
 const RECORD_FIELDS = [
   { id: "thought", label: "考えたこと・感じたこと", value: "少しほっとした。" },
