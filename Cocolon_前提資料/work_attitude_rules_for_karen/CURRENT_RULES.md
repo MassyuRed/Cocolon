@@ -1,6 +1,6 @@
 ---
 doc_id: cocolon_current_work_rules
-revision_date: 2026-11-29
+revision_date: 2026-12-06
 normative_status: CURRENT_GENERAL_RULE_OWNER
 status: CURRENT_EFFECTIVE
 effective_when: NECESSITY_PRODUCT_DIRECTNESS_AND_MINIMUM_SAFETY_BOUNDARY_REMOTE_POSTVERIFIED
@@ -245,6 +245,12 @@ source reference:
 
 <a id="all-existing-information-and-files"></a>
 ### R2.1 全作業での全資料・全履歴の確認と劣化防止（絶対規則）
+
+<a id="reread-latest-instructions-ten-times-20261206"></a>
+
+**2026-12-06 Mash明示・着手前に最新の指示を10回以上読み直す。**
+
+対象、実施する操作、成果物と到達点を指示の原文で確認する。「〜の修正は」「〜だけ」「まだ」などが、どの項目の実装・確認・保留・順序にかかるのかを項目ごとに確かめる。指示された範囲で保留し、着手できる他の項目を進める。作業中に訂正・追加指示を受けた場合は、影響する作業を続ける前に新しい指示を10回以上読み直し、進める項目と保留する項目を確認し直す。
 
 **2026-11-12 Mash明示・絶対規則：毎回、全てを確認して理解してから作業する。**
 

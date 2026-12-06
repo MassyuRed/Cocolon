@@ -1,5 +1,7 @@
 # Cocolon 作業の必読入口
 
+着手前と訂正・追加指示を受けて作業を再開する前に、Mashの最新の指示を10回以上読み直し、項目ごとに限定・保留の適用範囲を確認する。 [指示の再読ルール](Cocolon_前提資料/work_attitude_rules_for_karen/CURRENT_RULES.md#reread-latest-instructions-ten-times-20261206)
+
 Cocolonの全作業（仕様相談・観測会・AI選定・実装・監査・文書更新を含む）では、まず `Cocolon_前提資料/work_attitude_rules_for_karen/00_read_first.txt` に従い、freshな作業ownerの [全機能・全状態の最新情報](Cocolon_前提資料/00_cocolon_current_product_and_state.md) を毎回先頭からEOFまで読む。着手前に既存資料をすべて確認し、確認できる最初の設計・実装から現在までのアプリの全履歴を原本で照合する。直近1週間や1か月だけの確認は省略に当たる。過去に成立した成果を引き継ぎ、作業後も実際の本文・図・操作で劣化の有無を確かめる。 [全作業での全履歴確認と劣化防止](Cocolon_前提資料/work_attitude_rules_for_karen/CURRENT_RULES.md#full-history-regression-prevention-20261129)
 
 作業ごとに最新情報への関連差分を確認し、変化した機能・決定・状態・残件・根拠だけを、当該作業と同じ変更単位で置換更新する。差分なしは既存作業記録／PR説明に理由を一行残す。現在地を履歴追記で膨らませない。
