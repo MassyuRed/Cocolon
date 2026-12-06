@@ -32,7 +32,6 @@ import {
   formatWatashiMapReportModeLabel,
   getWatashiMapHistoryLockBody,
   getWatashiMapHistoryLockTitle,
-  getWatashiMapHistoryRetentionLabel,
   isWatashiMapSubscriptionRequired,
   normalizeWatashiMapTier,
 } from "../components/selfStructure/watashiMapAccessPolicy";
@@ -268,11 +267,6 @@ function PaidSelfStructureReportHistoryScreen({
   const loadedAccessRef = useRef(loadedAccess);
   loadedAccessRef.current = loadedAccess;
   const historyTier = loadedAccess?.key === scopeKey ? loadedAccess.tier : viewerTier;
-  const historyRetentionLabel = useMemo(
-    () => getWatashiMapHistoryRetentionLabel(historyTier),
-    [historyTier]
-  );
-  const showHistoryRetentionLabel = !subscriptionLoading && !!historyRetentionLabel;
 
   const themed = {};
 
@@ -503,23 +497,6 @@ function PaidSelfStructureReportHistoryScreen({
   }, [reportType]);
 
   const listHeader = (<View>
-      {/* 履歴保持範囲 */}
-      {showHistoryRetentionLabel ? (
-        <View style={styles.topActions}>
-          <Text
-            style={[
-              styles.historyRetentionText,
-              { color: ui?.text?.primary ?? colors.TEXT_ON_LIGHT },
-            ]}
-          >
-            {historyRetentionLabel}
-          </Text>
-        </View>
-      ) : null}
-      <Text style={[styles.historyRetentionText, { color: colors.TEXT_ON_LIGHT, paddingHorizontal: 0 }]}>
-        月を選ぶと、その月に保存した当時のマップと現在を見比べられます。プラン変更だけで保存済みの履歴は削除されません。
-      </Text>
-
       {!subscriptionLoading && !historyAccessible ? (
         <View style={[styles.accessCard, isDark && themed.row]}>
           <Text style={[styles.accessTitle, themed.rowTitle]}>
@@ -704,18 +681,6 @@ function createStyles(COLORS, ui) {
       minWidth: 0,
     },
 
-  topActions: {
-      paddingHorizontal: 0,
-      paddingTop: 16,
-      paddingBottom: 12,
-      width: "100%",
-      maxWidth: 640,
-      alignSelf: "center",
-    },
-  historyRetentionText: {
-      marginTop: 0,
-      color: COLORS.TEXT_ON_LIGHT,
-    },
   error: {
       paddingHorizontal: 0,
       color: COLORS.ERROR,
@@ -882,6 +847,6 @@ function createStyles(COLORS, ui) {
       color: COLORS.TEXT_ON_LIGHT,
       textAlign: "center",
     },
-  }, ui, {"backText":"button","headerTitle":"screenTitle","historyRetentionText":"description","error":"body","accessTitle":"sectionTitle","accessBody":"body","accessPrimaryButtonText":"button","accessSecondaryButtonText":"button","rowTitle":"body","modeBadge":"description","rowSub":"description","rowMeta":"meta","loadMoreText":"button","iconBtnText":"button"}));
+  }, ui, {"backText":"button","headerTitle":"screenTitle","error":"body","accessTitle":"sectionTitle","accessBody":"body","accessPrimaryButtonText":"button","accessSecondaryButtonText":"button","rowTitle":"body","modeBadge":"description","rowSub":"description","rowMeta":"meta","loadMoreText":"button","iconBtnText":"button"}));
 }
 

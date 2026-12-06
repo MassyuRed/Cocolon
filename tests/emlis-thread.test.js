@@ -189,14 +189,30 @@ test('natural reply waits with GET only, preserves paragraphs and reopens saved 
   const running = { ...notCreated, state: 'INITIALIZING', attempt_id: 'attempt' };
   const saved = { ...running, state: 'COMPLETED', body_state: 'FINAL', current_observation: { event_id: 'reply', text: body } };
   const gets = [];
-  const api = { get: async (...args) => { gets.push(args); return gets.length === 1 ? notCreated : gets.length === 2 ? running : saved; },
+  let resolveFirst, opening;
+  const api = { get: async (...args) => {
+    gets.push(args);
+    if (gets.length === 1) return new Promise(resolve => { resolveFirst = resolve; });
+    return gets.length === 2 ? running : saved;
+  },
     answer: () => assert.fail('reader must not POST'), action: () => assert.fail('reader must not regenerate') };
   const h = await mountPollingReader(t, api);
-  await act(async () => h.value.open('input', { showNotCreated: true, waitForInitial: true }));
+  await act(async () => { opening = h.value.open('input', { showNotCreated: true, waitForInitial: true }); });
+  const spinner = h.root.root.findByType('ActivityIndicator');
+  const assertWaiting = () => {
+    assert.equal(h.root.root.findByType('ActivityIndicator'), spinner, 'the same spinner stays mounted between requests');
+    assert.ok(h.root.root.findAllByType('Text').some(node => node.props.children === '応答を生成中。'));
+    assert.ok(!h.root.root.findAllByType('Button').some(node => node.props.children === '応答を確認する'));
+  };
+  assertWaiting();
+  await act(async () => { resolveFirst(notCreated); await opening; });
+  assertWaiting();
   await act(async () => t.mock.timers.tick(1000));
   assert.equal(gets.length, 2);
+  assertWaiting();
   await act(async () => t.mock.timers.tick(1000));
   assert.equal(gets.length, 3);
+  assert.equal(h.root.root.findAllByType('ActivityIndicator').length, 0);
   assert.equal(h.value.dto.current_observation.text, body);
   assert.ok(h.root.root.findAllByType('Text').some(x => x.props.children === body));
   await act(async () => t.mock.timers.tick(10000));
@@ -205,6 +221,24 @@ test('natural reply waits with GET only, preserves paragraphs and reopens saved 
   await act(async () => h.value.open('input'));
   assert.equal(gets.length, 4);
   assert.equal(h.value.dto.current_observation.text, body);
+});
+
+test('history reader shows generation text while loading, then displays a confirmed no-reply state', async t => {
+  let resolveRead, opening;
+  const h = await mountPollingReader(t, { get: () => new Promise(resolve => { resolveRead = resolve; }) });
+  await act(async () => { opening = h.value.open('input', { showNotCreated: true }); });
+  const text = () => h.root.root.findAllByType('Text').map(node => node.props.children);
+  const check = () => h.root.root.findAllByType('Button').find(node => node.props.children === '応答を確認する');
+  assert.ok(text().includes('応答を生成中。'));
+  assert.equal(h.root.root.findAllByType('ActivityIndicator').length, 1);
+  assert.equal(check(), undefined);
+  await act(async () => {
+    resolveRead({ state: 'NOT_CREATED', original: { id: 'input' }, can_write: true, timeline: [] });
+    await opening;
+  });
+  assert.ok(text().includes('この記録への返事はまだ用意されていません。'));
+  assert.equal(h.root.root.findAllByType('ActivityIndicator').length, 0);
+  assert.ok(check() && !check().props.disabled);
 });
 
 const replyWaitNotice = '応答には数分かかる場合があります。';
@@ -320,6 +354,7 @@ test('pending reader stops automatic GET after an error and retains manual saved
   assert.equal(gets, 2);
   await act(async () => t.mock.timers.tick(10000));
   assert.equal(gets, 2);
+  assert.equal(h.root.root.findAllByType('ActivityIndicator').length, 0);
   const check = h.root.root.findAllByType('Button').find(x => x.props.children === '応答を確認する');
   assert.ok(check && !check.props.disabled);
   await act(async () => check.props.onPress());
@@ -1858,6 +1893,6 @@ test('a skip that is still generating a reply does not report a saved answer', a
   await act(async () => h.value.open('input'));
   await act(async () => h.value.action('skip'));
   const text = h.root.root.findAllByType('Text').map(node => node.props.children);
-  assert.ok(text.includes('Emlisの返事を更新しています。'));
+  assert.ok(text.includes('応答を生成中。'));
   assert.ok(!text.includes('回答は保存済みです。Emlisの返事を更新しています。'));
 });

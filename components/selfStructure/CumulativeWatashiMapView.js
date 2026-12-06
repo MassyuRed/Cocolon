@@ -11,7 +11,7 @@ import { apiGet, apiPost } from '../../lib/apiClient';
 import { readWatashiMapContinuationPage, WATASHI_MAP_CONTINUATION_HEADERS } from '../../lib/api/watashiMapContinuationApi';
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from '../../lib/emotionRecordChanges';
 import { SELF_STRUCTURE_WIRE, buildSelfStructureReportDetailPath, withWatashiMapRetainedRead } from '../../lib/compat/legacyWireContracts';
-import { canExportWatashiMapPdf, getWatashiMapHistoryRetentionLabel, isWatashiMapSubscriptionRequired,
+import { canExportWatashiMapPdf, isWatashiMapSubscriptionRequired,
   WATASHI_MAP_PAID_PLAN_REQUIRED } from './watashiMapAccessPolicy';
 import { buildWatashiMapPdfDocument, hasWatashiMapPdfContent } from './watashiMapPdfDocument';
 import WatashiMapV2Renderer from './WatashiMapV2Renderer';
@@ -103,7 +103,7 @@ export default function CumulativeWatashiMapView(props) {
 }
 
 function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, onLatestSeenVersion,
-  renderLatestUpdateLabel, mapReadSnapshot, currentMapStatus, embedded = false, hideHeader = false, onOpenGuide,
+  renderLatestUpdateLabel, mapReadSnapshot, currentMapStatus, embedded = false, hideHeader = false,
   onReportSeen, onOpenSubscription }) {
   const { session, authOwnerGeneration } = useAuth();
   const { tier, loading: planLoading } = useSubscription();
@@ -239,7 +239,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
         refreshStatus = readRefreshStatus(data);
         if (!row) {
           if (active()) return present({ key, empty: true, emptyReason: emptyAnalysisReason(data),
-            coverage: data?.map_context, refreshStatus, mapSubscriptionTier });
+            refreshStatus, mapSubscriptionTier });
           return;
         }
       }
@@ -680,15 +680,13 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
           ? '表示できる分析結果をまとめられませんでした。'
           : '分析に必要な情報が足りていません。'}
       </Text> : null}
-      {visible && state.empty && !state.loading && !refreshing && !emptyCurrentAnalysis && !capacityExceeded ? <><Text style={[styles.bodyText, { color: ink }]}>現在表示できるわたしマップはありません。</Text>{about ? coverage(state.coverage) : null}</> : null}
+      {visible && state.empty && !state.loading && !refreshing && !emptyCurrentAnalysis && !capacityExceeded ? <Text style={[styles.bodyText, { color: ink }]}>現在表示できるわたしマップはありません。</Text> : null}
       {visible && compare && state.comparisonUnavailable && !refreshing && !noAnalysis && !capacityExceeded ? <Text style={[styles.bodyText, { color: ink }]} accessibilityRole={state.comparisonFailed ? 'alert' : undefined}>
         {state.comparisonFailed
           ? '現在のマップを取得できませんでした。当時のマップは保存されています。再取得で確認できます。'
           : '現在のマップはまだ表示できません。当時のマップは保存されています。'}
       </Text> : null}
-      {visible && !emptyCurrentAnalysis && (state.row || state.empty) ? <CocolonButton variant="secondary" onPress={() => setAbout(!about)} title={about ? '分析について閉じる' : '分析について'} /> : null}
-      {visible && !emptyCurrentAnalysis && about ? <Text style={[styles.meta, { color: ink }]}>{getWatashiMapHistoryRetentionLabel(viewerTier)}</Text> : null}
-      {visible && !emptyCurrentAnalysis && about && onOpenGuide ? <CocolonButton variant="secondary" title="分析の使い方を見る" onPress={onOpenGuide} /> : null}
+      {visible && reportId && state.row ? <CocolonButton variant="secondary" onPress={() => setAbout(!about)} title={about ? '分析について閉じる' : '分析について'} /> : null}
       {visible && !state.loading && !refreshing && canRetry ? <CocolonButton variant="secondary"
         onPress={() => load(compare, retryUpdate)}
         title={retryUpdate ? '更新を再試行' : '再取得'} /> : null}

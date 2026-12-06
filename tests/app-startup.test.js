@@ -200,7 +200,7 @@ function tutorialControls(view) {
 }
 
 async function enterSampleRecord({ button, choice, press }) {
-  await press(button('はじめる'));
+  await press(button('チュートリアルをはじめる'));
   await press(choice('平穏'));
   await press(choice('平穏の強さ：弱'));
   await press(choice('仕事カテゴリを選択する'));
@@ -244,7 +244,7 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.ok(!includesText('ホームで記録する'));
   assert.ok(!includesText('Free'));
   assert.ok(!includesText('Plus'));
-  await press(button('はじめる'));
+  await press(button('チュートリアルをはじめる'));
   assert.ok(!includesText('Emlis（エムリス）'));
   assert.equal(view.root.findByProps({ accessibilityRole: 'header' }).props.children, 'ホームで記録する');
   assert.ok(includesText('ホームでは、考えたことや感じたことを、あなたの言葉で入力して残せます。'));
@@ -400,7 +400,8 @@ test('Emlis tutorial takes one local record through response, graph and PDF, pos
   assert.ok(!includesText('自分の感情通知を届ける'));
   assert.deepEqual(calls, ['seen']);
   await press(byId('emlis-tutorial-open-summary'));
-  assert.ok(includesText('Emlisの使い方'));
+  assert.ok(includesText('Emlisの機能一覧'));
+  assert.ok(includesText('フォローした人の投稿や感情通知をみたり、自分の気持ちをフォロワーに届けたりできます。'));
   assert.ok(includesText('感情入力とEmlisの応答'));
   assert.ok(includesText('わたしマップ'));
   const planLabels = view.root.findAllByType('Text').map(({ props }) => props.children)
@@ -465,7 +466,7 @@ test('each tutorial explanation starts at the top while controls within a page k
   const date = (day) => byId(`kokoro-report-calendar-date-2026-11-${day}`);
 
   expectAtTop('はじめに');
-  await openPage(button('はじめる'), 'ホームで記録する');
+  await openPage(button('チュートリアルをはじめる'), 'ホームで記録する');
   await stayOnPage(choice('平穏'));
   await stayOnPage(choice('平穏の強さ：弱'));
   await stayOnPage(choice('仕事カテゴリを選択する'));
@@ -505,7 +506,7 @@ test('each tutorial explanation starts at the top while controls within a page k
   await openPage(byId('emlis-tutorial-tab-posts'), 'ピース');
   assert.ok(byId('emlis-tutorial-post-feed'));
   await openPage(byId('emlis-tutorial-tab-notifications'), 'ピース');
-  await openPage(byId('emlis-tutorial-open-summary'), 'Emlisの使い方');
+  await openPage(byId('emlis-tutorial-open-summary'), 'Emlisの機能一覧');
   await back('ピース');
   assert.ok(byId('emlis-tutorial-notification-feed'));
   await back('ピースの作成');
@@ -738,14 +739,14 @@ test('a standalone first tutorial holds the intro until the choice can be record
   t.after(() => act(async () => view.unmount()));
   const controls = tutorialControls(view);
   const header = () => view.root.findByProps({ accessibilityRole: 'header' }).props.children;
-  await act(async () => { controls.button('はじめる').props.onPress(); });
+  await act(async () => { controls.button('チュートリアルをはじめる').props.onPress(); });
   assert.equal(header(), 'はじめに');
   assert.equal(controls.button('閉じる').props.disabled, true);
   await act(async () => result.resolve(false));
   assert.equal(header(), 'はじめに');
   assert.ok(controls.includesText('表示状況を保存できませんでした'));
   result = deferred();
-  await act(async () => { controls.button('はじめる').props.onPress(); });
+  await act(async () => { controls.button('チュートリアルをはじめる').props.onPress(); });
   await act(async () => result.resolve(true));
   assert.equal(header(), 'ホームで記録する');
   assert.deepEqual(calls, ['seen', 'seen'], 'Start records the choice but does not enter the app');
@@ -833,7 +834,7 @@ test('replaying Emlis can backtrack at large text and start a Piece from the ori
     assert.ok(node && !node.props.disabled);
     await act(async () => { await node.props.onPress(); });
   };
-  await press(button('はじめる'));
+  await press(button('チュートリアルをはじめる'));
   await press(control('平穏'));
   await press(control('平穏の強さ：弱'));
   await press(control('仕事カテゴリを選択する'));

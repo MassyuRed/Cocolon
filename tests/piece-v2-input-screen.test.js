@@ -251,16 +251,14 @@ test('Home starts with its heading and opens input history below the input actio
   const routes = [];
   h.navigation.navigate = (...args) => routes.push(clone(args));
   const scroll = h.find('ScrollView');
-  const guide = scroll.children.at(-1);
-  const history = scroll.children.at(-2);
+  const history = scroll.children.at(-1);
   assert.equal(scroll.children[0].type, 'HomeScreenIntro');
   assert.equal(history.props.title, '入力履歴');
-  assert.equal(guide.props.title, 'ホームについて');
+  assert.ok(!scroll.children.some(node => node?.props?.title === 'ホームについて'));
   const actionArea = scroll.children.findIndex(node => node?.type === 'InputActionArea');
-  assert.ok(actionArea > 0 && actionArea < scroll.children.length - 2);
+  assert.ok(actionArea > 0 && actionArea < scroll.children.length - 1);
   history.props.onPress();
-  guide.props.onPress();
-  assert.deepEqual(routes, [['InputHistory'], ['CocolonGuide', { screenId: 'home' }]]);
+  assert.deepEqual(routes, [['InputHistory']]);
   h.dispose();
 });
 

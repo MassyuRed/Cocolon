@@ -23,7 +23,7 @@ const SUMMARY = [
   ["感情入力とEmlisの応答", "ホームで気持ちを残すと、Emlisから応答が届きます。記録と応答は「入力履歴」で読み返せます。", "Freeプラン・Plusプラン"],
   ["こころグラフ", "分析で気持ちを振り返り、選んだ期間をPDFにまとめられます。", "Freeプラン・Plusプラン"],
   ["ピース", "記録から作ったピースを画像にして手元に残したり、Emlisに投稿したりできます。", "Freeプラン・Plusプラン"],
-  ["フォローと感情通知", "フォローした人の投稿や感情通知を見たり、自分の気持ちを選んだ相手に届けたりできます。", "Freeプラン・Plusプラン"],
+  ["フォローと感情通知", "フォローした人の投稿や感情通知をみたり、自分の気持ちをフォロワーに届けたりできます。", "Freeプラン・Plusプラン"],
   ["Emlisからの確認の問い", "Emlisが記録について尋ねることがあります。答えるか、そのまま進むかを選べます。", "Plusプラン"],
   ["わたしを知る問い", "気になるテーマを選び、自分の言葉で考えを深められます。", "Plusプラン"],
   ["わたしマップ", "複数の記録から、自分が何を大切にして選んでいるかを振り返れます。", "Plusプラン"],
@@ -267,7 +267,7 @@ export default function EmlisTutorialScreen({ navigation, route, onFirstVisitExi
               <Text style={[styles.body, { fontWeight: "700" }]}>Emlisに入力した文章を読めるのは、あなただけです。</Text>
               <Text style={styles.body}>誰かの目を気にせず、感じたことや考えたことを、あなた自身のために残してください。</Text>
               <Text style={styles.body}>それでは、言葉の入力方法からご案内します。</Text>
-              <CocolonButton title="はじめる" onPress={() => handleChoice("start")} disabled={closing} />
+              <CocolonButton title="チュートリアルをはじめる" onPress={() => handleChoice("start")} disabled={closing} />
               <CocolonButton
                 title="閉じる"
                 variant="secondary"
@@ -300,7 +300,7 @@ export default function EmlisTutorialScreen({ navigation, route, onFirstVisitExi
 
           {stage === "summary" && (
             <>
-              <Text accessibilityRole="header" style={styles.title}>Emlisの使い方</Text>
+              <Text accessibilityRole="header" style={styles.title}>Emlisの機能一覧</Text>
               <View style={styles.table}>
                 {SUMMARY.map(([label, description, plan], index) => (
                   <View key={label} style={[styles.row, index > 0 && styles.rowDivider]}>

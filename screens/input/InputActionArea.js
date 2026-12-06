@@ -41,7 +41,7 @@ export default function InputActionArea({
               <View style={styles.preferenceTextWrap}>
                 <Text style={styles.preferenceTitle}>今回だけ感情通知を送らない</Text>
                 <Text style={styles.preferenceDesc}>
-                  この記録の感情通知を、公開を許可している相手にも送りません。
+                  この記録の感情通知を、フォロワーにも送りません。
                 </Text>
               </View>
             </View>

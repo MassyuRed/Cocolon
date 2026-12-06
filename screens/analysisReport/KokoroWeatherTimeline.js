@@ -189,7 +189,7 @@ export default function KokoroWeatherTimeline({
           <CocolonPressable style={styles.reportButton} accessibilityRole="button" accessibilityLabel="こころグラフをPDF保存"
             onPress={() => setReportSelection({ date: selectedReportDate, availability: reportAvailability })}>
             <Ionicons name="document-text-outline" size={19} color={colors.TITLE_GOLD} />
-            <Text style={styles.link}>こころグラフをPDF保存</Text>
+            <Text style={[styles.link, styles.reportButtonLabel]}>こころグラフをPDF保存</Text>
           </CocolonPressable>
         ) : null}
       </> : null}
@@ -231,6 +231,7 @@ function createStyles(colors, ui) {
     record: { borderTopWidth: 1, borderColor: colors.CARD_BORDER, paddingTop: 10, marginTop: 10, gap: 5 },
     footer: { color: colors.TEXT_SUBTLE, marginHorizontal: 6 }, retry: { minHeight: 44, justifyContent: "center", marginTop: 10 }, link: { color: colors.TITLE_GOLD },
     reportButton: { minHeight: 44, marginTop: 12, paddingHorizontal: 14, borderRadius: 18,
-      backgroundColor: colors.FIELD_BG, flexDirection: "row", alignItems: "center", gap: 7, ...frame },
+      backgroundColor: colors.FIELD_BG, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, ...frame },
+    reportButtonLabel: { flexShrink: 1, textAlign: "center" },
   }, ui, { tabText: "button", title: "sectionTitle", body: "description", meta: "meta", note: "description", percent: "meta", section: "sectionTitle", bandTitle: "meta", footer: "meta", link: "button" }));
 }

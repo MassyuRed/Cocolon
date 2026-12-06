@@ -3054,13 +3054,16 @@ test('Watashi Map Phase 5 fixes history/detail tier boundaries', () => {
 
   assertIncludes(history, [
     'canViewWatashiMapHistory',
-    'getWatashiMapHistoryRetentionLabel',
     'getWatashiMapHistoryLockBody',
     '今のわたしマップを見る',
     'まだわたしマップの履歴がありません',
     'formatWatashiMapReportModeLabel',
     'Exported from Emlis / Watashi Map',
   ], 'SelfStructureReportHistoryScreen.js renders Phase 5 history lock and labels');
+  assertNotIncludes(history, [
+    'getWatashiMapHistoryRetentionLabel',
+    '月を選ぶと、その月に保存した当時のマップと現在を見比べられます。',
+  ], 'The monthly map history leaves the records and access controls visible');
 
   assertIncludes(viewer, [
     'canViewWatashiMapDetailReport',

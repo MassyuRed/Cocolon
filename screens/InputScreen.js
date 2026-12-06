@@ -1145,15 +1145,6 @@ ${String(error?.message || error)}`
     markCurrentNoticeRead,
   ]);
 
-  const handlePressGuide = () => {
-    closeStartupPopupWindow();
-    if (navigation && navigation.navigate) {
-      navigation.navigate("CocolonGuide", { screenId: "home" });
-    } else {
-      Alert.alert("ガイド", "ガイド画面へのナビゲーションがまだ設定されていません。");
-    }
-  };
-
   return (
     <View ref={screenRootRef} collapsable={false} style={styles.safeArea}>
       <StatusBar
@@ -1291,7 +1282,6 @@ ${String(error?.message || error)}`
                   onPress={handleOpenEmotionHistory}
                 />
               ) : null}
-              <CocolonButton variant="secondary" style={styles.footerButton} title="ホームについて" onPress={handlePressGuide} />
           </ScrollView>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>

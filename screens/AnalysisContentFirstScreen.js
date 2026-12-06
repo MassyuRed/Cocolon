@@ -155,7 +155,6 @@ function createLocalStyles(colors, ui) {
 
 export default function AnalysisContentFirstScreen({
   active = true,
-  onOpenGuide,
   tutorialScrollRef,
   onTutorialScroll,
   tutorialRefs,
@@ -358,7 +357,6 @@ export default function AnalysisContentFirstScreen({
                   onLatestSeenVersion={onLatestSeenVersion}
                   mapReadSnapshot={mapReadSnapshot}
                   currentMapStatus={currentMapStatus}
-                  onOpenGuide={onOpenGuide}
                   onOpenSubscription={onOpenSubscription}
                 />
               </>

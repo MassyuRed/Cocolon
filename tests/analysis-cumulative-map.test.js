@@ -1189,12 +1189,11 @@ test('monthly map access and PDF export require a paid plan',()=>{
   assert.equal(policy.canExportWatashiMapPdf('free'),false);
 });
 
-test('semantic renderer is negotiated with owner binding and processing metadata starts collapsed',async()=>{
+test('the main map negotiates the owner-bound renderer without a guide button',async()=>{
   const result={...latest(semantic),map_context:{...counts,processed_count:4,mapped_count:3,unparsed_count:1,excluded_count:1}};
   const h=harness(async()=>result);
   const Screen=h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
-  let guideOpens=0;
-  let view;await act(async()=>{view=Renderer.create(React.createElement(Screen,{embedded:true,hideHeader:true,onOpenGuide:()=>guideOpens++}));});
+  let view;await act(async()=>{view=Renderer.create(React.createElement(Screen,{embedded:true,hideHeader:true}));});
   assert.equal(view.root.findAllByProps({testID:'watashi-map-v3'}).length,1);
   assert(JSON.stringify(view.toJSON()).includes(semantic.overview.title));
   assert(!JSON.stringify(view.toJSON()).includes('対象：感情入力の記録'));
@@ -1206,14 +1205,7 @@ test('semantic renderer is negotiated with owner binding and processing metadata
   assert.equal(latestCall[2].expectedUserId,owner);
   assert.equal(h.calls.length,1);
   assert(!button(view,'分析の使い方を見る'));
-  await act(async()=>button(view,'分析について').props.onPress());
-  const about=JSON.stringify(view.toJSON());
-  assert(about.includes('対象の記録5件／根拠として結び付いた記録3件'));
-  assert(about.includes('図に結び付けていない記録1件／分析に使っていない記録1件'));
-  assert(!about.includes('構造に反映できた記録'));
-  assert(!about.includes('未解析の範囲'));
-  button(view,'分析の使い方を見る').props.onPress();
-  assert.equal(guideOpens,1);
+  assert(!button(view,'分析について'));
   await act(async()=>view.unmount());
 });
 
@@ -1285,7 +1277,7 @@ test('an older renderer restores relationships by reading the same current repor
   assert.equal(view.root.findAllByProps({ testID: 'semantic-map-graph' }).length, 0);
   await act(async () => view.root.findByProps({ testID: 'semantic-items-toggle' }).props.onPress());
   assert(JSON.stringify(view.toJSON()).includes(semantic.edges[0].label));
-  await act(async()=>button(view,'分析について').props.onPress());
+  assert(!button(view,'分析について'));
   assert(!JSON.stringify(view.toJSON()).includes('月次保存日時'));
   assert.deepEqual(h.calls.map(c=>requestedRenderer(c[2])),['semantic.v3','semantic.v2']);
   assert.equal(h.calls.filter(c=>c[1].includes('ensure=true')).length,1);

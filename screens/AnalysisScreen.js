@@ -325,29 +325,6 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
     Alert.alert("移動できませんでした", "ピースを開けませんでした。もう一度お試しください。");
   }, [navigation]);
 
-  // Cocolonガイド（Analysis）
-  const openGuide = useCallback(() => {
-    try {
-      if (navigation?.navigate) {
-        navigation.navigate("CocolonGuide", { screenId: "analysis" });
-        return;
-      }
-    } catch {
-      // no-op
-    }
-
-    // Fallback: parent navigation（念のため）
-    try {
-      const parent =
-        typeof navigation?.getParent === "function" ? navigation.getParent() : null;
-      if (parent && typeof parent.navigate === "function") {
-        parent.navigate("CocolonGuide", { screenId: "analysis" });
-      }
-    } catch {
-      // no-op
-    }
-  }, [navigation]);
-
   // Analysis 内の入口画面に戻ったタイミングでも更新
   useEffect(() => {
     const shouldRefreshMenuState = isAnalysisMenuRoute(route);
@@ -439,7 +416,6 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
           tutorialScrollRef={tutorialScrollRef}
           onTutorialScroll={handleTutorialScroll}
           tutorialRefs={tutorialRefs}
-          onOpenGuide={openGuide}
           graphOpenRequest={graphOpenRequest}
           graphUnread={graphUnread}
           graphPeriods={graphPeriods}

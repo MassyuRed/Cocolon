@@ -315,10 +315,12 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
   const waitingForInitial = thread.waitForInitial && (dto?.state === "NOT_CREATED" || (!dto && busy));
   const waitingForReply = thread.awaitingReplySubmission || (!readStopped &&
     (waitingForInitial || ["INITIALIZING", "REFINING"].includes(dto?.state)));
+  const loadingReply = !blocked && !error && !uncertain && (waitingForReply || (busy && !dto?.current_observation));
   const showReplyWaitNotice = thread.visible && (subscriptionTier === "plus" || subscriptionTier === "premium") &&
-    waitingForReply && !blocked && !error && !uncertain;
-  const status = error || (readStopped && ["NOT_CREATED", "INITIALIZING", "REFINING"].includes(dto?.state)
-    ? "応答の準備が続いています。「応答を確認する」から保存状態を確認できます。" : threadStatus(dto));
+    waitingForReply && loadingReply;
+  const status = error || (loadingReply ? "応答を生成中。"
+    : readStopped && ["NOT_CREATED", "INITIALIZING", "REFINING"].includes(dto?.state)
+      ? "応答の準備が続いています。「応答を確認する」から保存状態を確認できます。" : threadStatus(dto));
   const supplementalAnswer = selectedPieceSupplementalAnswer(dto);
   const correction = selectedPieceCorrection(dto);
 
@@ -344,10 +346,11 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
           </View>}
           {!!status && <Text accessibilityLiveRegion="polite" style={[s.body, textStyle]}>{status}</Text>}
           {showReplyWaitNotice && <Text accessibilityLiveRegion="polite" style={[s.body, textStyle]}>応答には数分かかる場合があります。</Text>}
-          {busy && <ActivityIndicator accessibilityLabel="保存状態を確認中" color={colors.TITLE_GOLD} />}
-          {(!dto?.current_observation || readStopped || error || uncertain || thread.rejected
+          {(busy || loadingReply) && <ActivityIndicator
+            accessibilityLabel={loadingReply ? "応答を生成中" : "保存状態を確認中"} color={colors.TITLE_GOLD} />}
+          {!busy && !loadingReply && (!dto?.current_observation || readStopped || error || uncertain || thread.rejected
             || ["INITIALIZING", "REFINING"].includes(dto?.state)) &&
-            <CocolonButton variant="secondary" disabled={busy || !!thread.pendingAction}
+            <CocolonButton variant="secondary" disabled={!!thread.pendingAction}
               onPress={() => { polling.current = null; setReadStopped(false); thread.refresh(); }}>
               応答を確認する
             </CocolonButton>}

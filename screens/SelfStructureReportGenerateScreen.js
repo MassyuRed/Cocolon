@@ -37,7 +37,7 @@ export default function SelfStructureReportGenerateScreen(props) {
   return <CumulativeWatashiMapView onBack={props.onBack} onLatestSeenVersion={props.onLatestSeenVersion}
     renderLatestUpdateLabel={props.renderLatestUpdateLabel} embedded={props.embedded} hideHeader={props.hideHeader}
     mapReadSnapshot={props.mapReadSnapshot} currentMapStatus={props.currentMapStatus}
-    onOpenGuide={props.onOpenGuide} onOpenSubscription={props.onOpenSubscription} />;
+    onOpenSubscription={props.onOpenSubscription} />;
 }
 
 // わたしマップ（Self Structure latest）: latest viewer
