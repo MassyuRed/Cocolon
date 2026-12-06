@@ -770,7 +770,7 @@ test('a month comparison keeps the captured map readable when the current analys
   await act(async () => button(view, '現在のマップと見比べる').props.onPress());
   const body = JSON.stringify(view.toJSON());
   assert(body.includes(projection.nodes[0].visible_label));
-  assert(body.includes('表示できる分析結果をまとめられませんでした。'));
+  assert(body.includes('分析に必要な情報が足りていません。'));
   assert(!button(view, '更新を再試行'));
   assert(h.calls.every(([, url]) => !url.includes('force=true')));
   await act(async () => view.unmount());
@@ -1583,7 +1583,10 @@ test('an empty queued map waits without a blank-result error and offers explicit
   assert(JSON.stringify(view.toJSON()).includes('更新が終わると表示されます。'));
   assert(!JSON.stringify(view.toJSON()).includes('現在表示できるわたしマップはありません。'));
   await act(async()=>{t.mock.timers.tick(3000);});
-  assert(JSON.stringify(view.toJSON()).includes('更新結果を取得できませんでした。'));
+  const failed = JSON.stringify(view.toJSON());
+  assert(failed.includes('更新結果を取得できませんでした。'));
+  assert(!failed.includes('分析に必要な情報が足りていません。'));
+  assert(!failed.includes('現在表示できるわたしマップはありません。'));
   assert(button(view,'更新を再試行'));
   await act(async()=>button(view,'更新を再試行').props.onPress());
   assert(h.calls.at(-1)[1].endsWith('?ensure=true&background=true&force=true'));
@@ -1592,7 +1595,7 @@ test('an empty queued map waits without a blank-result error and offers explicit
 
 test('an empty current map offers a forced retry only for an unavailable analysis result', async () => {
   for (const [skip_reason, expected, retryable] of [
-    ['analysis_primary_structure_unavailable', '表示できる分析結果をまとめられませんでした。', true],
+    ['analysis_primary_structure_unavailable', '分析に必要な情報が足りていません。', true],
     ['analysis_insufficient_input', '分析に必要な情報が足りていません。', false],
   ]) {
     const empty = { ...latest(), report_id: null, has_visible_content: false, meta: null, content_text: null,
@@ -1635,8 +1638,8 @@ test('polling offers a forced retry for an unavailable result and preserves a re
     await act(async () => t.mock.timers.tick(3000));
     const json = JSON.stringify(view.toJSON());
     assert.equal(json.includes(projection.nodes[0].visible_label), hasVisible);
-    assert.equal(json.includes('表示できる分析結果をまとめられませんでした。'), !hasVisible);
-    assert(!json.includes('分析に必要な情報が足りていません。'));
+    assert.equal(json.includes('分析に必要な情報が足りていません。'), !hasVisible);
+    assert(!json.includes('表示できる分析結果をまとめられませんでした。'));
     assert(!json.includes('わたしマップを更新中です。'));
     assert(!json.includes('更新結果を取得できませんでした。'));
     const retry = button(view, '更新を再試行');

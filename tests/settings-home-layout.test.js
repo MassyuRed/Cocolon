@@ -186,7 +186,7 @@ test('Plus purchase waits for a current sales decision while restore stays avail
   await t.test('only the Plus card has expandable details between its summary and current badge', async () => {
     const visibleText = () => JSON.stringify(root.toJSON());
     const textLabels = () => root.root.findAllByType('Text').map(node => node.props.children);
-    const plusSummary = '関係する過去の記録も踏まえたEmlisの返事が届きます。わたしを知る問いやわたしマップで振り返り、ピースは書体や背景の柄まで選べます。';
+    const plusSummary = '関係する過去の記録も踏まえたEmlisの返事が届きます。わたしを知る問いやわたしマップで振り返り、ピースは配色や書体を選べます。';
     subscription.tier = 'plus';
     Renderer.act(() => root.update(render()));
     const initialText = visibleText();
@@ -747,7 +747,7 @@ test('the Premium guide presents entitlement and keeps ordinary descriptions', t
   assert.match(guideText(piece), /新しく作る画像は縦長の9:16です。/);
   assert.match(guideText(piece), /文字サイズは「標準」「小さい」から選べます。/);
   assert.match(guideText(piece), /Plus・Premiumプランでは[^。]*書体と文字の配置、ロゴの表示を変更できます。/);
-  assert.match(guideText(piece), /Premiumでは文字色や、グラデーションなどの背景表現、枠、飾りも変更できます。/);
+  assert.match(guideText(piece), /Premiumでは文字色や背景色、枠、飾りも変更できます。/);
 });
 
 test('manual shortcuts select the requested chapter and the original inline definitions still open', t => {

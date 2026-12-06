@@ -676,11 +676,9 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
         {correctionNotice.text}
       </Text> : null}
       {visible && noAnalysis ? <Text style={[styles.bodyText, { color: ink }]}>
-        {state.emptyReason === NO_ACCEPTED_STRUCTURE
-          ? '表示できる分析結果をまとめられませんでした。'
-          : '分析に必要な情報が足りていません。'}
+        分析に必要な情報が足りていません。
       </Text> : null}
-      {visible && state.empty && !state.loading && !refreshing && !emptyCurrentAnalysis && !capacityExceeded ? <Text style={[styles.bodyText, { color: ink }]}>現在表示できるわたしマップはありません。</Text> : null}
+      {visible && state.empty && !state.loading && !refreshing && !refreshFailed && !state.refreshError && !emptyCurrentAnalysis && !capacityExceeded ? <Text style={[styles.bodyText, { color: ink }]}>現在表示できるわたしマップはありません。</Text> : null}
       {visible && compare && state.comparisonUnavailable && !refreshing && !noAnalysis && !capacityExceeded ? <Text style={[styles.bodyText, { color: ink }]} accessibilityRole={state.comparisonFailed ? 'alert' : undefined}>
         {state.comparisonFailed
           ? '現在のマップを取得できませんでした。当時のマップは保存されています。再取得で確認できます。'

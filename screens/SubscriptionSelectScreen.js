@@ -76,7 +76,7 @@ const PLUS_PLAN_DETAILS = [
   },
   {
     title: "ピース",
-    description: "ピースの画像化は無制限です。配色や背景の柄、書体、文字の大きさや揃え方、ロゴの表示を選び、画像を保存・共有できます。",
+    description: "ピースの画像化は無制限です。配色、書体、文字の大きさや揃え方、ロゴの表示を選び、画像を保存・共有できます。",
   },
   {
     title: "アプリのカラーテーマ",
@@ -1084,7 +1084,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
                 title={asStringOrNull(plusPlan?.title) || "Plusプラン"}
                 price={plusPriceLabel}
                 heading="重ねた記録から、自分の選び方を知る。"
-                subtitle="関係する過去の記録も踏まえたEmlisの返事が届きます。わたしを知る問いやわたしマップで振り返り、ピースは書体や背景の柄まで選べます。"
+                subtitle="関係する過去の記録も踏まえたEmlisの返事が届きます。わたしを知る問いやわたしマップで振り返り、ピースは配色や書体を選べます。"
                 details={<PlusPlanDetails styles={styles} colors={colors} />}
                 noteLines={resolvedPlusNoteLines}
                 isCurrent={!currentPlanLoading && tier === "plus"}

@@ -106,7 +106,7 @@ async function editor(display, props = {}, viewport = { width: 366, height: 420 
   lookup(draw(), 'piece-artwork-viewport')?.props.onLayout({ nativeEvent: { layout: viewport } });
   function panel(key) {
     const section = key === 'details' ? 'details' :
-      ['theme_id', 'background_color', 'background_style', 'text_color', 'text_color_id'].includes(key) ? 'colors' :
+      ['theme_id', 'background_color', 'text_color', 'text_color_id'].includes(key) ? 'colors' :
         ['branding_mode', 'content_margin', 'frame_style', 'accent_style'].includes(key) ? 'image' : 'text';
     const previous = draw();
     if (lookup(previous, `piece-editor-panel-${key}`)) return previous;
@@ -326,7 +326,7 @@ test('visual setting changes preserve the existing callback', async () => {
   const display = fixture(), calls = [];
   const tree = await render(display, { onVisualChange(...args) { calls.push(args); } }, 'theme_id');
   nodes(tree).find(node => node.type?.component === 'Pressable' &&
-    node.props.accessibilityLabel === 'テーマ：静かな夜').props.onPress();
+    node.props.accessibilityLabel === '配色：静かな夜').props.onPress();
   assert.equal(calls.length, 1);
   assert.equal(calls[0][0].theme_id, 'quiet_night');
   assert.equal(calls[0][0].aspect_ratio, '4:5');
@@ -421,15 +421,15 @@ test('negotiated Piece options keep Plus on background colors and bind Premium s
   has(surface.panel('text_color_id'), 'piece-option-text_color_id-neutral_ink').props.onPress();
   assert.deepEqual(calls.slice(3).map(args => [args[0].font_style_id, args[0].text_color_id]),
     [['serif_readable', null], ['system_readable', 'neutral_ink']]);
-  has(surface.panel('background_style'), 'piece-option-background_style-gradient').props.onPress();
-  assert.equal(calls.at(-1)[0].background_style, 'gradient');
+  assert.equal(has(surface.panel('theme_id'), 'piece-editor-tab-background_style'), undefined);
   assert.ok(calls.every(args => args[1].visual_recipe_hash === preview.visual_recipe_hash && args[2] === display.visualToken));
 });
-test('Plus shows the curated palette, backgrounds and two sizes with Premium UI hidden', async () => {
+test('Plus shows the curated palette directly and retains the saved background while editing text', async () => {
   const display = fixture(), calls = [];
   const preview = display.preview;
   preview.quota.subscription_tier = 'plus';
   preview.visual_recipe.theme.theme_id = 'rose_berry';
+  preview.visual_recipe.theme.background_style = 'floral_pattern';
   preview.visual_recipe.font_style = { font_style_id: 'system_readable' };
   preview.visual_recipe.branding.branding_mode = 'required_subtle';
   Object.assign(preview.plan_capabilities, {
@@ -444,24 +444,23 @@ test('Plus shows the curated palette, backgrounds and two sizes with Premium UI 
   assert.deepEqual(nodes(palette).filter(node => node.props.testID?.startsWith('piece-theme-option-'))
     .map(node => node.props.testID), ['soft_paper', 'deep_teal', 'warm_coral', 'rose_berry'].map(id => `piece-theme-option-${id}`));
   assert.equal(find(palette, 'piece-theme-option-rose_berry').props.disabled, true);
-  const pattern = surface.panel('background_style');
-  assert.equal(find(pattern, 'piece-option-background_style-floral_pattern').props.accessibilityLabel, '背景の柄：小花');
-  find(pattern, 'piece-option-background_style-floral_pattern').props.onPress();
+  assert.equal(find(palette, 'piece-editor-properties'), undefined);
+  assert.doesNotMatch(text(palette), /テーマ|背景の柄/);
+  find(surface.panel('font_style_id'), 'piece-option-font_style_id-serif_readable').props.onPress();
+  assert.equal(calls[0][0].font_style_id, 'serif_readable');
   assert.equal(calls[0][0].background_style, 'floral_pattern');
   assert.equal(calls[0][0].theme_id, 'rose_berry');
   assert.equal(calls[0][0].text_size, 'standard');
-  find(surface.panel('font_style_id'), 'piece-option-font_style_id-serif_readable').props.onPress();
-  assert.equal(calls[1][0].font_style_id, 'serif_readable');
   const sizes = surface.panel('text_size');
   assert.deepEqual(nodes(sizes).filter(node => node.props.testID?.startsWith('piece-option-text_size-'))
     .map(node => node.props.accessibilityLabel), ['文字サイズ：標準', '文字サイズ：小さい']);
   find(sizes, 'piece-option-text_size-small_expanded').props.onPress();
-  assert.equal(calls[2][0].text_size, 'small_expanded');
+  assert.equal(calls[1][0].text_size, 'small_expanded');
   const right = find(surface.panel('text_alignment'), 'piece-option-text_alignment-right');
   assert.equal(right.props.accessibilityLabel, '文字の配置：右揃え');
   right.props.onPress();
-  assert.equal(calls[3][0].text_alignment, 'right');
-  assert.equal(find(surface.panel('background_style'), 'piece-editor-tab-background_color'), undefined);
+  assert.equal(calls[2][0].text_alignment, 'right');
+  assert.equal(find(surface.panel('theme_id'), 'piece-editor-tab-background_color'), undefined);
 });
 
 test('Premium appearance choices keep the other selected styles and stay absent for Plus', async () => {
@@ -477,14 +476,13 @@ test('Premium appearance choices keep the other selected styles and stay absent 
   const options = { onVisualChange: (...args) => calls.push(args) };
   const surface = await editor(display, options);
   const pick = (field, value) => nodes(surface.panel(field)).find(node => node.props.testID === `piece-option-${field}-${value}`);
-  assert.equal(pick('background_style', 'dot_pattern').props.accessibilityState.selected, true);
+  assert.equal(nodes(surface.panel('theme_id')).some(node => node.props.testID?.includes('background_style')), false);
   assert.equal(pick('frame_style', 'double_line').props.accessibilityState.selected, true);
   assert.equal(pick('accent_style', 'corner_marks').props.accessibilityState.selected, true);
-  pick('background_style', 'color_wash').props.onPress();
   pick('frame_style', 'none').props.onPress();
   pick('accent_style', 'top_rule').props.onPress();
   assert.deepEqual(calls.map(([selection]) => [selection.background_style, selection.frame_style, selection.accent_style]),
-    [['color_wash', 'double_line', 'corner_marks'], ['dot_pattern', 'none', 'corner_marks'], ['dot_pattern', 'double_line', 'top_rule']]);
+    [['dot_pattern', 'none', 'corner_marks'], ['dot_pattern', 'double_line', 'top_rule']]);
   assert.ok(calls.every(([, identity, token]) => identity.visual_recipe_hash === preview.visual_recipe_hash && token === display.visualToken));
   preview.quota.subscription_tier = 'plus';
   Object.assign(preview.plan_capabilities, { background_styles: [], frame_styles: [], accent_styles: [] });
@@ -579,6 +577,9 @@ test('visible color choices and persistent tabs keep the artwork and fit input s
 
 test('new and saved image editors use the same neutral surround across app themes', async () => {
   const display = fixture();
+  display.preview.visual_recipe.font_style = { font_style_id: 'system_readable' };
+  display.preview.plan_capabilities.text_sizes = ['standard', 'small'];
+  display.preview.plan_capabilities.text_alignments = ['left', 'center'];
   const record = { ...display.preview, preview_id: undefined, piece_id: display.preview.preview_id };
   const savedAppearance = { record, capabilities: display.preview.plan_capabilities };
   for (const [appBackground, appTitleColor] of [['#182237', '#829AD6'], ['#FAEFF3', '#800020']]) {
@@ -604,8 +605,14 @@ test('new and saved image editors use the same neutral surround across app theme
       const logoPanel = nodes(surface.panel('branding_mode'))
         .find(node => node.props.testID === 'piece-editor-panel-branding_mode');
       assert.match(text(logoPanel).trim(), /^ロゴ\n✓ あり\nなし$/);
-      const heading = nodes(logoPanel).find(node => node.props.accessibilityRole === 'header');
-      assert.equal(heading.props.style.fontSize, 18);
+      const logoTab = nodes(logoPanel).find(node => node.props.testID === 'piece-editor-tab-branding_mode');
+      assert.equal(logoTab.props.accessibilityRole, 'tab');
+      assert.equal(logoTab.props.accessibilityState.selected, true);
+      for (const field of ['text_size', 'text_alignment']) {
+        const textPanel = nodes(surface.panel(field));
+        const textTab = textPanel.find(node => node.props.testID === `piece-editor-tab-${field}`);
+        assert.deepEqual(logoTab.props.style, textTab.props.style);
+      }
     }
   }
 });

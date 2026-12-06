@@ -29,9 +29,6 @@ const textSizes = { standard: '標準', small: '小さい', small_expanded: '小
 const spacingLabels = { compact: '狭め', default: '標準', relaxed: '広め' };
 const marginLabels = { narrow: '狭め', default: '標準', wide: '広め' };
 const positionLabels = { top: '上寄せ', center: '中央', bottom: '下寄せ' };
-const backgrounds = { solid: '単色', gradient: 'グラデーション', color_bands: '3色の帯',
-  color_wash: '3色のぼかし', dot_pattern: 'ドット', stripe_pattern: '斜めストライプ' };
-const plusBackgrounds = { ...backgrounds, dot_pattern: '小さな水玉', stripe_pattern: '細い斜めストライプ', floral_pattern: '小花' };
 const frames = { none: '追加なし', line: '一重線', double_line: '二重線' };
 const accents = { none: '追加なし', top_rule: '上部の飾り線', corner_marks: '四隅の飾り' };
 const textSwatches = { '#111827': '墨色', '#FFFFFF': '白', '#334155': 'スレート', '#78350F': '琥珀',
@@ -120,25 +117,24 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
           element(Text, { style: { ...ui.typography.button, color: selected ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT } },
             `${selected ? '✓ ' : ''}${formats[format]}`));
       })) : null;
-  const choiceButtons = (label, field, values, allowed, labels) => values.map(value => {
-    const selected = selection[field] === value;
-    const locked = freePlan || !allowed.includes(value);
-    const disabled = !locked && (selected || typeof onVisualChange !== 'function');
-    return element(Pressable, { style: { ...optionStyle(selected && !locked),
-      ...(locked ? { backgroundColor: colors.CARD_BORDER, opacity: 0.65 } : {}) }, key: String(value),
-      testID: `piece-option-${field}-${value}`, accessibilityRole: 'button',
-      accessibilityLabel: `${label}：${labels?.[value] || value}${locked ? '、変更できません' : ''}`,
-      accessibilityHint: locked ? 'タップすると利用条件の案内を表示します。' : undefined,
-      accessibilityState: { selected, disabled }, disabled,
-      onPress: () => locked ? showLockedSetting() : changeVisual(field, value),
-    }, element(Text, { style: { ...ui.typography.button,
-      color: locked ? colors.TEXT_SUBTLE : selected ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT } },
-      `${selected ? '✓ ' : ''}${labels?.[value] || value}`));
-  });
   const choices = (label, field, values, allowed, labels, description) =>
     element(ScrollView, { key: field, testID: `piece-visual-${field}`, horizontal: true, style: { flex: 1 },
       accessibilityLabel: label, accessibilityHint: description, contentContainerStyle: { gap: 6, alignItems: 'center' } },
-      ...choiceButtons(label, field, values, allowed, labels));
+      ...values.map(value => {
+        const selected = selection[field] === value;
+        const locked = freePlan || !allowed.includes(value);
+        const disabled = !locked && (selected || typeof onVisualChange !== 'function');
+        return element(Pressable, { style: { ...optionStyle(selected && !locked),
+          ...(locked ? { backgroundColor: colors.CARD_BORDER, opacity: 0.65 } : {}) }, key: String(value),
+          testID: `piece-option-${field}-${value}`, accessibilityRole: 'button',
+          accessibilityLabel: `${label}：${labels?.[value] || value}${locked ? '、変更できません' : ''}`,
+          accessibilityHint: locked ? 'タップすると利用条件の案内を表示します。' : undefined,
+          accessibilityState: { selected, disabled }, disabled,
+          onPress: () => locked ? showLockedSetting() : changeVisual(field, value),
+        }, element(Text, { style: { ...ui.typography.button,
+          color: locked ? colors.TEXT_SUBTLE : selected ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT } },
+          `${selected ? '✓ ' : ''}${labels?.[value] || value}`));
+      }));
   const paletteOptions = caps?.theme_ids;
   const retainedTheme = plusEditor && !paletteOptions.includes(selection.theme_id) ? selection.theme_id : null;
   const visibleThemes = plusEditor ? (retainedTheme ? [...paletteOptions, retainedTheme] : paletteOptions)
@@ -154,7 +150,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
           const disabled = !locked && (selected || typeof onVisualChange !== 'function');
           return element(Pressable, { key: value, accessibilityRole: 'button',
             testID: `piece-theme-option-${value}`,
-            accessibilityLabel: `テーマ：${themes[value]}${locked ? '、サブスク加入者限定' : ''}`,
+            accessibilityLabel: `配色：${themes[value]}${locked ? '、サブスク加入者限定' : ''}`,
             accessibilityHint: locked ? 'タップすると利用条件の案内を表示します。' : undefined,
             accessibilityState: { selected, disabled }, disabled,
             onPress: () => locked ? showLockedSetting() : changeVisual('theme_id', value),
@@ -173,16 +169,9 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
               style: { position: 'absolute', top: 2, right: 2, fontSize: 12, lineHeight: 20,
                 paddingHorizontal: 3, borderRadius: 10, backgroundColor: colors.FIELD_BG } }, '🔒') : null);
         })) : null;
-  const brandingPicker = preview ? element(ScrollView, { testID: 'piece-visual-branding_mode',
-    style: { flex: 1 }, contentContainerStyle: { flexGrow: 1, justifyContent: 'center', paddingVertical: ui.spacing.sm } },
-    element(View, { style: { ...ui.sectionFrame, backgroundColor: colors.FIELD_BG, borderRadius: ui.radius.card,
-      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
-      padding: ui.spacing.md, gap: ui.spacing.sm } },
-      element(Text, { accessibilityRole: 'header', style: { ...ui.typography.sectionTitle, color: colors.TEXT_ON_LIGHT } }, 'ロゴ'),
-      element(View, { style: { flexDirection: 'row', flexShrink: 1, flexWrap: 'wrap', gap: ui.spacing.sm } },
-        ...choiceButtons('Emlisロゴ', 'branding_mode',
-          [selection.branding_mode === 'required_small' ? 'required_small' : 'required_subtle', 'off'],
-          caps.branding_modes, branding)))) : null;
+  const brandingPicker = preview ? choices('Emlisロゴ', 'branding_mode',
+    [selection.branding_mode === 'required_small' ? 'required_small' : 'required_subtle', 'off'],
+    caps.branding_modes, branding) : null;
   const fontPicker = caps?.font_style_ids?.length ? choices('書体', 'font_style_id',
     caps.font_style_ids, caps.font_style_ids, fontStyles) : null;
   const legacyTextColorPicker = caps?.text_color_ids?.length && caps.custom_colors !== true ? choices('文字色', 'text_color_id',
@@ -236,8 +225,6 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     const allowed = caps?.[`${field}_ids`];
     return [field, label, allowed?.length ? choices(label, field, allowed, allowed, names) : null];
   };
-  const backgroundPicker = caps?.background_styles?.length ? choices(plusEditor ? '背景の柄' : '背景の表現', 'background_style',
-    caps.background_styles, caps.background_styles, plusEditor ? plusBackgrounds : backgrounds) : null;
   const framePicker = caps?.frame_styles?.length ? choices('飾り枠', 'frame_style',
     caps.frame_styles, caps.frame_styles, frames) : null;
   const accentPicker = caps?.accent_styles?.length ? choices('ワンポイント', 'accent_style',
@@ -341,11 +328,9 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     adjustmentNotice) : null;
   const editorSections = [
     { id: 'colors', label: '配色', items: [
-      ['theme_id', 'テーマ', palettePicker],
-      ...(plusEditor ? [['background_style', '背景の柄', backgroundPicker]] : []),
+      ['theme_id', '配色', palettePicker],
       ...(PREMIUM_UI_ENABLED ? [
         ['background_color', '背景色', caps?.custom_colors === true ? customColorPicker('background_color', '背景色', backgroundSwatches) : null],
-        ['background_style', '背景の表現', plusEditor ? null : backgroundPicker],
         ['text_color', '文字色', caps?.custom_colors === true ? customColorPicker('text_color', '文字色', textSwatches) : null],
         ['text_color_id', '文字色', legacyTextColorPicker],
       ] : []),
@@ -389,7 +374,8 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         element(Text, { style: { ...ui.typography.button, textAlign: 'center',
           color: selected ? colors.ON_SURFACE_TONAL : colors.TEXT_ON_LIGHT } }, label));
     })) : null;
-  const propertyTabs = currentSection?.items.length > 1 ? element(View, { style: { height: controlHeight + 3 } },
+  const showPropertyTabs = currentSection?.items.length > 1 || currentSection?.id === 'image';
+  const propertyTabs = showPropertyTabs ? element(View, { style: { height: controlHeight + 3 } },
     element(ScrollView, { key: currentSection.id, testID: 'piece-editor-properties', horizontal: true,
       accessibilityRole: 'tablist', accessibilityLabel: `${currentSection.label}の設定`,
       contentContainerStyle: { gap: 6, alignItems: 'center' } },
