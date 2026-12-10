@@ -3228,3 +3228,11 @@ Web通知は端末購読の本人・鍵の再確認、旧鍵の解除、フォ�
 Mash承認後、試験対象を前回の検証専用アカウント1件に限定し、Supabaseの通知用移行1件を適用した。初回の許可表示は消失し適用なし。再表示の後に購読・イベント・配信の3テーブルと購読状態の関数が作成され、一般認証利用者が購読テーブルを直接読めないことを確認した。[Render API 811f7c9](https://github.com/MassyuRed/mashos-api/commit/811f7c98c96a2d8cd9698531c7f4e3077d887d1b) は08:41 JST、[ワーカー 663cae3](https://github.com/MassyuRed/mashos-api/commit/663cae3905129a269e73ff9b7fb6802770bec92f) は08:40 JSTにLive。APIのヘルスチェック200、未認証の通知設定401、限定WebからのCORS事前確認200を確認した。
 
 [検証用Web 58a90e8](https://github.com/MassyuRed/emlis-web/commit/58a90e85fb212ce724cd307075be5c7cf23d3c58) のログイン画面を確認。iPhoneでホーム画面から開き、検証アカウントで本人が通知を許可する工程を案内した。案内時の対象購読は0件、他のアカウントの購読も0件。実機への配信・通知タップは端末登録後に確認する。 [通知検証版](https://emlis-web-git-agent-emlis-web-pu-b6ded6-mashs-projects-64d0285e.vercel.app/app/settings)
+
+<a id="web-push-iphone-pilot-actual-20261211"></a>
+
+#### 同日 08:46–08:55 JST　iPhone実機の通知と遷移を確認
+
+前回の検証専用アカウントで、Mashがホーム画面に追加したEmlisの通知を許可。登録はApple向け端末1台、対象外は0件。既存のわたしマップを開く試験通知を1件発行し、Apple側が受領した。MashからiPhoneへの到着と、通知をタップして検証版のわたしマップが開いたとの確認を受領した。
+
+初回配信後、Web Pushがわたしマップ用のジョブ完了判定を使い、送達済みのジョブが進行中に残った。[ワーカー修正 cad4264](https://github.com/MassyuRed/mashos-api/commit/cad4264e87ed4124e5f84b9297b235b7fc4b5458) で既存通知と同じ完了判定に接続。対象39件と8サブテストを通し、Renderで指定版のLiveを確認した。旧ワーカーの停止を確認後、受領済みの同じ試験ジョブだけを完了処理に戻した。ジョブは完了、端末配信の試行・Apple受領は各1のまま。今回はiPhoneのわたしマップ通知1件を実機で確認した。Android、ほかの通知種別、一般公開は引き続き別途確認する。
