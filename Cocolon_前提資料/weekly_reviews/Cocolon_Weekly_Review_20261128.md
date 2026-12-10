@@ -3216,3 +3216,15 @@ Chromiumの390px・1440pxで、ホームの保存・履歴、テーマ、通知�
 [Web実装 bc651dc](https://github.com/MassyuRed/emlis-web/commit/bc651dcd98ac624ee9bdebd06611694069ad6aca)。680px以下では端末の標準書体を優先し、主見出しを25.6px・740から22px・600へ、ホームの入力カード見出しを18.56px・720から15px・600へ調整。入力ラベルは14px・400、下部タブは12px・通常400／選択600、ロゴは既存書体の24pxを使う。モバイルの記録入力と応答などの長文は16pxを基本とし、主要な操作領域は44px以上を確保した。PC幅での見出しサイズ・本文サイズと2列レイアウトは維持した。調整はWebの操作画面に適用し、ピースの保存画像・PDFとCMEEの生成・保存契約は対象外。
 
 本番用ビルドと型検査、Chromiumの320・390・430・768・1440pxでホーム・分析・ピース・設定を確認。主要4画面では文字倍率130%と160%相当でも横はみ出しなし。入力欄のフォーカス、架空データの保存済み応答、ピースのPNG出力・投稿・取り下げを確認した。iPhone実機での調整後の表示は未確認。 Vercel配備後にPC幅のホームを表示し、更新した文字設定を確認した。 [Webプレビュー](https://emlis-web-git-agent-emlis-web-pr-deb247-mashs-projects-64d0285e.vercel.app/app/home)
+
+<a id="web-plus-and-notification-pilot-20261211"></a>
+
+### 12/11 JST　Web Plusの決済確認と端末通知の限定配備
+
+[Webクライアント aabae52](https://github.com/MassyuRed/emlis-web/commit/aabae52054bf0d0866cd53171a2f674a4e0f9f93) と [Stripe API候補 af7bc98](https://github.com/MassyuRed/mashos-api/commit/af7bc98d27df429ed90d57478a0a6774f96c4e48) を更新。指定の本人だけがStripeテストのCheckoutと契約管理を使い、決済の成立は本人のWebhook処理結果から再取得する。戻りURLからのPlus付与とテスト決済の本番権限反映は行わない。API12件、隔離DBのテスト・本番分離、既存アプリ契約との併存、スマホ幅とPC幅での決済待ち・中断・再読を模擬確認した。匿名Stripeサンドボックスの作成は自動承認で拒否され、Mashが開設中のStripeアカウントを使う。Stripeでの実テスト購入、販売者表記・税込価格、返金・異議申立て、退会時の継続課金停止が公開前に残る。
+
+Web通知は端末購読の本人・鍵の再確認、旧鍵の解除、フォロー申請から承認待ち一覧、APIと配信ワーカーのアカウント制限を実装した。隔離DBと認証模擬で4種の配信予約、他人の端末への付け替え防止、失効・重複防止、押下後の導線を確認した。
+
+Mash承認後、試験対象を前回の検証専用アカウント1件に限定し、Supabaseの通知用移行1件を適用した。初回の許可表示は消失し適用なし。再表示の後に購読・イベント・配信の3テーブルと購読状態の関数が作成され、一般認証利用者が購読テーブルを直接読めないことを確認した。[Render API 811f7c9](https://github.com/MassyuRed/mashos-api/commit/811f7c98c96a2d8cd9698531c7f4e3077d887d1b) は08:41 JST、[ワーカー 663cae3](https://github.com/MassyuRed/mashos-api/commit/663cae3905129a269e73ff9b7fb6802770bec92f) は08:40 JSTにLive。APIのヘルスチェック200、未認証の通知設定401、限定WebからのCORS事前確認200を確認した。
+
+[検証用Web 58a90e8](https://github.com/MassyuRed/emlis-web/commit/58a90e85fb212ce724cd307075be5c7cf23d3c58) のログイン画面を確認。iPhoneでホーム画面から開き、検証アカウントで本人が通知を許可する工程を案内した。案内時の対象購読は0件、他のアカウントの購読も0件。実機への配信・通知タップは端末登録後に確認する。 [通知検証版](https://emlis-web-git-agent-emlis-web-pu-b6ded6-mashs-projects-64d0285e.vercel.app/app/settings)
