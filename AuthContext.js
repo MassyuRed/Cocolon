@@ -11,6 +11,7 @@ const AuthContext = createContext(null);
 
 const DISPLAY_NAME_MAX_LENGTH = 15;
 const NATIVE_SIGNUP_REDIRECT = "cocolon://auth-callback";
+const WEB_SIGNUP_REDIRECT = "https://emlis.app/auth/confirm";
 const NATIVE_PASSWORD_RESET_REDIRECT = "cocolon://reset-password";
 const WEB_PASSWORD_RESET_REDIRECT = "https://emlis.app/auth/reset";
 const EXPIRED_RECOVERY_LINK = "再設定リンクを確認できませんでした。ログイン画面から新しいリンクを発行してください。";
@@ -18,7 +19,7 @@ let autoRefreshTransition = Promise.resolve();
 
 function signupRedirectUrl() {
   return process.env.EXPO_PUBLIC_SIGNUP_REDIRECT_URL ||
-    process.env.SIGNUP_REDIRECT_URL || NATIVE_SIGNUP_REDIRECT;
+    process.env.SIGNUP_REDIRECT_URL || WEB_SIGNUP_REDIRECT;
 }
 
 function passwordResetRedirectUrl() {
