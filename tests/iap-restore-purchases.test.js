@@ -16,20 +16,26 @@ test('successful modern transaction finish completes once and later calls skip',
   assert.equal(s.calls.sync, 1); assert.equal(s.calls.finish, 1);
 });
 
-test('legacy finish success is used only after modern rejection', async () => {
-  let attempt = 0;
-  const s = createService({ session: paidSession, finish: async () => { if (attempt++ === 0) throw new Error('modern rejected'); } });
-  assert.equal((await s.syncPurchaseToSubscriptionTier(purchaseRecord, { tier: 'plus' })).ok, true);
-  assert.equal(s.calls.finish, 2);
+test('native finish failure preserves the original error without a positional retry', async () => {
+  const error = new Error('native finish failed');
+  const s = createService({
+    session: paidSession,
+    finish: async (...args) => {
+      assert.deepEqual(args, [{ purchase: purchaseRecord, isConsumable: false }]);
+      throw error;
+    },
+  });
+  await assert.rejects(s.syncPurchaseToSubscriptionTier(purchaseRecord, { tier: 'plus' }), actual => actual === error);
+  assert.equal(s.calls.finish, 1);
 });
 
-test('both finish failures reject and allow the same transaction to recover', async () => {
+test('finish failure allows the same transaction to recover on a later call', async () => {
   const error = new Error('native finish failed'); let fail = true;
   const s = createService({ session: paidSession, finish: async () => { if (fail) throw error; } });
   await assert.rejects(s.syncPurchaseToSubscriptionTier(purchaseRecord, { tier: 'plus' }), actual => actual === error);
   fail = false;
   assert.equal((await s.syncPurchaseToSubscriptionTier(purchaseRecord, { tier: 'plus' })).ok, true);
-  assert.equal(s.calls.sync, 2); assert.equal(s.calls.finish, 3);
+  assert.equal(s.calls.sync, 2); assert.equal(s.calls.finish, 2);
 });
 
 for (const fails of [false, true]) {
@@ -42,7 +48,7 @@ for (const fails of [false, true]) {
     const b = s.syncPurchaseToSubscriptionTier(purchaseRecord, { tier: 'plus' });
     release();
     const results = await Promise.allSettled([a, b]);
-    assert.equal(s.calls.sync, 1); assert.equal(s.calls.finish, fails ? 2 : 1);
+    assert.equal(s.calls.sync, 1); assert.equal(s.calls.finish, 1);
     assert.deepEqual(results.map(x => x.status), [fails ? 'rejected' : 'fulfilled', fails ? 'rejected' : 'fulfilled']);
     if (fails) for (const r of results) assert.equal(r.reason, error);
     else for (const r of results) assert.equal(r.value.ok, true);

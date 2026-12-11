@@ -7,7 +7,6 @@
     "start": "react-native start",
     "android": "react-native run-android",
     "ios": "react-native run-ios",
-    "reset-project": "node ./scripts/reset-project.js",
     "lint": "eslint .",
     "postinstall": "node ./scripts/postinstall.js",
     "test": "npm run test:rn-screens",

@@ -64,21 +64,37 @@ test('identity auth lookup rechecks the purchase lifetime after its await',async
   await assert.rejects(work,{name:'AbortError'});assert.equal(p.authCalls,2);assert.equal(p.native.length,0);assert.equal(p.posts.length,0);
 });
 
-for(const [platform,abortAt,change] of [['ios',1,false],['ios',2,false],['android',1,false],['android',2,false],['android',1,true]]) {
-  test(`${platform} ${change?'upgrade':'purchase'} fallback ${abortAt} retains the original aborted lifetime`,async()=>{
-    const p=service(platform),controller=new AbortController();
-    p.onNative((_args,count)=>{if(count===abortAt){p.setOwner('B');controller.abort();p.setOwner('A');}throw Error('synthetic native signature rejection');});
-    await assert.rejects(p.requestSubscriptionForPlan(change?'premium':'plus',{expectedUserId:'A',signal:controller.signal,...(change?{fromPlan:'plus'}:{})}),{name:'AbortError'});
-    assert.equal(p.native.length,abortAt);assert.equal(p.posts.length,0);assert.equal(p.finishes.length,0);
+for (const [platform, change] of [['ios', false], ['android', false], ['android', true]]) {
+  test(`${platform} ${change ? 'upgrade' : 'purchase'} rejection retains the original aborted lifetime`, async () => {
+    const p = service(platform);
+    const controller = new AbortController();
+    p.onNative(() => {
+      p.setOwner('B');
+      controller.abort();
+      p.setOwner('A');
+      throw Error('synthetic native rejection');
+    });
+    await assert.rejects(p.requestSubscriptionForPlan(change ? 'premium' : 'plus', {
+      expectedUserId: 'A',
+      signal: controller.signal,
+      ...(change ? { fromPlan: 'plus' } : {}),
+    }), { name: 'AbortError' });
+    assert.equal(p.native.length, 1);
+    assert.equal(p.posts.length, 0);
+    assert.equal(p.finishes.length, 0);
   });
-}
 
-for(const [platform,succeedsAt,change] of [['ios',2,false],['ios',3,false],['android',2,false],['android',3,false],['android',2,true]]) {
-  test(`${platform} same-owner ${change?'upgrade':'purchase'} legacy attempt ${succeedsAt} still completes`,async()=>{
-    const p=service(platform),controller=new AbortController();
-    p.onNative((_args,count)=>{if(count<succeedsAt)throw Error('synthetic native signature rejection');return purchase;});
-    await p.requestSubscriptionForPlan(change?'premium':'plus',{expectedUserId:'A',signal:controller.signal,...(change?{fromPlan:'plus'}:{})});
-    assert.equal(p.native.length,succeedsAt);assert.equal(p.posts.length,1);assert.equal(p.posts[0].owner,'Bearer synthetic-A');assert.equal(p.finishes.length,1);
+  test(`${platform} ${change ? 'upgrade' : 'purchase'} rejection does not retry with positional store arguments`, async () => {
+    const p = service(platform);
+    const nativeError = Error('synthetic native rejection');
+    p.onNative(() => { throw nativeError; });
+    await assert.rejects(p.requestSubscriptionForPlan(change ? 'premium' : 'plus', {
+      expectedUserId: 'A',
+      ...(change ? { fromPlan: 'plus' } : {}),
+    }), error => change ? error.code === 'E_ANDROID_SUBSCRIPTION_CHANGE_FALLBACK' : error === nativeError);
+    assert.equal(p.native.length, 1);
+    assert.equal(p.posts.length, 0);
+    assert.equal(p.finishes.length, 0);
   });
 }
 
