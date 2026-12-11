@@ -85,6 +85,7 @@ function authProvider(owner = 'A', initialRead = null, {
 } = {}) {
   const api = transport(owner), slots = [], effects = [];
   const authLinkCalls = [], localSignOuts = [], passwordRequests = [], passwordVerifications = [];
+  const signupRequests = [], confirmationResends = [];
   const startupSessionChecks = [];
   const autoRefreshCalls = [], appStateListeners = new Set();
   let cursor = 0, dirty = false, authCallback, urlCallback, initial = true, value, nativeSignOuts = 0;
@@ -111,6 +112,8 @@ function authProvider(owner = 'A', initialRead = null, {
   },
   setSession: async tokens => { authLinkCalls.push(['session', tokens]); return { error: null }; },
   verifyOtp: async otp => { authLinkCalls.push(['otp', otp]); return { error: null }; },
+  signUp: async request => { signupRequests.push(request); return { data: { user: null, session: null }, error: null }; },
+  resend: async request => { confirmationResends.push(request); return { error: null }; },
   signOut: async options => {
     nativeSignOuts++;
     if (options?.scope !== 'local') return { error: null };
@@ -169,6 +172,7 @@ function authProvider(owner = 'A', initialRead = null, {
   const render = () => { cursor = 0; dirty = false; value = Component({ children: null, initialSceneURL }); while (effects.length) effects.shift()(); return value; };
   render();
   return { api, render, authLinkCalls, localSignOuts, passwordRequests, passwordVerifications, autoRefreshCalls, startupSessionChecks,
+    signupRequests, confirmationResends,
     get value() { return value; }, get nativeSignOuts() { return nativeSignOuts; },
     setAppState(state) { AppState.currentState = state; for (const listener of appStateListeners) listener(state); },
     unmount() { for (const effect of slots) effect?.cleanup?.(); },
@@ -361,6 +365,19 @@ test('native signup and password reset keep their callback formats and recovery 
   p.openUrl('https://emlis.app/auth/reset#token_hash=otp-fixture&type=recovery');
   await p.settle();
   assert.deepEqual(p.authLinkCalls.at(-1), ['otp', { token_hash: 'otp-fixture', type: 'recovery' }]);
+});
+
+test('native signup and resend send confirmation through the official HTTPS page by default', async () => {
+  const p = authProvider(null);
+  await p.settle();
+  const email = 'signup@example.test';
+  const redirect = 'https://emlis.app/auth/confirm';
+
+  await p.value.signUp({ email, password: 'signup-fixture', displayName: 'Fixture' });
+  await p.value.resendSignupConfirmationEmail({ email });
+
+  assert.deepEqual(p.signupRequests.map(({ options }) => [options.emailRedirectTo, options.redirectTo]), [[redirect, redirect]]);
+  assert.deepEqual(p.confirmationResends, [{ type: 'signup', email, options: { emailRedirectTo: redirect, redirectTo: redirect } }]);
 });
 
 test('recovery cancellation ends only the local session and stays in recovery if sign-out fails', async () => {
