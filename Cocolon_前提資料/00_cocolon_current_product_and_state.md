@@ -8,6 +8,8 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
+**12/11 JST・30人想定の混在試験。** 既存A5000の実9Bへ生成12件を短時間に送り、別の18人を模した稼働確認を重ねた。変更後は12件が応答し、短いFreeの4件は2件ずつ同時生成した。Plusの初回応答は書かれていない動機や感情の継続を除き、理由が未記入の「直後」の反応も問いの対象にした。Pieceは段落端の貼り付け空白と、別欄に独立した行動がある句点なしの短文を扱う。わたしマップは明記された思考欄末尾の「ので」と行動欄の選択を照合し、GPU混雑時は途中結果から再開する。今回の集中条件では生成に最長49.47秒を要した。 [機能別の実測と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-mixed-load-and-grounding-20261211)
+
 **12/11 JST・CMEEの複数処理と通常反映。** 既存のA5000で、本人が短く明記した喜び・不安のFree初回応答を最大2件ずつ処理する。Plusのホームでは、頼まれた場面の気持ちに理由がまだ書かれていない場合の問いを追加し、無関係な履歴や本人の回答理由の誤った結び付けを抑えた。Pieceは段落の字下げと、短い複数段落から本人が明記した焦点を使える。わたしマップは思考欄の条件と行動欄の選択を一緒に根拠に使い、再試行で重なった任意の解釈を省いて処理を続ける。 [実9Bの結果・保存・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-pair-piece-map-rollout-20261211)
 
 **12/6 JST・最新の両OSビルドとストアの状態。** ピースの共有メニュー表示直後にiOS 11301がクラッシュする不具合を直した統合版 `503e23e3` を両OSに使用した。iOS 1.0（11401）はiOS 27シミュレーター起動、署名、IPA書き出し、App Store Connectへのアップロードが成功し、iOS 1.0の申請用ビルドを11101から11401に差し替えて保存した。有料アプリ契約の更新後に11401を審査へ送信し、「1 Item Submitted」と「Waiting for Review」を確認した。Plusの購読は「Approved」。iOSの公開方法は手動。Android 1.0.0（9313）は署名・バージョン・16 KiB整列を確認し、Play Consoleの製品版で9312から差し替え、管理対象の公開をオンにした状態で、製品版9313、クローズドテスト「Emlis(1)」の9311、掲載情報・アプリ内容など計8件の変更をまとめて審査へ送信し、公開の概要の「審査中の変更」に両ビルドが含まれることを確認した。修正版のピース共有は実機未確認。 [iOS](https://github.com/MassyuRed/Cocolon/actions/runs/47625824578) · [Android](https://github.com/MassyuRed/Cocolon/actions/runs/47626032351) · [Play Consoleの公開の概要](https://play.google.com/console/u/0/developers/7752287706870365620/app/4972828192011858581/publishing)
