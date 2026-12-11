@@ -8,9 +8,17 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
-**12/11 JST・100人想定の混在試験。** 既存A5000の9Bで、短いFreeは最大4件、対象の通常FreeとPieceは最大2件ずつ同時生成する。生成12人と保存済み本文を閲覧する88人の処理が重なったとき、GPU受付から本文取得までの最長はFree 15.58秒、Piece 10.12秒、Plusの観測応答26.93秒。生成30人・閲覧70人ではFree 36.55秒、Piece 9.99秒、Plus 48.13秒で、Free 26件中16件が20秒以内。Plusホームの問い、Pieceの句点を省いた段落、わたしマップでの過去の条件と選択も修正した。 [試験の内訳と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-100-foreground-latency-20261211)
+**12/11 JST・Free・Plusの応答とPieceの品質確認。** Freeは、過去と現在の気持ち、他者の発言、本人がまだ返事をしていないことを元の場面に結び付けた。指示を短縮した比較では、同じ4件が揃うまでの時間が延び、保存できた応答も減ったため、通常の指示を使う。Plusは本人が明記した体験・選択の理由と、その理由がまだ分からない場合を区別する。新規実9Bの検証では適格1/1件にホームの問いを出し、対照は0/3件。本人回答を当回の体験に結び付けた。Pieceは「感じている」など本人が書いた現在の状態で終わる記録の照合を修正し、実9Bで確認した3件を保存・再読した。 [入力例と検証結果](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-role-appraisal-and-observation-20261211)
 
-**12/11 JST・CMEEの複数処理と通常反映。** 既存のA5000で、本人が短く明記した喜び・不安のFree初回応答を最大2件ずつ処理する。Plusのホームでは、頼まれた場面の気持ちに理由がまだ書かれていない場合の問いを追加し、無関係な履歴や本人の回答理由の誤った結び付けを抑えた。Pieceは段落の字下げと、短い複数段落から本人が明記した焦点を使える。わたしマップは思考欄の条件と行動欄の選択を一緒に根拠に使い、再試行で重なった任意の解釈を省いて処理を続ける。 [実9Bの結果・保存・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-pair-piece-map-rollout-20261211)
+**12/11 JST・わたしマップの役割と行動。** 同じ役名を本人がどう捉えたかと、各場面で実際に取った行動を別々に根拠へ結び付ける。展示室と資料室で案内係の捉え方と行動が異なる例、午前と夕方で聞き役の捉え方は異なる一方で行動は共通する例を、実9Bと隔離PostgreSQLで確認した。各2記録を本文・図に採用し、同一版を2回再読した。 [比較と保存の結果](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-role-appraisal-and-observation-20261211) · [理論本文§8・§12](designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)
+
+**12/11 JST・100人生成と30人生成＋70人閲覧の追加試験。** 本番に反映した処理設定を使った隔離試験では、A5000の実9Bに100人分の生成を送り、全件を78.83秒で取得した（変更前90.047秒）。20秒以内はFree 36/84件、Piece 4/8件、60秒以内はPlus 8/8件。通常の長さのFreeは20秒以内0/8件。わたしマップの最終工程を含む別試行では、生成30/30件、閲覧490/490回、Free 25/25件が20秒以内だった。わたしマップの最終工程は49.41秒で、保存した本文・図を同じ版で再読した。端末操作から表示までの通し時間は未計測。 [機能別の測定と保存確認](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-role-appraisal-and-observation-20261211)
+
+**12/11 JST・CMEEの通常反映。** ワーカー `0ab6ce7d` は16:32:08 JST、API `f164f2ac` は17:04:26 JSTに稼働した。公開APIの稼働・アプリ初期化とRunpod通常ポートの稼働はHTTP 200。通常ポートで架空12人の混在生成を確認し、全12件の本文を取得した。 [反映・通常ポートの確認](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-role-appraisal-and-observation-20261211)
+
+**12/11 JST・先行の100人想定の混在試験。** 測定時は既存A5000の9Bで短いFreeを最大4件、対象の通常FreeとPieceを最大2件ずつ同時生成した。生成12人と保存済み本文を閲覧する88人の処理が重なったとき、GPU受付から本文取得までの最長はFree 15.58秒、Piece 10.12秒、Plusの観測応答26.93秒。生成30人・閲覧70人ではFree 36.55秒、Piece 9.99秒、Plus 48.13秒で、Free 26件中16件が20秒以内。Plusホームの問い、Pieceの句点を省いた段落、わたしマップでの過去の条件と選択も修正した。 [当時の試験の内訳と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-100-foreground-latency-20261211)
+
+**12/11 JST・先行のCMEE改善。** 既存のA5000で、本人が短く明記した喜び・不安のFree初回応答を最大2件ずつ処理した時点の確認。Plusのホームでは、頼まれた場面の気持ちに理由がまだ書かれていない場合の問いを追加し、無関係な履歴や本人の回答理由の誤った結び付けを抑えた。Pieceは段落の字下げと、短い複数段落から本人が明記した焦点を使える。わたしマップは思考欄の条件と行動欄の選択を一緒に根拠に使い、再試行で重なった任意の解釈を省いて処理を続ける。 [当時の実9Bの結果・保存・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-pair-piece-map-rollout-20261211)
 
 **12/6 JST・最新の両OSビルドとストアの状態。** ピースの共有メニュー表示直後にiOS 11301がクラッシュする不具合を直した統合版 `503e23e3` を両OSに使用した。iOS 1.0（11401）はiOS 27シミュレーター起動、署名、IPA書き出し、App Store Connectへのアップロードが成功し、iOS 1.0の申請用ビルドを11101から11401に差し替えて保存した。有料アプリ契約の更新後に11401を審査へ送信し、「1 Item Submitted」と「Waiting for Review」を確認した。Plusの購読は「Approved」。iOSの公開方法は手動。Android 1.0.0（9313）は署名・バージョン・16 KiB整列を確認し、Play Consoleの製品版で9312から差し替え、管理対象の公開をオンにした状態で、製品版9313、クローズドテスト「Emlis(1)」の9311、掲載情報・アプリ内容など計8件の変更をまとめて審査へ送信し、公開の概要の「審査中の変更」に両ビルドが含まれることを確認した。修正版のピース共有は実機未確認。 [iOS](https://github.com/MassyuRed/Cocolon/actions/runs/47625824578) · [Android](https://github.com/MassyuRed/Cocolon/actions/runs/47626032351) · [Play Consoleの公開の概要](https://play.google.com/console/u/0/developers/7752287706870365620/app/4972828192011858581/publishing)
 
