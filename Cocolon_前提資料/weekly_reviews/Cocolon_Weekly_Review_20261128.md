@@ -3256,3 +3256,15 @@ StripeでChatGPTに接続済みの「Emlisサンドボックス」を確認し�
 Emlis Plusのテスト商品 `prod_VmrN6dDAjO90g7`、月額680円のテスト価格 `price_1UlHeMR3VEaRVVZTYMxoe5L1`、契約管理画面 `bpc_1UlHeSR3VEaRVVZTL4vEPy3l` を作成し、Stripeから読み直した。3件ともテスト環境で有効。契約管理画面は支払い方法の更新と請求履歴の確認ができ、解約は支払い済みの期間末に反映する。プラン変更は無効。
 
 Stripeの通知先を設定する前に、稼働中のWeb通知を含むAPIへStripe対応分を統合し、Stripe用のDB移行と鍵の設定を準備する。現在のAPIにはStripe通知の受付処理が含まれていない。試験受付は指定の検証アカウントに制限し、購入、Stripeからの通知の受領、検証環境のPlus反映、解約を通して確認する。実購入、本番の商品・価格設定、Stripeによる請求は今回発生していない。
+
+<a id="web-plus-stripe-sandbox-actual-payment-20261211"></a>
+
+### 12/11 JST　Stripeのテスト購入とEmlisへの反映を確認
+
+Mashが前回の検証アカウント1件に限定して承認。Emlisサンドボックスに決済結果の通知先を登録し、Renderに用途を限定したStripeテスト鍵と通知の署名鍵を保存した。Supabaseで移行1件 `20261211003743 emlis_stripe_web_plus` を適用し、3テーブルの生成と一般利用者の直接アクセス不可を確認した。既存のWeb Pushを含むAPIへ決済を統合した。[Web検証版の変更](https://github.com/MassyuRed/emlis-web/commit/a917b1117e65c51eded51248cc8567ec52768371)
+
+検証アカウントには既存のアプリ版Plusがあるため、Stripeテスト購入の受付だけを既存プランと独立させた。48テストと5サブテスト、隔離DBでの購読・解約・重複通知と本番相当のFreeからPlusへの更新、スマホ幅とPC幅での確認表示を検証した。
+
+実機からの購入画面の起動で、Stripeが旧 `payment_method_types` を拒否した。現行の `allowed_payment_method_types` に切り替え、同じ利用者の失敗したテスト購入の予約だけを取り直した。Stripeアカウントで初期有効のManaged Paymentsとも競合したため、カード決済を作るリクエストだけで無効を明示した。Stripeアカウント全体の設定は維持し、最終版をコミット指定で09:59 JSTに配備した。[API修正と配備版](https://github.com/MassyuRed/mashos-api/commit/43232c604e28ae68a573291849af3b443401aaec)
+
+購入画面をシステム側から同じテスト用の予約で再開し、Stripeの画面でSandbox・月額680円を確認してテストカード1回で決済した。Stripeでは支払い済み、Emlisでは署名付きのテスト通知3件を処理し、同じアカウントのテスト契約1件が有効。既存のPlusとアプリ版の権限3件を保持し、実利用向けのStripe権限は0件。実際の請求は発生していない。購入後にEmlisの戻りURLまで到達し、本人ログイン後の確認文の実表示は模擬ブラウザ検証と区別して扱う。本番販売の開始は別途判断する。
