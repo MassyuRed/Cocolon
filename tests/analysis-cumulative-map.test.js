@@ -1982,3 +1982,30 @@ for (const archived of [false, true]) {
     await act(async () => view.unmount());
   });
 }
+
+test('the IF form distinguishes the two reasons for the same decision in a Premium map', async () => {
+  const map = planMap('premium');
+  map.overview.primary_structures[0].scope = 'across_records';
+  const reasons = ['上司の力になりたくて', '仕事に興味があったため'];
+  const title = '休日出勤を引き受けました';
+  map.nodes.forEach((node, index) => Object.assign(node, { node_kind: 'CHOICE_OUTPUT', perspective: 'SELF',
+    context: ['選んだ理由', reasons[index]], title, summary: title, explanation: reasons[index] + '、' + title + '。' }));
+  const h = harness(async () => ({ ...latest(map), ...scopedPlan('premium') }), false);
+  h.plan.tier = 'premium';
+  h.native.Switch = 'Switch';
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen)); });
+  for (const [index, node] of map.nodes.entries()) {
+    const flow = view.root.findByProps({ testID: 'semantic-choice-flow' });
+    await act(async () => flow.findByProps({ testID: 'semantic-node-' + node.node_ref }).props.onPress());
+    const dismiss = view.root.findByType('ModalContent').props.onDismiss;
+    await act(async () => view.root.findByProps({ testID: 'semantic-if-open' }).props.onPress());
+    await act(async () => dismiss());
+    const labels = view.root.findByProps({ testID: 'analysis-if-dialog' }).findAllByType('Text').map(t => t.props.children);
+    assert(labels.includes(node.explanation));
+    assert(!labels.some(text => String(text).includes(reasons[1 - index])));
+    await act(async () => view.root.findByType('ModalContent').props.onRequestClose());
+  }
+  await act(async () => view.unmount());
+});

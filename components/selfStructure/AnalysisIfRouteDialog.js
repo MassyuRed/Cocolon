@@ -230,6 +230,8 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
             <CocolonButton variant="secondary" title="保存した方向" onPress={() => loadList('saved_intent')} disabled={busy} />
             <CocolonButton variant="secondary" title="考えた選択肢" onPress={() => loadList('scenario_set')} disabled={busy} />
           </View>
+          {mode === 'create' && baseMapRef && branchPointId && show.panel !== 'form' && !result
+            ? <CocolonButton variant="secondary" title="入力に戻る" onPress={resetForm} disabled={formLocked} /> : null}
           {show.panel === 'form' && !result && baseMapRef && branchPointId ? <>
             {branchLabel ? <Text style={styles.section}>{branchLabel}</Text> : null}
             {show.question ? <Text style={styles.notice} accessibilityLiveRegion="polite">{show.question} 入力した内容を見直して、もう一度教えてください。</Text> : null}

@@ -31,6 +31,18 @@ const mapScope = row => row ? `${row.id}:${row.map_subscription_tier || ''}:${!!
 const NO_ACCEPTED_STRUCTURE = 'analysis_primary_structure_unavailable';
 const INSUFFICIENT_INPUT = 'analysis_insufficient_input';
 const HISTORY_CAPACITY_EXCEEDED = 'analysis_semantic_history_capacity_exceeded';
+function ifBranchLabel(target) {
+  // Two branches can reach the same action. Keep the selected explanation
+  // visible in the form without sending it as the person's own intention.
+  if (target.node_kind === 'CHOICE_OUTPUT' && target.perspective === 'SELF'
+      && target.context?.length === 2 && ['選んだ理由', '役割の捉え方', '行動の目的'].includes(target.context[0])
+      && target.explanation.includes(target.context[1]) && target.explanation.includes(target.title)
+      && !target.explanation.includes('\n') && target.explanation.length <= 360) {
+    return target.explanation;
+  }
+  return target.title || target.label;
+}
+
 function emptyAnalysisReason(data) {
   if (data.skip_reason === NO_ACCEPTED_STRUCTURE || data.reason === NO_ACCEPTED_STRUCTURE) return NO_ACCEPTED_STRUCTURE;
   if (data.skip_reason === INSUFFICIENT_INPUT || data.reason === 'insufficient_input') return INSUFFICIENT_INPUT;
@@ -498,7 +510,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
             if (currentKey.current !== key || mapScope(stateRef.current.row) !== mapScope(row)) return;
             const target = map.nodes.find(node => node.node_ref === branchRef) || map.edges.find(edge => edge.edge_ref === branchRef);
             if (target) setIfDialog({ key, scope: mapScope(row), visible: true, mode: 'create', baseMapRef: map.projection_of,
-              branchPointId: branchRef, branchLabel: target.title || target.label });
+              branchPointId: branchRef, branchLabel: ifBranchLabel(target) });
           } : undefined}
           onCorrectMap={showMapCorrection && !row.retained_previous ? (kind, targetRef) => {
             const map = row.content_json.watashiMap;

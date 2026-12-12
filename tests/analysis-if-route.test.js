@@ -682,3 +682,27 @@ test('ordinary Premium map exposes Saved history even when the current map is em
   assert(h.calls.some(call => call.url.startsWith('/analysis/saved-route-intents')));
   await act(async () => view.unmount());
 });
+
+for (const list of ['保存した方向', '考えた選択肢']) {
+  test('the chosen branch keeps its draft when returning from an empty ' + list, async () => {
+    const h = harness(async (_url, options) => options.method === 'GET'
+      ? { status: 'ok', items: [], limit: 60, offset: 0 } : candidate(3));
+    const Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+    const p = props();
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(Dialog, p)); });
+    await fill(view);
+    await act(async () => byTitle(view, list).props.onPress());
+    assert.match(JSON.stringify(view.toJSON()), /保存した内容はまだありません/);
+    assert(byTitle(view, '入力に戻る'));
+    await act(async () => view.update(React.createElement(Dialog, { ...p, visible: false })));
+    await act(async () => view.update(React.createElement(Dialog, p)));
+    await act(async () => byTitle(view, '入力に戻る').props.onPress());
+    assert.equal(view.root.findByProps({ testID: 'analysis-if-intent' }).props.value, '次は意見を伝えてみたい。');
+    assert.equal(view.root.findByProps({ testID: 'analysis-if-no-constraints' }).props.value, true);
+    assert.equal(h.calls.length, 1);
+    await act(async () => view.root.findByProps({ testID: 'analysis-if-create' }).props.onPress());
+    assert.equal(h.calls[1].parsedBody.branch_point_id, p.branchPointId);
+    await act(async () => view.unmount());
+  });
+}
