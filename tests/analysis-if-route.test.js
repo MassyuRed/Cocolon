@@ -148,7 +148,7 @@ test('normal dialog accepts explicit no-constraint and 1–3 parallel candidates
   let view; await act(async () => { view = Renderer.create(React.createElement(Dialog, props())); });
   assert.equal(view.root.findByProps({ testID: 'analysis-if-create' }).props.disabled, true);
   await fill(view);
-  await act(async () => view.root.findByProps({ testID: 'analysis-if-count-3' }).props.onPress());
+  assert.equal(view.root.findByProps({ testID: 'analysis-if-count-3' }).props.accessibilityState.selected, true);
   await act(async () => view.root.findByProps({ testID: 'analysis-if-create' }).props.onPress());
   assert.equal(h.calls.length, 1); assert.equal(h.calls[0].parsedBody.requested_candidate_count, 3);
   assert.deepEqual(h.calls[0].parsedBody.constraint_texts, []);
@@ -156,6 +156,13 @@ test('normal dialog accepts explicit no-constraint and 1–3 parallel candidates
   assert.equal(h.calls[0].parsedBody.scenario_choice_texts, undefined);
   assert.equal(h.calls[0].expectedUserId, owner); assert.equal(h.calls[0].headers['Cache-Control'], 'no-store');
   const body = JSON.stringify(view.toJSON());
+  const wish = n => view.root.findByProps({ testID: 'analysis-if-wish-analysis-if-scenario:choice' + n + '@1-0' });
+  await act(async () => wish(1).props.onPress());
+  assert.equal(wish(1).props.accessibilityState.selected, true);
+  assert.equal(wish(2).props.accessibilityState.selected, false);
+  assert.equal(h.calls.length, 1);
+  await act(async () => wish(1).props.onPress());
+  assert.equal(wish(1).props.accessibilityState.selected, false);
   assert(body.includes('架空の選択肢3')); assert(body.includes('並び順はおすすめの順位ではありません。'));
   assert(body.includes('もしもの選択・仮定')); assert(body.includes('相手の反応は不明です。'));
   await act(async () => view.unmount());
@@ -196,6 +203,7 @@ test('a partially filled form leaves open positions for AI candidates', async ()
   await act(async () => { view = Renderer.create(React.createElement(Dialog, props())); });
   await fill(view);
   const field = testID => view.root.findByProps({ testID });
+  await act(async () => field('analysis-if-count-2').props.onPress());
   await act(async () => field('analysis-if-use-own-choices').props.onValueChange(true));
   assert.equal(field('analysis-if-create').props.disabled, true);
   await act(async () => field('analysis-if-own-choice-1').props.onChangeText('。'));

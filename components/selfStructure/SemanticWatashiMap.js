@@ -7,7 +7,6 @@ import SemanticMapDiagram, { relationEndpoints } from './SemanticMapDiagram';
 import SemanticMapFullScreen from './SemanticMapFullScreen';
 import SemanticMapContinuation from './SemanticMapContinuation';
 import { MODAL_ORIENTATIONS } from '../../ui/uiTokens';
-import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 
 function isScopedDetailText(value, title) {
   const text = value?.trim();
@@ -17,6 +16,43 @@ function isScopedDetailText(value, title) {
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   return (lines.length === 1 || !lines.includes(title?.trim()))
     && lines.every(line => !datedRecord.test(line) && !recordField.test(line) && !/^[-*•・]\s/.test(line));
+}
+
+function choicePair(projection, refs) {
+  if (refs.length !== 2) return null;
+  const nodes = refs.map(ref => projection.nodes.find(node => node.node_ref === ref));
+  const label = nodes[0]?.context?.[0];
+  if (!['役割の捉え方', '行動の目的', '選んだ理由'].includes(label)
+    || !nodes.every(node => node?.perspective === 'SELF' && node.node_kind === 'CHOICE_OUTPUT'
+      && node.context.length === 2 && node.context[0] === label && node.explanation.includes(node.context[1]))) return null;
+  const edges = projection.edges.filter(edge => refs.includes(edge.from_ref) && refs.includes(edge.to_ref));
+  return edges.length === 1 ? { nodes, edge: edges[0], label } : null;
+}
+
+function ChoiceFlow({ pair, styles, choose }) {
+  return <View testID="semantic-choice-flow" style={styles.structureDiagram}>
+    <TouchableOpacity accessibilityRole="button" testID={`semantic-edge-${pair.edge.edge_ref}`}
+      onPress={() => choose('edge', pair.edge.edge_ref)} style={styles.structureNode}>
+      <Text style={styles.structureNodeTitle}>{pair.edge.label}</Text>
+    </TouchableOpacity>
+    <View style={styles.stem} />
+    <View style={styles.fork} />
+    <View style={styles.paths}>{pair.nodes.map((node, i) =>
+      <TouchableOpacity key={node.node_ref} accessibilityRole="button" style={styles.path}
+        testID={`semantic-node-${node.node_ref}`} onPress={() => choose('node', node.node_ref)}
+        accessibilityLabel={`場面${i + 1}。${pair.label}。${node.context[1]}。取った行動。${node.title}`}>
+        <View style={styles.stem} />
+        <View style={styles.structureNode}>
+          <Text style={styles.eyebrow}>{pair.label}</Text>
+          <Text style={styles.body}>{node.context[1]}</Text>
+        </View>
+        <Text style={styles.structureNodeTitle}>↓</Text>
+        <View style={styles.structureNode}>
+          <Text style={styles.eyebrow}>取った行動</Text>
+          <Text style={styles.structureNodeTitle}>{node.title}</Text>
+        </View>
+      </TouchableOpacity>)}</View>
+  </View>;
 }
 
 function StructureRelations({ structures, relations, styles }) {
@@ -175,7 +211,8 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
       };
       let figureView = null;
       if ((inlineDiagrams || expanded) && figure.length) {
-        figureView = branchView
+        const pair = mapSubscriptionTier === 'premium' && !branchView && choicePair(projection, figure);
+        figureView = pair ? <ChoiceFlow pair={pair} styles={styles} choose={chooseInSection} /> : branchView
           ? <SemanticMapBranches key={diagramScope} projection={projection} nodeRefs={figure}
             styles={styles} choose={chooseInSection} />
           : <SemanticMapDiagram key={layoutScope} projection={projection} nodeRefs={figure}
@@ -204,7 +241,7 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
     {continuation && (mapSubscriptionTier === 'plus' || mapSubscriptionTier === 'premium')
       ? <SemanticMapContinuation key={continuation.key} projection={projection} styles={styles}
           readPage={continuation.readPage} onAccessDenied={continuation.onAccessDenied} /> : null}
-    {PREMIUM_UI_ENABLED ? <StructureRelations structures={structures} relations={projection.overview.structure_relations} styles={styles} /> : null}
+    {mapSubscriptionTier === 'premium' ? <StructureRelations structures={structures} relations={projection.overview.structure_relations} styles={styles} /> : null}
     {mapSubscriptionTier && onCorrectMap ? <TouchableOpacity testID="semantic-overview-correction" accessibilityRole="button"
       style={styles.secondaryAction} onPress={() => onCorrectMap('overview', 'overview')}>
       <Text style={styles.actionLabel}>読み取りを訂正する</Text>
@@ -308,6 +345,10 @@ function makeStyles(colors, dark, sectionFrame) {
     structure: { gap: 7, paddingVertical: 12 },
     structureDivider: { borderTopWidth: 1, borderColor: border },
     structureRelation: { gap: 8, paddingVertical: 6 },
+    fork: { width: '52%', alignSelf: 'center', borderBottomWidth: 1, borderColor: accent },
+    paths: { flexDirection: 'row', justifyContent: 'space-between' },
+    path: { width: '48%' },
+    stem: { height: 14, alignSelf: 'center', borderLeftWidth: 1, borderColor: accent },
     structureDiagram: { maxWidth: 440, width: '100%', alignSelf: 'center', padding: 12,
       backgroundColor: tonal, borderRadius: 20 },
     structureNode: { alignItems: 'center', padding: 10, backgroundColor: paper,

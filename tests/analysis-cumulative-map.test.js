@@ -549,7 +549,7 @@ test('only Premium scope can open a grounded structure relationship in current a
   await act(async () => view.unmount());
 });
 
-test('launch keeps the existing map visible while hiding Premium relationships and route actions', async () => {
+test('verified Premium can use saved relationships and routes while plan selection remains disabled', async () => {
   const map = planMap('premium');
   map.overview.primary_structures.push({ title: '周りを手伝いたいこと',
     description: '資料を確かめました。', scope: 'in_this_record', node_refs: ['n3'] });
@@ -561,8 +561,8 @@ test('launch keeps the existing map visible while hiding Premium relationships a
   let view;
   await act(async () => { view = Renderer.create(React.createElement(Screen)); });
   assert(JSON.stringify(view.toJSON()).includes(map.overview.primary_structures[0].description));
-  assert.equal(view.root.findAllByProps({ testID: 'semantic-structure-relations' }).length, 0);
-  assert.equal(view.root.findAllByProps({ testID: 'analysis-if-saved-open' }).length, 0);
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-structure-relations' }).length, 1);
+  assert(view.root.findAllByProps({ testID: 'analysis-if-saved-open' }).length > 0);
   assert(h.calls.every(([, url]) => !url.includes('saved-route-intents')));
   await act(async () => view.unmount());
 });

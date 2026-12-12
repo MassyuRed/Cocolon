@@ -6,7 +6,6 @@ import { useAuth } from '../../AuthContext';
 import { useSubscription } from '../../SubscriptionContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { SHOW_INTERPRETATION_CORRECTION } from '../../runtime/interpretationCorrectionUi';
-import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 import { apiGet, apiPost } from '../../lib/apiClient';
 import { readWatashiMapContinuationPage, WATASHI_MAP_CONTINUATION_HEADERS } from '../../lib/api/watashiMapContinuationApi';
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from '../../lib/emotionRecordChanges';
@@ -478,7 +477,7 @@ function PaidCumulativeWatashiMapView({ reportId = null, month = null, onBack, o
   </View> : null;
 
   const viewerTier = (state.key === key && state.mapSubscriptionTier) || tier;
-  const canUseIfRoute = PREMIUM_UI_ENABLED && viewerTier === 'premium';
+  const canUseIfRoute = !planLoading && !!owner && viewerTier === 'premium';
   const showMapCorrection = SHOW_INTERPRETATION_CORRECTION && !reportId;
   const denyContinuationAccess = () => {
     if (currentKey.current !== key) return;

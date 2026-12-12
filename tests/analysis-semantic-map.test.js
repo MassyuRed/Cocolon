@@ -689,3 +689,25 @@ test('the whole map can reveal a saved relation outside section figures and clos
   assert(view.root.findByProps({ testID: 'semantic-full-map-open' }));
   await act(async () => view.unmount());
 });
+
+test('Premium can trace both thoughts to their own actions without changing the Plus diagram', async () => {
+  const map = copy(fixture);
+  map.overview.primary_structures = [{ title: '進行役の捉え方と行動', description: '二つの役割の捉え方。',
+    scope: 'across_records', node_refs: ['n1', 'n3'] }];
+  for (const [ref, role, action] of [['n1', '順番を決める役', '順番を決めました'], ['n3', '意見を整理する役', '意見を整理しました']]) {
+    Object.assign(map.nodes.find(n => n.node_ref === ref), { node_kind: 'CHOICE_OUTPUT', perspective: 'SELF',
+      context: ['役割の捉え方', role], title: action, summary: action, explanation: role + 'と考え、' + action + '。' });
+  }
+  const Map = loadRenderer();
+  const render = tier => React.createElement(Map, { contentJson: map, mapSubscriptionTier: tier });
+  let view;
+  await act(async () => { view = Renderer.create(render('premium')); });
+  const flow = view.root.findByProps({ testID: 'semantic-choice-flow' });
+  await act(async () => flow.findByProps({ testID: 'semantic-node-n3' }).props.onPress());
+  assert(JSON.stringify(view.root.findByType('ModalContent').findAllByType('Text').map(t => t.props.children)).includes('意見を整理'));
+  await act(async () => view.root.findByType('ModalContent').props.onRequestClose());
+  await act(async () => view.update(render('plus')));
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-choice-flow' }).length, 0);
+  assert.equal(view.root.findAllByProps({ testID: 'semantic-map-graph' }).length, 1);
+  await act(async () => view.unmount());
+});

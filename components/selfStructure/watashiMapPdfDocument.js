@@ -1,5 +1,4 @@
 import { buildAnalysisPdfDocument, escapePdfText, renderAnalysisPdfPageHeader } from '../../features/analysis/analysisPdfDocument';
-import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 import { buildSemanticMapLayout, isDirectionalChoiceRelation, readSemanticMapProjection,
   SEMANTIC_SCOPE_LABELS, semanticStructureFigureRefs } from './semanticMapContract';
 import { isLegacySemanticDowngrade } from './cumulativeMapContract';
@@ -329,7 +328,7 @@ export function buildWatashiMapPdfDocument(row, subtitle, continuations = []) {
       sections.push({ title: tier ? '' : projection.overview.title, description: projection.overview.summary,
         blocks: tier ? [] : mapFigureBlocks(projection, projection.accessibility_linear_order) });
     }
-    if (PREMIUM_UI_ENABLED && projection.overview.structure_relations?.length) {
+    if (tier === 'premium' && projection.overview.structure_relations?.length) {
       const blocks = projection.overview.structure_relations.map(({ kind, first_index, second_index, description }) => {
         const first = structures[first_index].title, second = structures[second_index].title;
         const height = 68 + COPY_LINE_HEIGHT * (linesNeeded(description, COPY_COLUMNS - 2)

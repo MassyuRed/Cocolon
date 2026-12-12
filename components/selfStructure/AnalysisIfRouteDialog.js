@@ -27,6 +27,19 @@ function ScenarioReading({ scenario, styles }) {
   </>;
 }
 
+function ImaginedSelf({ scenarioRef, styles }) {
+  const [wish, setWish] = useState(null);
+  return <View style={styles.node}>
+    <Text style={styles.label}>この選び方を重ねた自分を想像すると、どう感じますか？</Text>
+    <Text style={styles.text}>これから、そういう自分でいたいですか？</Text>
+    <View style={styles.actions}>{['そうありたい', 'そうは思わない', 'まだ分からない'].map((title, i) =>
+      <CocolonButton key={title} testID={`analysis-if-wish-${scenarioRef}-${i}`} title={title}
+        variant={wish === i ? 'primary' : 'secondary'} accessibilityState={{ selected: wish === i }}
+        onPress={() => setWish(current => current === i ? null : i)} />)}</View>
+    <Text style={styles.meta}>ここで選んだ答えは、この画面を閉じると消えます。関心のある方向は下のボタンから保存できます。</Text>
+  </View>;
+}
+
 export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier, baseMapRef = null,
   branchPointId = null, branchLabel = '', mode = 'create', colors = {}, themeName = 'light' }) {
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
@@ -40,12 +53,12 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
   const [intent, setIntent] = useState(''), [constraint, setConstraint] = useState('');
   const [useOwnChoices, setUseOwnChoices] = useState(false);
   const [ownChoices, setOwnChoices] = useState(['', '', '']);
-  const [noConstraints, setNoConstraints] = useState(false), [count, setCount] = useState(2);
+  const [noConstraints, setNoConstraints] = useState(false), [count, setCount] = useState(3);
   const abortAll = () => { sequence.current += 1; inFlight.current = null; controllers.current.forEach(controller => controller.abort()); controllers.current.clear(); };
   useEffect(() => {
     abortAll();
     setState({ scope, panel: mode === 'saved' ? 'saved_intent' : 'form' });
-    setIntent(''); setConstraint(''); setNoConstraints(false); setCount(2);
+    setIntent(''); setConstraint(''); setNoConstraints(false); setCount(3);
     setUseOwnChoices(false); setOwnChoices(['', '', '']);
     return abortAll;
   }, [scope]);
@@ -261,6 +274,8 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
                 ? <Text testID={`analysis-if-saved-marker-${scenario.scenario_ref}`} style={styles.notice}
                   accessibilityLiveRegion="polite">保存した関心の方向</Text> : null}
               <ScenarioReading scenario={scenario} styles={styles} />
+              <ImaginedSelf key={JSON.stringify([scope, result.scenario_set_ref, scenario.scenario_ref])}
+                scenarioRef={scenario.scenario_ref} styles={styles} />
               <CocolonButton testID={`analysis-if-save-${scenario.scenario_ref}`} title="この方向を保存" disabled={busy || !!recovery}
                 onPress={() => mutation(`save:${scope}:${setRef}:${scenario.scenario_ref}`, 'save', {
                   source_scenario_set_ref: result.scenario_set_ref, selected_scenario_ref: scenario.scenario_ref,
