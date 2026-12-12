@@ -2,9 +2,11 @@
 
 # **初版公開はFree・Plus。Premiumは権限のある本人向けに実装し、販売・選択は停止。**
 
-**12/12 JST・Emlisの中心思想とPremiumの決定。** 「自分を知り、世界との関わり方を選び、これからの自分を選択する。」を採用した。[思想 第16章](cocolon_thought_material_for_karen.md#emlis-choice-20261212)に、発信・受信から自己の在り方まで本人が選べる理由を記した。両機能の目的は、本人が自分を一人の人間として観測できること。Premiumのわたしマップでは思考と選択の分岐を文章とフローチャートで示す。もしもルートでは三つのifを体験し、その先の自分になりたいかを本人が選ぶ。新たな仕様の実装と公開は保留。配置案、問い、評価の活用などの検討状況は[Premium仕様検討記録](designs/cmee/Emlis_Premium_Specification_and_Design_Discussion_20261212.md#premium-decisions-20261212)、分析の考え方は[理論 第13〜21章](designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#thinking-choices-20261212)、決定の背景は[議事録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#premium-self-observation-20261212)を参照する。
+**12/12 JST・Emlisの中心思想とPremiumの決定。** 「自分を知り、世界との関わり方を選び、これからの自分を選択する。」を採用した。[思想 第16章](cocolon_thought_material_for_karen.md#emlis-choice-20261212)に、発信・受信から自己の在り方まで本人が選べる理由を記した。両機能の目的は、本人が自分を一人の人間として観測できること。Premiumのわたしマップでは思考と選択の分岐を文章とフローチャートで示す。もしもルートでは三つのifを体験し、その先の自分になりたいかを本人が選ぶ。この決定後にMashから実装の指示を受けた。今回の反映範囲は下記の通り。一般公開は保留。配置案、問い、評価の活用などの検討状況は[Premium仕様検討記録](designs/cmee/Emlis_Premium_Specification_and_Design_Discussion_20261212.md#premium-decisions-20261212)、分析の考え方は[理論 第13〜21章](designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#thinking-choices-20261212)、決定の背景は[議事録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#premium-self-observation-20261212)を参照する。
 
-**12/12 JST・共通部分の反映。** EmlisAIは、今回の入力の受け止めと保存前の確認を全プランで共有する。PlusとPremiumは関連履歴の比較と初回の問いの判断も共有する。わたしマップはPlusの整理・比較とその根拠をPremiumの第一段階として引き継ぐ。新たな構造分析ともしもルートの実装、観測応答への詳細な参照方法は引き続き保留。以下の11/30・12/3の方針から実装範囲を広げ、Premiumの権限が確認できた場合の画面もWeb検証版2系統とアプリのコードに反映した。プラン選択には表示せず、一般公開・契約変更・両OSのビルドはしていない。[検証と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#common-observation-map-20261212)
+**12/12 JST・21時台の反映。** API `5901ebf3`、ワーカー `44eab40a`、9Bの回答受け取り、Web検証版 `4851f158`・`de484df8`、アプリのコード `1c6025c8`。今回の気持ちと未決定の選択を保つ応答、理由が本人にもまだ分からないときの問い、ピースでの会話や希望・身体感覚・予定の受け取り、マップの比較を改善した。Premiumでは主要構造が一つでも、確かめられた二場面の役割の捉え方・目的・理由と実際の行動を、文章とフローチャートでたどれる。アプリのもしもルートは3案を初期値とし、1案・2案や本人案も残す。想像した自分への感想とそうありたいかを分け、その場で選んだ答えは保存しない。既存の「この方向を保存」は別操作。本人の評価の活用、複数の理由が重なる分析、記録をふりかえる問いの選び方は継続課題。[試験結果・反映範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#choice-flow-operation-20261212)
+
+**12/12 JST・共通部分の反映。** EmlisAIは、今回の入力の受け止めと保存前の確認を全プランで共有する。PlusとPremiumは関連履歴の比較と初回の問いの判断も共有する。わたしマップはPlusの整理・比較とその根拠をPremiumの第一段階として引き継ぐ。観測応答でマップのどの部分まで使うかは引き続き検討する。以下の11/30・12/3の方針から実装範囲を広げ、Premiumの権限が確認できた場合の画面もWeb検証版2系統とアプリのコードに反映した。プラン選択には表示せず、一般公開・契約変更・両OSのビルドはしていない。[検証と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#common-observation-map-20261212)
 
 **2026-11-30 JST・Mashの決定。** 初版の販売、画面、実機・ストア受入れはFreeとPlusを対象とする。Premium専用機能は後日に回し、初版の完成条件から外す。EmlisAIの第2・第3問とマップ・フレーム参照、DeepInsightの記録由来の問いと通知、わたしマップの構造間の両立・優先、もしもルート全体、Pieceの専用装飾・形式選択、一般履歴の無期限閲覧、Premiumの販売準備が対象。Free・Plusに影響する共通処理、権限と既存データの保全は初版側で対応する。 [初版の作業と後日に回す全項目](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)
 
@@ -20,7 +22,7 @@
 
 **12/12 JST・わたしマップ。** 行動欄が空でも、思考欄が支える本人の出来事と感じ方、希望と実行・非実行の違いを扱える。希望だけでは実行としない。写真・日記の各2記録が旧版の未成立から両方とも本文と図の保存、本人再読、詳細表示まで成立。
 
-**12/12 JST・CMEEの通常反映。** API `3962c4c1`、ワーカー `c6a94e47`。役割・異動の問いと関連履歴の受け取り、前回保留だった職場の心配への本人回答を修正した。回答は対象の問いと照合して分析とピースに渡す。句点なしの予定のピースと、友達と話した記録の比較も改善し、Plusの比較をPremiumに引き継いだ。Web検証版とアプリのコードは[前回の版](weekly_reviews/Cocolon_Weekly_Review_20261128.md#shared-cmee-20261212-evening)を維持。[検証と反映範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#setting-concern-and-shared-map-20261212)
+**12/12 JST・19時台のCMEEの反映。** 当時のAPI `3962c4c1`、ワーカー `c6a94e47`。役割・異動の問いと関連履歴の受け取り、前回保留だった職場の心配への本人回答を修正した。回答は対象の問いと照合して分析とピースに渡す。句点なしの予定のピースと、友達と話した記録の比較も改善し、Plusの比較をPremiumに引き継いだ。Web検証版とアプリのコードは[前回の版](weekly_reviews/Cocolon_Weekly_Review_20261128.md#shared-cmee-20261212-evening)を維持。[検証と反映範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#setting-concern-and-shared-map-20261212)
 
 **12/12 JST・わたしマップの継承。** 後の記録が否定したマップの扱いを本番DBでも両有料プランにそろえた。[先の変更](weekly_reviews/Cocolon_Weekly_Review_20261128.md#common-observation-map-20261212)
 
