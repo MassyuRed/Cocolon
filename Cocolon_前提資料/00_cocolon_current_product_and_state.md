@@ -18,7 +18,7 @@
 
 **12/12 JST・わたしマップ。** 行動欄が空でも、思考欄が支える本人の出来事と感じ方、希望と実行・非実行の違いを扱える。希望だけでは実行としない。写真・日記の各2記録が旧版の未成立から両方とも本文と図の保存、本人再読、詳細表示まで成立。
 
-**12/12 JST・CMEEの通常反映。** API `8f609b2d`、ワーカー `92d0b460`、GPU `b8845824`。役割や職場への不安を受け取る際の決めつけ、問いの出し損ね、短い希望などのピース作成失敗、程度の言葉を含む記録のマップ比較を修正した。Plusの比較はPremiumの第一段階にも反映。Web検証版2系統に反映し、アプリはコードのみ更新。[今回の検証と残件](weekly_reviews/Cocolon_Weekly_Review_20261128.md#shared-cmee-20261212-evening)
+**12/12 JST・CMEEの通常反映。** API `3962c4c1`、ワーカー `c6a94e47`。役割・異動の問いと関連履歴の受け取り、前回保留だった職場の心配への本人回答を修正した。回答は対象の問いと照合して分析とピースに渡す。句点なしの予定のピースと、友達と話した記録の比較も改善し、Plusの比較をPremiumに引き継いだ。Web検証版とアプリのコードは[前回の版](weekly_reviews/Cocolon_Weekly_Review_20261128.md#shared-cmee-20261212-evening)を維持。[検証と反映範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#setting-concern-and-shared-map-20261212)
 
 **12/12 JST・わたしマップの継承。** 後の記録が否定したマップの扱いを本番DBでも両有料プランにそろえた。[先の変更](weekly_reviews/Cocolon_Weekly_Review_20261128.md#common-observation-map-20261212)
 
