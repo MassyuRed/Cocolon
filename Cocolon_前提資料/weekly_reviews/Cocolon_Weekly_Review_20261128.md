@@ -14,6 +14,8 @@ recorder: "華恋"
 
 Mashの指示で報告会を開始し、11/21の前回報告会後から11/28の確認時点までの作業と成果を記録する。日付と時刻はJST。
 
+**12/12の検討。** [Premiumのわたしマップともしもルート、Emlis全体の「選択」](#premium-self-observation-20261212) ・ [仕様検討記録と分析例](../designs/cmee/Emlis_Premium_Specification_and_Design_Discussion_20261212.md)
+
 **12/10の追記。** [Emlis Web版の公開計画・全導線の確認・Plus決済・スマホ通知](#web-edition-release-plan-20261210)
 
 **12/4の追記。** [手話サークルの自己理解・Piece、漆器のわたしマップ、DeepInsight・もしもルートの通常反映](#cmee-sign-language-self-understanding-and-route-conditions-20261204) · [夜のCMEE通常反映](#cmee-speakers-vouchers-and-route-conditions-20261204)
@@ -5234,3 +5236,18 @@ PlusとPremiumは関連履歴の比較、最初に問うかの判断、初回答
 - [ワーカー c6a94e47](https://github.com/MassyuRed/mashos-api/commit/c6a94e4762e9af582dd170caa01e669c800cc047)と[API 3962c4c1](https://github.com/MassyuRed/mashos-api/commit/3962c4c14c465400e53ba5f3d21f891788b7072d)は19時12分にそれぞれ指定した版で稼働した。APIのヘルスチェックはHTTP 200で正常、ワーカーの定期確認で失敗0件。反映後の確認時点で両方のエラーログは0件。一時認証は終了した。
 - 既存の9Bを通常稼働のまま架空の入力で使用し、生成結果を使った保存・再読は隔離環境で確認した。今回の変更はAPIとワーカーに適用した。本番DBの定義と既存データ、GPU設定、プラン、Web・アプリのコードは変更していない。アプリのビルド・配布も行っていない。
 - Premium専用の観測応答とマップの構造分析、もしもルート、記録をふりかえる問いは保留を継続する。ほかの言い回しや長文の検証、実際の利用全体での問いの出現率・ピースとマップの成立率の確認は残る。
+
+<a id="premium-self-observation-20261212"></a>
+
+### 12/12 JST　Premiumのわたしマップともしもルート、Emlis全体の「選択」
+
+**どこまで決まったか。** [共通部分の反映](#common-observation-map-20261212)を土台に、Premium独自の体験を検討した。先行する記録の「保留」のうち、下記の目的・図の形式・三つのifは今回決定した。実装・配備の保留は継続する。
+
+- **Emlis全体。** 「自分を知り、世界との関わり方を選び、これからの自分を選択する。」をキャッチコピーに採用。入力の公開範囲、問いに答えるか、感情通知の先でどこまで知り、話すか、自己の在り方をどう選ぶかを一つの思想として共有した。初回チュートリアルの「Emlisの機能一覧」の下、「自分の記録をはじめる」直前を、Mashの賛同を得た配置案として記録した。最終の掲載場所は未決定。[思想資料§16](../cocolon_thought_material_for_karen.md#emlis-choice-20261212)
+- **わたしマップ。** Plusの整理・比較と根拠を引き継ぐ。Mashが実際の分析で何に疑問を持って問いを重ねるかを辿り、Premiumでその人が何を考え、なぜそれを判断材料にし、どこで選択が分かれたかを文章とフローチャートで伝えると決めた。考えたことを思考の実績として扱う。外に向けた行動の実行、相手の反応、習慣の形成はそれぞれの根拠を要する。[理論本文§13〜19](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#thinking-choices-20261212)
+- **問い。** 観測応答は今日の本人を理解し応答するため、「記録をふりかえる」は自己構造を説明するために足りない情報を確かめる。いつ言語化するかの判断は華恋が具体化を担う。異なる回答で変わる結論がどれかを考え、今返せる範囲と未確認の範囲を分ける案を記録した。
+- **もしもルート。** 両機能は自分を自分で観測するためにある。三つのifから、ある選び方を重ねた自分を想像し、その自己になりたいかを本人が選ぶ。「そんな自分が好き」と「その自分で生きたい」の間には、その人の願望が関わり得る。[理論本文§20〜21](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#imagined-self-20261212)
+- **三つのifの意味。** 行動・解釈・環境は、どこを変えて考えるかという三つの切り口。休日出勤を断る、別の方法で協力する、自分で望んで引き受ける、はBさんの三つの体験例。二組を一対一に固定していない。[切り口と体験例](../designs/cmee/Emlis_Premium_Specification_and_Design_Discussion_20261212.md#premium-ifs)
+- **次に検討すること。** 三つの体験と本人案・現行の一〜三案の組み合わせ、図の見せ方、応答での詳細参照、振り返りの出題、仮想自己への評価を本人が語った場合の分析への活用と保存意向・後日の実行の照合。[Premium仕様検討資料とBさんの例](../designs/cmee/Emlis_Premium_Specification_and_Design_Discussion_20261212.md)
+
+今回の決定は資料に反映した。初版Free・Plus、Premiumの販売とプラン選択の停止、本人用画面と既存データの扱いに変更はない。製品コード、配備、DB、GPU、ビルド、公開には手を加えていない。
