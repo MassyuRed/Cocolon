@@ -1,6 +1,8 @@
 <a id="first-release-free-plus-premium-deferred-20261130"></a>
 
-# **初版公開はFree・Plus。PremiumのCMEE実装は並行。**
+# **初版公開はFree・Plus。Premiumは権限のある本人向けに実装し、販売・選択は停止。**
+
+**12/12 JST・Mashの決定と反映。** EmlisAIは、今回の入力の受け止めと保存前の確認を全プランで共有する。PlusとPremiumは関連履歴の比較と初回の問いの判断も共有する。わたしマップはPlusの整理・比較とその根拠をPremiumの第一段階として引き継ぐ。次の構造分析の内容、応答への詳細参照、もしもルートの変更は保留。以下の11/30・12/3の方針から実装範囲を広げ、Premiumの権限が確認できた場合の画面もWeb検証版2系統とアプリのコードに反映した。プラン選択には表示せず、一般公開・契約変更・両OSのビルドはしていない。[検証と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#common-observation-map-20261212)
 
 **2026-11-30 JST・Mashの決定。** 初版の販売、画面、実機・ストア受入れはFreeとPlusを対象とする。Premium専用機能は後日に回し、初版の完成条件から外す。EmlisAIの第2・第3問とマップ・フレーム参照、DeepInsightの記録由来の問いと通知、わたしマップの構造間の両立・優先、もしもルート全体、Pieceの専用装飾・形式選択、一般履歴の無期限閲覧、Premiumの販売準備が対象。Free・Plusに影響する共通処理、権限と既存データの保全は初版側で対応する。 [初版の作業と後日に回す全項目](weekly_reviews/Cocolon_Weekly_Review_20261128.md#first-release-free-plus-premium-deferred-20261130)
 
@@ -8,7 +10,7 @@
 
 **12/3 JST・Mashの作業指示。** 初版に向けたFree・Plusの品質仕上げと、Premiumを実現するCMEEの実装を並行する。初版の販売・画面・ストア受入れはFree・Plus。Premiumの公開と本人訂正の扱いは従来の決定を適用する。確認済みの改善から通常反映し、両OSアプリのビルドはMashの指示で行う。 [実装・検証・配備](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-free-plus-premium-parallel-20261203)
 
-**12/12 JST・Web検証版の画面表示。** [ホーム画面用](https://github.com/MassyuRed/emlis-web/commit/2e81de9d8dfcd91e462f58008367ed605fc0cb6d)と[プレビュー](https://github.com/MassyuRed/emlis-web/commit/64063d06f3cbca05a5a75bc7ded2b2abcac2a721)の両方で、認証後の11経路はプロフィール確認と並行して表示用コードを読む。同一ログインでの重複取得を減らし、グラフの記録更新、他人の閲覧権限、画像の保存版の照合を維持した。両版の配備を確認。一般公開はしていない。[計測条件と画面別の結果](weekly_reviews/Cocolon_Weekly_Review_20261128.md#web-view-speed-20261212)
+**12/12 JST・Web検証版の画面表示。** 速度比較時の [ホーム画面用](https://github.com/MassyuRed/emlis-web/commit/2e81de9d8dfcd91e462f58008367ed605fc0cb6d)と[プレビュー](https://github.com/MassyuRed/emlis-web/commit/64063d06f3cbca05a5a75bc7ded2b2abcac2a721)の両方で、認証後の11経路はプロフィール確認と並行して表示用コードを読む。同一ログインでの重複取得を減らし、グラフの記録更新、他人の閲覧権限、画像の保存版の照合を維持した。両版の配備を確認。一般公開はしていない。[計測条件と画面別の結果](weekly_reviews/Cocolon_Weekly_Review_20261128.md#web-view-speed-20261212)
 
 **12/12 JST・100人生成と通常提供。** 既存A5000の9Bで、対象のPlus初回は長い固定指示の計算を再利用し、入力と履歴は人ごとに分ける。100人の標準構成で全員完了が46.58秒から45.03秒、Plus最長が35.69秒から34.08秒。短文Free最大20件、通常文FreeとPlus初回、ピースは各最大8件。
 
@@ -16,7 +18,9 @@
 
 **12/12 JST・わたしマップ。** 行動欄が空でも、思考欄が支える本人の出来事と感じ方、希望と実行・非実行の違いを扱える。希望だけでは実行としない。写真・日記の各2記録が旧版の未成立から両方とも本文と図の保存、本人再読、詳細表示まで成立。
 
-**12/12 JST・CMEEの通常反映。** API `0b4e443d`、ワーカー `a595029b`、GPU `b8845824`。1人の全計測の中央値は2.898秒から2.886秒、10人は10.813秒から10.416秒。交互に届く10人を分けてしまった16ミリ秒の待ち合わせは25ミリ秒に戻した。旧ピースB08の105件、旧Q3の262件は同じ失敗が残る。[比較結果と残件](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-aligned-plus-20261212)
+**12/12 JST・CMEEの通常反映。** API `6e227190`、ワーカー `8b21c503`、GPU `b8845824`。後の記録が否定したマップの扱いを本番DBでも両有料プランにそろえた。[今回の変更](weekly_reviews/Cocolon_Weekly_Review_20261128.md#common-observation-map-20261212)
+
+**12/12 JST・先行の速度比較。** 計測時のAPIは `0b4e443d`、ワーカーは `a595029b`。1人の全計測の中央値は2.898秒から2.886秒、10人は10.813秒から10.416秒。交互に届く10人を分けてしまった16ミリ秒の待ち合わせは25ミリ秒に戻した。旧ピースB08の105件、旧Q3の262件は同じ失敗が残る。[比較結果と残件](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-aligned-plus-20261212)
 
 **12/11 JST・先行の100人想定の混在試験。** 測定時は既存A5000の9Bで短いFreeを最大4件、対象の通常FreeとPieceを最大2件ずつ同時生成した。生成12人と保存済み本文を閲覧する88人の処理が重なったとき、GPU受付から本文取得までの最長はFree 15.58秒、Piece 10.12秒、Plusの観測応答26.93秒。生成30人・閲覧70人ではFree 36.55秒、Piece 9.99秒、Plus 48.13秒で、Free 26件中16件が20秒以内。Plusホームの問い、Pieceの句点を省いた段落、わたしマップでの過去の条件と選択も修正した。 [当時の試験の内訳と通常反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-100-foreground-latency-20261211)
 
