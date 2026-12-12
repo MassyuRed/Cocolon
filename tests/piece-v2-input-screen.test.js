@@ -168,7 +168,7 @@ function harness(options = {}) {
         openInputFeedbackModal: open, closeInputFeedbackModal: reset, resetInputFeedbackModal: reset,
         completeTutorialAfterReply: noop, setTutorialNavigateAfterReply: noop };
     } };
-    if (name === './input/useEmlisThread') return { useEmlisThread: () => ({ visible: control.threadVisible,
+    if (name === './input/useEmlisThread') return { useEmlisThread: () => ({ visible: control.threadVisible, dto: control.threadDto,
       busy: control.threadBusy, close: () => { control.threadVisible = false; control.threadBusy = false; },
       open: async (id, options) => { threadIds.push(id); threadOptions.push(clone(options)); if (control.threadOpen) return control.threadOpen(id);
         control.threadVisible = control.threadMode; return control.threadMode; } }) };
@@ -927,5 +927,33 @@ test('old question fields in restored drafts never affect a new submission', asy
   await h.submit();
   assert.equal(Object.hasOwn(h.submits[1].payload, 'receive_emlis_questions'), false);
   assert.equal(h.submits[1].payload.send_emotion_notification, true);
+  h.dispose();
+});
+
+
+for (const detail of [{ answer_saved: true }, { correction_saved: true }, { timeline: [{ kind: 'ANSWER' }] }]) {
+  test('an answered or corrected input is reopened before Piece source selection ' + Object.keys(detail), async () => {
+    const h = harness({ threadMode: true });
+    h.fill(); await h.submit(); h.render();
+    h.control.threadDto = { original: { id: INPUT }, ...detail };
+    h.render(); h.control.threadDto = null; h.finishObservation();
+    assert.equal(h.slot(), undefined);
+    const action = h.entry().children.flat().find(n => n?.props?.title === '応答を開いてピースにする内容を確認');
+    assert.ok(action);
+    action.props.onPress();
+    assert.deepEqual(h.threadIds, [INPUT, INPUT]);
+    assert.equal(h.u.calls.length, 0);
+    h.blur(); action.props.onPress();
+    assert.deepEqual(h.threadIds, [INPUT, INPUT]);
+    h.dispose();
+  });
+}
+
+test('answer from a different record cannot redirect the last saved Piece action', async () => {
+  const h = harness({ threadMode: true });
+  h.fill(); await h.submit(); h.render();
+  h.control.threadDto = { original: { id: OTHER }, answer_saved: true };
+  h.render(); h.finishObservation();
+  assert.ok(h.slot()); assert.equal(h.u.calls.length, 0);
   h.dispose();
 });

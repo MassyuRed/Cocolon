@@ -178,6 +178,17 @@ export default function InputScreen({ navigation, route, onInitialInputSettled, 
   }
   const renderedPieceLifetime = pieceInputLifetime.current;
   const [savedPieceInput, setSavedPieceInput] = useState(null);
+  // After a clarification the original alone is no longer a valid Piece
+  // source. The reader will reload the owner's latest eligible selection.
+  const savedReaderId = emlisThread.dto?.original?.id;
+  const needsReader = emlisThread.dto?.answer_saved === true || emlisThread.dto?.correction_saved === true ||
+    emlisThread.dto?.timeline?.some(event => event.kind === "ANSWER") === true;
+  useEffect(() => {
+    if (!needsReader || !savedReaderId || savedPieceInput?.needsReader ||
+        savedPieceInput?.savedInput?.savedInputId !== savedReaderId ||
+        savedPieceInput?.lifetime !== renderedPieceLifetime) return;
+    setSavedPieceInput(prev => prev === savedPieceInput ? { ...prev, needsReader: true } : prev);
+  }, [needsReader, savedReaderId, savedPieceInput, renderedPieceLifetime]);
   const pieceInputMounted = useRef(false);
   useEffect(() => {
     pieceInputMounted.current = true;
@@ -945,7 +956,7 @@ const safeInsets = useSafeAreaInsets();
           pieceInputLifetime.current !== pieceLifetime || pieceLifetime.ticket !== pieceTicket ||
           isFeatureEnabled("piece_v2_preview_enabled", false) !== true) return;
       const savedInput = buildSavedPieceInput(savedInputId, requestOwner.id);
-      if (savedInput) setSavedPieceInput({ lifetime: pieceLifetime, savedInput });
+      if (savedInput) setSavedPieceInput({ lifetime: pieceLifetime, ticket: pieceTicket, savedInput });
     };
     setSubmitting(true);
     try {
@@ -1268,8 +1279,20 @@ ${String(error?.message || error)}`
               {mountSavedPieceInput ? (
                 <View testID="piece-saved-input-entry" style={showSavedPieceInput ? styles.section : undefined}>
                   {showSavedPieceInput ? <Text style={styles.sectionLabel}>直前に保存した入力</Text> : null}
-                  <InputPieceActionArea colors={colors} ui={ui} savedInput={savedPieceInput.savedInput} navigation={navigation}
-                    saveRecovery={saveRecovery} textFirst displayName={accountDisplayName} />
+                  {savedPieceInput.needsReader ? (showSavedPieceInput &&
+                    <CocolonButton
+                      title="応答を開いてピースにする内容を確認"
+                      variant="secondary"
+                      onPress={() => {
+                        if (pieceInputLifetime.current !== savedPieceInput.lifetime ||
+                            !pieceInputMounted.current || savedPieceInput.lifetime.ticket !== savedPieceInput.ticket) return;
+                        void emlisThread.open(savedPieceInput.savedInput.savedInputId, { showNotCreated: true });
+                      }}
+                    />
+                  ) : (
+                    <InputPieceActionArea colors={colors} ui={ui} savedInput={savedPieceInput.savedInput} navigation={navigation}
+                      saveRecovery={saveRecovery} textFirst displayName={accountDisplayName} />
+                  )}
                 </View>
               ) : null}
 
