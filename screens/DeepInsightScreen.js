@@ -23,7 +23,6 @@ import useDeepInsight, { isUnanswered } from "../features/home/useDeepInsight";
 import { canOpenDeepInsight, getDeepInsightTier } from "../features/home/deepInsightAccess";
 import { loadDeepInsightDrafts, saveDeepInsightDraft } from "../lib/deepInsightDraftStorage";
 import { hasUserText } from "../lib/userText";
-import { PREMIUM_UI_ENABLED } from "../lib/subscriptionUiAvailability";
 import { useTheme } from "../theme/ThemeContext";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import { makeUiTokens } from "../ui/uiTokens";
@@ -58,6 +57,7 @@ export default function DeepInsightScreen({ navigation, route, readyKey, onAnswe
       accessKey={accessKey}
       returnCache={returnCache}
       expiresAt={expiresAt}
+      recordsAllowed={canOpenDeepInsight(deepInsightTier, "records")}
       notification={notification}
       readyKey={readyKey}
       onAnswerSaved={onAnswerSaved}
@@ -66,8 +66,8 @@ export default function DeepInsightScreen({ navigation, route, readyKey, onAnswe
   );
 }
 
-function PaidDeepInsightScreen({ ownerId, accessKey, returnCache, expiresAt, notification, readyKey, onAnswerSaved, navigation }) {
-  const insight = useDeepInsight(ownerId, notification, { accessKey, returnCache, expiresAt, readyKey, onAnswerSaved });
+function PaidDeepInsightScreen({ recordsAllowed, ownerId, accessKey, returnCache, expiresAt, notification, readyKey, onAnswerSaved, navigation }) {
+  const insight = useDeepInsight(ownerId, notification, { recordsAllowed, accessKey, returnCache, expiresAt, readyKey, onAnswerSaved });
   const { colors, themeName } = useTheme();
   const styles = useMemo(() => createStyles(colors, themeName), [colors, themeName]);
   const scroll = useRef(null);
@@ -96,6 +96,7 @@ function PaidDeepInsightScreen({ ownerId, accessKey, returnCache, expiresAt, not
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <AnalysisSubHeader title={TITLE} onBack={() => navigation.goBack()} />
           <DeepInsightContent
+            recordsAllowed={recordsAllowed}
             insight={insight}
             ownerId={ownerId}
             notification={notification}
@@ -110,12 +111,11 @@ function PaidDeepInsightScreen({ ownerId, accessKey, returnCache, expiresAt, not
   );
 }
 
-function DeepInsightContent({ insight, ownerId, notification, scroll, navigation, styles, colors }) {
+function DeepInsightContent({ recordsAllowed, insight, ownerId, notification, scroll, navigation, styles, colors }) {
   const { data, loadError, notifiedQuestion, notificationReadFailed, themeRefreshError, themeRecheckAvailable, questionLoads, questionErrors,
     reload, refreshTheme, issueRecords, issueTheme, answer,
     notificationSaving, notificationError, setThemeNotification, historyLoading, historyError, loadMoreHistory } = insight;
   const { isFeatureEnabled } = useAppRuntime();
-  const { subscriptionBootstrap, tier } = useSubscription();
   const [theme, setTheme] = useState(null);
   const [drafts, setDrafts] = useState({});
   const inFlightAnswers = useRef(new Set());
@@ -128,7 +128,7 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
   const openingPiece = useRef(false);
   useEffect(() => navigation.addListener("focus", () => { openingPiece.current = false; }), [navigation]);
   const pieceSelection = useRef(null);
-  const canCreatePiece = PREMIUM_UI_ENABLED && data?.can_use_records === true && tier === "premium" &&
+  const canCreatePiece = recordsAllowed && data?.can_use_records === true &&
     isFeatureEnabled("piece_v2_preview_enabled", false) === true;
   pieceSelection.current = canCreatePiece ? { data, notifiedQuestion } : null;
 
@@ -234,20 +234,15 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
 
   if (!data) return <ActivityIndicator color={colors.TITLE_GOLD} accessibilityLabel="問いを読み込み中" />;
 
-  const recordPending = isUnanswered(data.records);
-  const premiumPlan = subscriptionBootstrap?.plans?.premium;
-  const canOfferPremium = premiumPlan?.visible === true && premiumPlan?.purchasable === true
-    && subscriptionBootstrap.sales_enabled !== false && subscriptionBootstrap.client_sales_enabled !== false
-    && isFeatureEnabled("subscription_sales_enabled", true);
-  const showRecords = PREMIUM_UI_ENABLED
-    && (notificationReadFailed || recordPending || data.can_use_records !== false || canOfferPremium);
+  const showRecords = recordsAllowed && data.can_use_records === true;
+  const recordPending = showRecords && isUnanswered(data.records);
   const themePending = isUnanswered(data.theme);
   const nextThemeAt = Date.parse(data.theme_next_available_at);
   const nextThemeLabel = Number.isFinite(nextThemeAt) ? THEME_TIME_FORMAT.format(nextThemeAt) : null;
   const history = (data.history || []).filter((item) =>
-    (PREMIUM_UI_ENABLED || item.lane !== "records")
+    (showRecords || item.lane !== "records")
     && !(recordPending && item.id === data.records.id) && !(themePending && item.id === data.theme.id));
-  const notifiedHistoryQuestion = notifiedQuestion
+  const notifiedHistoryQuestion = showRecords && notifiedQuestion
     && !(recordPending && data.records.id === notifiedQuestion.id) ? notifiedQuestion : null;
   const displayedHistory = notifiedHistoryQuestion
     ? [notifiedHistoryQuestion, ...history.filter((item) => item.id !== notifiedHistoryQuestion.id)]
@@ -280,11 +275,6 @@ function DeepInsightContent({ insight, ownerId, notification, scroll, navigation
       )}
       {recordPending ? (
         renderAnswer(data.records)
-      ) : data.can_use_records === false ? (
-        <>
-          <Text style={styles.body}>記録やこれまでの回答から、考えを深める問いを受け取れます。Premiumで利用できます。</Text>
-          <CocolonButton variant="secondary" onPress={() => navigation.navigate("SubscriptionSelect")}>プランを見る</CocolonButton>
-        </>
       ) : questionLoads.records ? (
         <ActivityIndicator color={colors.TITLE_GOLD} accessibilityLabel="ふりかえりの問いを確認中" />
       ) : questionErrors.records ? (

@@ -29,7 +29,6 @@ const renderPromise = Promise.resolve((() => {
     "import NexusPieceCard from '../../screens/nexus/NexusPieceCard';",
     "import Button from '../CocolonButton';",
     "import { useTheme } from '../../theme/ThemeContext';",
-    "import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';",
     "import { makeUiTokens, MODAL_ORIENTATIONS } from '../../ui/uiTokens';",
     "import { hasPiecePlusEditorOptions } from '../../features/piece/pieceApi';",
     "import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, normalizePieceHexColor, pieceAppearanceBackdrop, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceLayoutEditSelection, pieceThemeVisualSelection, resolvePieceThemeColors } from '../../features/piece/piecePalette';",
@@ -490,7 +489,7 @@ test('Premium appearance choices keep the other selected styles and stay absent 
     .some(field => node.props.testID === `piece-editor-tab-${field}`)));
 });
 
-test('launch hides Premium editors and plan name without changing the saved preview or common controls', async () => {
+test('a Premium owner can edit while sales stay hidden without changing the saved preview or common controls', async () => {
   const display = fixture();
   const { preview } = display;
   preview.quota.subscription_tier = 'premium';
@@ -505,13 +504,14 @@ test('launch hides Premium editors and plan name without changing the saved prev
   const surface = await editor(display, { premiumUiEnabled: false, onFormatChange() {} });
   const ids = [surface.draw(), surface.panel('text_alignment'), surface.panel('branding_mode')]
     .flatMap(nodes).map(node => node.props.testID);
-  for (const field of ['format', 'font_style_id', 'text_color', 'background_color', 'line_spacing', 'background_style', 'frame_style', 'accent_style']) {
-    assert(!ids.includes(`piece-editor-tab-${field}`));
+  for (const field of ['format', 'font_style_id', 'text_color', 'background_color', 'line_spacing', 'frame_style', 'accent_style']) {
+    assert(ids.includes(`piece-editor-tab-${field}`));
   }
   assert(ids.includes('piece-editor-section-colors'));
   assert(ids.includes('piece-editor-tab-text_alignment'));
   assert(ids.includes('piece-initial-save'));
-  assert.doesNotMatch(text(surface.panel('details')), /Premium|選択できる形式/);
+  assert(!ids.includes('piece-editor-tab-background_style'));
+  assert.match(text(surface.panel('details')), /Premium.+選択できる形式/s);
   assert.equal(JSON.stringify(preview), original);
 });
 test('Premium text and background colors independently accept swatches, exact hex and reset', async () => {

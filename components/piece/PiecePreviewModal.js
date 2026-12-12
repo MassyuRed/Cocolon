@@ -11,7 +11,6 @@ import PieceVisualCard from './PieceVisualCard';
 import NexusPieceCard from '../../screens/nexus/NexusPieceCard';
 import Button from '../CocolonButton';
 import { useTheme } from '../../theme/ThemeContext';
-import { PREMIUM_UI_ENABLED } from '../../lib/subscriptionUiAvailability';
 import { makeUiTokens, MODAL_ORIENTATIONS } from '../../ui/uiTokens';
 import { hasPiecePlusEditorOptions } from '../../features/piece/pieceApi';
 import { PIECE_THEME_COLORS, PIECE_THEME_LABELS, PIECE_THEME_IDS, PIECE_STYLE_THEME_IDS, normalizePieceHexColor, pieceAppearanceBackdrop, pieceCustomColorSelection, pieceDefaultTextAlignment, pieceLayoutEditSelection, pieceThemeVisualSelection, resolvePieceThemeColors } from '../../features/piece/piecePalette';
@@ -57,6 +56,9 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const picture = display.visualEdit?.draftDisplay ?? baseDisplay;
   const recipe = picture?.preview?.visual_recipe ?? preview?.visual_recipe;
   const caps = savedAppearance?.capabilities ?? preview?.plan_capabilities;
+  const premiumEditor = savedAppearance
+    ? caps?.format_selection === 'eligible_choice'
+    : preview?.quota?.subscription_tier === 'premium';
   const plusEditor = hasPiecePlusEditorOptions(caps);
   const activePicker = pickerState?.previewId === previewId ? pickerState?.key : null;
   const openPicker = key => {
@@ -105,7 +107,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     borderRadius: 18, borderWidth: 1, borderColor: selected ? colors.ON_SURFACE_TONAL : colors.CARD_BORDER,
     backgroundColor: selected ? colors.SURFACE_TONAL : colors.FIELD_BG,
     justifyContent: 'center' });
-  const formatPicker = PREMIUM_UI_ENABLED && !savedAppearance && caps?.format_selection === 'eligible_choice' &&
+  const formatPicker = premiumEditor && !savedAppearance && caps?.format_selection === 'eligible_choice' &&
     preview.eligible_formats.length > 1 && typeof onFormatChange === 'function'
     ? element(ScrollView, { testID: 'piece-format-options', horizontal: true, style: { flex: 1 }, contentContainerStyle: { gap: 6, alignItems: 'center' } },
       ...preview.eligible_formats.map(format => {
@@ -308,13 +310,13 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     status,
     element(Text, { style: { ...ui.typography.description, color: colors.TEXT_SUBTLE } },
       [
-        PREMIUM_UI_ENABLED || preview.quota.subscription_tier !== 'premium'
+        premiumEditor || preview.quota.subscription_tier !== 'premium'
           ? `${plans[preview.quota.subscription_tier]}プラン` : null,
         formats[preview.format_type], recipe.aspect_ratio,
       ].filter(Boolean).join(' · ')),
     element(Text, { style: { ...ui.typography.description, color: colors.TEXT_SUBTLE } },
       caps.format_selection === 'fixed' ? '形式：エッセイ（固定）' :
-        caps.format_selection === 'automatic' || !PREMIUM_UI_ENABLED ? '形式：入力に合う形式を自動選択' :
+        caps.format_selection === 'automatic' || !premiumEditor ? '形式：入力に合う形式を自動選択' :
           `選択できる形式：${preview.eligible_formats.map(format => formats[format]).join(' / ')}`),
     saveHint, recovery,
     element(Text, { style: { ...ui.typography.description, color: colors.TEXT_SUBTLE } }, '本文（全文）'),
@@ -324,7 +326,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
   const editorSections = [
     { id: 'colors', label: '配色', items: [
       ['theme_id', '配色', palettePicker],
-      ...(PREMIUM_UI_ENABLED ? [
+      ...(premiumEditor ? [
         ['background_color', '背景色', caps?.custom_colors === true ? customColorPicker('background_color', '背景色', backgroundSwatches) : null],
         ['text_color', '文字色', caps?.custom_colors === true ? customColorPicker('text_color', '文字色', textSwatches) : null],
         ['text_color_id', '文字色', legacyTextColorPicker],
@@ -334,7 +336,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
       ['text_size', '文字サイズ', textSizePicker],
       ['text_alignment', '文字の配置', alignmentPicker],
       ...(plusEditor ? [['font_style_id', '書体', fontPicker]] : []),
-      ...(PREMIUM_UI_ENABLED ? [
+      ...(premiumEditor ? [
         ['font_style_id', '書体', plusEditor ? null : fontPicker],
         layoutPicker('行間', 'line_spacing', spacingLabels),
         preview?.content_payload.body_blocks.length > 1 ? layoutPicker('段落間隔', 'paragraph_spacing', spacingLabels) : null,
@@ -344,7 +346,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     ] },
     { id: 'image', label: '画像', items: [
       ['branding_mode', 'ロゴ', brandingPicker],
-      ...(PREMIUM_UI_ENABLED ? [
+      ...(premiumEditor ? [
         layoutPicker('余白', 'content_margin', marginLabels),
         ['frame_style', '枠', framePicker],
         ['accent_style', '飾り', accentPicker],
@@ -389,6 +391,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
         status,
         received ? element(NexusPieceCard, { draft: true, item: { body: preview.piece_text, owner: { display_name: displayName } } }) : null,
         received ? adjustmentNotice : null,
+        received && formatPicker ? element(View, { style: { minHeight: 52 } }, formatPicker) : null,
         recovery),
       // Native fit still binds image export to this exact draft. Keep its
       // drawing out of the post preview, accessibility tree and scroll extent.

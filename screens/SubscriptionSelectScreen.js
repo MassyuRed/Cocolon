@@ -998,7 +998,7 @@ export default function SubscriptionSelectScreen({ navigation, renderSettings })
 
   if (embeddedInSettings) {
     return renderSettings({
-      loading: currentPlanLoading, tier: tier === "premium" && !PREMIUM_UI_ENABLED ? null : tier, currentLabel,
+      loading: currentPlanLoading, tier, currentLabel: SUB_TIER_LABEL[tier] || currentLabel,
       actionBusy, restoreLoading,
       restoreEnabled: policy?.restore_enabled !== false,
       manageEnabled,

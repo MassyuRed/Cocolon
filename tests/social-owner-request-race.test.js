@@ -2419,7 +2419,7 @@ test('warm map taps require their owner while generic Home and report notificati
 });
 
 test('DeepInsight notifications open the right entry only for the intended owner', () => {
-  const h = notificationNavigationHarness(true);
+  const h = notificationNavigationHarness(false);
   const data = { type: 'deep_insight_record_ready', target: 'deep_insight', user_id: 'A', question_id: 'record-4' };
   h.routing.requestOpenRouteFromNotification({ data });
   h.ready(true); h.nav.setNotificationNavigationOwner('B', true);
@@ -2451,7 +2451,7 @@ test('release DeepInsight notification taps ignore the record lane and still ope
 });
 
 test('a cold DeepInsight tap waits for the receiving owner’s paid plan and discards Free taps', () => {
-  const h = notificationNavigationHarness(true);
+  const h = notificationNavigationHarness(false);
   const data = { type: 'deep_insight_theme_ready', target: 'deep_insight', user_id: 'A', question_id: 'theme-5' };
   h.routing.requestOpenRouteFromNotification({ data });
   h.ready(true);
@@ -2507,7 +2507,7 @@ test('release foreground DeepInsight shows only the theme notification', async t
 });
 
 test('foreground DeepInsight notifications display once and open the selected private route', async t => {
-  const h = await harness(t, 'navigation/MainTabs.js', 'following', { premiumUiEnabled: true, tier: 'premium' });
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { premiumUiEnabled: false, tier: 'premium' });
   const record = { type: 'deep_insight_record_ready', target: 'deep_insight', user_id: 'A', question_id: 'record-4' };
   const theme = { ...record, type: 'deep_insight_theme_ready', question_id: 'theme-5' };
   const recordLabel = 'わたしを知る問いに新しいふりかえりの問いが届きました';
@@ -2550,7 +2550,7 @@ test('foreground DeepInsight notifications display once and open the selected pr
 test('pending foreground notification permission cannot cross an account switch', async t => {
   const permission = deferred();
   const h = await harness(t, 'navigation/MainTabs.js', 'following', {
-    pushPermission: () => permission.promise, premiumUiEnabled: true, tier: 'premium',
+    pushPermission: () => permission.promise, premiumUiEnabled: false, tier: 'premium',
   });
   await h.push({ type: 'deep_insight_record_ready', target: 'deep_insight', user_id: 'A', question_id: 'record-4' });
   await h.switchTo('B');
@@ -2705,7 +2705,7 @@ test('only a qualified DeepInsight record answer opens the existing private Piec
     theme_available_today: false, records: null, theme: null, history };
   const routes = [];
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    tier: 'premium', premiumUiEnabled: true, piecePreviewEnabled: true, deepInsightState: data,
+    tier: 'premium', premiumUiEnabled: false, piecePreviewEnabled: true, deepInsightState: data,
     noticeNavigation: { getParent: () => ({ navigate: (...args) => routes.push(args) }) },
   });
   const buttons = h.root.root.findAllByType('CocolonButton')
@@ -2756,7 +2756,7 @@ for (const recovered of [true, false]) {
       records: null, theme: null, history: [recovered ? question : linked] };
     const routes = [];
     const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-      tier: 'premium', premiumUiEnabled: true, piecePreviewEnabled: true, deepInsightState: base,
+      tier: 'premium', premiumUiEnabled: false, piecePreviewEnabled: true, deepInsightState: base,
       screenParams: { notification: { lane: 'records', questionId: question.id } },
       noticeNavigation: { getParent: () => ({ navigate: (...args) => routes.push(args) }) },
     });
@@ -2788,7 +2788,7 @@ test('DeepInsight keeps themes first and scrolls to a current reflection when a 
     issued_on: '2026-11-22', answered_at: null };
   const scrolls = [];
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    premiumUiEnabled: true, tier: 'premium',
+    premiumUiEnabled: false, tier: 'premium',
     deepInsightState: { can_use_theme: true, can_use_records: true, record_available_today: false,
       theme_available_today: true, records: current, theme: null, history: [] },
     screenParams: { notification: { lane: 'records', questionId: current.id } },
@@ -2814,7 +2814,7 @@ test('an old reflection notification opens its own question and answer outside r
   const questionPath = '/deep-insight/questions/older-record';
   const scrolls = [];
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    premiumUiEnabled: true, tier: 'premium',
+    premiumUiEnabled: false, tier: 'premium',
     deepInsightState, notifiedQuestion,
     screenParams: { notification: { lane: 'records', questionId: notifiedQuestion.id } },
     failRead: (call) => call.path === questionPath,
@@ -3160,7 +3160,7 @@ test('canonical locked DeepInsight clears cached content and does not read a not
   const saved = { id: 'saved-record', lane: 'records', question_text: '保存した記録の問い' };
   let dismissed = 0;
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    tier: 'premium', premiumUiEnabled: true, returnCache, screenParams: { notification },
+    tier: 'premium', premiumUiEnabled: false, returnCache, screenParams: { notification },
     noticeNavigation: { canGoBack: () => true, goBack: () => { dismissed++; } },
     deepInsightState: { ...deepInsightReturnData('以前表示した回答'), records: saved },
   });
@@ -3505,7 +3505,7 @@ test('an unsaved DeepInsight answer reopens only for its owner and original ques
 test('a ready notification refreshes the open DeepInsight view and defers a hidden view until focus', async t => {
   const screenProps = { readyKey: null };
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    screenProps, tier: 'premium', premiumUiEnabled: true, deepInsightState: deepInsightReturnData('保存済みの回答'),
+    screenProps, tier: 'premium', premiumUiEnabled: false, deepInsightState: deepInsightReturnData('保存済みの回答'),
     returnCache: { snapshot: null, foregroundRevision: 0 },
   });
   const question = { id: 'record-4', lane: 'records', question_text: '何を先に確かめたいですか？',
@@ -3536,7 +3536,7 @@ test('a ready notification refreshes the open DeepInsight view and defers a hidd
 
 test('DeepInsight refreshes on a confirmed owner input update and fences plan, owner, and notification changes', async t => {
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    returnCache: { snapshot: null, foregroundRevision: 0 }, tier: 'premium', premiumUiEnabled: true,
+    returnCache: { snapshot: null, foregroundRevision: 0 }, tier: 'premium', premiumUiEnabled: false,
     deepInsightState: deepInsightReturnData('有料状態の本人回答'),
   });
   const reads = () => h.calls.filter(call => call.path === '/deep-insight');
@@ -3648,7 +3648,7 @@ test('DeepInsight keeps a saved answer when the original theme issue response ar
 test('DeepInsight first record auto-issue is preserved without repeating it on return', async t => {
   const question = { id: 'new-record', lane: 'records', question_text: '記録からの問い', answered_at: null };
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    premiumUiEnabled: true, tier: 'premium',
+    premiumUiEnabled: false, tier: 'premium',
     returnCache: { snapshot: null, foregroundRevision: 0 },
     deepInsightState: { ...deepInsightReturnData('以前の回答'), record_available_today: true },
     writeResponse: path => path === '/deep-insight/questions' ? { question, status: 'issued' } : null,
@@ -3670,7 +3670,7 @@ for (const previousNotification of [false, true]) test(`DeepInsight returns to t
   const cache = { snapshot: null, foregroundRevision: 0 };
   const confirmedOwners = [];
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    tier: 'premium', premiumUiEnabled: true, returnCache: cache, notifiedQuestion: question,
+    tier: 'premium', premiumUiEnabled: false, returnCache: cache, notifiedQuestion: question,
     deepInsightState: { ...data, records: previousNotification ? null : question },
     screenParams: { notification: { lane: 'records', questionId: question.id } },
     screenProps: { onAnswerSaved: owner => confirmedOwners.push(owner) },
@@ -3699,7 +3699,7 @@ test('DeepInsight checks only the two open record IDs when a different older not
   const other = { ...current, id: 'history', question_text: '履歴の別の問い' };
   const cache = { snapshot: null, foregroundRevision: 0 };
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    tier: 'premium', premiumUiEnabled: true, returnCache: cache, notifiedQuestion: older,
+    tier: 'premium', premiumUiEnabled: false, returnCache: cache, notifiedQuestion: older,
     deepInsightState: { ...deepInsightReturnData('別の回答'), records: current, history: [other] },
     screenParams: { notification: { lane: 'records', questionId: older.id } },
   });
@@ -3726,7 +3726,7 @@ for (const accountChange of [false, true]) test(`DeepInsight fences the record f
   const saved = { ...question, answered_at: '2026-12-02T07:00:00Z', answer_text: '先に紙を選びます。' };
   const cache = { snapshot: null, foregroundRevision: 0 };
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    tier: 'premium', premiumUiEnabled: true, returnCache: cache,
+    tier: 'premium', premiumUiEnabled: false, returnCache: cache,
     deepInsightState: { ...deepInsightReturnData('Aの回答'), records: question },
     writeResponse: path => path === '/deep-insight/answers' ? { question: saved } : null,
   });
@@ -3753,13 +3753,13 @@ for (const accountChange of [false, true]) test(`DeepInsight fences the record f
   assert.equal(cache.snapshot.data.records?.answer_text, accountChange ? undefined : saved.answer_text);
 });
 
-test('launch DeepInsight leaves the theme path available and neither loads nor issues a record question', async t => {
+test('Plus DeepInsight leaves the theme path available and neither loads nor issues a record question', async t => {
   const record = { id: 'older-record', lane: 'records', question_text: '記録由来の非表示の問い',
     issued_on: '2026-11-28', answered_at: '2026-11-28T01:00:00Z', answer_text: '記録由来の非表示の回答' };
   const visibleThemeAnswer = 'テーマの回答は見返せます';
   const data = deepInsightReturnData(visibleThemeAnswer);
   const h = await harness(t, 'screens/DeepInsightScreen.js', 'following', {
-    tier: 'premium', premiumUiEnabled: false,
+    tier: 'plus', premiumUiEnabled: false,
     deepInsightState: { ...data, history: [...data.history, record], record_available_today: true },
     screenParams: { notification: { lane: 'records', questionId: 'missing-record' } },
   });

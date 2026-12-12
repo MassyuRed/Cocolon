@@ -10,7 +10,6 @@ import {
   updateDeepInsightThemeNotification,
 } from "../../lib/api/home/deepInsightApi";
 import { getEmotionRecordRevision, subscribeEmotionRecordChanges } from "../../lib/emotionRecordChanges";
-import { PREMIUM_UI_ENABLED } from "../../lib/subscriptionUiAvailability";
 
 export function isUnanswered(question) {
   return Boolean(question && question.answered_at == null);
@@ -78,7 +77,7 @@ function reusableSnapshot(cache, accessKey, notification, expiresAt) {
     ? entry : null;
 }
 
-export default function useDeepInsight(ownerId, notification, { accessKey, returnCache, expiresAt, readyKey = null, onAnswerSaved }) {
+export default function useDeepInsight(ownerId, notification, { accessKey, returnCache, expiresAt, readyKey = null, onAnswerSaved, recordsAllowed = false }) {
   const fallbackCache = useRef({ snapshot: null, foregroundRevision: 0 });
   const ready = useRef(readyKey);
   const cache = returnCache ?? fallbackCache.current;
@@ -169,7 +168,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
   }, [denyAccess, isCurrent]);
 
   const issue = useCallback(async (request, lane, theme) => {
-    if (lane === "records" && !PREMIUM_UI_ENABLED) return;
+    if (lane === "records" && (!request?.recordsAllowed || request.view?.data?.can_use_records !== true)) return;
     if (!request || !isCurrent(request) || request.view?.accessDenied || request.lanes.has(lane)) return;
     request.lanes.add(lane);
     setQuestionLoads((prev) => ({ ...prev, [lane]: true }));
@@ -241,7 +240,8 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       }
       let notifiedQuestion = null;
       let notificationReadFailed = false;
-      const questionId = request.notifiedQuestionId;
+      const canReadRecords = request.recordsAllowed && result.can_use_records === true;
+      const questionId = canReadRecords ? request.notifiedQuestionId : null;
       if (!themeOnly && questionId) {
         const matches = (question) => question?.id === questionId && question.lane === "records";
         try {
@@ -317,9 +317,11 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
           checkedThemeUnlock: previous.data.theme_next_available_at,
           historyFirstCursor,
           continuedHistoryIds,
-          notifiedQuestion: refreshedNotification ?? previous.notifiedQuestion,
+          notifiedQuestion: canReadRecords ? refreshedNotification ?? previous.notifiedQuestion : null,
           data: {
             ...previous.data,
+            can_use_records: canReadRecords,
+            records: canReadRecords ? previous.data.records : null,
             can_use_theme: result.can_use_theme,
             theme: result.theme,
             theme_available_today: result.theme_available_today,
@@ -344,7 +346,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         notifiedQuestion,
         notificationReadFailed,
       });
-      request.autoIssueRecords = PREMIUM_UI_ENABLED && !questionId && result.can_use_records !== false
+      request.autoIssueRecords = canReadRecords && !questionId
         && result.record_available_today && !isUnanswered(result.records);
       issueIfAvailable(request);
     } catch (error) {
@@ -381,7 +383,8 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       ownerId,
       notification,
       ready,
-      notifiedQuestionId: PREMIUM_UI_ENABLED && notification?.lane === "records" ? notification.questionId : null,
+      recordsAllowed,
+      notifiedQuestionId: recordsAllowed && notification?.lane === "records" ? notification.questionId : null,
       view: initial,
       lanes: new Set(),
       answers: new Set(),
@@ -409,7 +412,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
         cache.writer = null;
       }
     };
-  }, [accessKey, cache, expiresAt, notification, ownerId]);
+  }, [accessKey, cache, expiresAt, notification, ownerId, recordsAllowed]);
 
   useEffect(() => {
     ready.current = readyKey;
@@ -431,7 +434,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
       const data = request.view?.data;
       const hasOpenTheme = onFocus && (isUnanswered(data?.theme)
         || data?.history?.some((question) => question.lane === "theme" && isUnanswered(question)));
-      const openRecords = onFocus === true && PREMIUM_UI_ENABLED
+      const openRecords = onFocus === true && request.recordsAllowed && data?.can_use_records === true
         ? [data?.records, request.view?.notifiedQuestion].filter(isUnanswered) : [];
       if (request.view?.stamp !== readStamp(request) || hasOpenTheme) void load(request);
       else if (themeUnlockDue(request.view)) void load(request, openRecords.length === 0);
@@ -487,8 +490,8 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
   }, [expiresAt, isCurrent, load, publish, savedView?.readAt]);
 
   const answer = useCallback(async (question, text) => {
-    if (question.lane === "records" && !PREMIUM_UI_ENABLED) return;
     const request = current.current;
+    if (question.lane === "records" && (!request?.recordsAllowed || request.view?.data?.can_use_records !== true)) return;
     if (!request || !isCurrent(request) || request.view?.accessDenied || request.answers.has(question.id)) return;
     request.answers.add(question.id);
     request.pendingAnswers.set(question.id, { id: question.id, lane: question.lane });
@@ -618,7 +621,7 @@ export default function useDeepInsight(ownerId, notification, { accessKey, retur
     loadMoreHistory,
     reload: () => load(current.current),
     refreshTheme: () => load(current.current, true),
-    issueRecords: () => data?.can_use_records !== false && issue(current.current, "records"),
+    issueRecords: () => data?.can_use_records === true && issue(current.current, "records"),
     issueTheme: (theme) => issue(current.current, "theme", theme),
     answer,
   };
