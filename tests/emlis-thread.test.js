@@ -241,6 +241,70 @@ const initial = {
 const completed = { ...initial, revision: 6, state: 'COMPLETED', body_state: 'REFINED',
   answer_saved: true, pending_question: null, current_observation: { event_id: 'new', text: '更新した観測' } };
 
+for (const skip of [false, true]) test(`Plus waits for one reply after ${skip ? 'skip' : 'answer'}, even after a long pause`, async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
+  const question = { ...initial, can_write: true, issued_count: 1, question_limit: 1, attempt_id: 'first',
+    current_observation: null, timeline: initial.timeline.slice(1) };
+  const processing = { ...question, state: skip ? 'INITIALIZING' : 'REFINING',
+    pending_question: null, attempt_id: 'second', answer_saved: !skip };
+  const done = { ...completed, answer_saved: !skip, body_state: skip ? 'FINAL' : 'REFINED' };
+  let reads = 0, saved = question;
+  const send = async (threadId, payload) => {
+    assert.equal(threadId, question.thread_id);
+    assert.equal(payload.question_id, question.pending_question.question_id);
+    if (skip) assert.equal(payload.action, 'skip');
+    else assert.equal(payload.answer_text, '友達に会えなかったからです。');
+    saved = done;
+    return processing;
+  };
+  const h = await mountPollingReader(t, { get: async () => { reads++; return saved; }, [skip ? 'action' : 'answer']: send });
+  const buttons = () => h.root.root.findAllByType('Button');
+  const output = () => JSON.stringify(h.root.toJSON());
+  await act(async () => h.value.open('input'));
+  assert.deepEqual(buttons().map(b => b.props.children), ['回答を送る', '今回はスキップ', '閉じる']);
+  assert.match(output(), /その時、どう感じましたか/);
+  assert.doesNotMatch(output(), /答えられる範囲|スキップできます|元の記録|応答内容/);
+  await act(async () => t.mock.timers.tick(60000));
+  assert.equal(reads, 1);
+  if (!skip) await act(async () => h.value.setDraft('友達に会えなかったからです。'));
+  await act(async () => buttons()[skip ? 1 : 0].props.onPress());
+  assert.doesNotMatch(output(), /応答内容|元の記録|応答の準備が続いています/);
+  if (skip) assert.doesNotMatch(output(), /回答は保存済み/);
+  await act(async () => t.mock.timers.tick(1000));
+  assert.equal(reads, 2);
+  assert.equal(h.root.root.findAllByType('Text').filter(x => x.props.children === done.current_observation.text).length, 1);
+  assert.equal(h.root.root.findAllByType('TextInput').length, 0);
+});
+
+for (const action of ['continue', 'stop', 'stopOnly']) test(`Premium hides earlier replies during ${action}`, async t => {
+  const stop = action !== 'continue', canContinue = action !== 'stopOnly';
+  const choice = { ...completed, state: 'AWAITING_CONTINUE', can_continue: canContinue, issued_count: 1,
+    question_limit: 3, interpretive_frames: [{ frame_ref: 'prior', received_meaning: '仮の解釈' }] };
+  const next = { ...initial, issued_count: 2, question_limit: 3,
+    pending_question: { question_id: 'second', text: 'どの場面が印象に残りましたか？' } };
+  const h = await mountPollingReader(t, {
+    get: async () => choice,
+    action: async (_, body) => {
+      assert.equal(body.action, stop ? 'stop' : 'continue');
+      assert.equal(body.question_id, undefined);
+      return stop ? completed : next;
+    }
+  });
+  await act(async () => h.value.open('input'));
+  const buttons = h.root.root.findAllByType('Button');
+  assert.deepEqual(buttons.map(b => b.props.children), [...(canContinue ? ['もう一点続ける'] : []), 'ここで終える', '閉じる']);
+  assert.match(JSON.stringify(h.root.toJSON()), canContinue ? /次の質問に進みますか/ : /ここまでの回答で応答を受け取りますか/);
+  assert.doesNotMatch(JSON.stringify(h.root.toJSON()), /更新した観測|仮の解釈|応答内容|初回の観測|回答を受けた返事/);
+  await act(async () => buttons[stop && canContinue ? 1 : 0].props.onPress());
+  const output = JSON.stringify(h.root.toJSON());
+  if (stop) assert.match(output, /更新した観測/);
+  else {
+    assert.match(output, /Emlisからの質問 · 2問目/);
+    assert.match(output, /どの場面が印象に残りましたか/);
+    assert.doesNotMatch(output, /初回の観測|更新した観測|元の記録/);
+  }
+});
+
 test('input writes bind the payload owner to the same session that supplies authorization', async t => {
   let finishSession;
   const client = load('lib/apiClient.js', {
@@ -424,10 +488,14 @@ test('the current first reply uses a separate salutation and preserves the selec
   assert.equal(name.length, 1);
   assert.equal(name[0].props.selectable, undefined);
   assert.ok(root.root.findAllByType('Text').some(x => x.props.selectable && x.props.children === original.text));
-  for (const [stage, round] of [['REFINED', 1], ['CORRECTED', 0], ['INITIAL', 1]]) {
+  for (const [stage, round] of [['REFINED', 1], ['REFINED', 3], ['INITIAL', 1]]) {
     const event = { ...original, stage, round_index: round };
-    assert.equal(initialObservationSalutation({ ...dto, timeline: [event] }, 'ミナ'), '');
+    assert.equal(initialObservationSalutation({ ...dto, timeline: [event] }, 'ミナ'), 'ミナさん、');
+    assert.equal(initialObservationSalutation({ ...dto, timeline: [{ ...original, event_id: 'earlier' }, event] }, 'ミナ'), '');
+    assert.equal(initialObservationSalutation({ ...dto, timeline: [event],
+      current_observation: { ...event, text: 'ミナさん、\nお話を聞きました。' } }, 'ミナ'), '');
   }
+  assert.equal(initialObservationSalutation({ ...dto, timeline: [{ ...original, stage: 'CORRECTED' }] }, 'ミナ'), '');
   await act(async () => root.unmount());
 });
 

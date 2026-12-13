@@ -220,9 +220,15 @@ for (const os of ['ios', 'android']) for (const answerText of ['私は寂しか�
   });
 }
 
-test('unanswered source keeps the existing original action and exact three route fields', async t => {
-  const h = await mount(t, { dto: original() });
+test('a saved preliminary reply stays hidden until skipping unlocks the original Piece action', async t => {
+  const before = original();
+  const h = await mount(t, { dto: before });
   assert.equal(h.button(), undefined);
+  assert.equal(h.button('ピースの作成'), undefined);
+  assert.doesNotMatch(JSON.stringify(h.root.toJSON()), /Emlisが生成した返事|初回の返事|応答内容/);
+  assert.equal(h.button('今回はスキップ').props.disabled, false);
+  await h.thread({ dto: { ...before, state: 'COMPLETED', body_state: 'FINAL', pending_question: null,
+    current_observation: { event_id: OBSERVATION, text: '撮影会を楽しみにしていたのですね。' } } });
   assert.equal(h.button('ピースの作成').props.disabled, false);
   await act(async () => h.button('ピースの作成').props.onPress()); await h.dismiss();
   assert.deepEqual(Object.keys(h.routes[0][1].params.savedInput).sort(), ['expectedUserId', 'idempotencyKey', 'savedInputId']);

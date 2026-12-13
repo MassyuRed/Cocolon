@@ -1,6 +1,8 @@
 <a id="emlis-home-question-normal-path-20261130"></a>
 
-### 11/30 — 感情入力から確認の問いを出す通常経路
+### 12/13 — 感情入力から確認の問いを出す通常経路
+
+Webのホーム・入力履歴とアプリの共通モーダルは、問いへの回答待ち・次問への続行確認中に途中の観測本文を出さない。回答またはスキップ、続行を見送った後に一度だけ観測とフォローを表示する。問いのない場合はそのまま表示する。アプリでの変更はソースまで。[12/13の決定と検証](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#question-first-20261213)
 
 ホームの感情入力を保存した後、`screens/InputScreen.js` が応答の取得を開始する。`ai/services/ai_inference/emlis_thread_service.py` がプランと会話の発行回数を照合し、`cocolon_meaning_experience_engine/emlis_question.py` が本人原文から問いの必要性を判定する。APIから問いを取得した `screens/input/EmlisThreadModal.js` が文面と回答・スキップを表示する。本人の答えは発行IDと対応させ、最初の未回答スキップは当回の入力だけで完結する。
 

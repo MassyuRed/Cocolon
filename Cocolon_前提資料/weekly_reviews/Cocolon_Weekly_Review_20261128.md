@@ -5713,3 +5713,14 @@ Plusの1問目、Premiumで相手を明記した2問目、当時の望みを答�
 Plusの撮影会の例で実機に質問が表示された。楽しみにしていた撮影会に誘われて少し寂しかったという記録に対し、質問では誘われた出来事のみを取り出し「どんな意味として届きましたか」と尋ねており、何を答えればよいか伝わらなかった。具体化の観点は[理論本文§11.3](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emotion-recognition-and-concept-questions-20261209)を参照。
 
 回答が観測全体の解釈を変え得るため、質問時に先に応答を見せるか、回答またはスキップ後に一度に見せるかを相談中。今回の変更は補足文だけ。質問文の生成、応答順、保存済みの記録、ネイティブアプリは変更していない。
+
+<a id="question-first-20261213"></a>
+
+### 12/13 JST　問いは確認したい一点を尋ね、最後に一度だけ観測とフォローを届ける
+
+Mashの決定。回答によって入力全体の受け取りが変わるため、質問の前や次問への続行確認中に解釈を示さない。Freeと問いが不要な入力はそのまま応答する。Plusは最大1問、Premiumは本人が続ける場合に最大3問。最初のスキップは当回の記録を使う。後続のスキップ・終了では既に答えた内容を残し、未回答の理由を推測しない。ホーム・履歴とも「今回はスキップ」を維持する。
+
+- CMEEの確認の問いは、本人が書いた場面・気持ちや選択をもとに、何がまだ分からないかを一問で示す。撮影会では「ずっと楽しみにしていた撮影会に誘われたとき、どんなことに少し寂しさを感じましたか？」。言葉のどこが気になったか、役割についての心配、選択の理由や条件も対象。「わたしを知る問い」でも質問の焦点を照合する。[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-home-question-policy-20261130)・[詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)
+- 新しい問いでは観測生成を保留する。回答後は思考・行動・感情・強度等と本人回答を一緒に受け取って生成する。旧記録は書き換えず、発行時の文面・質問ID・根拠を再確認して読み出す。ピースのプレビュー・編集・保存は新旧の順序に対応。撮影会で友人が来られないという回答を、わたしマップにも「少し寂しかった」の理由として渡した。
+- 本番API [ad61f8e1](https://github.com/MassyuRed/mashos-api/commit/ad61f8e1e1917c56e84b5e6d6dcb5e55a4b22a85)（`dep-dcf0onbl550s73figmlg`）、ワーカー [d65ac1a2](https://github.com/MassyuRed/mashos-api/commit/d65ac1a21ecd03e579ff3ebd53175aabe96cacec)（`dep-dcf0obt6e07s73b5io6g`）の稼働、APIの正常応答とワーカーの取得成功を確認。Supabaseは `piece_question_first` で既存3関数を更新。Web検証版はホーム画面用 [fea33e1d](https://github.com/MassyuRed/emlis-web/commit/fea33e1d608efbe856e9189b8e1dc58d4de55b2b)、プレビュー [887f6487](https://github.com/MassyuRed/emlis-web/commit/887f6487917a7a490b1180106e247327465cef88) の配備成功を確認。アプリはソースまで。公開範囲・課金・GPUの設定は変更していない。
+- 隔離試験で問い535件、通常応答632件、ピース保存SQL12件、分析はAPIとワーカー各66件が通過。新旧205パターンの照合、Webのホーム・入力履歴で回答・スキップ後に本文が一度だけ表示されることを確認。旧内部経路の `test_cmee_emlis_outcome_standard_question.py` には変更前後とも同じ21件の不合格が残る。今回の生成検証は記録済み出力と模擬モデルを使用。新たな9Bでの実生成、本人の実機での再確認は未実施。

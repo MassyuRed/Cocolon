@@ -16,15 +16,13 @@ export function threadStatus(dto) {
   if (dto.body_state === "CORRECTION_UNREFLECTED") return "説明は保存されています。読み直した返事はまだ用意できていません。";
   if (dto.body_state === "MEANING_UPDATED_BODY_UNAVAILABLE") return "回答と意味の訂正は保存されています。更新後の本文はまだ用意できていません。";
   if (dto.state === "INITIALIZING") return "記録をもとにEmlisの返事を準備しています。";
-  if (dto.state === "REFINING") return "回答は保存済みです。Emlisの返事を更新しています。";
+  if (dto.state === "REFINING") return dto.answer_saved ? "回答は保存済みです。Emlisの返事を準備しています。" : "Emlisの返事を準備しています。";
+  if (dto.pending_question || dto.state === "AWAITING_CONTINUE") return "";
   if (dto.body_state === "ANSWER_UNREFLECTED") return "回答は保存されています。返事にはまだ反映できていない部分があります。";
   if (dto.body_state === "PARTIALLY_REFINED") return "回答の確認できた部分を反映しました。まだ読み取れていない部分も残っています。";
   if (dto.body_state === "UNCHANGED") return "回答は保存済みです。返事を変える新しい材料はなかったため、本文はそのままです。";
   if (dto.state === "RESPONSE_FAILED") return "Emlisの返事を用意できませんでした。記録は保存されています。";
-  if (dto.state === "AWAITING_CONTINUE") return dto.can_continue ? "回答を受けた返事です。必要なら、もう一点だけ続けられます。" : "回答後の返事です。この記録で追加できる質問はありません。";
   if (dto.correction_saved && dto.current_observation) return "いただいた説明をもとに読み直した応答です。説明がない部分まで、理由や意図を決めたものではありません。";
-  if (dto.body_state === "REFINED") return "回答を受けてEmlisの返事を更新しました。";
-  if (dto.pending_question) return "答えられる範囲で大丈夫です。質問はスキップできます。";
   return "";
 }
 function dateLabel(value) {
@@ -123,7 +121,7 @@ export function selectedPieceCorrection(dto) {
 
 function originalPieceSource(dto) {
   return !!dto?.current_observation && !dto.correction_saved && !dto.answer_saved && savedIdentity(dto.original?.id)
-    && ["FINAL", "PRE_QUESTION"].includes(dto.body_state)
+    && dto.state === "COMPLETED" && dto.body_state === "FINAL" && !dto.pending_question
     && Array.isArray(dto.timeline) && !dto.timeline.some(event => ['ANSWER', 'CORRECTION'].includes(event?.kind));
 }
 
@@ -191,14 +189,27 @@ export function initialObservationSalutation(dto, displayName) {
   if (!name || ["user", "ユーザー", "ゲスト"].includes(name.toLowerCase()) || /[\r\n\u2028\u2029]/u.test(name)) return "";
   if (!dto?.current_observation || !Array.isArray(dto.timeline)) return "";
   const first = dto.timeline.find(event => event.kind === "OBSERVATION");
-  if (!first || first.event_id !== dto.current_observation.event_id
-      || first.stage !== "INITIAL" || first.round_index !== 0) return "";
-  return name.endsWith("さん") ? `${name}、` : `${name}さん、`;
+  // With a question, the first visible reply may be the one after answering or skipping.
+  if (dto.state !== "COMPLETED" || !first || first.event_id !== dto.current_observation.event_id
+      || !["INITIAL", "REFINED"].includes(first.stage)) return "";
+  const address = name.endsWith("さん") ? name : `${name}さん`;
+  const text = (dto.current_observation.text || "").trimStart();
+  if (text.startsWith(address) && /^[、，,]/u.test(text.slice(address.length).trimStart())) return "";
+  return `${address}、`;
 }
 
 export default function EmlisThreadModal({ thread, colors, navigation, userId = "", pieceEnabled = false, displayName = "" }) {
   const { dto, busy, error, draft, uncertain } = thread;
   const textStyle = { color: colors.TEXT_ON_LIGHT };
+  const continuing = dto?.state === "AWAITING_CONTINUE";
+  const awaitingChoice = !!dto?.pending_question || continuing;
+  // Older records may contain a preliminary observation alongside the question.
+  const deferReply = awaitingChoice || dto?.body_state === "PRE_QUESTION"
+    || (dto?.state === "REFINING" && !dto.correction_saved);
+  const title = dto?.pending_question
+    ? `Emlisからの質問${dto.question_limit > 1 && dto.issued_count ? ` · ${dto.issued_count}問目` : ""}`
+    : continuing && dto.can_continue ? "次の質問に進みますか？"
+    : continuing && dto.can_write !== false ? "ここまでの回答で応答を受け取りますか？" : "Emlisからの応答";
   const salutation = initialObservationSalutation(dto, displayName);
   const pendingPiece = useRef(null);
   const live = useRef(null);
@@ -212,7 +223,8 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
     return () => listener?.remove();
   }, []);
   useEffect(() => {
-    if (!thread.visible) { polling.current = null; if (readStopped) setReadStopped(false); return; }
+    // Time spent deciding what to write doesn't count towards the next generation.
+    if (!thread.visible || awaitingChoice) { polling.current = null; if (readStopped) setReadStopped(false); return; }
     const inputId = dto?.original?.id;
     if (!inputId) return;
     if (!polling.current || polling.current.inputId !== inputId) {
@@ -244,7 +256,7 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
     }, 1000);
     // Do not abort the hook's shared controller: it may own an answer POST.
     return () => clearTimeout(timer);
-  }, [thread.visible, thread.waitForInitial, dto, busy, error, uncertain, thread.rejected, thread.pendingAction, appState, thread.refresh, readStopped]);
+  }, [thread.visible, thread.waitForInitial, awaitingChoice, dto, busy, error, uncertain, thread.rejected, thread.pendingAction, appState, thread.refresh, readStopped]);
   useEffect(() => { if (thread.visible) pendingPiece.current = null; }, [thread.visible, dto?.original?.id]);
   useEffect(() => {
     if (dto && pendingPiece.current && pendingPiece.current.sourceStamp !== pieceSourceStamp(dto)) pendingPiece.current = null;
@@ -311,25 +323,24 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
     <KeyboardAvoidingView style={s.backdrop} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <View style={[s.card, { backgroundColor: colors.FIELD_BG, borderColor: colors.CARD_BORDER }]}>
         <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
-          <Text style={[s.title, { color: colors.TITLE_GOLD }]}>Emlisからの応答</Text>
-          {dto?.current_observation && <View style={[s.section, { borderColor: colors.CARD_BORDER }]}>
+          <Text style={[s.title, { color: colors.TITLE_GOLD }]}>{title}</Text>
+          {!deferReply && dto?.current_observation && <View style={[s.section, { borderColor: colors.CARD_BORDER }]}>
             <Text style={[s.label, textStyle]}>応答内容</Text>
             {(busy || error || uncertain || thread.rejected) && <Text style={[s.body, textStyle]}>前回確認した内容です。反映状況はまだ確認できていません。</Text>}
             {!!salutation && <Text style={[s.body, textStyle]}>{salutation}</Text>}
             <Text selectable style={[s.body, textStyle]}>{dto.current_observation.text}</Text>
           </View>}
-          {thread.visible && dto?.can_correct && <InterpretationCorrectionEditor
+          {!deferReply && thread.visible && dto?.can_correct && <InterpretationCorrectionEditor
             key={`${userId}:${dto.thread_id}:${dto.revision}:${(dto.current_observation || dto.correction_target)?.event_id}`}
             thread={thread} active={appState === "active"} textStyle={textStyle} borderColor={colors.CARD_BORDER} />}
           {dto?.pending_question && <View style={[s.section, { borderColor: colors.CARD_BORDER, backgroundColor: colors.SURFACE_TONAL }]}>
-            <Text style={[s.label, textStyle]}>Emlisからの質問</Text>
             <Text selectable style={[s.body, textStyle]}>{dto.pending_question.text}</Text>
           </View>}
           {!!status && <Text accessibilityLiveRegion="polite" style={[s.body, textStyle]}>{status}</Text>}
           {busy && <ActivityIndicator accessibilityLabel="保存状態を確認中" color={colors.TITLE_GOLD} />}
-          {(!dto?.current_observation || readStopped || error || uncertain || thread.rejected
+          {((!dto?.current_observation && !awaitingChoice) || readStopped || error || uncertain || thread.rejected || (awaitingChoice && readOnly)
             || ["INITIALIZING", "REFINING"].includes(dto?.state)) &&
-            <CocolonButton variant="secondary" disabled={busy || !!thread.pendingAction}
+            <CocolonButton variant="secondary" disabled={busy}
               onPress={() => { polling.current = null; setReadStopped(false); thread.refresh(); }}>
               応答を確認する
             </CocolonButton>}
@@ -344,17 +355,17 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
             </CocolonButton>
             <CocolonButton variant="secondary" disabled={blocked || busy || uncertain} onPress={() => thread.action("skip")}>今回はスキップ</CocolonButton>
           </View>}
-          {dto?.state === "AWAITING_CONTINUE" && <View style={s.content}>
+          {continuing && <View style={s.content}>
             {dto.can_continue && <CocolonButton disabled={blocked || busy || uncertain} onPress={() => thread.action("continue")}>もう一点続ける</CocolonButton>}
             <CocolonButton variant="secondary" disabled={blocked || busy || uncertain} onPress={() => thread.action("stop")}>ここで終える</CocolonButton>
           </View>}
           {dto?.can_continue && <Text style={[s.description, textStyle]}>この記録では、あと{Math.max(0, dto.question_limit - dto.issued_count)}問まで続けられます。</Text>}
-          {(dto?.interpretive_frames || []).map(frame => <FrameEditor key={`${dto.thread_id}:${frame.frame_ref}`} frame={frame} thread={thread} textStyle={textStyle} borderColor={colors.CARD_BORDER} />)}
+          {!deferReply && (dto?.interpretive_frames || []).map(frame => <FrameEditor key={`${dto.thread_id}:${frame.frame_ref}`} frame={frame} thread={thread} textStyle={textStyle} borderColor={colors.CARD_BORDER} />)}
           {dto?.can_retry && <CocolonButton disabled={blocked || busy || uncertain} onPress={() => thread.action("retry_response")}>本文を再試行する</CocolonButton>}
           {uncertain && (thread.pendingAction || !dto?.pending_question) && <CocolonButton disabled={blocked || busy || !thread.reconciled} onPress={thread.replayPending}>
             {thread.pendingAction ? "同じ操作を再送する" : "同じ回答を再送する"}
           </CocolonButton>}
-          {!dto?.current_observation && <View style={s.content}>
+          {!deferReply && !dto?.current_observation && <View style={s.content}>
           {dto?.original ? <View style={[s.section, { borderColor: colors.CARD_BORDER }]}>
             <Text style={[s.description, textStyle]}>元の記録 · {dateLabel(dto.original.created_at)}</Text>
             {!!dto.original.memo && <View style={s.originalField}>
@@ -386,8 +397,8 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
             <Text key={event.event_id} selectable style={[s.body, textStyle]}>{event.text}</Text>)}
           <Text style={[s.description, textStyle]}>{supplementalAnswer ? '元の記録と、表示した回答・説明を使います。' : dto.timeline.filter(event => event.kind === 'CORRECTION').length === 1 ? '元の記録と、この説明を使います。' : '元の記録と、ここに表示した説明を使います。'}</Text>
         </View>}
-        <CocolonButton disabled={!canCreatePiece(live.current)} onPress={createPiece}>{correction && supplementalAnswer ? '回答と説明を含めてピースを作成' : correction ? '説明を含めてピースを作成' : supplementalAnswer ? "この回答を含めてピースを作成" : "ピースの作成"}</CocolonButton>
-        <CocolonButton variant="secondary" onPress={thread.close} accessibilityLabel="Emlisからの応答を閉じる">閉じる</CocolonButton>
+        {!deferReply && <CocolonButton disabled={!canCreatePiece(live.current)} onPress={createPiece}>{correction && supplementalAnswer ? '回答と説明を含めてピースを作成' : correction ? '説明を含めてピースを作成' : supplementalAnswer ? "この回答を含めてピースを作成" : "ピースの作成"}</CocolonButton>}
+        <CocolonButton variant="secondary" onPress={thread.close} accessibilityLabel={awaitingChoice ? "質問画面を閉じる" : "Emlisからの応答を閉じる"}>閉じる</CocolonButton>
         </ScrollView>
       </View>
     </KeyboardAvoidingView>
