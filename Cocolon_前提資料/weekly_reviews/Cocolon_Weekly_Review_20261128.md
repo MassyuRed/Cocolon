@@ -5243,7 +5243,7 @@ PlusとPremiumは関連履歴の比較、最初に問うかの判断、初回答
 
 **どこまで決まったか。** [共通部分の反映](#common-observation-map-20261212)を土台に、Premium独自の体験を検討した。先行する記録の「保留」のうち、下記の目的・図の形式・三つのifは今回決定した。実装・配備の保留は継続する。
 
-- **Emlis全体。** 「自分を知り、世界との関わり方を選び、これからの自分を選択する。」をキャッチコピーに採用。入力の公開範囲、問いに答えるか、感情通知の先でどこまで知り、話すか、自己の在り方をどう選ぶかを一つの思想として共有した。初回チュートリアルの「Emlisの機能一覧」の下、「自分の記録をはじめる」直前を、Mashの賛同を得た配置案として記録した。最終の掲載場所は未決定。[思想資料§16](../cocolon_thought_material_for_karen.md#emlis-choice-20261212)
+- **Emlis全体。** 「自分を知り、世界との関わり方を選び、これからの自分を選択する。」をキャッチコピーに採用。入力の公開範囲、問いに答えるか、感情通知の先でどこまで知り、話すか、自己の在り方をどう選ぶかを一つの思想として共有した。初回チュートリアルの「Emlisの機能一覧」の下、「自分の記録をはじめる」直前を、Mashの賛同を得た配置案として記録した。この時点では掲載場所は未決定。[12/13にWeb版へ反映](#web-tutorial-tagline-20261213)。[思想資料§16](../cocolon_thought_material_for_karen.md#emlis-choice-20261212)
 - **わたしマップ。** Plusの整理・比較と根拠を引き継ぐ。Mashが実際の分析で何に疑問を持って問いを重ねるかを辿り、Premiumでその人が何を考え、なぜそれを判断材料にし、どこで選択が分かれたかを文章とフローチャートで伝えると決めた。考えたことを思考の実績として扱う。外に向けた行動の実行、相手の反応、習慣の形成はそれぞれの根拠を要する。[理論本文§13〜19](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#thinking-choices-20261212)
 - **問い。** 観測応答は今日の本人を理解し応答するため、「記録をふりかえる」は自己構造を説明するために足りない情報を確かめる。いつ言語化するかの判断は華恋が具体化を担う。異なる回答で変わる結論がどれかを考え、今返せる範囲と未確認の範囲を分ける案を記録した。
 - **もしもルート。** 両機能は自分を自分で観測するためにある。三つのifから、ある選び方を重ねた自分を想像し、その自己になりたいかを本人が選ぶ。「そんな自分が好き」と「その自分で生きたい」の間には、その人の願望が関わり得る。[理論本文§20〜21](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#imagined-self-20261212)
@@ -5920,3 +5920,11 @@ Mashより電気通信事業の届出を提出したと連絡があった。届�
 - 3社の回答待ちを一律の公開条件とはしない。Plusの受付にはStripeの表示要件が関わる。Freeも実際の記録がRenderとRunpodを通るので、[Renderのデータ制限](https://render.com/terms)と[Runpodの契約](https://www.runpod.io/legal/terms-of-service)に加え、[国外提供の根拠](https://www.ppc.go.jp/all_faq_index/faq1-q12-1/)を確認する。[本人の同意を根拠にする場合](https://www.ppc.go.jp/all_faq_index/faq1-q12-10/)は、登録時の利用規約への同意だけで充足したと扱わない。公開可否の判断・販売状態の変更はしていない。
 - [Supabase](https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq)の主DBは東京でも運用ログ・サポートの国外処理は別途対象。[Stripe DPA](https://stripe.com/jp/legal/dpa)は目的による役割の違いを確認。[個人情報保護委員会の指針](https://www.ppc.go.jp/personalinfo/legal/guidelines_offshore/)に沿い、事業者ごとに実際の取扱い、根拠、措置と継続確認を記録する。
 - 12/13、MashよりVercelを[Hobby](https://vercel.com/legal/terms)からProへ変更済みとの報告。Vercelが処理者となる場合の[DPAの適用範囲](https://vercel.com/legal/dpa)にProを含む。管理画面での変更後の契約状態は未照合。一般向け[Gmail](https://support.google.com/policies/answer/9581826?hl=ja)にはデータ処理規約がないため、窓口で扱う情報を最小限にし、受信・保管・削除と適用契約を確認する。
+
+<a id="web-tutorial-tagline-20261213"></a>
+
+### 12/13 JST　Web版チュートリアルの最後にキャッチコピーを表示
+
+- Mashの依頼で、[12/12の配置案](#premium-self-observation-20261212)を採用。「Emlisの機能一覧」の表を読み終え、「自分の記録をはじめる」を押す前に、[思想資料§16.5](../cocolon_thought_material_for_karen.md#choice-purpose-16-5)の「自分を知り、世界との関わり方を選び、これからの自分を選択する。」を読点で改行して中央に表示。全プランの初回と設定からの再体験で共通。ステップ数や完了処理は変えていない。
+- [ホーム画面用](https://github.com/MassyuRed/emlis-web/commit/15da7251b9433f7f6f9b23515d6e3aaead10ef93)と[プレビュー](https://github.com/MassyuRed/emlis-web/commit/d6a25daa5aad84ccaa0060699827c7257bc24759)の両方でVercelの配備成功を確認。コピーに各テーマのアクセント色を使い、ダークテーマでカーソルを重ねた際にチュートリアルのボタン文字が背景に埋もれる点も修正。
+- 両版のビルド・型検査・対象ファイルのESLintが通過。架空のログイン状態とAPI応答でChromium・WebKitを使い、幅320〜1920px、8テーマの計32件を確認。3行の表示、開始ボタンでホームに戻る動作、初回完了後の再読み込み、再体験で完了状態を書き換えないことを確認した。本人端末の表示は未確認。公式サイト、アプリの一般公開・販売状態、本番の記録に変更なし。
