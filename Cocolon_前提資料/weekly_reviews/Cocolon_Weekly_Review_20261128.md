@@ -5818,4 +5818,4 @@ Mashが上記の提案を採用。Webで加入した本人は「設定」→「�
 - [ホーム画面用](https://github.com/MassyuRed/emlis-web/commit/77ce635f4a50bb11a0e30ab097b16ea6f74d141a) と[プレビュー](https://github.com/MassyuRed/emlis-web/commit/6fac679a62a624bdfad61891e1cc544795a19d32) は両方で静的検査、型検査、配備用ビルドと既存のPC表示・テーマ試験に合格。架空契約でChromium・WebKitの56件と小画面等の追加20件を検証。さらに実装したAPIと画面をローカルで接続し、外部決済と保存先を模擬してPlus・Premium・取りやめの計6件を確認した。
 - API関連154件が合格。隔離DBでも停止予約後の利用継続、期間満了後のFree移行、終了通知が遅れた場合と別の購入元の利用権を確認した。
 - 一般公開と販売の状態、既存契約、決済鍵、データベース、ワーカー、GPU、アプリ配布に変更なし。実際の有料契約を使った停止や本人端末での確認は含まない。一般販売前には本番決済用の鍵が契約の取得と更新を許可していることを確認する。
-- Vercelの両検証版の配備成功と、[Renderの本番API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dcf2hsl6e07s73bbcc5g) の指定コミット稼働を確認した。新しい確認用APIは未認証で401を返した。作業用の一時認証を終了した。\n
+- Vercelの両検証版の配備成功と、[Renderの本番API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dcf2hsl6e07s73bbcc5g) の指定コミット稼働を確認した。新しい確認用APIは未認証で401を返した。作業用の一時認証を終了した。両版の配備先で「Web有料プランの購入と解約」に新しい手順が表示された。ホーム画面用の設定はログインが必要で、公開前のプレビューは架空データの入口である。
