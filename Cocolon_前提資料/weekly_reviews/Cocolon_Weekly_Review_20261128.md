@@ -5904,6 +5904,7 @@ Mashより電気通信事業の届出を提出したと連絡があった。届�
 - Mashの「公式サイトだけ今すぐ統一する」を受け、[94265619](https://github.com/MassyuRed/emlis-web/commit/942656193d014241ae9e9ac77a49d863667fc169) を main に反映。[公式トップ](https://emlis.app/) の見出しと記録例を保ち、公開準備中の案内と「プランを見る」を表示。未公開のアプリに誘導せず、新規登録とPlusの申し込みは受付前と明記。Webアプリ本体と購入処理は未公開。共有URLとリンク画像、認証、Notionの原本、データ、販売設定、契約には変更なし。
 - サポートと各案内は同じサイトで読める。事業者情報は登録・購入前も請求でき、請求を受けたら遅滞なく氏名・住所・電話番号をメールで開示する。旧案内の #terms、#privacy からは対応ページを開ける。転送時にWebKitで先読みが中断されるため、公式ナビゲーションと旧案内のリンクでは先読みを停止した。
 - 静的検査、型検査とビルドを通過。ローカルでChromium・WebKitのJavaScript有効・無効の各条件で8経路、幅320・390・768・1366の横幅、FAQの開閉、ページ内リンクの参照先、宛先、未公開画面へのリンクがないことを確認。Vercelの3配備成功を確認。本番でトップから[特商法表記](https://emlis.app/commerce)、[利用規約](https://emlis.app/terms)、[プライバシーポリシー](https://emlis.app/privacy)、[サポート](https://emlis.app/support)、[アカウント削除](https://emlis.app/account-deletion)を順に開き、宛先を確認。実際のメール送受信は未試験。
+- 12/13、[d7430316](https://github.com/MassyuRed/emlis-web/commit/d7430316edc95e4dfcc681deb592af0b57f18ac3) で公式サイトの初期アイコンを検証版と同じEmlisの画像に変更。変更は favicon.ico、icon.png、apple-icon.png の3点。ローカルでChromiumとWebKitの各8経路からアイコンを取得し、元画像との一致と読み込みを確認。本番の公式サイトでも表示を確認。Webアプリと販売の公開状態は維持。
 
 #### 一般提供・販売に向けて残る確認
 
