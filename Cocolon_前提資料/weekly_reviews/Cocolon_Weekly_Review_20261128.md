@@ -5894,3 +5894,20 @@ Mashより電気通信事業の届出を提出したと連絡があった。届�
 - [消費者庁の通信販売広告Q&A](https://www.no-trouble.caa.go.jp/qa/advertising.html)と[Stripeの表示項目](https://support.stripe.com/questions/how-to-create-and-display-a-commerce-disclosure-page?locale=ja-JP)を照合した。責任者は事業者本人と表示した。Stripeの運営統括責任者の扱い、本番の決済最終画面や表示名と各ページの公開URLの整合、開示請求への実際の回答体制を確認する。
 - [個人情報保護委員会の通則編](https://www.ppc.go.jp/personalinfo/legal/guidelines_tsusoku/)と[外国にある第三者への提供編](https://www.ppc.go.jp/personalinfo/legal/guidelines_offshore/)を参照。委託契約、再委託先・処理国、安全管理、必要な同意の有無、削除・保管の運用と表示の一致を確かめる。処理拠点の確認で各社との契約条件まで確認済みにはしない。
 - 本番の旧サイト `5b1cafca`、Notion、販売設定、契約、決済・認証・生成の稼働構成は変更していない。前項の公開前点検のその他の残件は継続。
+
+<a id="public-site-20261213"></a>
+### 12/13 JST　公式サイトだけを公開、サポート窓口の統一と販売前の契約確認
+
+#### 公開範囲と確認結果
+
+- Mashの指定でサポート、削除申請、個人情報、事業者情報の開示請求、支払いの宛先を emotion.limbic.internal.structure@gmail.com に統一。ホーム画面用 [bc62783c](https://github.com/MassyuRed/emlis-web/commit/bc62783cee3d5eb9962790b1e249a39ba4d8af5f) とプレビュー [73234ca0](https://github.com/MassyuRed/emlis-web/commit/73234ca02a76ea481debe2c275dab4dc541b5cb1) は検証用のまま。旧公式サイトの窓口は [9acd1edc](https://github.com/MassyuRed/emlis-web/commit/9acd1edc40c5c1c0a2731d1d22c44235bce8d4f5) で先に更新。
+- Mashの「公式サイトだけ今すぐ統一する」を受け、[94265619](https://github.com/MassyuRed/emlis-web/commit/942656193d014241ae9e9ac77a49d863667fc169) を main に反映。[公式トップ](https://emlis.app/) の見出しと記録例を保ち、公開準備中の案内と「プランを見る」を表示。未公開のアプリに誘導せず、新規登録とPlusの申し込みは受付前と明記。Webアプリ本体と購入処理は未公開。共有URLとリンク画像、認証、Notionの原本、データ、販売設定、契約には変更なし。
+- サポートと各案内は同じサイトで読める。事業者情報は登録・購入前も請求でき、請求を受けたら遅滞なく氏名・住所・電話番号をメールで開示する。旧案内の #terms、#privacy からは対応ページを開ける。転送時にWebKitで先読みが中断されるため、公式ナビゲーションと旧案内のリンクでは先読みを停止した。
+- 静的検査、型検査とビルドを通過。ローカルでChromium・WebKitのJavaScript有効・無効の各条件で8経路、幅320・390・768・1366の横幅、FAQの開閉、ページ内リンクの参照先、宛先、未公開画面へのリンクがないことを確認。Vercelの3配備成功を確認。本番でトップから[特商法表記](https://emlis.app/commerce)、[利用規約](https://emlis.app/terms)、[プライバシーポリシー](https://emlis.app/privacy)、[サポート](https://emlis.app/support)、[アカウント削除](https://emlis.app/account-deletion)を順に開き、宛先を確認。実際のメール送受信は未試験。
+
+#### 一般提供・販売に向けて残る確認
+
+- [消費者庁のQ&A](https://www.no-trouble.caa.go.jp/qa/advertising.html)と[Stripeの表示要件](https://support.stripe.com/questions/how-to-create-and-display-a-commerce-disclosure-page?locale=ja-JP)を照合。現行の運営統括責任者「役務提供事業者本人（氏名は下記の方法で開示します）」がStripeの独立した表示項目を満たすか未確定。個人の氏名・住所・電話番号の常時公開はしていない。
+- 米国の[Render](https://render.com/terms)で文章・感情を受ける。[DPA](https://render.com/dpa)と別に、自由記述に病歴等が含まれる場合の規約上の扱いを確認する。スウェーデンのRunpodには生成に必要な本文・感情・関連記録等が届く。[標準DPA](https://www.runpod.io/legal/data-processing-agreement)は双方の署名が発効条件。Mashに署名の覚えはなく締結済みの控えは未確認。Stripe・Runpod・Renderへの質問文を準備。Mashの指定どおり送信・署名・契約変更はしない。
+- [Supabase](https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq)の主DBは東京でも運用ログ・サポートの国外処理は別途対象。[Stripe DPA](https://stripe.com/jp/legal/dpa)は目的による役割の違いを確認。[個人情報保護委員会の指針](https://www.ppc.go.jp/personalinfo/legal/guidelines_offshore/)に沿い、事業者ごとに実際の取扱い、根拠、措置と継続確認を記録する。
+- [VercelのHobby](https://vercel.com/legal/terms)は個人・非商用向け。現時点の料金案内を含めて商用利用の条件および[DPAの適用範囲](https://vercel.com/legal/dpa)を確認し、適合する配信環境を用意する。一般向け[Gmail](https://support.google.com/policies/answer/9581826?hl=ja)にはデータ処理規約がないため、窓口で扱う情報を最小限にし、受信・保管・削除と適用契約を確認する。
