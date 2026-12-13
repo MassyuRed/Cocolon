@@ -5909,6 +5909,8 @@ Mashより電気通信事業の届出を提出したと連絡があった。届�
 - Chromium・WebKitで320〜1920pxの7幅と動きの軽減、JavaScriptの有無を分けて案内8経路を確認。公開後にトップの本文・リンク、画像10点とアイコン3点の一致を確認した。アプリの一般公開、新規登録、販売開始、CMEEの応答やデータ保存の変更はしていない。
 - [公式トップの調整](https://github.com/MassyuRed/emlis-web/commit/b60838031f916adfe92f73260b160555dfd0eced)で入口を「Emlisを知る」、わたしマップとわたしを知る問いの表示を「Plusプラン」に変更。週は12月7〜13日のうち9日だけを空欄とし、13日の本番前と演奏後の2件を日と週の両方に反映。スクロールで見出しに続いて画面が56px下から1.05秒で現れる。動きを減らす設定では静止表示を維持。
 - 週の選択枠の右端を表の丸みに合わせ、感情名と左端の枠の間隔を確保。公式の掲載画像と[ホーム画面用](https://github.com/MassyuRed/emlis-web/commit/2dc7c7b27273fd796f6b260d6dc0b8632534153f)・[プレビュー](https://github.com/MassyuRed/emlis-web/commit/bcb1c95446a587ff13442796a601c3b262977601)に反映。検証版2つの配備成功を確認。ローカルのChromium・WebKitで幅320〜1366pxの左端・中央・右端と、同じ表を使うチュートリアルを確認。本人端末でのログイン後の表示は未確認。
+- [公式トップの検索と共有](https://github.com/MassyuRed/emlis-web/commit/02d30ad73e29e2e40cc45ab498a4a0b202aed624)。Google検索の旧アイコン・旧説明の指摘を受け、現行のアイコン3種がEmlisの原本と一致することを確認。トップ専用の正規URL、サイト名、応答とこころグラフを含む説明文、構造化データを追加。Mashの指定で代表画像は実際のトップを撮影した[正方形](https://emlis.app/emlis-home-square.png)と[横長](https://emlis.app/emlis-home.png)。公開準備中の表示があるため、一般受付開始時に2点を更新する。
+- [robots.txt](https://emlis.app/robots.txt)から[サイトマップ](https://emlis.app/sitemap.xml)を案内し、公式の6ページと画像2点に限定。共有プロフィールやアプリの入口は掲載しない。公開先で紹介文・正規URL・画像2点・アイコン・サイトマップの応答を確認。Google検索での再取得と採用は未確認。アプリ公開・新規登録・販売状態に変更なし。
 
 #### 一般提供・販売に向けて残る確認
 
