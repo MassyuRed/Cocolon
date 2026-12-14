@@ -88,6 +88,47 @@ function loadModule(relativePath, bindings, exports) {
   );
 }
 
+test('public links work offline, respect per-link overrides and reset with the runtime catalog', () => {
+  const Platform = { OS: 'ios' };
+  const official = {
+    terms_url: 'https://emlis.app/terms',
+    privacy_url: 'https://emlis.app/privacy',
+    support_url: 'https://emlis.app/support',
+  };
+  function loadWithEnv(env) {
+    const config = loadModule('lib/iap/iapConfig.js', {
+      Platform, process: { env }, readRuntimeApiBaseUrl: () => '',
+    }, ['SUBSCRIPTION_PUBLIC_CONFIG', 'getPlanSku', 'getPlanBasePlanId', 'getAllSkus', 'getSubscriptionPublicAudit']);
+    const { getSubscriptionPublicAudit, ...bindings } = config;
+    const catalog = loadModule('lib/iap/iapRuntimeCatalog.js', { Platform, ...bindings }, [
+      'buildFallbackSubscriptionBootstrap', 'hydrateSubscriptionRuntimeCatalog',
+      'resolveSubscriptionLinks', 'clearSubscriptionRuntimeCatalog',
+    ]);
+    return { ...catalog, audit: getSubscriptionPublicAudit() };
+  }
+  const offline = loadWithEnv({});
+  assert.deepEqual(offline.buildFallbackSubscriptionBootstrap().links, official);
+  assert.deepEqual(offline.resolveSubscriptionLinks(), official);
+  assert.equal(offline.audit.warnings.some(w => /EXPO_PUBLIC_(TERMS|PRIVACY|SUPPORT)_URL/.test(w)), false);
+  assert.ok(offline.audit.blockingIssues.some(w => w.includes('EXPO_PUBLIC_IAP_PLUS_SKU_IOS')));
+  assert.equal(offline.audit.readyForPaidSales, false);
+
+  const terms = 'https://example.com/custom-terms';
+  const support = 'https://example.com/custom-support';
+  const privacy = 'https://example.com/custom-privacy';
+  const app = loadWithEnv({ EXPO_PUBLIC_TERMS_URL: '  ' + terms, EXPO_PUBLIC_PRIVACY_URL: '  ' });
+  const fallback = { ...official, terms_url: terms };
+  assert.deepEqual(app.resolveSubscriptionLinks(), fallback);
+  const active = app.hydrateSubscriptionRuntimeCatalog({ links: { terms_url: null, support_url: support } });
+  assert.deepEqual(active.links, { ...fallback, support_url: support });
+  assert.deepEqual(app.resolveSubscriptionLinks({ terms_url: ' ', privacy_url: privacy }),
+    { terms_url: terms, privacy_url: privacy, support_url: support });
+  app.hydrateSubscriptionRuntimeCatalog({ links: { terms_url: official.terms_url } });
+  assert.deepEqual(app.resolveSubscriptionLinks(), official);
+  app.clearSubscriptionRuntimeCatalog();
+  assert.deepEqual(app.resolveSubscriptionLinks(), fallback);
+});
+
 test('subscription catalog waits for server sales status and keeps restoration available', () => {
   const catalog = loadModule('lib/iap/iapRuntimeCatalog.js', {
     Platform: { OS: 'ios' },

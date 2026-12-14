@@ -587,7 +587,7 @@ test('signup opens the existing legal documents without submitting or clearing t
   assert.equal(privacy.findByType('Text').props.children, 'プライバシーポリシー');
   await act(async () => terms.props.onPress());
   await act(async () => privacy.props.onPress());
-  assert.match(openCalls[0], /^https:\/\/sunrise-arrow-09e\.notion\.site\/Emlis-/);
+  assert.equal(openCalls[0], 'https://emlis.app/terms');
   assert.equal(openCalls[1], configuredPrivacy);
   assert.match(alerts[0][1], /^プライバシーポリシーを開けませんでした/);
   assert.equal(email.props.value, 'reader@example.com');
