@@ -158,7 +158,18 @@ async function harness(t, file, initialTab = 'following', options = {}) {
         Navigator: props => React.createElement('Navigator', props, props.children),
         Screen: props => typeof props.children === 'function' ? props.children({ navigation }) : null,
       }), BottomTabBar: 'BottomTabBar' };
+      if (name === '@react-navigation/native-stack') return { createNativeStackNavigator: () => ({
+        Navigator: ({ initialRouteName, children }) => React.Children.toArray(children)
+          .find(screen => screen.props.name === (control.stackRoute ?? initialRouteName)),
+        Screen: ({ name, children, component }) => {
+          const props = { navigation, route: { name, params: control.screenParams } };
+          return children ? children(props) : React.createElement(component, props);
+        },
+      }) };
       const target = name.startsWith('.') ? path.relative(ROOT, path.resolve(path.dirname(filename), name)) + '.js' : name;
+      if (relative === 'navigation/PieceStackNavigator.js' && target.startsWith('screens/') && target !== 'screens/NexusScreen.js') {
+        return { __esModule: true, default: path.basename(target, '.js'), PieceSavedActionScreen: 'PieceSavedActionScreen' };
+      }
       if (target === 'lib/subscriptionUiAvailability.js' && typeof options.premiumUiEnabled === 'boolean') {
         return { PREMIUM_UI_ENABLED: options.premiumUiEnabled };
       }
@@ -1256,6 +1267,46 @@ const nexusLists = {
   history: { path: '/nexus/history/resonances', section: 'NexusHistorySection', state: 'historyState', rows: 'resonances', fixture: 'resonanceHistoryItems' },
 };
 const selectNexusTab = (h, tab) => act(async () => { h.find('NexusTabBar').props.setActiveTab(tab); await tick(); });
+
+test('Piece navigator opens Nexus, keeps sharing callbacks and returns to own posted history once', async t => {
+  const pops = [], cleared = [];
+  const onEmotionLogDisplayed = () => {};
+  const onResonanceChanged = () => {};
+  const h = await harness(t, 'navigation/PieceStackNavigator.js', undefined, {
+    pieceOwnerHistoryEnabled: true,
+    screenProps: { onEmotionLogDisplayed, onResonanceChanged },
+    noticeNavigation: {
+      popTo: (name, params) => pops.push([name, params]),
+      setParams: params => cleared.push(params),
+    },
+  });
+  const activeTab = () => h.find('NexusTabBar').props.activeTab;
+  assert.equal(activeTab(), 'piece');
+  for (const tab of ['emotion_log', 'history', 'posted_history', 'piece']) {
+    await selectNexusTab(h, tab);
+    assert.equal(activeTab(), tab);
+  }
+  h.control.stackRoute = 'EmotionLog';
+  await h.update();
+  assert.equal(h.find('EmotionLogScreen').props.onEmotionLogDisplayed, onEmotionLogDisplayed);
+  assert.equal(h.find('EmotionLogScreen').props.screenMode, 'log');
+  h.control.stackRoute = 'PieceLibrary';
+  await h.update();
+  assert.equal(h.find('PieceLibraryScreen').props.onResonanceChanged, onResonanceChanged);
+  h.control.stackRoute = 'PieceHistory';
+  await h.update();
+  h.find('PieceHistoryMenuScreen').props.onOpenPostedHistory();
+  assert.deepEqual(pops, [['Piece', { openPostedHistory: true }]]);
+  h.control.stackRoute = pops[0][0];
+  await h.updateParams(pops[0][1]);
+  assert.equal(activeTab(), 'posted_history');
+  assert.equal(h.find('PieceOwnerHistoryScreen').props.visible, true);
+  assert.equal(h.find('PieceOwnerHistoryScreen').props.expectedUserId, 'A');
+  assert.deepEqual(cleared.at(-1), { openPostedHistory: undefined });
+  await h.updateParams(cleared.at(-1));
+  await selectNexusTab(h, 'piece');
+  assert.equal(activeTab(), 'piece');
+});
 const nexusReadCounts = (h) => Object.values(nexusLists).map(({ path }) =>
   h.calls.filter(call => call.path === path && call.options.method === 'GET').length);
 const nexusItem = (id) => ({ id, q_instance_id: id, owner_user_id: 'C', owner: { user_id: 'C' },

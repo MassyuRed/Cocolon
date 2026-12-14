@@ -702,7 +702,7 @@ useEffect(() => {
   return unsubscribe;
 }, [navigation, resetToMain]);
 
-  // 画面遷移（Account など）で PieceScreen が裏に回ったとき、
+  // 画面遷移（Account など）でピース一覧が裏に回ったとき、
   // Modal が「表示状態のまま残る」ことでタップが吸われる事故を防ぐ
   useEffect(() => {
     const clearSharedContent = () => {

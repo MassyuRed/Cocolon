@@ -1,7 +1,7 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
-import PieceEntryScreen from "../screens/PieceEntryScreen";
+import NexusScreen from "../screens/NexusScreen";
 import PieceLibraryScreen from "../screens/PieceLibraryScreen";
 import TutorialFlowScreen from "../screens/TutorialFlowScreen";
 import PieceHistoryMenuScreen from "../screens/PieceHistoryMenuScreen";
@@ -17,18 +17,16 @@ import FollowListScreen from "../screens/FollowListScreen";
 
 const PieceStack = createNativeStackNavigator();
 
-export default function PieceStackNavigator({ linkPayload, onConsumeLinkPayload, onEmotionLogDisplayed, saveRecovery,
+export default function PieceStackNavigator({ onEmotionLogDisplayed, saveRecovery,
   pieceUnreadStatus, onPieceRead, emotionLogUnreadStatus, resonanceUnreadStatus, onResonanceHistoryRead,
   onResonanceChanged, preloadPieceLists }) {
   return (
     <PieceStack.Navigator initialRouteName="Piece" screenOptions={{ headerShown: false }}>
       <PieceStack.Screen name="Piece">
         {(navProps) => (
-          <PieceEntryScreen
+          <NexusScreen
             {...navProps}
             preloadPieceLists={preloadPieceLists}
-            linkPayload={linkPayload}
-            onConsumeLinkPayload={onConsumeLinkPayload}
             pieceUnreadStatus={pieceUnreadStatus}
             onPieceRead={onPieceRead}
             emotionLogUnreadStatus={emotionLogUnreadStatus}
@@ -36,11 +34,6 @@ export default function PieceStackNavigator({ linkPayload, onConsumeLinkPayload,
             resonanceUnreadStatus={resonanceUnreadStatus}
             onResonanceHistoryRead={onResonanceHistoryRead}
             onResonanceChanged={onResonanceChanged}
-            onOpenSubscription={() => {
-              try {
-                navProps?.navigation?.navigate("SubscriptionSelect");
-              } catch {}
-            }}
           />
         )}
       </PieceStack.Screen>
@@ -51,7 +44,6 @@ export default function PieceStackNavigator({ linkPayload, onConsumeLinkPayload,
       <PieceStack.Screen name="TutorialFlow" component={TutorialFlowScreen} />
       <PieceStack.Screen name="PieceHistory">
         {navProps => <PieceHistoryMenuScreen {...navProps} onOpenPostedHistory={() => {
-          onConsumeLinkPayload?.();
           navProps.navigation.popTo("Piece", { openPostedHistory: true });
         }} />}
       </PieceStack.Screen>

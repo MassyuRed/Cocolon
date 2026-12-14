@@ -1,5 +1,3 @@
-export const PANEL_MIN_HEIGHT = 690;
-
 export const SELF_STRUCTURE_HISTORY_FETCH_LIMIT = 200;
 
 export const ROUTE_HOME = "home";

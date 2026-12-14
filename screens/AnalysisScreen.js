@@ -6,21 +6,13 @@ import React, {
   useState,
 } from "react";
 import {
-  ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StatusBar,
   StyleSheet,
-  Text,
   View,
-  FlatList,
   useWindowDimensions,
 } from "react-native";
-import Ionicons from "react-native-vector-icons/Ionicons";
 
-// 既存
 import AnalysisHistoryScreen from "./AnalysisHistoryScreen";
 import SelfStructureReportHistoryScreen from "./SelfStructureReportHistoryScreen";
 import SelfStructureReportViewerScreen from "./SelfStructureReportViewerScreen";
@@ -28,18 +20,11 @@ import SelfStructureReportGenerateScreen from "./SelfStructureReportGenerateScre
 import AnalysisContentFirstScreen from "./AnalysisContentFirstScreen";
 import AnalysisSelfStructureScreen from "./AnalysisSelfStructureScreen";
 
-// 🎨 テーマコンテキスト
 import { useTheme } from "../theme/ThemeContext";
 
 import { useSubscription } from "../SubscriptionContext";
 import { useTutorial } from "../TutorialContext";
 
-// UI (Design System)
-import CocolonPressable from "../components/CocolonPressable";
-import CocolonButton from "../components/CocolonButton";
-import UnreadBadge from "../components/UnreadBadge";
-import { makeUiTokens } from "../ui/uiTokens";
-import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import TutorialOverlay from "../components/TutorialOverlay";
 import WatashiMapAccessNotice, { useWatashiMapAccess } from "../components/selfStructure/WatashiMapAccessNotice";
@@ -54,7 +39,6 @@ import {
   isAnalysisMenuRoute,
   isAnalysisReportType,
   normalizeSelfStructureMode,
-  PANEL_MIN_HEIGHT,
   ROUTE_HOME,
   ROUTE_INPUT_HISTORY,
   ROUTE_SELF_REPORT_GENERATE,
@@ -67,14 +51,6 @@ import { useAnalysisReportActions } from "./analysis/useAnalysisReportActions";
 import { useAnalysisSelfStructureActions } from "./analysis/useAnalysisSelfStructureActions";
 import { useAnalysisTutorialOverlay } from "./analysis/useAnalysisTutorialOverlay";
 
-function useThemedStyles() {
-  const { colors, themeName } = useTheme();
-  const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
-  const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
-  const isDark = themeName === "dark";
-  return { styles, colors, themeName, isDark, ui };
-}
-
 export default function AnalysisScreen({ navigation, analysisUnread = {}, mapReadSnapshot, currentMapStatus,
   route: screenRoute, tabRoute }) {
   const { ensurePaid } = useSubscription();
@@ -86,7 +62,7 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
   const mapHistoryReadSnapshot = useMemo(() => ({ current: null }), [mapReadSnapshot]);
   const { height: windowHeight } = useWindowDimensions();
   const safeInsets = useSafeAreaInsets();
-  const { styles, colors, isDark } = useThemedStyles();
+  const { colors, themeName } = useTheme();
 
   const {
     route,
@@ -300,31 +276,6 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
     Alert.alert("プラン確認", "加入画面を開けませんでした。もう一度お試しください。");
   }, [navigation]);
 
-  // Piece タブへ移動（ナビが無い場合も落とさない）
-  const openPieceSurface = useCallback(() => {
-    try {
-      if (navigation?.navigate) {
-        navigation.navigate("Piece");
-        return;
-      }
-    } catch {
-      // no-op
-    }
-
-    try {
-      const parent =
-        typeof navigation?.getParent === "function" ? navigation.getParent() : null;
-      if (parent && typeof parent.navigate === "function") {
-        parent.navigate("Piece");
-        return;
-      }
-    } catch {
-      // no-op
-    }
-
-    Alert.alert("移動できませんでした", "ピースを開けませんでした。もう一度お試しください。");
-  }, [navigation]);
-
   // Analysis 内の入口画面に戻ったタイミングでも更新
   useEffect(() => {
     const shouldRefreshMenuState = isAnalysisMenuRoute(route);
@@ -347,9 +298,9 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
   ].includes(route);
 
   return (
-    <View ref={screenRootRef} collapsable={false} style={styles.container}>
+    <View ref={screenRootRef} collapsable={false} style={[styles.fill, { backgroundColor: colors.BG_SILVER }]}>
       <StatusBar
-        barStyle={isDark ? "light-content" : "dark-content"}
+        barStyle={themeName === "dark" ? "light-content" : "dark-content"}
         backgroundColor={colors.BG_SILVER}
       />
       {route === ROUTE_INPUT_HISTORY ? (
@@ -361,7 +312,7 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
           }}
         />
       ) : route === ROUTE_SELF_STRUCTURE ? (
-        <View style={styles.safeContent}>
+        <View style={styles.fill}>
           {mapAccess === "allowed" ? <AnalysisSelfStructureScreen
             onBack={() => setRoute(ROUTE_HOME)}
             onOpenLatestReport={() => openSelfReportLatest("light", ROUTE_SELF_STRUCTURE)}
@@ -410,7 +361,7 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
           onOpenSubscription={openSubscriptionSelect}
         />
       ) : null}
-      <View style={[styles.safeContent, !showAnalysisMain && styles.hidden]}>
+      <View style={[styles.fill, !showAnalysisMain && styles.hidden]}>
         <AnalysisContentFirstScreen
           active={showAnalysisMain}
           tutorialScrollRef={tutorialScrollRef}
@@ -460,713 +411,7 @@ export default function AnalysisScreen({ navigation, analysisUnread = {}, mapRea
   );
 }
 
-// --- Home ---
-function AnalysisHome({
-  styles,
-  colors,
-  tutorialScrollRef,
-  onTutorialScroll,
-  tutorialRefs,
-  onOpenHistory,
-  onOpenDaily,
-  onOpenWeekly,
-  onOpenMonthly,
-  onOpenSelfReportLatest,
-  onOpenSelfReportHistory,
-  onOpenPieceSurface,
-  unreadDaily,
-  unreadWeekly,
-  unreadMonthly,
-  unreadSelfStructureLatest,
-  unreadSelfStructureHistory,
-  weeklySummary,
-  monthlySummary,
-}) {
-  return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView
-        ref={tutorialScrollRef}
-        contentContainerStyle={styles.scrollContainer}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={onTutorialScroll}
-      >
-        {/* パネルヘッダー：Analysis */}
-        <View style={styles.panelHeader}>
-          <View ref={tutorialRefs?.titleRef} collapsable={false} style={styles.panelTitleRow}>
-            <Text style={styles.panelTitle}>分析</Text>
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <View ref={tutorialRefs?.weeklyRef} collapsable={false} style={styles.dashboardSummaryCard}>
-            <View style={styles.dashboardSummaryHeader}>
-              <Ionicons
-                name="bar-chart-outline"
-                size={18}
-                color={colors.TITLE_GOLD}
-                style={{ marginRight: 8 }}
-              />
-              <Text style={styles.dashboardSummaryTitle}>
-                今週の感情構造サマリー
-              </Text>
-            </View>
-
-            {weeklySummary?.loading ? (
-              <View style={styles.dashboardSummaryLoadingRow}>
-                <ActivityIndicator size="small" color={colors.TEXT_SUBTLE} />
-                <Text style={styles.dashboardSummaryHint}>
-                  サマリーを読み込み中…
-                </Text>
-              </View>
-            ) : weeklySummary?.count > 0 ? (
-              <>
-                <View style={styles.dashboardSummaryRow}>
-                  <Text style={styles.dashboardSummaryLabel}>入力回数</Text>
-                  <Text style={styles.dashboardSummaryValue}>
-                    {weeklySummary.count}回
-                  </Text>
-                </View>
-                <View style={styles.dashboardSummaryRow}>
-                  <Text style={styles.dashboardSummaryLabel}>主要感情</Text>
-                  <Text style={styles.dashboardSummaryValue}>
-                    {Array.isArray(weeklySummary.top) && weeklySummary.top.length > 0
-                      ? weeklySummary.top.map(([name]) => name).join(" / ")
-                      : "—"}
-                  </Text>
-                </View>
-                <Text style={styles.dashboardSummaryHint}>
-                  詳しい流れはこころグラフ（週）で確認できます。
-                </Text>
-              </>
-            ) : (
-              <Text style={styles.dashboardSummaryHint}>
-                {weeklySummary?.error
-                  ? "サマリーを取得できませんでした。しばらくしてからもう一度お試しください。"
-                  : "今週の入力はまだありません。"}
-              </Text>
-            )}
-
-            <View style={[styles.dashboardButtonWrap, { marginTop: 12 }]}>
-              <CocolonButton variant="secondary" onPress={onOpenWeekly}>
-                <View style={styles.btnRow}>
-                  <Ionicons
-                    name="bar-chart-outline"
-                    size={18}
-                    color={colors.TEXT_ON_LIGHT}
-                    style={{ marginRight: 6 }}
-                  />
-                  <Text style={[styles.goldButtonText, { color: colors.TEXT_ON_LIGHT }]}>こころグラフ（週）を見る</Text>
-                </View>
-              </CocolonButton>
-              <UnreadBadge
-                visible={unreadWeekly}
-                style={styles.buttonUnreadBadge}
-              />
-            </View>
-          </View>
-        </View>
-
-{/* Dashboard */}
-        <View style={styles.section}>
-          <View ref={tutorialRefs?.dailyRef} collapsable={false} style={styles.dashboardButtonsCard}>
-            <View style={styles.dashboardCardTitleRow}>
-              <Text style={styles.dashboardCardTitle}>最新のこころグラフ（日）</Text>
-              <UnreadBadge
-                visible={unreadDaily}
-                style={styles.dashboardUnreadBadge}
-              />
-            </View>
-
-            <CocolonButton variant="secondary" onPress={onOpenDaily} style={{ marginTop: 10 }}>
-              <View style={styles.btnRow}>
-                <Ionicons
-                  name="today-outline"
-                  size={18}
-                  color={colors.TEXT_ON_LIGHT}
-                  style={{ marginRight: 6 }}
-                />
-                <Text style={[styles.goldButtonText, { color: colors.TEXT_ON_LIGHT }]}>こころグラフ（日）を開く</Text>
-              </View>
-            </CocolonButton>
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <View ref={tutorialRefs?.monthlyRef} collapsable={false}>
-            <CocolonPressable
-              style={styles.dashboardInfoCard}
-              onPress={onOpenMonthly}
-              accessibilityLabel="こころグラフ（月）を開く"
-            >
-            <View style={styles.dashboardCardTitleRow}>
-              <Text style={styles.dashboardCardTitle}>こころグラフ（月）</Text>
-              <View style={styles.dashboardCardRight}>
-                <UnreadBadge
-                  visible={unreadMonthly}
-                  style={styles.dashboardUnreadBadge}
-                />
-                <Ionicons
-                  name="chevron-forward"
-                  size={18}
-                  color={colors.TEXT_SUBTLE}
-                  style={styles.dashboardCardChevron}
-                />
-              </View>
-            </View>
-
-            {monthlySummary?.loading ? (
-              <View style={styles.monthlySummaryRow}>
-                <ActivityIndicator size="small" color={colors.TEXT_SUBTLE} />
-                <Text style={[styles.monthlySummaryText, { marginTop: 0, marginLeft: 10 }]}>読み込み中…</Text>
-              </View>
-            ) : (
-              <Text style={styles.monthlySummaryText}>
-                今月の観測：{typeof monthlySummary?.count === "number" ? monthlySummary.count : 0}回
-              </Text>
-            )}
-            </CocolonPressable>
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <View ref={tutorialRefs?.selfStructureRef} collapsable={false}>
-            <CocolonPressable
-              style={styles.dashboardInfoCard}
-              onPress={onOpenSelfReportLatest}
-              accessibilityLabel="今のわたしマップを開く"
-            >
-            <View style={styles.dashboardCardTitleRow}>
-              <Text style={styles.dashboardCardTitle}>わたしマップ</Text>
-              <View style={styles.dashboardCardRight}>
-                <UnreadBadge
-                  visible={unreadSelfStructureLatest}
-                  style={styles.dashboardUnreadBadge}
-                />
-                <Ionicons
-                  name="chevron-forward"
-                  size={18}
-                  color={colors.TEXT_SUBTLE}
-                  style={styles.dashboardCardChevron}
-                />
-              </View>
-            </View>
-
-            <Text style={styles.monthlySummaryText}>今のわたしマップを確認</Text>
-            </CocolonPressable>
-
-            <CocolonPressable
-              style={[styles.historyInlineLink, { marginTop: 6 }]}
-              onPress={onOpenSelfReportHistory}
-              accessibilityLabel="わたしマップの履歴を見る"
-            >
-              <Text style={styles.historyInlineText}>わたしマップの履歴を見る</Text>
-              <UnreadBadge
-                visible={unreadSelfStructureHistory}
-                style={styles.historyInlineUnreadBadge}
-              />
-              <Ionicons
-                name="chevron-forward"
-                size={16}
-                color={colors.TEXT_SUBTLE}
-              />
-            </CocolonPressable>
-          </View>
-        </View>
-
-        <View style={styles.dashboardDivider} />
-
-        <View ref={tutorialRefs?.historyRef} collapsable={false}>
-          <CocolonPressable
-            style={styles.historyInlineLink}
-            onPress={onOpenHistory}
-            accessibilityLabel="履歴を見る"
-          >
-            <Text style={styles.historyInlineText}>履歴を見る</Text>
-            <Ionicons
-              name="chevron-forward"
-              size={16}
-              color={colors.TEXT_SUBTLE}
-            />
-          </CocolonPressable>
-
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
-}
-
-function QuickLink({
-  styles,
-  colors,
-  icon,
-  label,
-  subtitle,
-  onPress,
-  showBadge,
-}) {
-  return (
-    <CocolonPressable
-      style={styles.linkItem}
-      onPress={onPress}
-      accessibilityLabel={label}
-    >
-      <View style={styles.linkInner}>
-        <View style={styles.linkIconWrap}>
-          <Ionicons
-            name={icon}
-            size={22}
-            color={colors.TEXT_ON_LIGHT}
-          />
-        </View>
-        <View style={styles.linkTextWrap}>
-          <Text style={styles.linkLabel}>
-            {label}
-          </Text>
-          {subtitle ? (
-            <Text style={styles.linkSubtitle}>
-              {subtitle}
-            </Text>
-          ) : null}
-        </View>
-        <Ionicons
-          name="chevron-forward"
-          size={18}
-          color={colors.TEXT_SUBTLE}
-        />
-
-        <UnreadBadge
-          visible={showBadge}
-          style={styles.inlineUnreadBadge}
-        />
-      </View>
-    </CocolonPressable>
-  );
-}
-
-function createStyles(COLORS, ui) {
-  const font = ui?.font || {};
-  const text = ui?.text || {};
-
-  return StyleSheet.create(applyTypographyTokens({
-    // ルート
-    container: {
-      flex: 1,
-      backgroundColor: COLORS.BG_SILVER,
-    },
-    safeContent: { flex: 1 },
-    hidden: { display: "none" },
-
-    // Analysis Home 用
-    scrollContainer: {
-      paddingTop: 16,
-      paddingBottom: 32,
-      alignItems: "stretch",
-      paddingHorizontal: 20,
-      width: "100%",
-      maxWidth: 680,
-      alignSelf: "center",
-    },
-
-    // Emlis ロゴ
-    appTitleWrapper: {
-      alignItems: "center",
-      marginBottom: 14,
-    },
-    appTitleText: {
-      fontFamily: "CormorantGaramond-Bold",
-      fontSize: 24,
-      color: COLORS.BRAND_GOLD,
-      letterSpacing: 1.2,
-      lineHeight: 32,
-    },
-    appSubtitleText: {
-      fontFamily: "CormorantGaramond-Regular",
-      marginTop: 4,
-      fontSize: 14,
-      color: COLORS.BRAND_GOLD,
-      letterSpacing: 0.8,
-      lineHeight: 22,
-    },
-
-    // メインパネル
-    panel: {
-      width: "100%",
-      backgroundColor: COLORS.FIELD_BG,
-      borderRadius: 24,
-      borderWidth: 1,
-      borderColor: COLORS.CARD_BORDER,
-      paddingHorizontal: 20,
-      paddingVertical: 20,
-      shadowColor: "#000",
-      shadowOpacity: ui.shadow.float.shadowOpacity,
-      shadowRadius: ui.shadow.float.shadowRadius,
-      shadowOffset: ui.shadow.float.shadowOffset,
-      elevation: ui.shadow.float.elevation,
-      maxWidth: 640,
-      alignSelf: "center",
-    },
-    panelHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      marginBottom: 20,
-      minWidth: 0,
-      flexWrap: "wrap",
-      gap: 12,
-    },
-    panelTitle: {
-      color: COLORS.TITLE_GOLD,
-      letterSpacing: 0,
-      minWidth: 0,
-      flexShrink: 1,
-    },
-
-    panelTitleRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      minWidth: 0,
-      flexShrink: 1,
-    },
-    section: {
-      marginBottom: 18,
-      width: "100%",
-      maxWidth: 640,
-      alignSelf: "center",
-    },
-    sectionLabel: {
-      color: text.sectionLabel ?? text.primary ?? COLORS.TEXT_ON_LIGHT,
-      marginBottom: 8,
-    },
-
-    tilesColumn: {
-      marginTop: 4,
-      flexGrow: 1,
-      justifyContent: "space-between",
-    },
-    linkItem: {
-      marginBottom: 10,
-      minHeight: 44,
-    },
-    linkInner: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      backgroundColor: COLORS.FIELD_BG,
-      borderRadius: 24,
-      borderWidth: 1,
-      borderColor: COLORS.CARD_BORDER,
-      paddingHorizontal: 20,
-      paddingVertical: 20,
-      shadowColor: "#000",
-      shadowOpacity: ui.shadow.float.shadowOpacity,
-      shadowRadius: ui.shadow.float.shadowRadius,
-      shadowOffset: ui.shadow.float.shadowOffset,
-      elevation: ui.shadow.float.elevation,
-      minHeight: 52,
-    },
-    linkIconWrap: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      alignItems: "center",
-      justifyContent: "center",
-      marginRight: 10,
-      backgroundColor: COLORS.PANEL_BG,
-    },
-    linkTextWrap: {
-      flex: 1,
-      minWidth: 0,
-    },
-    linkLabel: {
-      color: text.primary ?? COLORS.TEXT_ON_LIGHT,
-      minWidth: 0,
-      flexShrink: 1,
-    },
-    linkSubtitle: {
-      marginTop: 2,
-      color: text.description ?? COLORS.TEXT_SUBTLE,
-      minWidth: 0,
-      flexShrink: 1,
-    },
-
-    dashboardSummaryCard: {
-      borderRadius: 24,
-      borderWidth: 1,
-      borderColor: COLORS.CARD_BORDER,
-      backgroundColor: COLORS.FIELD_BG,
-      paddingHorizontal: 20,
-      paddingVertical: 20,
-      shadowOpacity: ui.shadow.float.shadowOpacity,
-      shadowRadius: ui.shadow.float.shadowRadius,
-      shadowOffset: ui.shadow.float.shadowOffset,
-      elevation: ui.shadow.float.elevation,
-    },
-    dashboardSummaryHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      marginBottom: 8,
-      minWidth: 0,
-    },
-    dashboardSummaryTitle: {
-      flex: 1,
-      color: text.primary ?? COLORS.TEXT_ON_LIGHT,
-      minWidth: 0,
-      flexShrink: 1,
-    },
-    dashboardSummaryLoadingRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      minWidth: 0,
-      flexWrap: "wrap",
-      gap: 8,
-    },
-    dashboardSummaryRow: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      justifyContent: "space-between",
-      paddingVertical: 2,
-      minWidth: 0,
-      flexWrap: "wrap",
-      rowGap: 8,
-    },
-    dashboardSummaryLabel: {
-      color: text.sectionLabel ?? text.primary ?? COLORS.TEXT_ON_LIGHT,
-      paddingRight: 12,
-      minWidth: 0,
-      maxWidth: "100%",
-      flexShrink: 1,
-    },
-    dashboardSummaryValue: {
-      flex: 1,
-      color: text.primary ?? COLORS.TEXT_ON_LIGHT,
-      textAlign: "right",
-      minWidth: 0,
-      maxWidth: "100%",
-      flexShrink: 1,
-    },
-    dashboardSummaryHint: {
-      marginTop: 8,
-      color: text.description ?? COLORS.TEXT_SUBTLE,
-    },
-
-    // Dashboard buttons card (Piece-like)
-    dashboardButtonsCard: {
-      borderRadius: 24,
-      borderWidth: 1,
-      borderColor: COLORS.CARD_BORDER,
-      backgroundColor: COLORS.FIELD_BG,
-      paddingHorizontal: 20,
-      paddingVertical: 20,
-      shadowOpacity: ui.shadow.float.shadowOpacity,
-      shadowRadius: ui.shadow.float.shadowRadius,
-      shadowOffset: ui.shadow.float.shadowOffset,
-      elevation: ui.shadow.float.elevation,
-    },
-    dashboardInfoCard: {
-      borderRadius: 24,
-      borderWidth: 1,
-      borderColor: COLORS.CARD_BORDER,
-      backgroundColor: COLORS.FIELD_BG,
-      paddingHorizontal: 20,
-      paddingVertical: 20,
-      shadowOpacity: ui.shadow.float.shadowOpacity,
-      shadowRadius: ui.shadow.float.shadowRadius,
-      shadowOffset: ui.shadow.float.shadowOffset,
-      elevation: ui.shadow.float.elevation,
-      minHeight: 52,
-    },
-    dashboardButtonWrap: {
-      position: "relative",
-    },
-    buttonUnreadBadge: {
-      position: "absolute",
-      top: 10,
-      right: 14,
-    },
-    dashboardCardTitleRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      minWidth: 0,
-    },
-    dashboardCardRight: {
-      flexDirection: "row",
-      alignItems: "center",
-      marginLeft: 8,
-      flexShrink: 0,
-    },
-    dashboardCardChevron: {
-      marginLeft: 6,
-    },
-    dashboardCardTitle: {
-      color: text.primary ?? COLORS.TEXT_ON_LIGHT,
-      flex: 1,
-      minWidth: 0,
-      flexShrink: 1,
-    },
-    dashboardUnreadBadge: {
-      marginLeft: 8,
-      flexShrink: 0,
-    },
-    monthlySummaryRow: {
-      marginTop: 8,
-      flexDirection: "row",
-      alignItems: "center",
-      minWidth: 0,
-      flexWrap: "wrap",
-      gap: 8,
-    },
-    monthlySummaryText: {
-      marginTop: 8,
-      color: text.description ?? COLORS.TEXT_SUBTLE,
-      minWidth: 0,
-      flexShrink: 1,
-    },
-    dashboardDivider: {
-      height: 1,
-      backgroundColor: COLORS.CARD_BORDER,
-      marginTop: 2,
-      marginBottom: 8,
-    },
-    historyInlineLink: {
-      flexDirection: "row",
-      alignItems: "center",
-      alignSelf: "stretch",
-      paddingVertical: 4,
-      marginBottom: 8,
-      minHeight: 44,
-      maxWidth: "100%",
-    },
-    historyInlineText: {
-      color: COLORS.TITLE_GOLD,
-      marginRight: 4,
-      minWidth: 0,
-      flexShrink: 1,
-    },
-    historyInlineUnreadBadge: {
-      marginRight: 6,
-      flexShrink: 0,
-    },
-
-    // Shared button row (Piece style)
-    btnRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      width: "100%",
-      minWidth: 0,
-    },
-    goldButtonText: {
-      color: COLORS.ACCENT_TEXT,
-      letterSpacing: 0.2,
-      minWidth: 0,
-      flexShrink: 1,
-      textAlign: "center",
-    },
-
-
-    // 未読バッジ（●）
-    inlineUnreadBadge: {
-      position: "absolute",
-      top: 10,
-      right: 36,
-    },
-
-    // report 系（Weekly / Monthly 共通）
-    reportContainer: {
-      flex: 1,
-      backgroundColor: COLORS.BG_SILVER,
-      paddingHorizontal: 20,
-      width: "100%",
-      maxWidth: 680,
-      alignSelf: "center",
-    },
-    headerRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingVertical: 12,
-      minHeight: 64,
-      gap: 8,
-    },
-    backBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingVertical: 4,
-      paddingRight: 10,
-      minWidth: 44,
-      minHeight: 44,
-      justifyContent: "center",
-    },
-    backText: {
-      marginLeft: 2,
-      color: text.description ?? COLORS.TEXT_SUBTLE,
-    },
-    reportTitle: {
-      color: text.primary ?? COLORS.TEXT_ON_LIGHT,
-      minWidth: 0,
-      flex: 1,
-      flexShrink: 1,
-    },
-    error: {
-      padding: 16,
-      color: COLORS.ERROR,
-      width: "100%",
-      maxWidth: 640,
-      alignSelf: "center",
-      borderRadius: 16,
-      backgroundColor: COLORS.ERROR_BG,
-    },
-
-    summaryCard: {
-      marginTop: 6,
-      marginBottom: 10,
-      padding: 20,
-      borderWidth: 1,
-      borderColor: COLORS.CARD_BORDER,
-      borderRadius: 24,
-      backgroundColor: COLORS.FIELD_BG,
-      paddingHorizontal: 20,
-      paddingVertical: 20,
-      shadowOpacity: ui.shadow.float.shadowOpacity,
-      shadowRadius: ui.shadow.float.shadowRadius,
-      shadowOffset: ui.shadow.float.shadowOffset,
-      elevation: ui.shadow.float.elevation,
-      width: "100%",
-      maxWidth: 640,
-      alignSelf: "center",
-    },
-    summaryTitle: {
-      color: text.primary ?? COLORS.TEXT_ON_LIGHT,
-      marginBottom: 6,
-    },
-    summaryItem: {
-      color: text.description ?? COLORS.TEXT_SUBTLE,
-      marginBottom: 2,
-    },
-
-    row: {
-      paddingHorizontal: 20,
-      paddingVertical: 16,
-      borderBottomWidth: 1,
-      borderColor: COLORS.CARD_BORDER,
-      minHeight: 44,
-    },
-    dateText: {
-      color: text.primary ?? COLORS.TEXT_ON_LIGHT,
-      marginBottom: 4,
-    },
-    emotionsText: {
-      color: text.description ?? COLORS.TEXT_SUBTLE,
-    },
-    memoText: {
-      color: text.description ?? COLORS.TEXT_SUBTLE,
-      marginTop: 4,
-    },
-  }, ui, {"panelTitle":"screenTitle","sectionLabel":"sectionTitle","linkLabel":"button","linkSubtitle":"description","dashboardSummaryTitle":"sectionTitle","dashboardSummaryLabel":"description","dashboardSummaryValue":"body","dashboardSummaryHint":"description","dashboardCardTitle":"sectionTitle","monthlySummaryText":"body","historyInlineText":"button","goldButtonText":"button","backText":"button","reportTitle":"screenTitle","error":"body","summaryTitle":"sectionTitle","summaryItem":"body","dateText":"sectionTitle","emotionsText":"description","memoText":"body"}));
-}
-
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  hidden: { display: "none" },
+});

@@ -294,9 +294,8 @@ export default function MainTabs() {
   }, [appStartupReady]);
   const tutorialScreenFocused = activeRouteName === "Input" && activeLeafName === "TutorialIntro";
   const frameEnabled = !tutorialScreenFocused && !HIDDEN_SCREENS.has(activeRouteName);
-  const [pieceLinkPayload, setPieceLinkPayload] = useState(null);
   const preloadPieceLists = appStartupReady && isAppActive && !recoveryMode && !isTutorialMode &&
-    tutorialIntroSeen && !pieceLinkPayload;
+    tutorialIntroSeen;
 
   useEffect(() => {
     if (!preloadPieceLists) return undefined;
@@ -1206,7 +1205,6 @@ export default function MainTabs() {
           {(tabProps) => (
             <AnalysisStackNavigator
               {...tabProps}
-              onSetPieceLinkPayload={setPieceLinkPayload}
               analysisUnread={analysisUnread}
               mapReadSnapshot={mapReadSnapshot}
               currentMapStatus={currentMapStatus}
@@ -1228,8 +1226,6 @@ export default function MainTabs() {
               onPieceRead={refreshPieceUnreadAfterChange}
               onResonanceHistoryRead={markResonanceHistoryRead}
               onResonanceChanged={handleResonanceChanged}
-              linkPayload={pieceLinkPayload}
-              onConsumeLinkPayload={() => setPieceLinkPayload(null)}
               onEmotionLogDisplayed={markEmotionLogFeedRead}
             />
           )}

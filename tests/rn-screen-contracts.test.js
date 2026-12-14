@@ -1326,7 +1326,7 @@ test('AnalysisScreen redirects old emotion report links to the live graph and ke
     'navigation?.navigate?.("Piece")',
   ], 'useAnalysisTutorialOverlay.js');
 
-  assertRegex(analysis, /parent\.navigate\("Piece"\)|navigation\.navigate\("Piece"\)|useAnalysisTutorialOverlay/, 'Analysis to Piece cross link');
+  assertIncludes(analysis, ['useAnalysisTutorialOverlay({'], 'Analysis tutorial navigation');
 });
 
 
@@ -1386,79 +1386,22 @@ test('Screen responsibilities stay separate for PieceLibrary, Nexus, the live gr
   ], 'the PDF uses the selected date range and checks the owner before saving');
 });
 
-test('Piece RN surfaces preserve entry routing, read-side feed, tutorial pieces, unread, resonance paths, and Phase 8 PieceScreen split modules', () => {
-  const entry = read('screens/PieceEntryScreen.js');
-  const piece = read('screens/PieceScreen.js');
-  const pieceGlobalSummary = read('screens/piece/usePieceHomeGlobalSummary.js');
-  const pieceTutorial = read('screens/piece/usePieceHomeTutorial.js');
-  const pieceHomeActionCard = read('screens/piece/PieceHomeActionCard.js');
-  const pieceHomeMainActions = read('screens/piece/PieceHomeMainActions.js');
-  const pieceTutorialCreateModal = read('screens/piece/PieceTutorialCreateModal.js');
+test('Piece has a single feed entry while notifications, posted history and saved detail keep their own routes', () => {
+  const stack = read('navigation/PieceStackNavigator.js');
   const nexus = read('screens/NexusScreen.js');
   const library = read('screens/PieceLibraryScreen.js');
-
-  assertIncludes(entry, [
-    'import PieceScreen from "./PieceScreen";',
-    'return <PieceScreen {...props} />;',
-  ], 'PieceEntryScreen.js');
-
-  assertIncludes(piece, [
-    'from "./piece/usePieceHomeGlobalSummary";',
-    'from "./piece/usePieceHomeTutorial";',
-    'PieceHomeMainActions',
-    'PieceTutorialCreateModal',
-    'navigation.navigate("PieceHistory")',
-    'navigation.navigate("EmotionLog")',
-  ], 'PieceScreen.js Phase 8 split guard');
-  assertNotIncludes(piece + pieceHomeMainActions + nexus, ['ピースについて'], 'Piece no longer renders a guide footer');
-
-  assertIncludes(pieceGlobalSummary, [
-    'export function usePieceHomeGlobalSummary',
-    'GLOBAL_SUMMARY_PASSIVE_ENDPOINT',
-    'readPieceViewCount',
-    'readPieceResonancesTotal',
-    'AppState.addEventListener("change"',
-    'navigation.addListener("focus"',
-  ], 'usePieceHomeGlobalSummary.js');
-
-  assertIncludes(pieceTutorial, [
-    'export function usePieceHomeTutorial',
-    'export const TUTORIAL_PIECE_QUESTION = "理想の休日の過ごし方は？";',
-    'export const TUTORIAL_TOTAL_STEPS = 21;',
-    'TUTORIAL_MOCK_PIECES',
-    'mergeTutorialRects',
-    'measureTutorialTarget',
-    'syncTutorialSpotlightTarget',
-    'setTutorialPieces',
-    'saveTutorialPiece',
-    'const routeName = resolvePieceLibraryRouteName(navigation)',
-  ], 'usePieceHomeTutorial.js');
-
-  assertIncludes(pieceHomeActionCard, [
-    'export default function PieceHomeActionCard',
-    'MenuActionCard',
-    'badgeVisible',
-    'accessibilityLabel',
-  ], 'PieceHomeActionCard.js');
-
-  assertIncludes(pieceHomeMainActions, [
-    'export default function PieceHomeMainActions',
-    'PieceHomeActionCard',
-    '今日の全体活動',
-    'ピース一覧を開く',
-    '感情ログを開く',
-    '履歴を確認する',
-  ], 'PieceHomeMainActions.js');
-  assertNotIncludes(pieceHomeMainActions, ['新しいユーザーを探す', 'onOpenRecommend'], 'retired Piece recommendations');
-
-  assertIncludes(pieceTutorialCreateModal, [
-    'export default function PieceTutorialCreateModal',
-    'TutorialOverlay',
-    'TUTORIAL_PIECE_QUESTION',
-    'TextInput',
-    'onSave',
-    'onStartShouldSetResponderCapture',
-  ], 'PieceTutorialCreateModal.js');
+  const routes = [stack, read('navigation/MainTabs.js'), read('navigation/AnalysisStackNavigator.js')].join('\n');
+  assertNotIncludes(routes, ['PieceEntryScreen', 'PieceScreen', 'pieceLinkPayload', 'onOpenPieceDeepDive'],
+    'the old home cannot intercept initial, tutorial or history navigation');
+  assertIncludes(stack, [
+    'name="PieceLibrary"',
+    'name="PieceHistory"',
+    'name="EmotionLog"',
+    'onResonanceChanged={onResonanceChanged}',
+    'onEmotionLogDisplayed={onEmotionLogDisplayed}',
+    'onResonanceHistoryRead={onResonanceHistoryRead}',
+  ], 'Piece navigator keeps all read and detail callbacks');
+  assertNotIncludes(nexus, ['ピースについて', '新しいユーザーを探す', 'onOpenRecommend'], 'active Piece feed');
 
   assertIncludes(nexus, [
     'getNexusPieces',
