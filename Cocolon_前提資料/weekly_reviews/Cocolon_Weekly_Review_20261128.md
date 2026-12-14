@@ -6312,4 +6312,11 @@ Mashは現状を完成形と考え、廃止した機能を整理するよう希�
 
 #### 反映状態
 
-GitHubの3系統とも作業版の全ファイルが検証時の内容と一致した。本番はAPI `b37eae97`、ワーカー `23e82e94` が稼働中。APIとワーカーはそれぞれ異なるコミットの指定が必要。旧版の退会後の再集計や定期処理から呼ばれる可能性があるため、本番の個人ランキング関数10本は残した。切替後の撤去候補は rank_input_count、rank_input_count_v2、rank_input_length、rank_input_length_v2、rank_login_streak、rank_mymodel_discoveries、rank_mymodel_resonances、rank_mymodel_used、rank_mymodel_used_v2、rank_mymodel_views。rank_emotions、rank_user_emotions、ranking_range_start は引き続き使う。
+GitHub上のAPI・ワーカー・アプリの内容は検証した版と一致した。以下の時刻は日本時間。アプリはソース反映まで。
+
+- 20時04分14秒に[本番API `852acbf9`](https://github.com/MassyuRed/mashos-api/commit/852acbf95df4e0022343e82256bb4a5f4065e4d4)、20時05分52秒に[ワーカー `866a46c7`](https://github.com/MassyuRed/mashos-api/commit/866a46c7b463f521c371d959fd20b01bfc10d985)が稼働。旧版の停止とワーカーからDBへの接続成功を確認後、今回のRender一時認証を終了した。
+- Mashの承認後、[撤去SQLと復元用定義](https://github.com/MassyuRed/mashos-api/commit/84de014088a77f1fe29700322e85ce84d370b87a)を保存。隔離したPostgreSQL 17.12で10本の定義・実行権限・検索先の復元、再適用、関連ビュー・参照元関数・定義変更の各条件で中止することを確認した。20時08分54秒に本番へ適用した。適用履歴は `20261214110854`。削除したのは入力件数と文字数、連続ログイン、旧発見・共鳴・利用・閲覧の個人順位を算出する10本のみ。テーブルや記録は削除していない。
+- `rank_emotions`、`rank_user_emotions`、`ranking_range_start` の定義は処理前後で同一。全体の感情集計と記録のないIDでの本人集計を日・週・月・年で確認。後者は各期間で5種類の感情がすべて0件。保存済みの集計行は全体感情10、旧入力件数1、旧文字数1、旧連続ログイン15のまま。セキュリティ再診断はエラー0、警告0、情報77件。
+- 本番で撤去後に `/healthz` と `/app/bootstrap` がHTTP 200で切替前と同じ応答。旧個人ランキング・自己紹介・発見履歴の代表3経路はHTTP 410。未認証での全体・本人・ピース画面の感情集計およびピース一覧はHTTP 401。ワーカーのDB通信は正常で、待機・実行中・失敗はいずれも0件。本人端末でのログインや保存・再読の通し試験は未実施。
+
+**旧版に戻す場合**　旧個人ランキング関数を呼ぶ版に戻す前に、[復元用SQL](https://github.com/MassyuRed/mashos-api/blob/84de014088a77f1fe29700322e85ce84d370b87a/supabase/rollback/20261214110600_emlis_retire_personal_rankings.sql)で定義と権限を復元し、確認してからサービスを戻す。通常の移行ディレクトリと復元用SQLは分けている。
