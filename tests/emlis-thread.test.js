@@ -411,12 +411,25 @@ test('input writes bind the payload owner to the same session that supplies auth
     './monitoring': { captureApiError() {} },
   });
   const submit = load('lib/api/home/emotionSubmitApi.js', { '../client': client });
-  const piece = load('lib/api/home/emotionPieceApi.js', {
-    '../client': client,
-    '../../compat/legacyWireContracts': { PIECE_WIRE: { routes: {
-      emotionPiecePreview: '/preview', emotionPiecePublish: '/publish', emotionPieceCancel: '/cancel',
-    } } },
+  const piece = load('features/piece/pieceApi.js', {
+    '../../lib/apiClient': client,
+    'react-native': { Platform: { OS: 'ios' }, NativeModules: {} },
+    './piecePalette': load('features/piece/piecePalette.js'),
   });
+  const saved = {
+    source_ref: {
+      source_input_id: '20000000-0000-4000-8000-000000000002',
+      source_input_version: 'emlis.current_input_bundle.v1',
+      source_input_bundle_commitment: 'sha256:' + 'a'.repeat(64),
+      emlis_observation_stage: 'normal_observation',
+      emlis_observation_result_identity: 'synthetic-observation',
+      question_need_decision_identity: null, supplemental_answer_identity: null,
+    },
+    requested_format: null,
+    visual_selection: { theme_id: null, aspect_ratio: null, branding_mode: null },
+  };
+  const preview = { preview_id: '30000000-0000-4000-8000-000000000003', expected_preview_revision: 1 };
+  const options = { expectedUserId: 'A', idempotencyKey: 'owner-A' };
   const sent = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     sent.push({ url, options });
@@ -424,15 +437,20 @@ test('input writes bind the payload owner to the same session that supplies auth
   });
   const calls = [
     () => submit.submitEmotionInput({ memo: 'Aの入力' }, { expectedUserId: 'A' }),
-    () => piece.previewEmotionPiece({ memo: 'Aの入力' }, { expectedUserId: 'A' }),
-    () => piece.publishEmotionPiece('A-preview', { expectedUserId: 'A' }),
-    () => piece.cancelEmotionPiece('A-preview', { expectedUserId: 'A' }),
+    () => piece.requestPiecePreview(saved, options),
+    () => piece.requestPieceSave({ ...preview, piece_text_hash: 'a'.repeat(64),
+      content_payload_hash: 'b'.repeat(64), visual_recipe_hash: 'c'.repeat(64) }, options),
+    () => piece.requestPiecePreviewCancellation(preview, { expectedUserId: 'A' }),
   ];
   for (const call of calls) {
     for (const session of [{ user: { id: 'B' }, access_token: 'B-token' }, null]) {
+      finishSession = null;
       const pending = call();
+      assert.equal(typeof finishSession, 'function', 'each write must check the current session');
       finishSession({ data: { session } });
-      await assert.rejects(pending, { name: 'AccountChangedError' });
+      await assert.rejects(pending, call === calls[0]
+        ? { name: 'AccountChangedError' }
+        : { name: 'PieceApiError', code: 'PIECE_AUTH_REQUIRED' });
     }
   }
   assert.equal(sent.length, 0);

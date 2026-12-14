@@ -269,11 +269,17 @@ test('notification all-off stops after its A profile response when B is active',
   assert.equal(p.writes.length,1);
 });
 
-test('normal visibility read and edit retain their existing boolean fields', async () => {
+test('visibility keeps active settings and ignores retired ranking flags on read and write', async () => {
   const p = harness('screens/account/useAccountVisibility.js','useAccountVisibility'); await p.settle();
+  assert.equal('is_ranking_visible' in p.value.accountVisibility, false);
   await p.resolveAllGets({is_private_account:false,is_share_code_public:true,is_recommendation_enabled:true,is_ranking_visible:true});
-  await p.value.patchAccountVisibilityMe({is_private_account:true,is_recommendation_enabled:false}); await p.settle();
+  assert.equal('is_ranking_visible' in p.value.accountVisibility, false);
+  await p.value.patchAccountVisibilityMe({is_ranking_visible:false}); await p.settle();
+  assert.equal(p.writes.length, 0);
+  await p.value.patchAccountVisibilityMe({is_private_account:true,is_recommendation_enabled:false,is_ranking_visible:true}); await p.settle();
+  assert.equal('is_ranking_visible' in p.value.accountVisibility, false);
   assert.equal(p.value.accountVisibility.is_private_account,true);
+  assert.equal(p.value.accountVisibility.is_recommendation_enabled,false);
   assert.equal(p.value.accountVisibility.is_share_code_public,true);
   assert.equal(p.writes[0].owner,'A');
   assert.deepEqual(p.writes[0].body,{is_private_account:true,is_recommendation_enabled:false});

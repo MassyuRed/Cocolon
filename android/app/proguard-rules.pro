@@ -14,11 +14,6 @@
 -keep class com.facebook.soloader.** { *; }
 -dontwarn com.facebook.soloader.**
 
-# --- Unity（将来利用予定）
--keep class com.unity3d.** { *; }
--dontwarn com.unity3d.**
--keep class com.unity3d.player.UnityPlayerActivity { *; }
-
 # --- アプリ本体
 -keep class com.anonymous.cocolonmvp.** { *; }
 

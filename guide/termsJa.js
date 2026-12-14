@@ -207,19 +207,6 @@ export const guideTermsJa = Object.freeze({
 ],
     relatedTerms: ["piece_screen", "follow"],
   },
-  profile_create: {
-    termId: "profile_create",
-    display: "ProfileCreate",
-    reading: "プロフィールクリエイト",
-    shortDef: "固定質問から自己紹介を整える旧機能の名称です。",
-    longDef:
-      "ProfileCreateは固定質問から自己紹介を整える旧機能です。現在の通常画面からは利用できません。ピースとは別の機能です。",
-    examples: [
-      "固定質問から自己紹介を整える旧機能",
-      "現在の通常画面には利用入口がありません",
-    ],
-    relatedTerms: ["piece", "piece_screen"],
-  },
   kyomei: {
     termId: "kyomei",
     display: "共鳴",

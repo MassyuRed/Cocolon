@@ -80,7 +80,6 @@ test('App root wires providers through Phase 9 navigation/runtime split modules'
   const inputStack = read('navigation/InputStackNavigator.js');
   const analysisStack = read('navigation/AnalysisStackNavigator.js');
   const pieceStack = read('navigation/PieceStackNavigator.js');
-  const rankingStack = read('navigation/RankingStackNavigator.js');
   const settingsStack = read('navigation/SettingsStackNavigator.js');
   const runtimeGate = read('runtime/AppRuntimeBootstrapGate.js');
   const runtimeBlocking = read('runtime/AppRuntimeBlockingScreen.js');
@@ -168,10 +167,15 @@ test('App root wires providers through Phase 9 navigation/runtime split modules'
   assertRegex(analysisStack, /<AnalysisStack\.Screen\s+name="Analysis">/, 'Analysis stack registration');
   assertRegex(pieceStack, /<PieceStack\.Screen\s+name="Piece">/, 'Piece stack registration');
   assertRegex(settingsStack, /<SettingsStack\.Screen\s+name="SubscriptionSelect"\s+component=\{SubscriptionSelectScreen\}/, 'Subscription route registration');
-  assertIncludes(rankingStack, [
-    '<RankingStack.Screen name="RankingTop" component={RankingTopScreen} />',
-    '<RankingStack.Screen name="RankingPieceResonances" component={PieceResonanceRankingScreen} />',
-  ], 'RankingStackNavigator.js');
+  assertIncludes(pieceStack, [
+    '<PieceStack.Screen name="EmotionLog">',
+    '<PieceStack.Screen name="ResonanceHistoryList">',
+    '<PieceStack.Screen name="ResonanceHistoryDetail" component={ResonanceHistoryDetailScreen} />',
+  ], 'PieceStackNavigator.js');
+  assertNotIncludes([
+    rootNavigator, mainTabs, inputStack, analysisStack, pieceStack, settingsStack,
+    constants, navRef, notificationRouting, linkingRuntime,
+  ].join('\n'), ['RankingStack', 'RankingTop', 'RankingPieceResonances'], 'active navigation');
 
   assertIncludes(runtimeGate, [
     'export default function AppRuntimeBootstrapGate',
@@ -1224,12 +1228,6 @@ test('AnalysisScreen redirects old emotion report links to the live graph and ke
   const analysisUnreadBadges = read('screens/analysis/useAnalysisUnreadBadges.js');
   const analysisReportActions = read('screens/analysis/useAnalysisReportActions.js');
   const analysisContentFirst = read('screens/AnalysisContentFirstScreen.js');
-  const kokoroWeatherCurrentCard = read('screens/analysisReport/KokoroWeatherCurrentCard.js');
-  const kokoroWeatherForecastStrip = read('screens/analysisReport/KokoroWeatherForecastStrip.js');
-  const kokoroWeatherDetailModal = read('screens/analysisReport/KokoroWeatherDetailModal.js');
-  const kokoroWeatherFormatters = read('screens/analysisReport/kokoroWeatherFormatters.js');
-  const analysisReportHistory = read('screens/AnalysisReportHistoryScreen.js');
-  const analysisReportViewer = read('screens/AnalysisReportViewerScreen.js');
   const accountLocalCleanup = read('lib/accountLocalCleanup.js');
   const legacyWireContracts = read('lib/compat/legacyWireContracts.js');
   const analysisSelfStructureActions = read('screens/analysis/useAnalysisSelfStructureActions.js');
@@ -1294,60 +1292,6 @@ test('AnalysisScreen redirects old emotion report links to the live graph and ke
     'sampleData={isTutorialMode',
   ], 'AnalysisContentFirstScreen.js shares the graph with the tutorial');
 
-  assertIncludes(kokoroWeatherCurrentCard, [
-    'export default function KokoroWeatherCurrentCard',
-    '今日はまだ観測がありません',
-    '前回のこころグラフを見る',
-    '観測メモあり',
-    'こころ温度',
-  ], 'KokoroWeatherCurrentCard.js split guard');
-
-  assertIncludes(kokoroWeatherForecastStrip, [
-    'export default function KokoroWeatherForecastStrip',
-    'normalizeKokoroWeather',
-    'getKokoroWeatherItems',
-    'getKokoroWeatherReportLabel',
-    'onSelectItem',
-    'helperText',
-    '最高',
-    '最低',
-  ], 'KokoroWeatherForecastStrip.js split guard');
-
-  assertIncludes(kokoroWeatherDetailModal, [
-    'export default function KokoroWeatherDetailModal',
-    'Modal',
-    'showsHorizontalScrollIndicator={false}',
-    '時間帯別こころグラフ',
-    'こころグラフ詳細を閉じる',
-  ], 'KokoroWeatherDetailModal.js split guard');
-
-  assertIncludes(kokoroWeatherFormatters, [
-    'export const KOKORO_WEATHER_VERSION = "kokoro.weather.v1";',
-    'export function normalizeKokoroWeather',
-    'export function normalizeKokoroWeatherItem',
-    'export function normalizeKokoroWeatherTimeBucket',
-    'export function formatKokoroTemperature',
-    'export function getKokoroWeatherReportLabel',
-    'export function buildKokoroWeatherDetailTitle',
-    'export function extractKokoroWeatherPayloadFromContentJson',
-    'export function isKokoroWeatherReportRecord',
-    'standard_report_kokoro_weather_version',
-  ], 'kokoroWeatherFormatters.js split guard');
-
-  assertIncludes(analysisReportHistory, [
-    'buildAnalysisReportDetailPath',
-    'fetchKokoroWeatherReportDetail',
-    'extractReadyItems(json).filter(isKokoroWeatherReportRecord)',
-    'このこころグラフは現在の表示対象外です。',
-  ], 'AnalysisReportHistoryScreen.js kokoro weather fail-closed guard');
-
-  assertIncludes(analysisReportViewer, [
-    'isKokoroWeatherDisplayTarget',
-    'このこころグラフは現在の表示対象外です',
-    'こころグラフとして成立していない旧レポートは表示しません。',
-    '!isKokoroWeatherDisplayTarget || reportType !== "weekly"',
-  ], 'AnalysisReportViewerScreen.js kokoro weather fail-closed guard');
-
   assertIncludes(accountLocalCleanup, [
     'cocolon:analysisLatestReport',
     'cocolon:kokoroWeatherLatestReport:v1',
@@ -1355,10 +1299,14 @@ test('AnalysisScreen redirects old emotion report links to the live graph and ke
   ], 'accountLocalCleanup.js kokoro weather cache cleanup guard');
 
   assertIncludes(legacyWireContracts, [
-    'export function buildAnalysisReportDetailPath',
-    'buildAnalysisReportWeeklyDaysPath',
-    'buildAnalysisReportDetailPath(reportId)',
-  ], 'legacyWireContracts.js analysis report detail path guard');
+    'kokoroWeather: "/analysis/kokoro-weather"',
+    'reportType: "myweb_report"',
+    'export function buildSelfStructureReportHistoryPath',
+    'export function buildSelfStructureReportDetailPath',
+  ], 'live graph, old notification type and saved map endpoints remain available');
+  assertNotIncludes(legacyWireContracts, [
+    '/analysis/reports/', '/report-reads/analysis-unread-status',
+  ], 'retired emotion reports have no read or generation endpoint');
 
   assertIncludes(analysisSelfStructureActions, [
     'export function useAnalysisSelfStructureActions',
@@ -1382,7 +1330,7 @@ test('AnalysisScreen redirects old emotion report links to the live graph and ke
 });
 
 
-test('Giant screen pre-split guards cover PieceLibrary, Nexus, and AnalysisReportViewer responsibilities', () => {
+test('Screen responsibilities stay separate for PieceLibrary, Nexus, the live graph and its PDF', () => {
   const library = read('screens/PieceLibraryScreen.js');
   const nexus = read('screens/NexusScreen.js');
   const nexusRouteModel = read('screens/nexus/nexusRouteModel.js');
@@ -1394,13 +1342,8 @@ test('Giant screen pre-split guards cover PieceLibrary, Nexus, and AnalysisRepor
   const nexusEmotionLogSection = read('screens/nexus/NexusEmotionLogSection.js');
   const nexusHistorySection = read('screens/nexus/NexusHistorySection.js');
   const nexusOwnerPickerModal = read('screens/nexus/NexusOwnerPickerModal.js');
-  const viewer = read('screens/AnalysisReportViewerScreen.js');
-  const analysisReportAccessPolicy = read('screens/analysisReport/analysisReportAccessPolicy.js');
-  const analysisReportFormatters = read('screens/analysisReport/analysisReportFormatters.js');
-  const analysisReportNormalize = read('screens/analysisReport/analysisReportNormalize.js');
-  const analysisReportCharts = read('screens/analysisReport/AnalysisReportCharts.js');
-  const analysisReportHtmlExport = read('screens/analysisReport/analysisReportHtmlExport.js');
-  const analysisReportUpgradeCard = read('screens/analysisReport/AnalysisReportUpgradeCard.js');
+  const timeline = read('screens/analysisReport/KokoroWeatherTimeline.js');
+  const graphReport = read('screens/analysisReport/KokoroGraphReport.js');
 
   assertIncludes(library, [
     'activeViewedUserId',
@@ -1429,79 +1372,18 @@ test('Giant screen pre-split guards cover PieceLibrary, Nexus, and AnalysisRepor
     'TUTORIAL_TOTAL_STEPS',
   ], 'NexusScreen.js split guard');
 
-  assertIncludes(viewer, [
-    'from "./analysisReport/analysisReportAccessPolicy";',
-    'from "./analysisReport/analysisReportNormalize";',
-    'from "./analysisReport/analysisReportFormatters";',
-    'from "./analysisReport/analysisReportHtmlExport";',
-    'from "./analysisReport/AnalysisReportCharts";',
-    'from "./analysisReport/AnalysisReportUpgradeCard";',
-    'from "./analysisReport/KokoroWeatherForecastStrip";',
-    'from "./analysisReport/KokoroWeatherDetailModal";',
-    'subscriptionTier',
-    'showDeepTransitionChart',
-    'showDeepRecoveryChart',
-    'showDeepMemoThemes',
-    'AnalysisReportUpgradeCard',
-    'KokoroWeatherForecastStrip',
-    'KokoroWeatherDetailModal',
-    'selectedKokoroWeatherItem',
-    'kokoroWeatherPayload',
-  ], 'AnalysisReportViewerScreen.js split guard');
-
-  assertIncludes(analysisReportAccessPolicy, [
-    'export function normalizeSubscriptionTier',
-    'export function canViewAnalysisFullText',
-    'export function canViewAnalysisDeep',
-    'export function isEmotionReportType',
-    'export function buildStandardUpgradeCardCopy',
-  ], 'analysisReportAccessPolicy.js split guard');
-
-  assertIncludes(analysisReportFormatters, [
-    'export const EMOTIONS',
-    'export const STRENGTH_SCORE',
-    'export const TIME_BUCKET_ORDER',
-    'export function mapKey',
-    'export function coerceNum',
-    'export function safeParseJson',
-    'export function formatMinutesJa',
-    'export function formatRange',
-  ], 'analysisReportFormatters.js split guard');
-
-  assertIncludes(analysisReportNormalize, [
-    'export function normalizeEmotionMap',
-    'export function extractStandardTimeBuckets',
-    'export function normalizeDeepTransitionEdges',
-    'export function normalizeDeepRecoveryRows',
-    'export function normalizeMemoThemes',
-    'export function normalizePatternEpisodes',
-    'export function normalizeMonthlyPhaseItems',
-    'export function normalizeMonthlyShiftItems',
-    'export function extractStructuralReport',
-    'export function getTopEmotionPairs',
-    'export function buildDaysFromRows',
-  ], 'analysisReportNormalize.js split guard');
-
-  assertIncludes(analysisReportCharts, [
-    'export function PieRingChart',
-    'react-native-svg',
-    'normalizeEmotionMap',
-    'EMOTIONS.map',
-  ], 'AnalysisReportCharts.js split guard');
-
-  assertIncludes(analysisReportHtmlExport, [
-    'export async function exportTextToPdf',
-    'export function escapeHtml',
-    'NativeModules?.RNHTMLtoPDF',
-    'Share.share',
-  ], 'analysisReportHtmlExport.js split guard');
-
-  assertIncludes(analysisReportUpgradeCard, [
-    'export default function AnalysisReportUpgradeCard',
-    'onOpenSubscription?.()',
-    '加入画面を開けませんでした',
-    'chevron-forward',
-  ], 'AnalysisReportUpgradeCard.js split guard');
+  assertIncludes(timeline, [
+    '<KokoroWeatherPeriodChart',
+    '<KokoroGraphReport',
+    'こころグラフをPDF保存',
+  ], 'the graph links to the current period chart and PDF');
+  assertIncludes(graphReport, [
+    '<KokoroReportCalendar',
+    'includeRecords: true',
+    'saveAnalysisPdf(',
+    'isCurrent(selected.scope)',
+    'if (!canShare()) return;',
+  ], 'the PDF uses the selected date range and checks the owner before saving');
 });
 
 test('Piece RN surfaces preserve entry routing, read-side feed, tutorial pieces, unread, resonance paths, and Phase 8 PieceScreen split modules', () => {
@@ -1599,6 +1481,20 @@ test('Piece RN surfaces preserve entry routing, read-side feed, tutorial pieces,
   ], 'PieceLibraryScreen.js');
 });
 
+
+test('Piece preserves resonance actions and history without public ranking routes or guidance', () => {
+  const wire = read('lib/compat/legacyWireContracts.js');
+  assertIncludes(wire, [
+    'publicResonance: "/piece/resonance"',
+    'publicResonanceHistory: "/nexus/history/resonances"',
+    'resonancePieces: "/piece/resonances/pieces"',
+    'resonanceSubmit: "/piece/resonances/submit"',
+    'resonanceHistory: "/piece/resonances/history"',
+    'resonanceDelete: "/piece/resonances/delete"',
+  ], 'Piece resonance routes');
+  assertNotIncludes(wire, ['/ranking/'], 'active API routes');
+  assertNotIncludes(read('guide/guidesJa.js'), ['ランキング'], 'active guides');
+});
 
 test('Piece guide names the create action available after an Emlis answer', () => {
   const labels = ['ピースの作成', 'この回答を含めてピースを作成'];
@@ -2776,70 +2672,26 @@ test('Phase17-9 RN regression keeps five product-visible TwoStage fixtures as ve
 });
 
 
-test('Kokoro weather Phase 6 QA keeps current card, report strip, modal, and formatter fail-closed', () => {
-  const currentCard = read('screens/analysisReport/KokoroWeatherCurrentCard.js');
-  const forecastStrip = read('screens/analysisReport/KokoroWeatherForecastStrip.js');
-  const detailModal = read('screens/analysisReport/KokoroWeatherDetailModal.js');
-  const formatters = read('screens/analysisReport/kokoroWeatherFormatters.js');
-  const viewer = read('screens/AnalysisReportViewerScreen.js');
+test('Kokoro graph displays only current and validated observations', () => {
+  const timeline = read('screens/analysisReport/KokoroWeatherTimeline.js');
+  const chart = read('screens/analysisReport/KokoroWeatherPeriodChart.js');
+  const live = read('screens/analysis/useKokoroWeather.js');
 
-  assertIncludes(currentCard, [
-    'status === "no_observation"',
-    '今日はまだ観測がありません',
-    '前回のこころグラフを見る',
-    'replace(/℃/g, "°")',
-    '今日0:00から現在までの入力をもとに、こころの状態を観測します。',
-  ], 'KokoroWeatherCurrentCard.js no-observation and degree display contract');
-
-  assertIncludes(forecastStrip, [
-    'export default function KokoroWeatherForecastStrip',
-    'こころグラフ',
-    '最高',
-    '最低',
-    '対象をタップすると、時間帯別のこころグラフを横にスクロールして確認できます。',
-    '<ScrollView horizontal showsHorizontalScrollIndicator={false}>',
-    'disabled={isDisabled}',
-    '観測少なめ',
-  ], 'KokoroWeatherForecastStrip.js horizontal forecast contract');
-
-  assertIncludes(detailModal, [
-    'export default function KokoroWeatherDetailModal',
-    '<Modal visible={!!visible} transparent animationType="slide" onRequestClose={onClose} supportedOrientations={MODAL_ORIENTATIONS}>',
-    'onPress={onClose}',
-    'accessibilityLabel="こころグラフの詳細を閉じる"',
-    '時間帯別こころグラフ',
-    '<ScrollView horizontal showsHorizontalScrollIndicator={false}>',
-    '時間帯別のこころグラフはまだありません。',
-  ], 'KokoroWeatherDetailModal.js modal and horizontal bucket contract');
-
-  assertIncludes(formatters, [
-    'export const KOKORO_WEATHER_VERSION = "kokoro.weather.v1";',
-    'daily: "こころグラフ（日）"',
-    'weekly: "こころグラフ（週）"',
-    'monthly: "こころグラフ（月）"',
-    'text.endsWith("°")',
-    'replace(/℃/g, "°")',
-    'weather.status === "no_observation"',
-    'return false;',
-    'resolveWeatherVisual',
-    'normalizeKokoroWeatherPayload',
-  ], 'kokoroWeatherFormatters.js normalization and old-data fail-closed contract');
-
-  assertIncludes(viewer, [
-    'import KokoroWeatherForecastStrip from "./analysisReport/KokoroWeatherForecastStrip";',
-    'import KokoroWeatherDetailModal from "./analysisReport/KokoroWeatherDetailModal";',
-    'contentJson?.kokoroWeather',
-    'setSelectedKokoroWeatherItem',
-    'KokoroWeatherForecastStrip',
-    'KokoroWeatherDetailModal',
-  ], 'AnalysisReportViewerScreen.js kokoroWeather report UI contract');
-
-  assertNotIncludes(currentCard + forecastStrip + detailModal + formatters, [
-    '注意報',
-    '警報',
-    '良い感情',
-    '悪い感情',
-  ], 'kokoro weather frontend must keep observation wording non-warning and non-judgmental');
+  assertIncludes(live, [
+    'useOwnerRequestScope(user?.id, authOwnerGeneration)',
+    'if (!fresh()) return;',
+    'if (!isWeather(data, read.period))',
+    'data: visible ? cachedData : null',
+  ], 'unverified, stale and hidden reads stay out of the graph');
+  assertIncludes(timeline, [
+    '感情の記録はまだありません',
+    'こころグラフを読み込めませんでした。',
+    'もう一度読み込む',
+  ], 'no observations and a failed read have distinct states');
+  assertNotIncludes(timeline + chart, [
+    '注意報', '警報', '良い感情', '悪い感情',
+    'content_json', 'AnalysisReportViewerScreen', 'AnalysisReportHistoryScreen',
+  ], 'the live graph keeps non-judgmental wording and never displays a saved text report');
 });
 
 test('Kokoro graph uses live periods for all plans and excludes the old report from guidance and paid plans', () => {
@@ -2909,7 +2761,6 @@ test('Kokoro graph uses live periods for all plans and excludes the old report f
 
 test('Watashi Map Phase 3 updates top UI labels and keeps the subscription entry accessible', () => {
   const contentFirst = read('screens/AnalysisContentFirstScreen.js');
-  const top = read('screens/AnalysisTopScreen.js');
   const analysis = read('screens/AnalysisScreen.js');
   const selfMenu = read('screens/AnalysisSelfStructureScreen.js');
   const selfActions = read('screens/analysis/useAnalysisSelfStructureActions.js');
@@ -2926,7 +2777,7 @@ test('Watashi Map Phase 3 updates top UI labels and keeps the subscription entry
     'わたしマップの履歴を見る',
   ], 'AnalysisContentFirstScreen.js watashi map top tab');
 
-  assertIncludes(top + analysis + selfMenu, [
+  assertIncludes(contentFirst + analysis + selfMenu, [
     'わたしマップ',
     '今のわたしマップ',
     '場面ごとの役割',
@@ -3094,7 +2945,7 @@ test('Watashi Map Phase 6 copy, tutorial fixture, and QA guardrails stay aligned
   const iap = read('lib/iap/iapRuntimeCatalog.js');
   const tutorialOverlay = read('screens/analysis/useAnalysisTutorialOverlay.js');
   const mainTabs = read('navigation/MainTabs.js');
-  const crossLink = read('screens/AnalysisCrossLinkSection.js');
+  const notificationRouting = read('navigation/notificationRouting.js');
   const access = read('components/selfStructure/watashiMapAccessPolicy.js');
   const renderer = read('components/selfStructure/WatashiMapRenderer.js');
   const formatters = read('components/selfStructure/watashiMapFormatters.js');
@@ -3131,12 +2982,16 @@ test('Watashi Map Phase 6 copy, tutorial fixture, and QA guardrails stay aligned
     '主要な4つの要素',
   ], 'Tutorial flow and Nexus handoff explain four tutorial experiences');
 
-  assertIncludes(mainTabs + crossLink, [
+  assertIncludes(mainTabs, [
     'わたしマップが更新されました',
-    '【わたしマップの深掘り候補】',
-    'ピースを開いて「わたしマップ」または「ピースライブラリ」',
-    'わたしマップやピースで触れると良さそうな論点',
-  ], 'Late copy surfaces use watashi map naming');
+    'onPress={openSelfStructureLatestFromBanner}',
+    'openSelfReportLatest: true',
+  ], 'the map update banner opens the latest map');
+  assertIncludes(notificationRouting, [
+    'type === "watashi_map_updated"',
+    'openSelfReportLatest: true',
+    'openSelfReportHistory: true',
+  ], 'map notifications retain latest and monthly history navigation');
 
   assertIncludes(guide, [
     '自分が何を大切にして場面ごとにどう選んできたか',
@@ -3154,7 +3009,7 @@ test('Watashi Map Phase 6 copy, tutorial fixture, and QA guardrails stay aligned
     'lockCard',
   ], 'Copy, plan lock text, formatter payload, and visual hooks stay aligned');
 
-  assertNotIncludes(mainTabs + crossLink, [
+  assertNotIncludes(mainTabs + notificationRouting, [
     '自己構造分析レポートが更新されました',
     '自己構造分析に反映されます',
     '【自己構造トピック候補】',

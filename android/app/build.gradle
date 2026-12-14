@@ -104,12 +104,6 @@ android {
     jniLibs {
       pickFirsts += ['**/libc++_shared.so']
     }
-    resources {
-      excludes += [
-        'com/unity3d/ads/BuildConfig.class',
-        'com/unity3d/ads/BuildConfig$*.class',
-      ]
-    }
   }
 }
 

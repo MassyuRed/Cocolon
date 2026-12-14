@@ -142,7 +142,6 @@ function harness(options = {}) {
       }]));
     if (name === '../features/home/deepInsightAccess') return deepInsightAccessModule.exports;
     if (name === '../lib/noticeActionRuntime') return { openNoticeAction: noop, filterNoticeDeepInsightActions: notice => notice };
-    if (name === '../lib/analysisHomeSummaryRefreshSignal') return { markAnalysisHomeSummaryDirty: async () => {} };
     if (name === '../lib/compat/legacyWireContracts') return { EMOTION_NOTIFICATION_WIRE: { submitField: 'send_emotion_notification' } };
     if (name === '../tutorial/tutorialScenarioData') return { getTutorialEmlisReplyText: () => 'TUTORIAL_ONLY',
       TUTORIAL_EMLIS_REPLY: { meta: {} }, TUTORIAL_INPUT_SAMPLE: { memo: 'TUTORIAL_INPUT', memoAction: '',

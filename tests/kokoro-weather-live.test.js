@@ -131,8 +131,8 @@ async function mount(t, { hold = false, hookOnly = false, parent = false, analys
       if (target === 'theme/ThemeContext.js') return { useTheme: () => ({ colors, themeName }) };
       if (target === 'components/UnreadBadge.js') return { ScreenUnreadBadge: 'Badge' };
       if (target === 'screens/AnalysisMenuCommon.js') return { AnalysisMenuScroll: 'Scroll', useAnalysisMenuStyles: () => ({ colors, ui, themeName }) };
-      if (['screens/AnalysisReportViewerScreen.js', 'screens/SelfStructureReportGenerateScreen.js', 'components/selfStructure/WatashiMapRenderer.js'].includes(target)) return { __esModule: true, default: 'SavedViewer' };
-      if (target === 'screens/analysisReport/kokoroWeatherFormatters.js') return { isKokoroWeatherReportRecord: () => false };
+      if (['screens/SelfStructureReportGenerateScreen.js', 'components/selfStructure/WatashiMapRenderer.js'].includes(target)) return { __esModule: true, default: 'SavedViewer' };
+      if (target === 'navigation/navigationRef.js') return { requestOpenRoute: route => events.push(route) };
       if (target === 'features/analysis/shareAnalysisPdf.js') return { saveAnalysisPdf: options => {
         pdfSaves.push(options);
         return control.holdSave ? new Promise(resolve => { options.resolve = resolve; }) : Promise.resolve(options.canShare());
@@ -983,12 +983,55 @@ test('month remains selected after the map tab and the chart exposes no legacy r
   assert.ok(h.calls.every(({ url }) => url.startsWith('/analysis/kokoro-weather?')));
 });
 
-test('old report notification targets change the graph tab and period', async t => {
-  const h = await mount(t, { parent: true });
-  await h.press('わたしマップ');
-  await h.update({ graphOpenRequest: { period: 'week' } });
-  assert.ok(h.calls.some(call => periodQuery(call).get('period') === 'week'));
-  assert.match(h.text(), /この週のこころグラフ/);
+test('old daily, weekly and monthly notifications open only the selected live chart for the current owner', async t => {
+  const h = await mount(t, { analysisRoute: true });
+  const { requestOpenRouteFromNotification } = h.load('navigation/notificationRouting.js');
+  for (const [reportType, period, title] of [
+    ['weekly', 'week', /この週のこころグラフ/],
+    ['monthly', 'month', /この月のこころグラフ/],
+    ['daily', 'today', /今日の感情/],
+  ]) {
+    await h.press('わたしマップ');
+    requestOpenRouteFromNotification({ data: {
+      type: 'myweb_report', report_type: reportType, report_id: 'obsolete', body: '旧レポートの非公開本文',
+    } });
+    const tabRoute = h.events.pop();
+    assert.equal(tabRoute.name, 'Analysis');
+    await h.update({ tabRoute });
+    assert.ok(h.calls.some(call => periodQuery(call).get('period') === period));
+    assert.match(h.text(), title);
+    assert.doesNotMatch(h.text(), /旧レポートの非公開本文|の履歴を見る|観測理由/);
+    assert.ok(h.calls.every(({ url, options }) =>
+      url.startsWith('/analysis/kokoro-weather?') && !url.includes('obsolete') && options.expectedUserId === 'A'));
+  }
+});
+
+test('a saved text report returned instead of live observations fails closed and cannot be exported', async t => {
+  const h = await mount(t, { hold: true, analysisRoute: true });
+  await h.answer(0, {
+    report_type: 'daily', title: '旧レポートの個人情報',
+    content_json: { kokoroWeather: { version: 'kokoro.weather.v1', summary: { input_count: 9 } } },
+    body: '旧レポートの非公開本文',
+  });
+  assert.match(h.text(), /こころグラフを読み込めませんでした。/);
+  assert.doesNotMatch(h.text(), /旧レポート|9件の入力|こころグラフをPDF保存/);
+  assert.deepEqual(h.calls.map(({ url }) => url), ['/analysis/kokoro-weather?period=today']);
+});
+
+test('a saved monthly map notification still opens map history instead of the monthly graph', async t => {
+  const h = await mount(t, { analysisRoute: true, tier: 'plus' });
+  const { requestOpenRouteFromNotification } = h.load('navigation/notificationRouting.js');
+  const before = h.calls.length;
+  requestOpenRouteFromNotification({ data: {
+    type: 'report_distribution', open_mode: 'selfReportHistory', self_report_type: 'monthly',
+  } });
+  await h.update({ tabRoute: h.events.pop() });
+  const history = h.root.root.findByType('MapHistory');
+  const map = { id: 'saved-map', snapshot_month: '2026-10-01', source_profile: 'cumulative.v1' };
+  await Renderer.act(async () => history.props.onOpenReport(map));
+  assert.equal(h.root.root.findByType('MapDetail').props.report, map);
+  assert.doesNotMatch(h.text(), /この月のこころグラフ/);
+  assert.equal(h.calls.length, before);
 });
 
 test('reopening Analysis at the main graph from a historical period restores the cached Today chart', async t => {

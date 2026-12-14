@@ -1163,8 +1163,8 @@ test('back controls keep overrides and history priority with a registered home f
     {props:{onPress:()=>calls.push(['custom'])},back:true,expected:[['custom']]},
     {props:{disabled:true},back:true,expected:[]},
     {props:{fallbackRouteName:''},back:false,expected:[]},
-    {props:{fallbackRouteName:'RankingTop',fallbackParams:{source:'legacy'}},back:false,
-      expected:[['navigate','RankingTop',{source:'legacy'}]]},
+    {props:{fallbackRouteName:'Piece',fallbackParams:{screen:'ResonanceHistoryList'}},back:false,
+      expected:[['navigate','Piece',{screen:'ResonanceHistoryList'}]]},
   ];
   for(const scenario of scenarios){
     calls.length=0;canGoBack=scenario.back;

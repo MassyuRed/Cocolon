@@ -41,7 +41,6 @@ name: Piece RN preview and owner contracts
       - lib/iap/**
       - lib/nexusApi.js
       - lib/pushToken.js
-      - lib/reportDistributionApi.js
       - navigation/MainTabs.js
       - screens/FollowListScreen.js
       - screens/NexusScreen.js
@@ -51,7 +50,6 @@ name: Piece RN preview and owner contracts
       - screens/SettingsAppSettingsScreen.js
       - screens/SettingsOtherScreen.js
       - screens/SubscriptionSelectScreen.js
-      - screens/TodayQuestionHistoryScreen.js
       - screens/account/**
       - tests/*owner-race.test.js
       - tests/analysis-semantic-map.test.js
