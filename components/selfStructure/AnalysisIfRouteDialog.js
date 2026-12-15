@@ -11,27 +11,33 @@ const operationKey = () => `if-${Date.now().toString(36)}-${Math.random().toStri
 const unknownResult = error => !Number.isInteger(error?.status) || error.status >= 500;
 
 function ScenarioReading({ scenario, styles }) {
+  const labels = new Map(scenario.nodes.map((node, index) =>
+    [node.node_ref, `${index + 1}. ${originLabel[node.origin]}`]));
   return <>
     {scenario.nodes.map(node => <View key={node.node_ref} style={styles.node}>
-      <Text style={styles.meta}>{originLabel[node.origin]}</Text><Text style={styles.text}>{node.visible_label}</Text>
+      <Text style={styles.meta}>{labels.get(node.node_ref)}</Text><Text style={styles.text}>{node.visible_label}</Text>
     </View>)}
-    {scenario.edges.length ? <View style={styles.node}><Text style={styles.label}>仮に進むつながり</Text>
+    {scenario.edges.length ? <View style={styles.node}><Text style={styles.label}>場面のつながり</Text>
       {scenario.edges.map(edge => <Text key={edge.edge_ref} style={styles.text}>
-        {scenario.nodes.find(node => node.node_ref === edge.from_ref)?.visible_label} → {scenario.nodes.find(node => node.node_ref === edge.to_ref)?.visible_label}
+        {labels.get(edge.from_ref)} → {labels.get(edge.to_ref)}
         {edge.visible_condition_labels.length ? `（${edge.visible_condition_labels.join('／')}）` : ''}
       </Text>)}</View> : null}
-    {[['required_conditions', 'この選択で必要になる条件'], ['frictions', '引っかかりそうなこと'], ['unmodelled_factors', 'まだ分からないこと']].map(([field, label]) =>
-      <View key={field} style={styles.node}><Text style={styles.label}>{label}</Text>
-        {scenario[field].length ? scenario[field].map((item, index) => <Text key={index} style={styles.text}>{item}</Text>) : <Text style={styles.meta}>この候補では、まだ具体的に挙げられていません。</Text>}
+    {[['required_conditions', '大切にしたい条件'], ['frictions', '負担になりそうなこと'], ['unmodelled_factors', '状況によって変わること']].map(([field, label]) =>
+      scenario[field].length > 0 && <View key={field} style={styles.node}><Text style={styles.label}>{label}</Text>
+        {scenario[field].map((item, index) => <Text key={index} style={styles.text}>{item}</Text>)}
       </View>)}
   </>;
 }
 
-function ImaginedSelf({ scenarioRef, styles }) {
+function ImaginedSelf({ scenario, styles }) {
+  const scenarioRef = scenario.scenario_ref;
   const [wish, setWish] = useState(null);
+  const questions = scenario.nodes.filter(node =>
+    node.origin === 'SIMULATED_EXTENSION' && /[？?]\s*$/.test(node.visible_label));
+  const asksWish = questions.some(node => /(?:でいたい|でありたい|そうありたい|なりたい)(?:ですか|と思いますか)[？?]\s*$/.test(node.visible_label));
   return <View style={styles.node}>
-    <Text style={styles.label}>この選び方を重ねた自分を想像すると、どう感じますか？</Text>
-    <Text style={styles.text}>これから、そういう自分でいたいですか？</Text>
+    {!questions.length && <Text style={styles.label}>この選び方を重ねた自分を想像すると、どう感じますか？</Text>}
+    {!asksWish && <Text style={styles.text}>これから、そういう自分でいたいですか？</Text>}
     <View style={styles.actions}>{['そうありたい', 'そうは思わない', 'まだ分からない'].map((title, i) =>
       <CocolonButton key={title} testID={`analysis-if-wish-${scenarioRef}-${i}`} title={title}
         variant={wish === i ? 'primary' : 'secondary'} accessibilityState={{ selected: wish === i }}
@@ -268,7 +274,7 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
                 ...(useOwnChoices ? { scenario_choice_texts: scenarioChoices } : {}) })} />
           </> : null}
           {result ? <>
-            <Text style={styles.notice}>並び順はおすすめの順位ではありません。</Text>
+            <Text style={styles.notice}>並び順はおすすめの順位ではありません。その自分を好きだと思う気持ちと、これからもそうありたいかは、別々に考えられます。</Text>
             {result.projection.scenarios.map(scenario => <View key={scenario.scenario_ref} style={styles.card}>
               <Text style={styles.section}>{scenario.visible_label}</Text>
               {(show.confirmedSaved || []).some(item => item.projection.source_scenario_set_ref === result.scenario_set_ref
@@ -277,7 +283,7 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
                   accessibilityLiveRegion="polite">保存した関心の方向</Text> : null}
               <ScenarioReading scenario={scenario} styles={styles} />
               <ImaginedSelf key={JSON.stringify([scope, result.scenario_set_ref, scenario.scenario_ref])}
-                scenarioRef={scenario.scenario_ref} styles={styles} />
+                scenario={scenario} styles={styles} />
               <CocolonButton testID={`analysis-if-save-${scenario.scenario_ref}`} title="この方向を保存" disabled={busy || !!recovery}
                 onPress={() => mutation(`save:${scope}:${setRef}:${scenario.scenario_ref}`, 'save', {
                   source_scenario_set_ref: result.scenario_set_ref, selected_scenario_ref: scenario.scenario_ref,

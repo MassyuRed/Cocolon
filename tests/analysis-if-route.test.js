@@ -706,3 +706,27 @@ for (const list of ['保存した方向', '考えた選択肢']) {
     await act(async () => view.unmount());
   });
 }
+
+test('IF shows the generated question once, preserving the difference between feelings and a wish', async () => {
+  const value = candidate(3);
+  const [feeling, wish, own] = value.projection.scenarios;
+  const step = '相手の考えを最後まで聞きます。そんな自分をどう感じますか？';
+  feeling.nodes[1].visible_label = step;
+  feeling.edges.push({ edge_ref: 'e2', from_ref: 'choice', to_ref: 'after', visible_condition_labels: [] });
+  wish.nodes[1].visible_label = '次の本をみんなで選びます。これからも、そんな自分でいたいですか？';
+  own.nodes[1].origin = 'USER_CHOICE';
+  own.nodes[1].visible_label = 'これからも、そんな自分でいたいですか？';
+  const h = harness(async () => value);
+  const Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Dialog, props())); });
+  await fill(view);
+  await act(async () => view.root.findByProps({ testID: 'analysis-if-create' }).props.onPress());
+  const output = JSON.stringify(view.toJSON());
+  assert.equal(output.split(step).length - 1, 1);
+  assert.equal(output.split('これから、そういう自分でいたいですか？').length - 1, 2);
+  assert.equal(output.split('この選び方を重ねた自分を想像すると、どう感じますか？').length - 1, 1);
+  assert.ok(output.includes('1. 元のマップの読み取り') && output.includes('2. もしもの選択・仮定'));
+  assert.ok(output.includes('話が終わってから'));
+  await act(async () => view.unmount());
+});
