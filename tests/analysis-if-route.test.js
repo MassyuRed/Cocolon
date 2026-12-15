@@ -600,6 +600,8 @@ for (const platform of ['ios', 'android']) test(`a saved intent reopens only its
   original.projection.scenarios[0].required_conditions = ['別の案だけに必要な車'];
   original.projection.scenarios[1].required_conditions = ['先に部屋の音を確かめる時間'];
   original.projection.scenarios[1].frictions = ['開館前に着く負担'];
+  const savedWords = '先に時間を確かめます。これからもそういう自分でいたいですか？';
+  original.projection.scenarios[1].nodes[1].visible_label = savedWords;
   original.projection.scenarios[1].unmodelled_factors = ['開館時刻は未確認'];
   const other = copy(original);
   other.scenario_set_ref = 'scenario-set:newer@1';
@@ -628,6 +630,8 @@ for (const platform of ['ios', 'android']) test(`a saved intent reopens only its
   await button('この方向を選んだときの候補を見る');
   for (const detail of ['先に部屋の音を確かめる時間', '開館前に着く負担', '開館時刻は未確認']) assert(visible().includes(detail));
   assert(!visible().includes('別の案だけに必要な車'));
+  assert(visible().includes(savedWords));
+  assert(!visible().includes('analysis-if-wish-'));
   assert.equal(view.root.findAllByProps({ title: 'この方向を保存' }).length, 0);
   const reads = h.calls.filter(call => call.url.includes('scenario-sets?'));
   assert.equal(reads.length, 3);
@@ -725,8 +729,43 @@ test('IF shows the generated question once, preserving the difference between fe
   const output = JSON.stringify(view.toJSON());
   assert.equal(output.split(step).length - 1, 1);
   assert.equal(output.split('これから、そういう自分でいたいですか？').length - 1, 2);
-  assert.equal(output.split('この選び方を重ねた自分を想像すると、どう感じますか？').length - 1, 1);
+  const feelingPrompt = 'この選び方を重ねた自分を想像すると、どう感じますか？';
+  assert.equal(output.split(feelingPrompt).length - 1, 2);
+  assert.equal(output.split(own.nodes[1].visible_label).length - 1, 2);
+  const part = output.slice(output.indexOf('次の本をみんなで選びます。'), output.indexOf('analysis-if-wish-' + wish.scenario_ref));
+  assert(part.includes(feelingPrompt) && part.indexOf(feelingPrompt) < part.indexOf(own.nodes[1].visible_label));
+  assert.equal(wish.nodes[1].visible_label, '次の本をみんなで選びます。これからも、そんな自分でいたいですか？');
+  assert.equal(view.root.findByProps({ testID: 'analysis-if-wish-' + wish.scenario_ref + '-0' }).props.accessibilityLabel,
+    'これからの自分について、そうありたい');
   assert.ok(output.includes('1. 元のマップの読み取り') && output.includes('2. もしもの選択・仮定'));
   assert.ok(output.includes('話が終わってから'));
+  await act(async () => view.unmount());
+});
+
+test('IF keeps both prompts once and preserves the number for a standalone simulated wish', async () => {
+  const value = candidate(3);
+  const [both, onlyWish, unrelated] = value.projection.scenarios;
+  const feeling = 'こういう自分をどう思いますか？';
+  const wish = 'これからもそういう自分でいたいですか？';
+  both.nodes[1].visible_label = '次の人を待ちます。' + feeling + wish;
+  onlyWish.nodes[1].visible_label = 'そんな自分でありたいと思いますか？';
+  unrelated.nodes[1].visible_label = '「どう感じますか？」と相手に尋ねます。いつなら話せますか？';
+  const original = copy(value);
+  const h = harness(async () => value);
+  const Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Dialog, props())); });
+  await fill(view);
+  await act(async () => view.root.findByProps({ testID: 'analysis-if-create' }).props.onPress());
+  const output = JSON.stringify(view.toJSON());
+  for (const words of [feeling, wish, onlyWish.nodes[1].visible_label, unrelated.nodes[1].visible_label]) {
+    assert.equal(output.split(words).length - 1, 1);
+  }
+  assert.equal(output.split('この選び方を重ねた自分を想像すると、どう感じますか？').length - 1, 2);
+  assert.equal(output.split('これから、そういう自分でいたいですか？').length - 1, 1);
+  const display = output.slice(output.indexOf(onlyWish.visible_label), output.indexOf(onlyWish.nodes[1].visible_label));
+  assert(display.lastIndexOf('2. もしもの選択・仮定') > display.indexOf('どう感じますか？'));
+  assert.deepEqual(value, original);
+  assert.equal(h.calls.length, 1);
   await act(async () => view.unmount());
 });
