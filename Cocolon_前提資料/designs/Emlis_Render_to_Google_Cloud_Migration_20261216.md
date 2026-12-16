@@ -8,7 +8,7 @@
 
 **12月16日の検証結果**　移行準備の6項目を隔離環境で検証。対象561件を手元と [GitHub](https://github.com/MassyuRed/mashos-api/actions/runs/49730644311) で確認した。API、ワーカー、通知、日次の各コンテナが起動した。**本番切替は保留。** [検証範囲と残件](#latest)を参照。
 
-**今回の範囲**　検証用 Google Cloud プロジェクトは有効で、請求先を接続済み。Cloud Shell での照会まで。Cloud Run の有効化・配備、GitHub への Google 権限付与、本番移行、一般公開、販売開始は未実施。配備直前に稼働版を再確認する。
+**今回の範囲**　検証用 Google Cloud プロジェクトは有効で、請求先を接続済み。Cloud Shell での照会と [GitHub の実行元の確認](#github-read)まで完了。Google からの応答は未確認。Cloud Run の有効化・配備、本番移行、一般公開、販売開始は未実施。配備直前に稼働版を再確認する。
 
 | Mash が判断する点 | 推奨案 | 先に確認すること |
 |---|---|---|
@@ -88,6 +88,13 @@
 | ChatGPT の既存プラグイン | この作業環境とカタログでは Cloud Run 一式を扱う専用連携を確認できなかった。Google Drive や Gmail の接続からは権限を引き継げない | 現時点で華恋からプロジェクト内の直接照会・配備は未検証 |
 | Google 公式の MCP（AI と外部ツールの接続規格） | Cloud Run 専用はサービスの照会・一覧・配備に対応。公開された5操作にはワーカープール・定時処理・権限管理が含まれない。より広い Google Cloud CLI 用はプレビューで認証・課金操作等に制限あり | Google の ChatGPT 向け手順は Business を指定。OpenAI のフル対応は Web 版 Business・Enterprise・Edu 向け。今の環境での直接接続を前提にせず、プラン変更は保留 |
 | GitHub Actions | 華恋が移行準備ブランチに[自動試験](https://github.com/MassyuRed/mashos-api/blob/1d950f0cc33909ca6aefa6543b6389bf53c7298c/.github/workflows/emlis-cloud-run-smoke.yml)を登録し、対象ファイルの更新で起動して結果を取得した。手動起動は未検証 | この試験での権限はリポジトリの読取りのみ。Google への接続権限は付与していない。検証先の照会から改めて確認する |
+
+<a id="github-read"></a>
+### 検証先の読み取り
+
+12月16日、[初回の照会ジョブ](https://github.com/MassyuRed/mashos-api/actions/runs/49733144070/attempts/1)で GitHub が発行した情報を照合した。初回は Google と通信していない。検証用の GitHub 環境を新設し、移行準備ブランチ1本からだけ使えるようにした。公開資料には接続先の番号を載せない。
+
+[初期設定と確認の手順](https://github.com/MassyuRed/mashos-api/blob/fb832007951f660135c7db660d6df813e22ffe62/ops/cloud_run/SANDBOX.md)では、Google が許可するのは検証先のプロジェクト情報の照会1項目。担当者・リポジトリ・ブランチ・環境・実行ファイル・版を限定する。許可は設定時から24時間。認証用の設定は期限後も残る。配備、課金、権限追加、秘密値の読出しを許可しない。初期設定の模擬試験13件は §11 の561件と別に実施。
 
 ### 初回の担当と実証順序
 
@@ -271,7 +278,7 @@ Render の4処理は第1節の版と一致。停止中の問い通知も維持�
 
 ### 検証専用プロジェクトと自動試験
 
-作成直後の請求未接続から、Mash が検証用プロジェクトへ既存請求先を関連付けた。12月16日の Cloud Shell の再照会で対象 ID、ACTIVE、請求の True、サービスの表示なし、完了表示を確認。請求先の接続とクレジット残高・実請求額の確認は別。作業ブラウザの管理画面は HTTP 403。本人の Cloud Shell からの照会に成功した段階で、GitHub からの操作権限はない。既存のアプリ通知・購入用プロジェクトは変更していない。初回の[起動試験](https://github.com/MassyuRed/mashos-api/actions/runs/49725337322)に続き、14時59分に[修正版の起動試験](https://github.com/MassyuRed/mashos-api/actions/runs/49730644311)が完了。試験用 ZIP の手動実行は不要。
+作成直後の請求未接続から、Mash が検証用プロジェクトへ既存請求先を関連付けた。12月16日の Cloud Shell の再照会で対象 ID、ACTIVE、請求の True、サービスの表示なし、完了表示を確認。請求先の接続とクレジット残高・実請求額の確認は別。作業ブラウザの管理画面は HTTP 403。この時点では本人の Cloud Shell からの照会に成功。続く [GitHub からの照会](#github-read)は別途記録する。既存のアプリ通知・購入用プロジェクトは変更していない。初回の[起動試験](https://github.com/MassyuRed/mashos-api/actions/runs/49725337322)に続き、14時59分に[修正版の起動試験](https://github.com/MassyuRed/mashos-api/actions/runs/49730644311)が完了。試験用 ZIP の手動実行は不要。
 
 | 対象 | 試験で確認した範囲 | 残る確認 |
 |---|---|---|
@@ -341,7 +348,7 @@ Render の4処理は第1節の版と一致。停止中の問い通知も維持�
 ### 判断を進める順番
 
 1. **手元の準備**　上記6項目の隔離試験まで完了。通知の実送信・設定移管、旧更新処理の廃止、実環境の権限と実機での確認、期限の確定は本番への適用前に行う。隔離 SQL は本番に適用しない。
-2. **東京で行う試験**　接続確認までが今回の範囲。次は検証専用の操作権限、対象サービスの有効化と費用の確認。イメージ保管先、処理別の実行アカウントとログ制御を用意し、非公開で起動を確認する。続いて架空データで4処理の連携、外部接続、通知、障害復旧と切り戻しを試す。本人認証や追加費用が必要になる前に Mash に伝える。
+2. **東京で行う試験**　[検証用の接続](#github-read)に続いて、試験配備に必要な限定権限、対象サービスの有効化と費用を確認する。イメージ保管先、処理別の実行アカウントとログ制御を用意し、非公開で起動を確認する。続いて架空データで4処理の連携、外部接続、通知、障害復旧と切り戻しを試す。本人認証や追加費用が必要になる前に Mash に伝える。
 3. **本番切替**　[照会](#inquiry)への回答を含む取扱条件、第6・7節の試験、初回 Web 配布物、外部通知先、復旧先を確認してから判断する。iOS・Android の接続は各版の初回公開前に確認する。
 
 [Cloud Run の終了猶予](https://docs.cloud.google.com/run/docs/container-contract)は10秒。処理の途中で停止しても入力や返事を失わないことを試す。[常駐ワーカー](https://docs.cloud.google.com/run/docs/deploy-worker-pools)で計画停止時の猶予が足りなければ、ワーカーのみを [Compute Engine](https://docs.cloud.google.com/compute/docs/instances/graceful-shutdown-overview) に移す案も比較する。突発停止への備えはどちらでも必要。Google Cloud 内の代替構成でも必須条件が満たせず、Render がその条件と契約条件を満たすと確認できた場合に、Render の継続が必要と判断する。
