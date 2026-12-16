@@ -62,7 +62,8 @@ export function normalizeInputDraftData(data = {}) {
     memo: String(data?.memo || ""),
     memoAction: String(data?.memoAction || ""),
     selectedCategories: normalizeDraftStringArray(data?.selectedCategories),
-    sendEmotionNotification: data?.sendEmotionNotification !== false,
+    // Preserve explicit opt-outs on drafts saved before the notification field was renamed.
+    sendEmotionNotification: data?.sendEmotionNotification !== false && data?.sendFriendNotification !== false,
   };
 }
 

@@ -36,7 +36,7 @@ test('deleted account cleanup removes its question and subscriber theme preferen
   const cleanup = load('lib/accountLocalCleanup.js', {
     '@react-native-async-storage/async-storage': storageMock,
     './deepInsightDraftStorage': deepInsightDrafts,
-    './inputDraftStorage': { clearInputDraft: async owner => calls.push(['draft', owner]) },
+    '../screens/input/inputDraftModel': { clearInputDraft: async owner => calls.push(['draft', owner]) },
     '../theme/subscriptionThemes': subscriptionThemes,
   });
   for (const owner of ['A', 'B']) {
@@ -69,7 +69,7 @@ test('local cleanup failures do not block completed account deletion', async () 
       getAllKeys: async () => { throw Error('storage failure'); },
     } },
     './deepInsightDraftStorage': { clearDeepInsightDrafts: async () => { throw Error('storage failure'); } },
-    './inputDraftStorage': { clearInputDraft: async owner => { clearedOwner = owner; throw Error('storage failure'); } },
+    '../screens/input/inputDraftModel': { clearInputDraft: async owner => { clearedOwner = owner; throw Error('storage failure'); } },
     '../theme/subscriptionThemes': load('theme/subscriptionThemes.js', {}),
   });
   await cleanup.clearDeletedAccountLocalState(' A ');

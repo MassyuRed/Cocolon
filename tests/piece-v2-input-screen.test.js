@@ -335,6 +335,23 @@ test('owner-scoped draft save and reload retain both fields, all scene selection
   assert.equal(legacy.memoAction, '旧行動');
 
   const legacyKey = model.buildInputDraftStorageKey(OWNER);
+  for (const [choice, enabled] of [
+    [{ sendFriendNotification: false }, false],
+    [{ sendEmotionNotification: true, sendFriendNotification: false }, false],
+    [{ sendEmotionNotification: false, sendFriendNotification: true }, false],
+    [{ sendFriendNotification: true }, true],
+    [{}, true],
+  ]) {
+    storage.set(legacyKey, JSON.stringify({ version: 1, userId: OWNER,
+      savedAt: new Date().toISOString(), data: { memo: '続き', ...choice } }));
+    const restored = (await model.loadInputDraft(OWNER)).data;
+    assert.equal(restored.sendEmotionNotification, enabled);
+    assert.equal(restored.memo, '続き');
+    await model.saveInputDraft(OWNER, restored);
+    const saved = JSON.parse(storage.get(legacyKey)).data;
+    assert.equal(saved.sendEmotionNotification, enabled);
+    assert.equal(Object.hasOwn(saved, 'sendFriendNotification'), false);
+  }
   const draftText = { memo: '当時の気づき。\n今は別の見方もあります。', memoAction: '翌日に相談しました。',
     selectedCategories: ['価値観'], sendEmotionNotification: false };
   const legacySelf = { type: inputOptions.SELF_INSIGHT, strength: 'strong' };
