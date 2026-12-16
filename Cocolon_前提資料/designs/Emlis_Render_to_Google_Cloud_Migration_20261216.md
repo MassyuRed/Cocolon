@@ -1,0 +1,226 @@
+# Emlis｜Render から Google Cloud への移行前設計
+
+2026年12月16日・日本時間 ｜ 設計案 ｜ 対象は Web 先行公開と、その後のアプリ運営
+
+**判断**　東京の Cloud Run に API・常駐ワーカー・定時処理を分けて移す。先に、入力受付の直後にサーバーが終了しても、後から返事を読める仕組みを検証する。ここが移行の成否を決める。Google Cloud の利用条件を確認し、実データを扱う準備が整うまでは架空入力で進める。
+
+**最初の実装課題**　現行版に架空の入力を1件送り、受付直後に検証用 API を停止する。再起動後に未処理分が見つかるか、本人が再び開くまでに初回の返事が1件だけ保存されるかを確認する。この試験を先に作れば、Google Cloud を契約する前に必要な修正範囲を絞れる。
+
+**今回の範囲**　資料・コード・稼働構成・問い合わせ状況の照合と設計。環境構築、課金開始、権限付与、移行、一般公開、販売開始は未実施。以下の新構成、設定値、試験、切替手順は提案。実装時に配備版を取り直す。
+
+| Mash が判断する点 | 推奨案 | 先に確認すること |
+|---|---|---|
+| どこまで動かすか | Render の稼働中 4 件を移す。停止中 1 件は停止を維持 | 旧アプリ、通知、購入イベントの宛先も調べる |
+| 何を残すか | Supabase の認証・DB、Runpod の推論、Vercel の Web、Stripe とストア決済を継続 | 保存先は移さない。必要な処理状態の記録には DB の追加変更があり得る |
+| 華恋が継続運用できるか | GitHub から、承認した版だけを短時間の権限で配備する | 読み取り、検証環境への反映、前版への復旧を順に実証する |
+| いつ切り替えるか | 一般公開前の短いメンテナンス枠で一度に担当を交代 | 実データの利用条件、二重実行防止、復旧先、実機試験がそろってから |
+
+[現在の構成](#inventory) ・ [設計](#runtime) ・ [運用権限](#access) ・ [契約と保護](#privacy) ・ [接続先](#switches) ・ [試験](#tests) ・ [切替と復旧](#cutover) ・ [照会文](#inquiry)
+
+<a id="inventory"></a>
+## 1. 現在動いているものと移行先
+
+12月16日の Render は全件が米国 Virginia、Python 実行。下表の版は [mashos-api](https://github.com/MassyuRed/mashos-api) の配備済みコミット。定時処理にはそれぞれ独自の版がある。最初の比較はこの組み合わせを基準にする。
+
+| Render の名前 | 観測した状態・版 | Google Cloud 東京（`asia-northeast1`）の候補 |
+|---|---|---|
+| `mashos-api` | 1 CPU・2 GiB × 1、[840c2559](https://github.com/MassyuRed/mashos-api/commit/840c25594baa0281d8619dcec27465ed8da77ebd) | Cloud Run サービス。Web・アプリ・決済通知の受付 |
+| `mashos-astor-worker` | 1 CPU・2 GiB × 1、[840c2559](https://github.com/MassyuRed/mashos-api/commit/840c25594baa0281d8619dcec27465ed8da77ebd) | Cloud Run ワーカープール。待ち仕事を取得して実行 |
+| `report-distribution-push` | 5分おき、[72f867ef](https://github.com/MassyuRed/mashos-api/commit/72f867ef110c7b33831cad55d68bc58db9182521) | Cloud Scheduler → Cloud Run ジョブ。`report_distribution_push 300` |
+| `daily-rollover` | UTC 15時＝日本時間毎日0時、[599b1537](https://github.com/MassyuRed/mashos-api/commit/599b153762a0c4627f7393b31858b137b9cae798) | 同上。`rollover`。日曜・月初の処理も照合 |
+| `today-question-push` | **停止中**。最終配備 [497f7008](https://github.com/MassyuRed/mashos-api/commit/497f7008fec8935885d09d2e430499892189b5bb) | 定時起動を作らない。`today_question_push 300` の記録のみ保管 |
+
+自動配備が有効なのは `daily-rollover` のみ。作業直前に全件の版、起動方法、停止状態、設定名、次回実行時刻を控える。定時処理の版を更新する場合は移行と分けて差分を試験する。
+
+**どこを情報が通るか**　端末から API へ届く本人の文章・行動・感情・強度・役割・回答を、権限と機能に応じて処理する。履歴や生成結果は Supabase 東京（`ap-northeast-1`）に残る。推論時に必要な範囲は Runpod Secure Cloud のスウェーデン（`EU-SE-1`、A5000 1台）へ渡る。生成結果と問いへの回答を保存し、本人が読み直す。本人が投稿を選んだピースの公開と、元の非公開記録を区別する。
+
+- Supabase は確認時に正常。Edge Functions 0件、`pg_cron`・`pg_net` は未導入。public の関数本文・トリガー引数から `onrender.com` の直接記述は見つからなかった。動的に作る URL、認証メール、外部管理画面は別途確認する。
+- API・ワーカー・配信・日次・停止中の順に Render 直設定の名前は 63・21・4・2・4 件。共有設定やファイルを含む総数ではない。配信側の直設定は FCM と Supabase 関連で、Web Push 用 VAPID は見当たらない。実際の送信担当を追跡し、鍵の配布先を増やさない。
+- 配信は直近25回、日次は直近7回が成功。12月14日15時46分と51分に配信候補の取得で 502 があり、15時55分に回復した。原因は未確定。ジョブの終了結果に加え、候補取得数、処理件数、失敗数と未処理の経過時間を見る。
+
+<a id="runtime"></a>
+## 2. 作り替える箇所と残す動作
+
+### 2.1 入力保存から初回の返事まで
+
+現行は [初回応答の受付](https://github.com/MassyuRed/mashos-api/blob/840c25594baa0281d8619dcec27465ed8da77ebd/ai/services/ai_inference/emlis_ai_reply_service.py#L160-L174) が `thread_reply_pending` を返し、[同じプロセス内のタスク](https://github.com/MassyuRed/mashos-api/blob/840c25594baa0281d8619dcec27465ed8da77ebd/ai/services/ai_inference/emlis_thread_factory.py#L48-L67) が後から初回生成を進める経路を持つ。[入力後処理](https://github.com/MassyuRed/mashos-api/blob/840c25594baa0281d8619dcec27465ed8da77ebd/ai/services/ai_inference/api_emotion_submit.py#L2173-L2234) にも非同期の起動がある。既存のワーカーがまだ取得できない段階で API が止まると、入力だけ残り、読み直しても生成を開始しないおそれがある。
+
+**設計案**　API が受付完了を返す時点で、次に何をすべきかを DB から復元可能にする。既存の状態・キュー・排他処理を先に確認し、不足がある箇所だけを追加する。
+
+| 止まった場所 | 再開時の動作 | してはいけないこと |
+|---|---|---|
+| 入力保存から仕事の登録まで | 保存と仕事の記録を一つの DB 処理で確定するか、保存済みの未登録分を検出して補う。入力・処理種別・対象版で一意にする | 受付だけ成功させて仕事をメモリだけに残す |
+| 取得後、推論呼出し前 | ワーカーが期限付きで担当を確保。期限切れ・未呼出しを確認して再取得。古い担当からの書込みを拒否 | 新旧ワーカーが同時に同じ仕事を進める |
+| `CALL_STARTED` 後、結果不明 | 保存状態と照合し、不明分を隔離・通知。回復方法を決め、画面の待機を有限にする | 推論済みか不明なものを自動で再送する |
+| 完了後・回答後・削除後 | 本人、対象版、権限、削除状態を確定直前に照合。保存済みは同じ結果を返す | GET・プラン変更での再生成、古い結果の上書き、削除した本文の復活 |
+
+入力後の集計・キュー登録、回答・削除後のマップ更新、最終利用時刻の更新も一覧化する。欠落すると本人の表示や権限に影響するものを優先する。状態追加は旧版でも読める形にし、旧版へ戻す前に新形式の未処理分を照合する。
+
+### 2.2 実行単位と初期設定
+
+| 単位 | 最初の設定案 | 合格の目安 |
+|---|---|---|
+| API | 1 vCPU・2 GiB、最小1・最大1を起点に、リクエスト終了後も CPU を割り当てるインスタンス単位課金。タイムアウト仮値300秒 | 画面を閉じても完了し、再起動を挟んでも処理の所在を確認できる。並列数は実測で調整 |
+| 常駐ワーカー | 1 vCPU・2 GiB、手動で1台。検証前・退避時は0台 | 取得停止、実行中の処理の完了、再開を確認。終了シグナル後の短い猶予に長い推論を依存させない |
+| 定時処理 | 1ジョブにつき1タスク、並列1、初回はタスク再試行0。Scheduler 側も再試行を別に設定。UTC で `*/5 * * * *` と `0 15 * * *` | 起動が重なっても対象日・種類・宛先等の処理済み記録で重複を防ぐ。失敗だけを特定して再実行できる |
+
+最小1台でも同じプロセスの生存は保証されない。ワーカーの古い仕事を回収する待ち時間はコード上の既定が900秒。実効値、実行時間、期限延長、停止後の回収条件を照合する。Scheduler は専用の実行主体から Cloud Run v2 の `jobs.run` を OAuth で呼ぶ。起動の受付、ジョブの終了、DB への反映、配信結果を別々に記録する。[配信の現行版](https://github.com/MassyuRed/mashos-api/blob/72f867ef110c7b33831cad55d68bc58db9182521/ai/services/ai_inference/app.py#L1407-L1420) は処理結果を出力して正常終了する経路があり、[日次の現行版](https://github.com/MassyuRed/mashos-api/blob/599b153762a0c4627f7393b31858b137b9cae798/ai/services/ai_inference/app.py#L1345-L1354) は月次の一部の失敗を終了コードに反映する。各配備版で件数と失敗状態を拾い、ログ出力は識別情報を取り除く。
+
+参考　[CPU と課金](https://docs.cloud.google.com/run/docs/configuring/billing-settings) ・ [コンテナ終了時の挙動](https://docs.cloud.google.com/run/docs/container-contract) ・ [東京でのワーカープール](https://docs.cloud.google.com/run/docs/deploy-worker-pools) ・ [台数調整](https://docs.cloud.google.com/run/docs/configuring/workerpools/manual-scaling) ・ [定時実行](https://docs.cloud.google.com/run/docs/execute/jobs-on-schedule) ・ [Scheduler の再配信](https://docs.cloud.google.com/scheduler/docs/overview)
+
+### 2.3 同じ版を同じ設定で動かせるようにする
+
+1. 配備済み API 版に Dockerfile は見当たらない。各配備版から Python・ライブラリ・起動方法を再現するコンテナを作り、依存版を固定。Artifact Registry に保存し、ビルド元の完全なコミット ID と生成物の識別子（digest）を対応付ける。検証済みの同じ生成物を本番へ昇格する。
+2. API の作業場所は `ai/services/ai_inference`。直下の `requirements.txt` にはルートと差があり `jsonschema>=4.21.1` を含む。現行と同じ `create_application(piece_preview_configuration=…)` を起動用モジュールに明示する。Uvicorn は `0.0.0.0`、実行時の `PORT` を使用。アクセスログ無効・httpx は WARNING を再現する。
+3. ピースのプレビュー、保存、本人再読、画像化、本人削除の要求・準備設定、600秒の期限、`piece.rn_bitmap_renderer.ios.v1` を維持する。公開用 `PIECE_V2_PUBLICATION_ENABLED` と `PIECE_V2_PUBLICATION_READY` は独立に照合する。単純な `app:app` 起動で機能が欠けないか確認する。
+4. ワーカーと定時処理はリポジトリ直下の依存を使う。ワーカーは `python ai/services/ai_inference/astor_worker.py`、定時処理は `python ai/services/ai_inference/app.py` に表の引数を渡す。アプリが HTTP を待たなくてよい実行形態を使う。
+5. `COCOLON_EMLIS_THREAD_MODE` とリリース許可、観測・自然応答それぞれのモデル設定を照合。モード欠落で旧経路へ戻るのを防ぐ。書込みを止める際は保存済みの訂正を読める `read_only` を検討し、他の書込みも個別に止める。`/healthz` だけで合格にしない。
+
+<a id="access"></a>
+## 3. 華恋が継続して配備・確認する方法
+
+**第一候補は GitHub Actions と Google Cloud の短時間認証。** GitHub に「指定した版を検査・配備する手順」を保存し、実行中だけ Google が対象の作業に必要な権限を発行する。長期間使える Google の秘密鍵をチャットに渡す必要がない。初回は本番への自動反映を無効にする。
+
+| 方法 | 今回確認できたこと | 判断 |
+|---|---|---|
+| ChatGPT の既存プラグイン | この作業環境とカタログでは Cloud Run 一式を扱う専用連携を確認できなかった。Google Drive や Gmail の接続からは権限を引き継げない | 現時点で華恋からプロジェクト内の直接照会・配備は未検証 |
+| Google 公式の MCP（AI と外部ツールの接続規格） | Cloud Run 専用はサービスの照会・一覧・配備に対応。公開された5操作にはワーカープール・定時処理・権限管理が含まれない。より広い Google Cloud CLI 用はプレビューで認証・課金操作等に制限あり | Google の ChatGPT 向け手順は Business を指定。OpenAI のフル対応は Web 版 Business・Enterprise・Edu 向け。今の環境での直接接続を前提にせず、プラン変更は保留 |
+| GitHub Actions | この連携から通常ファイルの更新・実行結果の確認が可能。ワークフローの書込み権限と手動実行は未実証。専用の手動起動操作は今回のツール一覧にない | 認証と実行を順に試す。起動できなければ、初期は GitHub 画面で対象版を確認して手動実行し、華恋が結果を照合 |
+
+### 初回の担当と実証順序
+
+1. **Mash と確認すること**　Google の管理アカウント、検証用・本番用プロジェクト、支払い先、予算通知先、使用するドメイン。既存 Firebase の所有・用途を確認し、アプリ通知のためのプロジェクトを不用意に変更しない。本人ログインや契約同意が必要な画面では Mash が対応する。
+2. **初期管理者が設定すること**　必要な API、予算通知、Artifact Registry、Secret Manager、実行主体（プログラムごとのサービスアカウント）、GitHub からの認証を検証用から準備。Workload Identity Federation で所有者・リポジトリの数値 ID、許可したブランチとワークフロー、環境を制限する。対象は配備元 `MassyuRed/mashos-api`。外部 PR や資料更新で配備権限を与えない。
+3. **華恋が準備すること**　コンテナ、設定名と用途の対応、テスト、配備・復旧の手順。GitHub の認証処理を必要なジョブに限定し `contents: read` と `id-token: write` を使用。ビルド、配備、API、ワーカー、各定時処理、起動担当を分離。配備担当には対象だけの更新と指定した実行主体の使用を許可し、管理者権限や秘密値の一覧取得を与えない。
+4. **実証すること**　① 検証先の名前と稼働版を読む → ② 架空データだけで検証版を配備 → ③ 配備結果とエラー件数を GitHub で確認 → ④ 前版へ戻して同じ検査を実行。未許可の環境・版は拒否されることも試す。各段階で誰が操作し、どこで本人の承認が要ったかを残す。
+5. **実証後**　対象版・環境・処理を明記した手動起動を基本とする。検証環境は必要なら承認した配備指定ファイルの変更時だけ起動できるようにする。本番は確認済みの digest と前版を表示し、承認後に進める。任意のコマンドや秘密値を入力できる仕組みは作らない。
+
+参考　[Google の ChatGPT 接続条件](https://docs.cloud.google.com/mcp/configure-mcp-ai-application?hl=en) ・ [OpenAI の対応範囲](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) ・ [Cloud Run の操作一覧](https://docs.cloud.google.com/run/docs/reference/mcp) ・ [CLI 連携](https://docs.cloud.google.com/sdk/use-gcloud-mcp) と [制限](https://docs.cloud.google.com/sdk/reference/mcp) ・ [GitHub からの短時間認証](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)
+
+<a id="privacy"></a>
+## 4. 本人の文章を扱う前の確認
+
+**東京に置くのは API・ワーカー・定時処理。** スウェーデンでの推論は残る。ログ、バックアップ、障害対応で担当者がアクセスする国も確認が必要。サービス会社が契約上引き受ける範囲と、Emlis が利用者へ説明して個人情報を扱える条件を分けて記録する。
+
+| 項目 | 12月16日時点 | 次に必要な記録 |
+|---|---|---|
+| Google Cloud | 前回のメールに「契約上の正式な法的通知だけを読む」と自動返信。担当部署の受付は未確認 | [照会文](#inquiry)を正式窓口へ。受付番号、回答、該当条項、対象サービス、必要設定を保存。通常の日記と病名・治療が自発的に書かれた場合を分ける |
+| Render | 今回の利用条件に関する確答を確認できていない | 利用が認められない場合は実データの中継・比較・復旧先から外す。旧クライアントの送信も防ぐ |
+| Runpod | DPA（データ処理に関する契約）は署名済み。健康情報が含まれ得る旨の初回連絡で通知要件を満たすか追加照会済み | 回答と必要な書面を保管。実際に送る前に扱える根拠を文書化し、必要な通知を完了。診断目的がなくても自由記述に含まれ得る |
+| Emlis・他の委託先 | Supabase 東京を継続。Web、通知、決済の送信内容も確認対象 | サービスごとに情報の種類・目的・保存場所・国外からの取扱い・再委託先・期間・削除・問い合わせ先を整理。取得と国外での取扱いの根拠、必要な本人説明・同意と記録方法を確認する |
+
+Free でも本人の文章を処理する。一般購入の停止だけではこの確認は完了しない。英語対応や新しい国での販売時は、提供対象国、実際の利用地域、契約主体、保存・送信先の変化を再点検する。移行時に公開地域を拡大しない。
+
+### 秘密情報とログ
+
+- Render の直設定、共有グループ、秘密ファイル、外部の送信先制限を用途ごとに照合。移行台帳には設定名・対象・受渡方法・必須条件・確認結果だけを残す。API、ワーカー、配信、日次の実行主体には各自が使うシークレットだけを読ませ、参照バージョンを固定する。
+- FCM、Apple、Google Play の証明書・鍵、`/etc/secrets` 前提を確認。Google の実行権限は実行主体で渡す。別用途の鍵ファイルが必要なら専用のパスに読み取り専用で渡す。検証用と本番用を分離する。
+- アプリ、Cloud Run の自動リクエストログ、例外、監視、ビルドログのすべてで、本文・回答・認証ヘッダー・署名・決済本文・URL 中の個人識別子を点検。保存前の除外や経路変更を使い、架空の目印が残らないか試す。ログの保存先・閲覧者・保持期間も決める。
+- 外部サービスに送信元 IP の制限がある場合だけ固定出口の構成と費用を追加する。通知本文や監視通知に日記原文を載せない。
+
+参考　[Google Cloud のデータ処理条件](https://cloud.google.com/terms/data-processing-addendum) ・ [秘密情報の渡し方](https://docs.cloud.google.com/run/docs/configuring/secrets) ・ [Cloud Run のログ](https://docs.cloud.google.com/run/docs/logging)
+
+<a id="switches"></a>
+## 5. 接続先を替える場所
+
+**推奨**　管理する独自ドメイン配下に API 用の固定名を用意する。候補は `api.emlis.app`。使用状況と DNS 権限は未確認。検証は一時 URL で始め、固定名の証明書・HTTPS 経路・費用を確認してから本番の宛先を決める。外部 HTTPS ロードバランサーを使う場合は既定 URL からの迂回も防ぐ。
+
+| 対象 | 変更・確認するもの | 見落とした場合 |
+|---|---|---|
+| [Web 検証版](https://github.com/MassyuRed/emlis-web/tree/3a10213d2a7879df3b51b836c687aac8537b7330) | `app/app/client.ts` の `NEXT_PUBLIC_EMLIS_API_URL`、`layout.tsx` の先行接続、`app/u/public-profile.ts` のサーバー側候補と既定値。Vercel で再ビルド | 新しい画面でも古い JS や Render の既定値が使われる。Web は API のリダイレクトを拒否する |
+| [公式サイト](https://github.com/MassyuRed/emlis-web/tree/4f25efa8aafaefe3a02a12cf680423f3f867790c) | `MASHOS_PUBLIC_API_BASE_URL` と `MASHOS_API_BASE_URL`、`app/u/[friend_code]/page.tsx` と `opengraph-image.tsx`。公開サイトと検証版の設定・配備を別々に確認 | 本人画面が動いても公開プロフィールや共有画像だけが失敗する |
+| [iOS・Android](https://github.com/MassyuRed/Cocolon/blob/743df6d6423a20c629587636543add1a66ab4494/lib/compat/legacyWireContracts.js) | `EXPO_PUBLIC_API_BASE_URL`、`EXPO_PUBLIC_PIECE_API_URL`、`EXPO_PUBLIC_ANALYSIS_API_URL`、`EXPO_PUBLIC_MYMODEL_API_URL`、`lib/iap/iapService.js` の既定値とビルド設定。新しい両 OS の配布物を検査 | 配布済みバイナリの接続先はサーバー側だけでは書き換わらない。配布済み範囲と旧版利用者の有無を確認し、更新・案内・旧版停止方法を先に決める |
+| 認証・PWA・通知 | Web の公開元、manifest の ID と範囲、VAPID 鍵と連絡先、`EMLIS_WEB_PUSH_ALLOWED_USER_IDS` を維持。Supabase の確認・再設定リンク、サービスワーカー、開きっぱなしの画面、再読込も試す | 再ログイン、再登録や通知重複、検証対象外への誤送信 |
+| API の入口 | `MYMODEL_CORS_ORIGINS` に許可する Web 側の配信元を設定。`Authorization` と `X-Platform` を含む事前確認を試す。利用者認証、公開経路、署名付き通知、内部処理を区分 | ブラウザだけが失敗する、または内部処理が公開される。CORS は本人確認の代用にならない |
+| 配信元の説明 | 両 Web 版 `app/privacy/page.tsx` の米国 Render 表記、アプリから開くポリシー、利用規約、サポート、`/subscription/bootstrap` のリンク。実際の併存・切替日に合わせて改訂 | 表示内容と実際に処理する会社・国が食い違う |
+
+コード、ビルド後の JS・アプリ、テスト・監視・運用スクリプトに残る `onrender.com` と `RENDER_EXTERNAL_URL` を棚卸しする。実機の通信先でも検証する。旧ホスト名は Render 管理下のため、自分の DNS 変更で新 API へ振り替えられない。旧送信先へのアクセスを止められない版がある場合は、対象版の利用を止める方法が決まるまで公開を見送る。
+
+### 決済通知は購入ボタンと分けて切り替える
+
+- **Stripe**　今回の接続先はサンドボックス。本番の通知先、購読イベント、直近の失敗は本番管理画面で再確認する。[受信処理](https://github.com/MassyuRed/mashos-api/blob/840c25594baa0281d8619dcec27465ed8da77ebd/ai/services/ai_inference/api_stripe_web.py#L666) は `POST /subscription/web/webhook`。署名検証まで元のリクエスト本文を保つ。既存宛先の URL 編集と新規宛先の追加を区別し、新規なら専用の署名鍵を用意する。現実装は受信先ごとに一つの鍵を想定。旧鍵で新しい宛先を検証しない。
+- **販売状態**　`EMLIS_STRIPE_ENABLED` を一律に無効にすると通知まで 503 になり得る。`EMLIS_STRIPE_CHECKOUT_ENABLED`、`EMLIS_STRIPE_PREMIUM_CHECKOUT_ENABLED` は一般販売停止を維持。`EMLIS_STRIPE_ACCOUNT_DELETE_GUARD` と Web の戻り先 `EMLIS_STRIPE_WEB_ORIGIN` を照合。購入・解約・返金・未払い・遅延・重複・逆順を架空決済で試し、イベント ID と `emlis_stripe_apply_subscription` の結果を突き合わせる。販売開始や特商法表示の変更は別判断。
+- **ストア**　Google Play は `/subscription/webhooks/google`、Pub/Sub の送信先・期待する宛先（`COCOLON_IAP_GOOGLE_PUBSUB_AUDIENCE`）・送信主体または中継認証を一組で照合。Apple は `/subscription/webhooks/apple` と `/subscription/webhooks/apple/sandbox` の登録先を本番・試験ごとに確認する。`COCOLON_IAP_PUBLIC_API_BASE_URL` を明示し、Render が自動設定する URL への依存を外す。
+- **切替中**　有効な受信先、最後に反映したイベント、未配信分を控える。新しい受信先の署名・権限反映を確認し、未達だけを照合・再送する。旧環境と新環境の両方が無条件で利用権を更新しないようにする。[Stripe の受信仕様](https://docs.stripe.com/webhooks)
+
+<a id="tests"></a>
+## 6. 移行を許可できるか判断する試験
+
+**検証環境**　最初はローカルの隔離 DB、推論の代替応答、架空決済、通知の受け皿を使う。Google 側も本番と別の接続先であることを起動時に確認する。実 GPU、外部の検証環境、実機通知を使う段階は利用範囲と費用を確定してから進める。実際の日記の複製や本番キューの消費を試験に使わない。
+
+| 試験 | 合格条件 |
+|---|---|
+| 接続・権限 | 移行直前の版で再計測する。現基準は公開2経路が200、未認証5経路が401、廃止3経路が410。本文と権限も一致。他人の非公開記録は取得不可 |
+| 入力と停止 | 思考・行動・5種の感情と強度・役割・非公開、強度を伴わない自己理解を試す。受付直後に画面を閉じ、追加アクセスなしで保存。登録前後、推論中、保存直後に検証用プロセスを強制終了し、欠落・二重確定・未処理の放置がない |
+| CMEE・EmlisAI | Free は当回のみで問いなし。Plus は関連履歴と最大1問。Premium は関連履歴・わたしマップと最大3問。回答が十分なら途中で終了。呼び名、本人と他人、予定と実行、見送り、感情の強弱を混同せず、診断や記録にない断定がない。再読で保存文を維持 |
+| 問い・分析 | テーマと Premium のふりかえり、2回答の反映、わたしマップ本文・根拠・図の線、もしもルートの条件を守る3案と選択・メモ、こころグラフの期間と日付境界。既存データを一括再生成しない |
+| ピースと公開範囲 | 生成、期限前後、保存、本人再読、画像化、本人が選択した投稿、共鳴・通知・履歴、削除、ブロックを Web・両 OS で確認。非公開入力や別人の情報を露出させない |
+| アカウント・課金 | アカウント作成、別ブラウザの一回限りの再設定、プロフィール、通報、退会時の購読確認。未入金で昇格せず、通知を繰り返しても利用権は一度だけ反映。一般購入と Premium の一般選択を開けない |
+| 配信・日次 | 専用端末のみに各1回。候補0件、取得失敗、同時起動、日曜・月初が重なる日を模擬し、集計・マップ・通知に重複や漏れがない。停止中の配信は0回 |
+| 速度と費用 | 同じ架空入力・同じ推論条件で1人、10人、100人の順に比較。先頭・中央値・遅い側の95％点・全員完了、失敗、キューの最長待ち時間、DB・推論通信を分けて集計。1人・10人の悪化を100人の平均で隠さない |
+
+Web の待ち時間は通常30秒、テーマ140秒、もしもルート220秒、ピース250秒の経路がある。サーバーの300秒だけでは間に合わない。端末のタイムアウト後に結果が残った場合の再取得、再送の重複防止も試す。9B の生成文は文面の完全一致だけで採点せず、保存後の再読では同じ文が返ることを確認する。
+
+**中止基準**　権限外の閲覧、未入金の昇格、二重処理、本文のログ流出、入力や回答の欠落は1件でも切替中止。旧版から続く失敗は別表に記録し、新規の失敗は解消または原因と影響を確認して再判定する。直近議事録に残る旧試験5件と実機未確認分を合格扱いにしない。
+
+<a id="cutover"></a>
+## 7. 実施順と切り戻し
+
+| 順番 | 作業 | 次へ進む条件 |
+|---|---|---|
+| 1　先行して進める | Google の正式窓口を確認。並行して既存タスクの登録・回収経路を追い、現行版で架空入力の基準結果を取る | 未処理の検出方法、復旧方法、未回答の契約事項が明確 |
+| 2　ローカルで再現 | 各版のコンテナ、秘密値を含まない設定一覧、停止・再開試験を作る | 実データや新規クラウド課金なしで、同じ起動方法と処理結果を再現 |
+| 3　検証用 Google Cloud | 予算・対象を決めて認証、東京の実行環境、ログ制御を作成。新しい定時起動は停止、ワーカーは0台から開始 | 華恋による照会・配備・復旧手順と Mash の操作箇所を実証。検証先だけへの接続を確認 |
+| 4　通し試験 | 架空データで第6節を実施。検証 Web、両 OS、決済・通知の試験先を接続。旧版への復旧を実演 | 試験結果、費用見込み、残件、公開説明、実データの取扱条件、復旧先を確認 |
+| 5　本番の準備 | 本番に候補版と復旧版を用意。利用者の受付は閉じ、定時起動は停止、ワーカー0台のまま。両方の配備版・設定版・送信先を記録 | 切替時間、担当、停止条件、復旧手段を確認。契約や実機の未解決があればここで保留 |
+| 6　担当交代 | 下記の順で実施。切替前後の件数と時刻を控える | 新規入力、保存済みの再読、通知、署名検証、配備した版が一致 |
+| 7　安定確認 | 5分配信を複数回と日本時間0時の日次を少なくとも1回確認。翌日も旧 URL、未達、重複、料金、処理遅延を点検 | 旧版利用者・未達イベントの対処と復旧期間を確認後、旧権限の失効・Render の縮退や解約を別途判断 |
+
+### 切替当日
+
+1. 日本時間0時付近を避ける。版の更新と新規書込みをいったん止める。決済通知は別扱いにし、受信を継続するか送信元での再送を確保する。
+2. 旧定時起動を止め、最終完了の対象日・配信枠・未達分を控える。旧 API 内の非同期処理、キュー待機、実行中、結果不明、期限切れを照合。解消できない件があれば交代を止める。
+3. 旧ワーカーの新規取得を停止し、実行中0件と旧プロセス停止を確認。新ワーカーを1台だけ開始し、対象 DB と取得状況を確認。新旧を同時に本番キューにつながない。
+4. 新 API の認証・公開・廃止経路を確認。固定名、Web、アプリ、決済通知先を計画どおり切り替える。旧画面からの送信を確認し、本人用の確認経路から入力・再読を検査する。
+5. 次の未処理枠から定時起動を一つずつ有効化。空白時間の処理は対象を照合して必要分だけ補う。元の受付範囲まで戻す。一般公開・一般販売の範囲は広げない。
+
+### 障害時
+
+| 障害 | 先に止めるもの | 復旧方法 |
+|---|---|---|
+| API の応答・認証・権限異常 | 影響する新規受付 | Google 側で確認済みの前リビジョンに通信を戻す。初回移行では先に現行相当の復旧版を用意。安全な版がなければメンテナンスを維持 |
+| ワーカーの滞留・重複 | 新しい仕事の取得 | 実行中を照合して新しい版の台数を0にし、復旧版を1台へ。API の通信切替だけでは戻らない |
+| 定時処理の失敗・誤配信 | 該当 Scheduler と未完了の送信 | 前のジョブ定義・版へ戻し、処理記録を見て欠けた対象だけを補う |
+| 決済通知の不一致 | 購入受付、誤った利用権の確定 | 受信経路と対応する署名鍵・宛先設定を一組で復旧。決済会社の事実とイベント ID を照合し、未達分だけ再処理 |
+
+**復旧時も保存済みの入力と購入記録を守る。** DB 全体を過去時点に巻き戻さない。Render に実データを渡す条件が成立していない場合は旧環境への転送を行わない。安全な復旧先がなければ受付を止め、保存済みデータを保全してから修復する。
+
+### 費用と運用記録
+
+- 常時1台ずつの案では、30日稼働で API とワーカーがそれぞれ720時間。計1,440 vCPU 時間・2,880 GiB 時間。5分配信は8,640回、日次は30回。待機中も費用が生じる。1台構成は移行比較の出発点で、障害耐性や将来の必要台数は負荷試験後に決める。
+- [東京の料金](https://cloud.google.com/run/pricing)でサービスとワーカープールを分け、定時処理、外部通信、ログ、ビルド・保管、秘密情報、固定 IP やロードバランサー、検証環境、Render と併存する日数を加算。既存の GPU・DB 費は別計上。初回は長期割引を前提にしない。予算通知に加えて最大台数と検証終了時の停止手順を決める。
+- 配備記録に日時、環境、処理名、元コミット、digest、設定の版、件数、最長待ち時間、エラー分類、前版、復旧結果を残す。公開資料や議事録に本文、秘密値、本人識別子を載せない。
+
+<a id="inquiry"></a>
+## 8. Google Cloud への照会文案
+
+[コンプライアンス・データ保護窓口](https://support.google.com/cloud/contact/dpo?hl=en)は対象のプロジェクト番号を要求する。対象がまだなければ[導入前の相談窓口](https://cloud.google.com/contact?hl=ja)で担当部署への取次ぎを依頼する。無関係なプロジェクト番号や実際の利用者の文章は送らない。以下は再照会用の案で、今回の設計作業では未送信。
+
+> **Emlis — pre-deployment questions about Cloud Run and Japan’s APPI**
+>
+> We are preparing a consumer journaling service in Japan. We plan to run an API, a background worker and scheduled jobs using Cloud Run services, worker pools and jobs in Tokyo. Our primary database is in Japan and a separate inference provider processes selected content in Sweden.
+>
+> Users enter personal reflections and emotions. We do not provide medical diagnosis or treatment or request medical records. Users may voluntarily mention a diagnosed condition or treatment. Could you route the following questions to the Google Cloud team responsible for contractual and data protection matters?
+>
+> 1. Under the standard terms, may these services process ordinary reflections and incidental references to a diagnosis or treatment? Please distinguish transient processing, storage and logging.
+> 2. What safeguards, advance notices or additional agreements, if any, are required before such text reaches each service?
+> 3. Does the Cloud Data Processing Addendum apply to all three services for a Japanese customer without a separate signature or opt-in? Which entities, countries and subprocessors may be involved, including support access and logs?
+> 4. Are request or response bodies retained outside customer-configured logging? Please describe retention periods, available controls and how to receive subprocessor change notices.
+>
+> Please reply in writing with applicable terms and documentation. This is an inquiry only. Please leave our account, plan and services unchanged.
+
+## 9. 判断の基礎にした資料
+
+[製品全体と現状](../00_cocolon_current_product_and_state.md) ・ [12月16日までの議事録](../weekly_reviews/Cocolon_Weekly_Review_20261128.md) ・ [CMEE 補助経路活用の詳細設計](cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md) ・ [観測と構造分析の理論本文](cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)
+
+現行の情報の流れは [入力・保存](../02A_cocolon_national_system_input_save_dispatch.md)、[ワーカー・公開・読出し](../02B_cocolon_national_system_snapshot_worker_publish_read.md)、[境界の検証](../02C_cocolon_contract_boundary_validation.md) と実装を照合した。上記の配備版と、Render・Supabase・Runpod の確認時点の状態を基準にする。Google Cloud の実プロジェクト、請求設定、各社の本番通知先、端末での切替結果は未確認。
