@@ -272,7 +272,6 @@ export default function InputScreen({ navigation, route, onInitialInputSettled, 
   const [showMemoSection, setShowMemoSection] = useState(true);
   // 展開式入力（タップで開く）
   const [activeField, setActiveField] = useState(null); // "memo" | "memoAction" | null
-  const [isSecret, setIsSecret] = useState(false);
   const [sendEmotionNotification, setSendEmotionNotification] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [piecePreviewVisible, setPiecePreviewVisible] = useState(false);
@@ -289,7 +288,6 @@ export default function InputScreen({ navigation, route, onInitialInputSettled, 
     setShowMemoSection(true);
     setActiveField(null);
     resetMemoInputHeights();
-    setIsSecret(false);
     setSendEmotionNotification(true);
     setPiecePreviewVisible(false);
     setPiecePreviewPayload(null);
@@ -475,7 +473,6 @@ const safeInsets = useSafeAreaInsets();
     );
     setSendEmotionNotification(TUTORIAL_INPUT_SAMPLE.sendEmotionNotification !== false);
     resetMemoInputHeights(110, 72);
-    setIsSecret(false);
     setActiveField(null);
   }, [
     shouldApplyTutorialCategoriesSample,
@@ -490,11 +487,9 @@ const safeInsets = useSafeAreaInsets();
         memo,
         memoAction,
         selectedCategories,
-        isSecret,
         sendEmotionNotification,
       }),
     [
-      isSecret,
       memo,
       memoAction,
       selectedCategories,
@@ -510,7 +505,6 @@ const safeInsets = useSafeAreaInsets();
     setMemo(normalized.memo);
     setMemoAction(normalized.memoAction);
     setSelectedCategories(normalized.selectedCategories);
-    setIsSecret(false);
     setSendEmotionNotification(normalized.sendEmotionNotification);
     setShowMemoSection(
       normalized.selectedEmotions.some((item) => item?.type === SELF_INSIGHT) ||
@@ -1022,7 +1016,6 @@ const safeInsets = useSafeAreaInsets();
       setShowMemoSection(true);
       setActiveField(null);
       resetMemoInputHeights();
-      setIsSecret(false);
       Keyboard.dismiss();
 
       const replyPending = Array.isArray(inputFeedbackAI?.rejection_reasons)
@@ -2043,7 +2036,6 @@ function createStyles(COLORS, ui) {
 
     /**
      * 設定風トグル（文章 + ON/OFF）
-     * - シークレットメモ（既存機能）
      * - 感情通知（送信しない設定）
      */
     preferenceCard: {
@@ -2089,37 +2081,6 @@ function createStyles(COLORS, ui) {
     },
 
 
-    /** シークレット */
-    secretToggle: {
-      flexDirection: "row",
-      alignItems: "center",
-      alignSelf: "flex-start",
-      marginTop: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: COLORS.CARD_BORDER,
-      backgroundColor: COLORS.FIELD_BG,
-    },
-    secretToggleOn: {
-      backgroundColor: COLORS.GOLD_BUTTON,
-      borderColor: COLORS.GOLD_BUTTON_BORDER,
-    },
-    secretToggleText: {
-      fontSize: 12,
-      color: text.description ?? COLORS.TEXT_SUBTLE,
-      fontWeight: "600",
-    },
-    secretToggleTextOn: {
-      color: COLORS.ACCENT_TEXT,
-    },
-    secretHint: {
-      marginTop: 6,
-      fontSize: 11,
-      lineHeight: 16,
-      color: text.description ?? COLORS.TEXT_SUBTLE,
-    },
     /** goldButton（共通） */
     buttonWrapper: {
       marginTop: 8,

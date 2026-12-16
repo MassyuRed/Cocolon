@@ -1138,7 +1138,7 @@ for (const configuredBase of [null, 'https://emlis-development.invalid///']) {
       if (route === '/emotion/history/search') value = { items: [row], meta: { has_more: false } };
       else if (route === '/emlis/threads/by-input/input') value = savedDto;
       else if (route === '/emlis/threads/thread/answers') value = savedDto = { ...completed, can_write: true };
-      else if (route === '/emotion/secret' || route === '/emotion/history/input') value = {};
+      else if (route === '/emotion/history/input') value = {};
       else assert.fail(`unexpected route: ${route}`);
       return { ok: true, status: 200, json: async () => value, text: async () => JSON.stringify(value) };
     });
@@ -1182,8 +1182,7 @@ for (const configuredBase of [null, 'https://emlis-development.invalid///']) {
     assert.equal(calls.length - beforeMissingRead, 2);
     assert.ok(calls.slice(beforeMissingRead).every(c =>
       c.options.method === 'GET' && c.url === `${expectedBase}/emlis/threads/by-input/input`));
-    await act(async () => root.root.findAllByType('TouchableOpacity').find(b =>
-      b.findAllByType('Icon').some(i => i.props.name === 'lock-open-outline')).props.onPress());
+    assert.doesNotMatch(JSON.stringify(root.toJSON()), /Secretのみ|通常のみ|lock-(open|closed)-outline/);
     await act(async () => root.root.findAllByType('TouchableOpacity').find(b =>
       b.findAllByType('Icon').some(i => i.props.name === 'trash-outline')).props.onPress());
     await act(async () => confirmDelete());
@@ -1193,13 +1192,13 @@ for (const configuredBase of [null, 'https://emlis-development.invalid///']) {
       ['POST', `${expectedBase}/emlis/threads/thread/answers`], ['GET', `${expectedBase}/emlis/threads/by-input/input`],
       ['POST', `${expectedBase}/emotion/history/search`],
       ['GET', `${expectedBase}/emlis/threads/by-input/input`], ['GET', `${expectedBase}/emlis/threads/by-input/input`],
-      ['POST', `${expectedBase}/emotion/secret`], ['DELETE', `${expectedBase}/emotion/history/input`],
+      ['DELETE', `${expectedBase}/emotion/history/input`],
     ]);
     assert.ok(calls.every(c => c.options.headers.Authorization === 'Bearer synthetic-token'));
     const submitted = JSON.parse(calls[2].options.body);
     assert.equal(submitted.question_id, 'question'); assert.equal(submitted.answer_text, '今は嬉しい。');
     assert.equal(submitted.expected_revision, initial.revision); assert.ok(submitted.idempotency_key);
-    assert.deepEqual(JSON.parse(calls[7].options.body), { emotion_id: row.id, is_secret: true, created_at: row.created_at });
+    for (const i of [0, 4]) assert.equal('secret_filter' in JSON.parse(calls[i].options.body), false);
   });
 }
 
@@ -1418,6 +1417,15 @@ test('Home emotion history reuses only its still-authorized initial page across 
   await act(async () => list().props.onEndReached());
   assert.equal(calls.at(-1).offset, 50);
   assert.deepEqual(ids(), ['initial-page', 'next-page']);
+  for (const [label, order] of [['古い順', 'asc'], ['新しい順', 'desc']]) {
+    const button = root.root.findAllByType('TouchableOpacity').find(b =>
+      b.findAllByType('Text').some(t => t.props.children === label));
+    await act(async () => button.props.onPress());
+    assert.equal(calls.at(-1).order, order);
+    assert.equal(calls.at(-1).offset, 0);
+    assert.deepEqual(ids(), ['initial-page']);
+  }
+  assert.ok(calls.every(c => !('secret_filter' in c)));
 });
 
 // This build regression also uses the app's existing RN / Metro dependencies.

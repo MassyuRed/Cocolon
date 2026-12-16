@@ -316,7 +316,7 @@ test('owner-scoped draft save and reload retain both fields, all scene selection
       memo: ' 本人が考えたこと。\nまだ答えは出ていません。 ',
       memoAction: '話を聞きました。\nその後は行動しませんでした。',
       selectedEmotions: INPUT_EMOTIONS.map(type => ({ type, strength })),
-      selectedCategories: INPUT_CATEGORIES, isSecret: false, sendEmotionNotification: false,
+      selectedCategories: INPUT_CATEGORIES, sendEmotionNotification: false,
     };
     await model.saveInputDraft(OWNER, data);
     const wire = JSON.parse(storage.get(model.buildInputDraftStorageKey(OWNER)));
@@ -330,11 +330,13 @@ test('owner-scoped draft save and reload retain both fields, all scene selection
       'legacy numeric or missing strength is a medium default, never a selectable zero or a strong value');
   }
   const legacy = model.normalizeInputDraftData({ memo: '旧入力', memoAction: '旧行動', isSecret: true });
-  assert.equal(legacy.isSecret, false);
+  assert.equal(Object.hasOwn(legacy, 'isSecret'), false);
+  assert.equal(legacy.memo, '旧入力');
+  assert.equal(legacy.memoAction, '旧行動');
 
   const legacyKey = model.buildInputDraftStorageKey(OWNER);
   const draftText = { memo: '当時の気づき。\n今は別の見方もあります。', memoAction: '翌日に相談しました。',
-    selectedCategories: ['価値観'], isSecret: false, sendEmotionNotification: false };
+    selectedCategories: ['価値観'], sendEmotionNotification: false };
   const legacySelf = { type: inputOptions.SELF_INSIGHT, strength: 'strong' };
   const legacyWire = selectedEmotions => JSON.stringify({ version: 1, userId: OWNER,
     savedAt: new Date().toISOString(), data: { ...draftText, selectedEmotions } });

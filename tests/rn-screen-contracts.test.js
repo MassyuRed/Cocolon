@@ -247,6 +247,8 @@ test('InputScreen keeps the emotion input, Emlis reply, draft, DeepInsight, and 
     'from "./input/InputToastOverlay";',
   ], 'InputScreen.js');
 
+  assert.doesNotMatch(inputDraft, /isSecret/);
+  assert.doesNotMatch(read('screens/AnalysisHistoryScreen.js'), /emotion\/secret|secret_filter|Secretのみ/);
   assertIncludes(inputDraft, [
     'export const INPUT_DRAFT_TTL_HOURS = 48;',
     'export async function saveInputDraft',
@@ -255,7 +257,6 @@ test('InputScreen keeps the emotion input, Emlis reply, draft, DeepInsight, and 
     'export function normalizeInputDraftData',
     'export function hasInputDraftContent',
     'export function formatDraftSavedAt',
-    'isSecret: false',
     'AsyncStorage.setItem',
     'AsyncStorage.getItem',
   ], 'inputDraftModel.js');

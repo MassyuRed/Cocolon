@@ -27,7 +27,6 @@ import { useEmlisThread } from "./input/useEmlisThread";
 import EmlisThreadModal from "./input/EmlisThreadModal";
 import { useAppRuntime } from "../AppRuntimeContext";
 
-const EMOTION_SECRET_URL = "/emotion/secret";
 const EMOTION_HISTORY_SEARCH_URL = "/emotion/history/search";
 
 const PAGE_LIMIT = 50;
@@ -235,7 +234,6 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
   const emlisThread = useEmlisThread({ userId: ownerId || "", subscriptionTier });
   const [query, setQuery] = useState(""); // 入力中（未実行でも変わる）
   const [executedQuery, setExecutedQuery] = useState(""); // 最後に実行した検索語
-  const [secretFilter, setSecretFilter] = useState("all"); // all | public | secret
   const [order, setOrder] = useState("desc"); // 'desc' 新しい順 / 'asc' 古い順
 
   const [rows, setRows] = useState([]);
@@ -249,7 +247,6 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
-  const [updatingId, setUpdatingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
   const { themeName, colors } = useTheme();
@@ -294,7 +291,6 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
       parsedUi.keywords.length > 0 ||
       parsedUi.strengthLabels.length > 0 ||
       !!parsedUi.dateLabel ||
-      secretFilter !== "all" ||
       order !== "desc";
 
     if (!hasAnyCondition) return "";
@@ -305,22 +301,13 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
     if (parsedUi.strengthLabels.length) parts.push(parsedUi.strengthLabels.join("+"));
     if (parsedUi.dateLabel) parts.push(parsedUi.dateLabel);
 
-    // Always show secret mode in the condition bar (structural)
-    parts.push(
-      secretFilter === "public"
-        ? "通常のみ"
-        : secretFilter === "secret"
-        ? "Secretのみ"
-        : "すべて"
-    );
-
     // Show sort only when non-default (keep UI minimal)
     if (order !== "desc") {
       parts.push(order === "asc" ? "古い順" : "新しい順");
     }
 
     return parts.join(" / ");
-  }, [parsedUi, secretFilter, order]);
+  }, [parsedUi, order]);
 
   const mapApiRow = useCallback((d) => {
     return {
@@ -334,14 +321,12 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
       details: Array.isArray(d?.emotion_details) ? d.emotion_details : [],
       strengthAvg:
         typeof d?.emotion_strength_avg === "number" ? d.emotion_strength_avg : null,
-      isSecret: !!d?.is_secret,
     };
   }, []);
 
   const load = useCallback(
     async function readPage({
       q,
-      secretFilter: secretOverride,
       order: orderOverride,
       offset: offsetArg = 0,
       limit = PAGE_LIMIT,
@@ -361,18 +346,16 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
 
       const effectiveQuery =
         typeof q === "string" ? q.trim() : String(executedQuery || "").trim();
-      const effectiveSecretFilter =
-        typeof secretOverride === "string" ? secretOverride : secretFilter;
       const effectiveOrder = typeof orderOverride === "string" ? orderOverride : order;
 
       const timezone = getDeviceTimeZone();
       const requestedAt = Date.now();
       const revision = getEmotionRecordRevision(ownerId);
       const rereadChangedPage = () => append ? undefined : readPage({
-        q: effectiveQuery, secretFilter: effectiveSecretFilter, order: effectiveOrder,
+        q: effectiveQuery, order: effectiveOrder,
         offset: offsetArg, limit, showLoading,
       });
-      const isDefaultPage = !effectiveQuery && effectiveSecretFilter === "all" && effectiveOrder === "desc"
+      const isDefaultPage = !effectiveQuery && effectiveOrder === "desc"
         && offsetArg === 0 && limit === PAGE_LIMIT && !append;
       const snapshotKey = historyReadSnapshot && !subscriptionLoading && isDefaultPage
         ? JSON.stringify([ownerId, authOwnerGeneration, subscriptionTier, timezone, revision])
@@ -394,7 +377,6 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
         const basePayload = {
           query: effectiveQuery ? effectiveQuery : null,
           timezone, // global対応（IANA TZ）
-          secret_filter: effectiveSecretFilter,
           order: effectiveOrder,
           offset: Number(offsetArg) || 0,
           limit: Number(limit) || PAGE_LIMIT,
@@ -504,7 +486,7 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
       }
     },
     [authOwnerGeneration, canApply, executedQuery, historyReadSnapshot, mapApiRow, order, ownerId,
-      ownerRequest, readScope, secretFilter, subscriptionLoading, subscriptionTier]
+      ownerRequest, readScope, subscriptionLoading, subscriptionTier]
   );
 
   useEffect(() => {
@@ -516,12 +498,11 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
     setHasMore(false);
     setOffset(0);
     setRefreshing(false);
-    setUpdatingId(null);
     setDeletingId(null);
     setLoadingMore(false);
     loadingMoreRef.current = false;
     load({ offset: 0, reuseSnapshot: !previousScope });
-    // Search, filtering, order and paging initiate their own reads.
+    // Search, order and paging initiate their own reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readScope]);
 
@@ -543,64 +524,6 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
       await load({ order: nextOrder, offset: 0, showLoading: true });
     },
     [order, load]
-  );
-
-  const applySecretFilter = useCallback(
-    async (nextFilter) => {
-      if (nextFilter === secretFilter) return;
-      setSecretFilter(nextFilter);
-      await load({ secretFilter: nextFilter, offset: 0, showLoading: true });
-    },
-    [secretFilter, load]
-  );
-
-  const updateSecret = useCallback(
-    async (row) => {
-      if (!canApply()) return;
-      const nextVal = !row.isSecret;
-      setUpdatingId(row.id);
-      setErrorMsg("");
-      try {
-        const res = await apiFetch(EMOTION_SECRET_URL, {
-          ...ownerRequest.options,
-          method: "POST",
-          body: JSON.stringify({
-            emotion_id: row.id,
-            is_secret: nextVal,
-            created_at: row.createdAt,
-          }),
-        });
-
-        if (!res.ok) {
-          const t = await res.text();
-          if (canApply()) setErrorMsg(`更新に失敗しました: ${t || res.status}`);
-          return;
-        }
-        if (historyReadSnapshot) historyReadSnapshot.current = null;
-        notifyEmotionRecordsChanged(ownerId);
-        if (isOwnerCurrent(ownerRequest)) notifyNexusFeedChange(ownerId, ["piece"]);
-        if (!canApply()) return;
-
-        // フィルタに合わなくなった場合は除外（Phase2: 再検索まではしない）
-        if (secretFilter === "public" && nextVal === true) {
-          setRows((prev) => prev.filter((r) => r.id !== row.id));
-          return;
-        }
-        if (secretFilter === "secret" && nextVal === false) {
-          setRows((prev) => prev.filter((r) => r.id !== row.id));
-          return;
-        }
-
-        setRows((prev) =>
-          prev.map((r) => (r.id === row.id ? { ...r, isSecret: nextVal } : r))
-        );
-      } catch (e) {
-        if (canApply()) setErrorMsg(String(e?.message || e));
-      } finally {
-        if (canApply()) setUpdatingId(null);
-      }
-    },
-    [canApply, historyReadSnapshot, isOwnerCurrent, ownerId, ownerRequest, secretFilter]
   );
 
   const deleteRow = useCallback(async (row) => {
@@ -640,9 +563,9 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
   );
 
   const emptyText = useMemo(() => {
-    const hasCondition = !!(executedQuery?.trim() || secretFilter !== "all");
+    const hasCondition = executedQuery?.trim();
     return hasCondition ? "一致する履歴がありません" : "履歴がありません";
-  }, [executedQuery, secretFilter]);
+  }, [executedQuery]);
 
   const handleClear = useCallback(async () => {
     setQuery("");
@@ -727,99 +650,6 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
               />
             </TouchableOpacity>
           </View>
-        </View>
-
-        {/* Secret filter */}
-        <View style={styles.filterRow}>
-          <TouchableOpacity
-            onPress={() => applySecretFilter("all")}
-            accessibilityRole="button" accessibilityState={{ selected: secretFilter === "all", disabled: loading }}
-            style={[
-              styles.filterBtn,
-              themed.filterBtn,
-              { backgroundColor: colors.PANEL_BG, borderColor: colors.CARD_BORDER },
-              secretFilter === "all" && [styles.filterBtnOn, themed.filterBtnOn],
-              secretFilter === "all" && {
-                backgroundColor: colors.SURFACE_TONAL,
-                borderColor: colors.ON_SURFACE_TONAL,
-              },
-            ]}
-            disabled={loading}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                themed.filterText,
-                { color: colors.TEXT_ON_LIGHT },
-                secretFilter === "all" && {
-                  color: colors.ON_SURFACE_TONAL,
-                  fontWeight: "600",
-                },
-              ]}
-            >
-              すべて
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => applySecretFilter("public")}
-            accessibilityRole="button" accessibilityState={{ selected: secretFilter === "public", disabled: loading }}
-            style={[
-              styles.filterBtn,
-              themed.filterBtn,
-              { backgroundColor: colors.PANEL_BG, borderColor: colors.CARD_BORDER },
-              secretFilter === "public" && [styles.filterBtnOn, themed.filterBtnOn],
-              secretFilter === "public" && {
-                backgroundColor: colors.SURFACE_TONAL,
-                borderColor: colors.ON_SURFACE_TONAL,
-              },
-            ]}
-            disabled={loading}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                themed.filterText,
-                { color: colors.TEXT_ON_LIGHT },
-                secretFilter === "public" && {
-                  color: colors.ON_SURFACE_TONAL,
-                  fontWeight: "600",
-                },
-              ]}
-            >
-              通常のみ
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => applySecretFilter("secret")}
-            accessibilityRole="button" accessibilityState={{ selected: secretFilter === "secret", disabled: loading }}
-            style={[
-              styles.filterBtn,
-              themed.filterBtn,
-              { backgroundColor: colors.PANEL_BG, borderColor: colors.CARD_BORDER },
-              secretFilter === "secret" && [styles.filterBtnOn, themed.filterBtnOn],
-              secretFilter === "secret" && {
-                backgroundColor: colors.SURFACE_TONAL,
-                borderColor: colors.ON_SURFACE_TONAL,
-              },
-            ]}
-            disabled={loading}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                themed.filterText,
-                { color: colors.TEXT_ON_LIGHT },
-                secretFilter === "secret" && {
-                  color: colors.ON_SURFACE_TONAL,
-                  fontWeight: "600",
-                },
-              ]}
-            >
-              Secretのみ
-            </Text>
-          </TouchableOpacity>
         </View>
 
         {/* Sort order */}
@@ -1068,70 +898,12 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
                           </TouchableOpacity>
                         )}
                         <TouchableOpacity
-                          onPress={() => updateSecret(item)}
-                          style={[
-                            styles.secretBtn,
-                            themed.secretBtn,
-                            styles.secretBtnSpacer,
-                            { display: "none" },
-                            item.isSecret && [styles.secretBtnOn, themed.secretBtnOn],
-                          ]}
-                          activeOpacity={0.85}
-                          disabled={updatingId === item.id || deletingId === item.id}
-                        >
-                          {updatingId === item.id ? (
-                            <ActivityIndicator
-                              size="small"
-                              color={
-                                item.isSecret
-                                  ? isDark
-                                    ? colors.ACCENT_TEXT
-                                    : "#FFFFFF"
-                                  : isDark
-                                  ? colors.TEXT_ON_LIGHT
-                                  : ui?.text?.primary ?? colors.TEXT_ON_LIGHT
-                              }
-                            />
-                          ) : (
-                            <View style={styles.secretBtnInner}>
-                              <Ionicons
-                                name={
-                                  item.isSecret
-                                    ? "lock-closed-outline"
-                                    : "lock-open-outline"
-                                }
-                                size={16}
-                                color={
-                                  item.isSecret
-                                    ? isDark
-                                      ? colors.ACCENT_TEXT
-                                      : "#FFFFFF"
-                                    : isDark
-                                    ? colors.TEXT_ON_LIGHT
-                                    : ui?.text?.primary ?? colors.TEXT_ON_LIGHT
-                                }
-                                style={{ marginRight: 4 }}
-                              />
-                              <Text
-                                style={[
-                                  styles.secretText,
-                                  themed.secretText,
-                                  item.isSecret && styles.secretTextOn,
-                                ]}
-                              >
-                                {item.isSecret ? "Secret" : "公開"}
-                              </Text>
-                            </View>
-                          )}
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
                           onPress={() => confirmDelete(item)}
                           accessibilityRole="button" accessibilityLabel="この記録を削除する"
-                          accessibilityState={{ disabled: updatingId === item.id || deletingId === item.id, busy: deletingId === item.id }}
+                          accessibilityState={{ disabled: deletingId === item.id, busy: deletingId === item.id }}
                           style={[styles.deleteBtn, themed.deleteBtn]}
                           activeOpacity={0.85}
-                          disabled={updatingId === item.id || deletingId === item.id}
+                          disabled={deletingId === item.id}
                         >
                           {deletingId === item.id ? (
                             <ActivityIndicator
@@ -1139,7 +911,7 @@ export default function AnalysisHistoryScreen({ onBack, navigation, historyReadS
                               color={colors.ERROR}
                             />
                           ) : (
-                            <View style={styles.secretBtnInner}>
+                            <View style={styles.deleteBtnInner}>
                               <Ionicons
                                 name="trash-outline"
                                 size={16}
@@ -1189,10 +961,6 @@ function createStyles(COLORS, ui) {
     searchInput: { ...ui.typography.input, flex: 1, paddingHorizontal: 6, paddingVertical: 12, color: COLORS.TEXT_ON_LIGHT },
     searchIcon: { marginHorizontal: 4 },
     iconButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
-    filterRow: { flexDirection: "row", flexWrap: "wrap", marginTop: 12, gap: 8 },
-    filterBtn: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 24, borderWidth: 1, borderColor: COLORS.CARD_BORDER, backgroundColor: COLORS.FIELD_BG },
-    filterBtnOn: { backgroundColor: COLORS.SURFACE_TONAL, borderColor: COLORS.ON_SURFACE_TONAL },
-    filterText: { ...ui.typography.description, color: COLORS.TEXT_ON_LIGHT },
     orderRow: { flexDirection: "row", flexWrap: "wrap", marginTop: 8, gap: 8 },
     orderBtn: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 24, borderWidth: 1, borderColor: COLORS.CARD_BORDER, backgroundColor: COLORS.FIELD_BG },
     orderBtnOn: { backgroundColor: COLORS.SURFACE_TONAL, borderColor: COLORS.ON_SURFACE_TONAL },
@@ -1219,11 +987,6 @@ function createStyles(COLORS, ui) {
     rowActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
     deleteBtn: { marginLeft: "auto", flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 24, borderWidth: 1, borderColor: COLORS.CARD_BORDER, backgroundColor: COLORS.FIELD_BG },
     deleteText: { ...ui.typography.description, fontWeight: "600", color: COLORS.ERROR },
-    secretBtnSpacer: { marginRight: 8 },
-    secretBtn: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 24, borderWidth: 1, borderColor: COLORS.CARD_BORDER, backgroundColor: COLORS.FIELD_BG },
-    secretBtnOn: { backgroundColor: COLORS.GOLD_BUTTON, borderColor: COLORS.GOLD_BUTTON_BORDER },
-    secretBtnInner: { flexDirection: "row", alignItems: "center" },
-    secretText: { ...ui.typography.description, color: COLORS.TEXT_ON_LIGHT },
-    secretTextOn: { color: COLORS.ACCENT_TEXT },
+    deleteBtnInner: { flexDirection: "row", alignItems: "center" },
   });
 }

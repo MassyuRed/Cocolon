@@ -62,9 +62,6 @@ export function normalizeInputDraftData(data = {}) {
     memo: String(data?.memo || ""),
     memoAction: String(data?.memoAction || ""),
     selectedCategories: normalizeDraftStringArray(data?.selectedCategories),
-    // 新Piece仕様ではシークレットメモUIを表導線から外す。
-    // 旧下書きに isSecret が残っていても、新UIでは常に false として扱う。
-    isSecret: false,
     sendEmotionNotification: data?.sendEmotionNotification !== false,
   };
 }
