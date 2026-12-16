@@ -6,7 +6,7 @@
 
 **判断**　東京の Cloud Run に API・常駐ワーカー・定時処理を分けて移す。先に、入力受付の直後にサーバーが終了しても、後から返事を読める仕組みを検証する。ここが移行の成否を決める。Google Cloud の利用条件を確認し、実データを扱う準備が整うまでは架空入力で進める。
 
-**12月16日の検証結果**　架空の記録を使って新旧の API を切り替えた。移行候補が出した Plus の問いに旧版で回答し、再び移行候補に戻した後も同じ履歴を読めた。旧版で削除した日記は同じ送信番号で再送しても復活しなかった。**本番切替は保留。** [確認できたことと切替の条件](#latest)を参照。
+**12月16日の検証結果**　日記に基づく構造分析と通知予約で、保存の直前に中断した場合と、保存後の応答だけが途切れた場合を検証した。加算と予約は各1回。Web 通知は全体の処理が終わっても端末別の結果が不明なら切り戻しを止める。**本番切替は保留。** [確認できたことと切替の条件](#latest)を参照。
 
 **今回の範囲**　資料・コード・稼働構成の照合、クラウドへの照会とローカルの隔離試験を実施。クラウド環境の作成、課金開始、権限付与、本番移行、一般公開、販売開始は未実施。下記の実施記録以外は設計案。実装時に配備版を取り直す。
 
@@ -250,29 +250,34 @@ Web の待ち時間は通常30秒、テーマ140秒、もしもルート220秒�
 
 **Google Cloud への移行準備を続ける。** 現時点で Render が必要と判断する根拠はない。Google 側から届いたのは受信と転送予定を知らせる自動返信まで。日記や健康に関する記載の取扱条件は未確認。未公開・一般利用者0人・一般販売停止の前提は変わらない。
 
-[検証コードと再実行手順](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/README.md)を移行準備用ブランチに保存。[前回の262件](https://github.com/MassyuRed/mashos-api/blob/a67a33936aa901053ced9b9b380db062c23167da/ops/cloud_run/README.md)を含め、**293件通過、1件は端末の制限で未検証。** 分割して実行し、重複は除いた。従来の処理で欠落や重複が起きる条件を再現した試験も含む。既存の Pydantic 廃止予告あり。外部 AI、端末への送信、本人認証、決済は模擬。本番への変更、配備、クラウドの登録・課金は行っていない。
+[検証コードと再実行手順](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/README.md)を移行準備用ブランチに保存。[前回の293件](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/README.md)を含め、**404件中403件通過、1件は端末の制限で未検証。** 分割して実行し、重複は除いた。従来の処理で欠落や重複が起きる条件を再現した試験も含む。既存の Pydantic 廃止予告あり。外部 AI、端末への送信、本人認証、決済は模擬。本番への変更、配備、クラウドの登録・課金は行っていない。
 
 ### 入力直後に中断した場合
 
 | 場面 | 試作で確認した動作 | 本番切替までに残る確認 |
 |---|---|---|
-| [日記保存後・API の返答前に強制終了](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_post_save.py) | 対象の入力に対して初回応答と後処理を同じ取引で予約。Plus の架空入力を保存した後、別プロセスで初回応答、入力後処理、既存の集計を同時に待ち受けた。返事は1件だけ保存・再読。集計5種類を予約し、構造分析の加算は1回で、通知オフも維持 | 試験は同じ DB へ順番に接続。実環境での同時実行、日記の削除との競合、集計の最終反映を確認 |
-| [Web が同じ日記を再送](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/web_submission.mjs) | [検証版](https://github.com/MassyuRed/emlis-web/tree/3a10213d2a7879df3b51b836c687aac8537b7330)の入力・通信処理に[差分](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/web_submission.patch)を適用。応答が途切れ、入力に戻り65秒後に再送する操作を模擬。両方の送信番号と本文を API に渡し、日記・返事を各1件に保った | 変更はコピーだけ。実機、Web 全体のビルド、実際の履歴検索と接続先の切替を試す。ページの再読込みや別端末からの再入力では送信番号が引き継がれない |
-| [返事の予約だけ失敗](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/atomic_save.sql) | 日記を保持し、待機中と表示しない。失敗の記録が残った場合は本人、入力、設定、プランと期限が一致するものを指定し、予約を1回だけ復旧。試験期限は5分。対象外、変更、削除、期限切れでは復旧しない | 失敗の検出と復旧手順が必要。失敗記録も残らない場合は自動復旧できない。過去の日記の一括再生成は禁止 |
-| [Plus・Premium の初回処理が中断](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_paid_reclaim.py) | 初回の状態を保存した直後に例外を起こし、AI 送信前の引継ぎを確認。入力、参照した履歴、本人の訂正、実効プランが変わった場合は古い内容で生成しない。問いや返事が確定済みなら再送しない | 実際の同時回答と利用権変更を確認 |
-| [AI へ送信した後の停止](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_post_dispatch.py) | 全プランで送信直後、受領の記録後、本文保存後を比較した。確定済みの本文のみを再読。未確定の場合は試行期限後に待機を終了し、旧担当からの遅れた書込みと自動再送を拒否。復帰時には原因別に隔離 | 外部 AI の実行結果そのものが不明な場合がある。保存が確定しない分の調査と本人への案内、遅延時の実機確認が必要 |
-| [Web の応答表示](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/web_thread_read.mjs) | 3プランの読取結果を検証版の表示判定に渡し、生成中から保存済み本文、または「応答を確認する」の案内へ移れることを確認。未確定文は表示しない | 実ブラウザで待機期限前後の再読、画面復帰、通信切断を試す。自動更新の停止後は手動の再確認が必要になり得る |
-| [既存会話](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_coexist.py)と[通常の生成を行わない場合](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_safety_model.py) | 以前の会話を新しい予約の対象に入れず、再読・回答・簡単な訂正を確認。安全上の判定で通常モデルを呼ばないケースでも、終了後に再送しない | 既存のデータ量、再生成を伴う訂正、実ログイン、プランごとの履歴・問い・回答の保存を確認 |
+| [日記保存後・API の返答前に強制終了](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_post_save.py) | 対象の入力に対して初回応答と後処理を同じ取引で予約。Plus の架空入力を保存した後、別プロセスで初回応答、入力後処理、既存の集計を同時に待ち受けた。返事は1件だけ保存・再読。集計5種類を予約し、構造分析の加算は1回で、通知オフも維持 | 試験は同じ DB へ順番に接続。実環境での同時実行、日記の削除との競合、集計の最終反映を確認 |
+| [Web が同じ日記を再送](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/web_submission.mjs) | [検証版](https://github.com/MassyuRed/emlis-web/tree/3a10213d2a7879df3b51b836c687aac8537b7330)の入力・通信処理に[差分](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/web_submission.patch)を適用。応答が途切れ、入力に戻り65秒後に再送する操作を模擬。両方の送信番号と本文を API に渡し、日記・返事を各1件に保った | 変更はコピーだけ。実機、Web 全体のビルド、実際の履歴検索と接続先の切替を試す。ページの再読込みや別端末からの再入力では送信番号が引き継がれない |
+| [返事の予約だけ失敗](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/atomic_save.sql) | 日記を保持し、待機中と表示しない。失敗の記録が残った場合は本人、入力、設定、プランと期限が一致するものを指定し、予約を1回だけ復旧。試験期限は5分。対象外、変更、削除、期限切れでは復旧しない | 失敗の検出と復旧手順が必要。失敗記録も残らない場合は自動復旧できない。過去の日記の一括再生成は禁止 |
+| [Plus・Premium の初回処理が中断](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_paid_reclaim.py) | 初回の状態を保存した直後に例外を起こし、AI 送信前の引継ぎを確認。入力、参照した履歴、本人の訂正、実効プランが変わった場合は古い内容で生成しない。問いや返事が確定済みなら再送しない | 実際の同時回答と利用権変更を確認 |
+| [AI へ送信した後の停止](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_post_dispatch.py) | 全プランで送信直後、受領の記録後、本文保存後を比較した。確定済みの本文のみを再読。未確定の場合は試行期限後に待機を終了し、旧担当からの遅れた書込みと自動再送を拒否。復帰時には原因別に隔離 | 外部 AI の実行結果そのものが不明な場合がある。保存が確定しない分の調査と本人への案内、遅延時の実機確認が必要 |
+| [Web の応答表示](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/web_thread_read.mjs) | 3プランの読取結果を検証版の表示判定に渡し、生成中から保存済み本文、または「応答を確認する」の案内へ移れることを確認。未確定文は表示しない | 実ブラウザで待機期限前後の再読、画面復帰、通信切断を試す。自動更新の停止後は手動の再確認が必要になり得る |
+| [既存会話](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_coexist.py)と[通常の生成を行わない場合](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_safety_model.py) | 以前の会話を新しい予約の対象に入れず、再読・回答・簡単な訂正を確認。安全上の判定で通常モデルを呼ばないケースでも、終了後に再送しない | 既存のデータ量、再生成を伴う訂正、実ログイン、プランごとの履歴・問い・回答の保存を確認 |
 
 ### 保存後の集計・通知を移す条件
 
-[処理別の記録](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/effects.sql)は本文を複製しない。同じ日記の同じ処理は1件に限定する。新しい保存経路でのみ、API 内の同じ後処理の起動を止める。入力自体を優先するため、後処理の予約だけに失敗した場合は、失敗記録と本人・内容が一致し、他の予約がない場合に限って復旧する。復旧記録も失われた場合に過去の日記をまとめて再処理しない。
+[処理別の記録](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/effects.sql)は本文を複製しない。同じ日記の同じ処理は1件に限定する。新しい保存経路でのみ、API 内の同じ後処理の起動を止める。入力自体を優先するため、後処理の予約だけに失敗した場合は、失敗記録と本人・内容が一致し、他の予約がない場合に限って復旧する。復旧記録も失われた場合に過去の日記をまとめて再処理しない。
 
 | 処理 | 結果が分からない場合の扱い |
 |---|---|
-| [5種の集計](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_aggregate_jobs.py) | わたしマップまたは既存レポート、分析用データ、感情集計、アカウント状態、全体の日次集計。予約先への登録と処理済みの記録を一緒に確定する。1種類だけ未登録なら、その分だけを再取得する。既存の再試行上限・優先度・待機期限、手動のマップ生成、混雑時の待機を保つ |
-| [感情通知](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_emotion_notification.py) | 送信希望と受取人の設定を確認。自己理解の入力や日記本文は送らない。書込み前の読み取り失敗だけを再試行する。送信後に結果を失った場合や一部だけ届いた可能性がある場合は、自動再送を止める。実際の端末への到着は未確認 |
-| [構造分析](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/post_save.py) | 同じ日記を繰り返し加算すると、件数と平均が変わる。実行前の中断だけを再取得し、開始後に結果が分からなければ要確認とする。集計先と記録を突き合わせて個別に修復する手順が必要 |
+| [5種の集計](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_aggregate_jobs.py) | わたしマップまたは既存レポート、分析用データ、感情集計、アカウント状態、全体の日次集計。予約先への登録と処理済みの記録を一緒に確定する。1種類だけ未登録なら、その分だけを再取得する。既存の再試行上限・優先度・待機期限、手動のマップ生成、混雑時の待機を保つ |
+| [感情通知の予約](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_notification_jobs.py)・[ワーカーからの実行](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_notification_handoff.py) | 感情ログ、Web 通知、アプリ通知、再集計と完了記録を一括で確定。途中で設定が変わったり、Web 通知の作成だけ失敗したりした場合は予約をまとめて取り消す。確定後に応答を失っても予約は増えない。自己理解の入力と日記本文は送らない |
+| [アプリ通知の送信前確認](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_notification_current.py) | 元の日記を削除・変更した場合や、受信拒否・ブロック・期限切れ・照会不能を検知した場合は送信処理を呼ばない。送信開始後の結果不明や一部成功は自動再送しない。実際の端末への到着は未検証 |
+| [構造分析](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_pattern_jobs.py) | 既存の辞書と計算方法を使い、計算開始時と確定時の記録を照合。対象が変われば古い結果を書き込まない。件数2・平均強度1.5に強度3の1件を追加。保存直前の中断、確定後の応答消失のどちらも最終結果は件数3・平均2 |
+
+新方式の通知予約と構造分析は、DB に登録できなかった分だけを再取得できる。試験では担当が処理を開始してから60秒を期限とし、取得は最大3回とした。通知の予約とアプリ通知の送信前確認は初回予約から5分以内と仮定。外部送信を繰り返してよい時間ではない。旧方式で成否不明になった分は個別に照合する。
+
+**通知の注意点**　非公開の入力で本人が明示的に感情の通知を希望した場合、従来どおり感情と強さは感情ログとアプリ通知の対象になり、Web 通知は対象外。既存の Web 通知は日時で元の入力を照合するため、同時刻の別の入力や時差表記で対象が曖昧なときは予約を保留する。公開前に画面の説明と照合し、送信前の最終確認より後の変更と、削除後に既存の感情ログをどう扱うかを検証する。
 
 <a id="rollback-20261216"></a>
 
@@ -282,27 +287,28 @@ Web の待ち時間は通常30秒、テーマ140秒、もしもルート220秒�
 
 | 確認した場面 | 切り戻しに使う判断 |
 |---|---|
-| [既存の記録が入った DB](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_cutover.py) | 本番 Supabase は7表の定義・主要な権限と関数の照合値を読み取った。日記・会話・プラン判定10本と分析トリガー関数4本の本文の照合値が隔離 DB と一致した。日記や利用者のデータは取得していない。公開関数を作ると匿名・ログイン済みの両方に実行権が付く設定を再現し、追加する12本すべてで両者からの実行を拒否した |
-| [従来の履歴](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_stage_scope.py) | 過去の履歴に同じ処理段階が重複している例で、以前の試作は導入に失敗した。新たに対象になった記録だけ重複を防ぎ、過去の入力を再登録しない。本番に重複があるかは調べていない |
-| [保存が確定する前後](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_cutover_postgres.py) | PostgreSQL 17.12 で保存中は切り戻しを中止。確定後も未完了の予約があれば保留する。保存自体を取り消した場合は日記、予約、送信番号が一緒に消える。切替の途中でわざと失敗させた試験では、部分的な変更は残らなかった |
-| [回答待ちと削除](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/cutover_fixture.py) | 追加した書込み用関数10本と内部関数の実行権、会話用トリガー6本の動作を一時停止。読取り2本と保存記録を残す。旧版で Plus の問いに回答し、再移行しても同じ履歴を読めた。別の日記を旧版で削除し、元の送信番号で再登録できないことと、関連する分析・もしもルートの削除動作を確認した。分析の参照先は試験に必要な列に限った |
-| [旧 API への再送](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_key_rollback.py) | 以前の版では同じ日記が2件になった。[復旧用 API](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/rollback_key_guard.patch) は送信番号付きの再送・新規入力を保存前に止める。復旧中は該当 Web の新しい入力も止まる。送信番号を外してやり直さない |
-| [時刻と保存確認](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/web_rollback.mjs) | 時差情報のない履歴を UTC として照合し、東京・ロサンゼルス・UTC で試験。時刻や内容に差がある場合や、同じ候補が複数ある場合は確定扱いしない。入力画面と依存ファイルの型検査を通過。[日次集計の試作](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_submission_time.py) で時差付き入力の日付が前後にずれる問題も修正した |
-| [通知の二重送信](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_notification_rollback.py) | 旧版では上限1回の通知も再取得できた。未処理の通知や新形式の成否不明の送信があれば旧ワーカーへの切替を保留。検証では集計だけに対象を限定し、通知処理の自動追加を止めた場合に再取得を防げた。送達の有無は別途照合する |
+| [既存の記録が入った DB](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_cutover.py) | 本番 Supabase は日記・会話等の7表に加え、構造分析・通知関連の定義と権限を読み取った。日記・会話・プラン判定10本、分析トリガー関数4本、通知とブロック関連6本の本文の照合値が隔離 DB と一致した。日記や利用者のデータは取得していない。公開関数を作ると匿名・ログイン済みの両方に実行権が付く設定を再現し、追加する17本すべてで両者からの実行を拒否した |
+| [従来の履歴](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_stage_scope.py) | 過去の履歴に同じ処理段階が重複している例で、以前の試作は導入に失敗した。新たに対象になった記録だけ重複を防ぎ、過去の入力を再登録しない。本番に重複があるかは調べていない |
+| [保存が確定する前後](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_cutover_postgres.py) | PostgreSQL 17.12 で日記の保存中と通知の予約中は切り戻しを中止。確定後も未完了の予約があれば保留する。保存自体を取り消した場合は日記、予約、送信番号が一緒に消える。通知予約を確定した場合と、いったん取り消してから予約した場合のどちらでも、感情ログと Web 通知イベントは各1件、処理依頼は計3件。切替の途中でわざと失敗させた試験では、部分的な変更は残らなかった |
+| [回答待ちと削除](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/cutover_fixture.py) | 追加した書込み用関数10本と内部関数の実行権、会話用トリガー6本の動作を一時停止。読取り2本と保存記録を残す。旧版で Plus の問いに回答し、再移行しても同じ履歴を読めた。別の日記を旧版で削除し、元の送信番号で再登録できないことと、関連する分析・もしもルートの削除動作を確認した。分析の参照先は試験に必要な列に限った |
+| [旧 API への再送](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_key_rollback.py) | 以前の版では同じ日記が2件になった。[復旧用 API](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/rollback_key_guard.patch) は送信番号付きの再送・新規入力を保存前に止める。復旧中は該当 Web の新しい入力も止まる。送信番号を外してやり直さない |
+| [時刻と保存確認](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/web_rollback.mjs) | 時差情報のない履歴を UTC として照合し、東京・ロサンゼルス・UTC で試験。時刻や内容に差がある場合や、同じ候補が複数ある場合は確定扱いしない。入力画面と依存ファイルの型検査を通過。[日次集計の試作](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_submission_time.py) で時差付き入力の日付が前後にずれる問題も修正した |
+| [通知の二重送信](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_notification_rollback.py) | 旧版では上限1回の通知も再取得できた。未処理の通知や新形式の成否不明の送信があれば旧ワーカーへの切替を保留。検証では集計だけに対象を限定し、通知処理の自動追加を止めた場合に再取得を防げた。送達の有無は別途照合する |
+| [Web 通知の端末別判定](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/web_push_state.sql)・[試験](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_web_push_state.py) | 親の処理が完了でも、端末別に未処理・中断・結果不明・再試行上限・失敗・記録不一致が残れば保留。判定に必要な行が見えない場合も止める。出力は件数と真偽値。通知事業者の受付から端末表示までは判断できない。複数端末の一部の登録と配信履歴が一緒に消えている場合、残る記録だけでは元の配信先すべてを復元できない |
 
-試作は架空のデータ専用。実際の DB 全体の複製、実通信、クラウド間の切替は行っていない。旧版への切り戻しは、保存先の DB を維持して実行するプログラムを戻すことを指す。旧処理を動かす場所も、日記を扱える条件を満たす必要がある。
+試作は架空のデータ専用。フォロー関係と通知設定の参照先は簡略化した。切り戻し時は、試作で追加した関数のうち15本の処理を止め、保存済みの記録を読める2本を残す。実際の DB 全体の複製、実通信、クラウド間の切替は行っていない。旧版への切り戻しは、保存先の DB を維持して実行するプログラムを戻すことを指す。旧処理を動かす場所も、日記を扱える条件を満たす必要がある。
 
 ### 動作環境と運用の確認
 
 - **4処理の起動**　API・ワーカー・通知配信・日次集計は稼働中の版に合わせ、ローカルの依存ライブラリを各70、66、50、56個に絞って起動入口を確認した。切り戻し用 API も70個の依存で起動確認した。通常の起動コマンドを試作から外し、誤配備を防いだ。
-- **[常駐ワーカー](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_initial_worker_loop.py)**　既存の集計、初回応答、入力後処理の停止を連動。処理中の猶予は仮に7秒。停止通知は登録した関数の呼出しで模擬した。処理時間、同時負荷、実際の強制停止を確認する。API から移すキュー設定、観測モード、集計ごとの有効化・待機時間、日次のタイムゾーンと集計用 ID、通知の配信設定を照合する。
-- **[Web の配信元](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_cors_candidate.py)**　許可した HTTPS 配信元で送信番号と既存機能のヘッダーを確認した。候補の API は設定漏れ・ワイルドカード・不正な一覧では配信元情報付きの通信を拒否する。配信元情報のない通信用の認証・署名検証は別途必要。
-- **[DB の競合](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_claim_prepared.py)**　PostgreSQL 17.12 で未確定の取引を残し、別のプロセスから初回取得、期限切れ後の再取得、送信開始時のロック、確定・取消を確認した。API とワーカーの引継ぎは同じ試験用 DB に順番に接続。端末のソケット制限により、独立した2接続の同時競合が1件未実施。
-- **[ログ](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_submit_logging.py)・[定時処理](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/tests/test_cron_candidate.py)**　日記のファイル追記、代替保存を止め、保存失敗・読出し再試行・件数取得失敗のログを比較。配信設定を取得できない場合は保留し、送信後の記録失敗を識別。日次・週次・月次の失敗を検出。クラウド側の記録と実通知は未確認。
+- **[常駐ワーカー](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_initial_worker_loop.py)**　既存の集計、初回応答、入力後処理の停止を連動。処理中の猶予は仮に7秒。停止通知は登録した関数の呼出しで模擬した。処理時間、同時負荷、実際の強制停止を確認する。API から移すキュー設定、観測モード、集計ごとの有効化・待機時間、日次のタイムゾーンと集計用 ID、通知の配信設定を照合する。
+- **[Web の配信元](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_cors_candidate.py)**　許可した HTTPS 配信元で送信番号と既存機能のヘッダーを確認した。候補の API は設定漏れ・ワイルドカード・不正な一覧では配信元情報付きの通信を拒否する。配信元情報のない通信用の認証・署名検証は別途必要。
+- **[DB の競合](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_claim_prepared.py)**　PostgreSQL 17.12 で未確定の取引を残し、別のプロセスから初回取得、期限切れ後の再取得、送信開始時のロック、確定・取消を確認した。API とワーカーの引継ぎは同じ試験用 DB に順番に接続。端末のソケット制限により、独立した2接続の同時競合が1件未実施。
+- **[ログ](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_submit_logging.py)・[定時処理](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_cron_candidate.py)**　日記のファイル追記、代替保存を止め、保存失敗・読出し再試行・件数取得失敗のログを比較。配信設定を取得できない場合は保留し、送信後の記録失敗を識別。日次・週次・月次の失敗を検出。クラウド側の記録と実通知は未確認。
 
 ### 判断を進める順番
 
-1. **追加費用のない準備**　本番用の変更案には、既存のアクセス制限、Web 通知との連動、送信結果不明の個別照合、構造分析の二重加算防止、設定移行を反映する。削除時に日記 ID と照合値を消した後、送信番号だけをいつまで残すか決める。隔離試験用 SQL は本番に適用しない。
+1. **追加費用のない準備**　本番用の変更案で、通知の結果不明分の個別照合、旧版の非公開設定変更と構造分析の競合、通知設定の引継ぎを確認する。既存のアクセス制限と Web の下書き復元を検証し、削除後に送信番号だけをいつまで残すか決める。隔離試験用 SQL は本番に適用しない。
 2. **環境を用意して行う試験**　独立した2接続と Docker での検証を行う。Google Cloud のプロジェクト、費用、権限を確認し、架空データで4処理の起動、外部接続、通知、障害復旧と切り戻しを検証する。登録や本人認証、追加費用が必要になる前に Mash に伝える。
 3. **本番切替**　[照会](#inquiry)への回答を含む取扱条件、第6・7節の試験、初回 Web 配布物、外部通知先、復旧先を確認してから判断する。iOS・Android の接続は各版の初回公開前に確認する。
 
