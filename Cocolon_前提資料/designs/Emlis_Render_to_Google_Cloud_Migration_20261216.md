@@ -1,14 +1,14 @@
 # Emlis｜Render から Google Cloud への移行前設計
 
-2026年12月16日・日本時間 ｜ 検証用プロジェクトを作成、Docker の起動試験を完了 ｜ 対象は Web 先行公開と、その後のアプリ運営
+2026年12月16日・日本時間 ｜ 請求先の接続確認と6項目の隔離試験を完了 ｜ Web 先行公開と、その後のアプリ運営
 
 **公開状況**　Mash 確認。12月16日時点で Emlis は未リリース、一般利用者は0人。Web 版を先に公開する。初回公開用の接続先を確定してから公開するので、旧アプリ利用者への更新案内や互換用の Render 維持は不要。検証データや登録済みの通知先は、一般利用者数とは別に保全・照合する。
 
 **判断**　東京の Cloud Run に API・常駐ワーカー・定時処理を分けて移す。先に、入力受付の直後にサーバーが終了しても、後から返事を読める仕組みを検証する。ここが移行の成否を決める。Google Cloud の利用条件を確認し、実データを扱う準備が整うまでは架空入力で進める。
 
-**12月16日の検証結果**　[GitHub での自動試験](https://github.com/MassyuRed/mashos-api/actions/runs/49725337322)は5件すべて通過。DB の同時取得と API、ワーカー、通知、日次の起動を確認した。東京の Cloud Run で実際に動かす段階に進める。**本番切替は保留。** [確認できたことと切替の条件](#latest)を参照。
+**12月16日の検証結果**　移行準備の6項目を隔離環境で検証。対象561件を手元と [GitHub](https://github.com/MassyuRed/mashos-api/actions/runs/49730644311) で確認した。API、ワーカー、通知、日次の各コンテナが起動した。**本番切替は保留。** [検証範囲と残件](#latest)を参照。
 
-**今回の範囲**　検証専用の Google Cloud プロジェクトを作成。請求は無効。ローカルと GitHub で隔離試験を実施した。Cloud Run への配備、請求先の関連付け、GitHub への Google 権限付与、本番移行、一般公開、販売開始は未実施。下記の実施記録以外は設計案。配備の直前に稼働版を取り直す。
+**今回の範囲**　検証用 Google Cloud プロジェクトは有効で、請求先を接続済み。Cloud Shell での照会まで。Cloud Run の有効化・配備、GitHub への Google 権限付与、本番移行、一般公開、販売開始は未実施。配備直前に稼働版を再確認する。
 
 | Mash が判断する点 | 推奨案 | 先に確認すること |
 |---|---|---|
@@ -250,11 +250,28 @@ Web の待ち時間は通常30秒、テーマ140秒、もしもルート220秒�
 
 **Google Cloud への移行準備を続ける。** 現時点で Render が必要と判断する根拠はない。Google 側から届いたのは受信と転送予定を知らせる自動返信まで。日記や健康に関する記載の取扱条件は未確認。未公開・一般利用者0人・一般販売停止の前提は変わらない。
 
-[検証コードと再実行手順](https://github.com/MassyuRed/mashos-api/blob/eeb7180b4f750fc46a72c087beba025d1ead272a/ops/cloud_run/README.md)を移行準備用ブランチに保存。[前回の293件](https://github.com/MassyuRed/mashos-api/blob/63095d763bbdc0b521f2caf23071ce16b60637fa/ops/cloud_run/README.md)を含め、**前段の404件はこれまでの分割実行で全件通過。** 手元で403件、端末の制限で残った1件は下記の DB 試験で確認した。404件を一括再実行したものではない。従来の処理で欠落や重複が起きる条件を再現した試験も含む。既存の Pydantic 廃止予告あり。外部 AI、端末への送信、本人認証、決済は模擬。本番の接続先や請求設定の変更は行っていない。
+[手順と結果](https://github.com/MassyuRed/mashos-api/blob/de06298776188c32ef6020c4e549365ed1198d5a/ops/cloud_run/README.md)を移行準備用ブランチに保存。前段の404件と中断時の557件は経過であり、以下の件数へ加算しない。最初の557件を再検査した後、時差を含む非公開の抜粋、権限の復帰、再構築待ち、別の日記の削除の4件で問題を再現。修正し、現行の利用者権限に合わせた組合せ試験も追加した。
+
+### 6項目の隔離試験と実環境に残る確認
+
+[修正版](https://github.com/MassyuRed/mashos-api/commit/11b120a4ffbe665d1ee22c262d68d0b30418406f) で555件通過、手元で省いた同時接続6件は [GitHub Actions](https://github.com/MassyuRed/mashos-api/actions/runs/49730644311) で通過。合計561件。6件は同時取得、2担当による1・10・100件の処理、分析と非公開・訂正・削除の競合、送信番号の期限と削除の競合。4処理のコンテナ起動、Web の確認は別枠。従来の問題の再現を含み、実際の100人の応答時間は評価していない。Pydantic の廃止予告あり。日記・通知と外部サービスの通信には架空データと模擬応答を使用した。
+
+| 確認したこと | 隔離環境での結果 | 本番移行までに残ること |
+|---|---|---|
+| [通知の結果が不明](https://github.com/MassyuRed/mashos-api/blob/de06298776188c32ef6020c4e549365ed1198d5a/ops/cloud_run/NOTIFICATION_PREP.md) | 端末単位で照合。受付前の中断を特定できた分だけ個別復旧、送信結果が不明なら再送しない | 通常処理への接続、通知事業者との照合、実機到達 |
+| [通知の設定](https://github.com/MassyuRed/mashos-api/blob/de06298776188c32ef6020c4e549365ed1198d5a/ops/cloud_run/notification_reconcile_settings.py) | 本番 DB の設定と参照先は読み取り比較で一致。重複・欠けなし。検証では許可対象や署名鍵、時刻の差を検知 | 配備後に旧・新の実効値と同意の変更を照合 |
+| [非公開・訂正・削除と構造分析](https://github.com/MassyuRed/mashos-api/blob/de06298776188c32ef6020c4e549365ed1198d5a/ops/cloud_run/PRIVACY_PREP.md) | 古い担当の上書きを拒否。旧行の現地時刻と時差を保持する抜粋も照合し、対応が曖昧なら公開しない。再構築待ちでは旧版へ戻さない | 古い直接更新の廃止、再構築、既存の派生データへの反映 |
+| [アクセス制限](https://github.com/MassyuRed/mashos-api/blob/de06298776188c32ef6020c4e549365ed1198d5a/ops/cloud_run/tests/test_combined_access.py) | 本番で読んだ本人限定の閲覧・削除と構造分析の制限を再現。2度の切替でも管理者用関数の権限を一般処理に付与しない | 実ログイン、API と DB 全体の権限、実際の所有者を確認 |
+| [Web の確認待ち](https://github.com/MassyuRed/mashos-api/blob/de06298776188c32ef6020c4e549365ed1198d5a/ops/cloud_run/WEB_PREP.md) | 送信後に同じブラウザで確認待ち1件を復元。自動再送なし。同時刻・同じ本文でも感情、強さ、分類、非公開が異なる日記を削除しても保持 | 送信前の下書きはメモリ内のみ。別端末での復元、実認証・実通信は範囲外 |
+| [削除後の番号](https://github.com/MassyuRed/mashos-api/blob/de06298776188c32ef6020c4e549365ed1198d5a/ops/cloud_run/RETENTION_PREP.md) | 新番号は発行から48時間の試案。削除時に日記 ID と照合値を消し、同一番号での再登録を拒否。旧番号は発行日不明のため退会まで保持 | 期間の決定、期限後の整理、旧番号の受付終了方針 |
+
+[非公開の Web 移行用差分](https://github.com/MassyuRed/emlis-web/tree/ed648cc1293c2faf2c38700374e227a479bf5bf8/ops/cloud_run)は通常配備と分けて保存した。検証用 Web は静的32ページ、試験18件、Chromium で再起動と画面の確認を実施。公式サイトは共有表示3件と静的20ページ。再検証では外部フォントの取得ができず、前回取得したフォントで Webpack を使用。認証完了と共有ページの引数を Next.js 16 の型に揃えた。双方の検証用配布物から旧ホストの記述は検出されなかった。実際の配信元・宛先は変更していない。
+
+Render の4処理は第1節の版と一致。停止中の問い通知も維持。Google の日記取扱条件、Render の取扱条件、推論先の追加確認、決済時の表示について、今回の確認では判断を変える返信はなかった。既存の移行可否の定期確認は継続する。
 
 ### 検証専用プロジェクトと自動試験
 
-検証用プロジェクトは ACTIVE。請求は無効。有効なサービスの一覧は空だった。既存のアプリ通知・購入用プロジェクトは変更していない。12月16日14時20分（日本時間）に [GitHub Actions で5件通過](https://github.com/MassyuRed/mashos-api/actions/runs/49725337322)。事前に準備した試験用 ZIP と GitHub 内で組み立てたものの照合値が一致した。Mash によるアップロードやコマンド実行は不要。
+作成直後の請求未接続から、Mash が検証用プロジェクトへ既存請求先を関連付けた。12月16日の Cloud Shell の再照会で対象 ID、ACTIVE、請求の True、サービスの表示なし、完了表示を確認。請求先の接続とクレジット残高・実請求額の確認は別。作業ブラウザの管理画面は HTTP 403。本人の Cloud Shell からの照会に成功した段階で、GitHub からの操作権限はない。既存のアプリ通知・購入用プロジェクトは変更していない。初回の[起動試験](https://github.com/MassyuRed/mashos-api/actions/runs/49725337322)に続き、14時59分に[修正版の起動試験](https://github.com/MassyuRed/mashos-api/actions/runs/49730644311)が完了。試験用 ZIP の手動実行は不要。
 
 | 対象 | 試験で確認した範囲 | 残る確認 |
 |---|---|---|
@@ -265,14 +282,14 @@ Web の待ち時間は通常30秒、テーマ140秒、もしもルート220秒�
 
 [東京で最初に使う設定の生成処理](https://github.com/MassyuRed/mashos-api/blob/eeb7180b4f750fc46a72c087beba025d1ead272a/ops/cloud_run/sandbox_plan.py)を用意した。検証用の ID を照合し、認証した照会で同じ ID と ACTIVE 状態が返った場合に限り、その応答のプロジェクト番号を使う。各イメージの digest を指定し、内部向けの API 1件、単発の起動確認用ジョブ3件を作る設定を出力する。ジョブの定期起動と再試行は無効。常駐ワーカーはこの段階では動かさない。
 
-[試験手順と範囲](https://github.com/MassyuRed/mashos-api/blob/eeb7180b4f750fc46a72c087beba025d1ead272a/ops/cloud_run/SANDBOX.md)に従い、照会、梱包、起動、設定作成に関するローカル試験88件も通過。既存の再確認を含むため、404件や5件とは合算しない。Google の応答は模擬。実際の設定生成・登録・配備は未実施。
+[試験手順と範囲](https://github.com/MassyuRed/mashos-api/blob/de06298776188c32ef6020c4e549365ed1198d5a/ops/cloud_run/SANDBOX.md)に従い、照会、梱包、起動、設定作成に関するローカル試験88件も通過。既存の再確認を含むため、404件や5件とは合算しない。プログラム試験中の Google の応答は模擬。実際の設定生成・登録・配備は未実施。
 
 ### 入力直後に中断した場合
 
 | 場面 | 試作で確認した動作 | 本番切替までに残る確認 |
 |---|---|---|
 | [日記保存後・API の返答前に強制終了](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_post_save.py) | 対象の入力に対して初回応答と後処理を同じ取引で予約。Plus の架空入力を保存した後、別プロセスで初回応答、入力後処理、既存の集計を同時に待ち受けた。返事は1件だけ保存・再読。集計5種類を予約し、構造分析の加算は1回で、通知オフも維持 | 試験は同じ DB へ順番に接続。実環境での同時実行、日記の削除との競合、集計の最終反映を確認 |
-| [Web が同じ日記を再送](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/web_submission.mjs) | [検証版](https://github.com/MassyuRed/emlis-web/tree/3a10213d2a7879df3b51b836c687aac8537b7330)の入力・通信処理に[差分](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/web_submission.patch)を適用。応答が途切れ、入力に戻り65秒後に再送する操作を模擬。両方の送信番号と本文を API に渡し、日記・返事を各1件に保った | 変更はコピーだけ。実機、Web 全体のビルド、実際の履歴検索と接続先の切替を試す。ページの再読込みや別端末からの再入力では送信番号が引き継がれない |
+| [Web が同じ日記を再送](https://github.com/MassyuRed/mashos-api/blob/de06298776188c32ef6020c4e549365ed1198d5a/ops/cloud_run/tests/web_submission.mjs) | [検証版](https://github.com/MassyuRed/emlis-web/tree/ed648cc1293c2faf2c38700374e227a479bf5bf8/ops/cloud_run)の通信切断後に同じ送信番号・本文・時刻で再送し、日記・返事を各1件に保った。ブラウザ再起動後も同じ番号を確認 | 変更は隔離コピーのみ。実機、実際の履歴検索と接続先の切替を試す。別端末での新規入力に番号は引き継がれない |
 | [返事の予約だけ失敗](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/atomic_save.sql) | 日記を保持し、待機中と表示しない。失敗の記録が残った場合は本人、入力、設定、プランと期限が一致するものを指定し、予約を1回だけ復旧。試験期限は5分。対象外、変更、削除、期限切れでは復旧しない | 失敗の検出と復旧手順が必要。失敗記録も残らない場合は自動復旧できない。過去の日記の一括再生成は禁止 |
 | [Plus・Premium の初回処理が中断](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_paid_reclaim.py) | 初回の状態を保存した直後に例外を起こし、AI 送信前の引継ぎを確認。入力、参照した履歴、本人の訂正、実効プランが変わった場合は古い内容で生成しない。問いや返事が確定済みなら再送しない | 実際の同時回答と利用権変更を確認 |
 | [AI へ送信した後の停止](https://github.com/MassyuRed/mashos-api/blob/bd657869f0117a193fbdaf8afeb118c361a4b7ab/ops/cloud_run/tests/test_post_dispatch.py) | 全プランで送信直後、受領の記録後、本文保存後を比較した。確定済みの本文のみを再読。未確定の場合は試行期限後に待機を終了し、旧担当からの遅れた書込みと自動再送を拒否。復帰時には原因別に隔離 | 外部 AI の実行結果そのものが不明な場合がある。保存が確定しない分の調査と本人への案内、遅延時の実機確認が必要 |
@@ -323,8 +340,8 @@ Web の待ち時間は通常30秒、テーマ140秒、もしもルート220秒�
 
 ### 判断を進める順番
 
-1. **追加費用のない準備**　本番用の変更案で、通知の結果不明分の個別照合、旧版の非公開設定変更と構造分析の競合、通知設定の引継ぎを確認する。既存のアクセス制限と Web の下書き復元を検証し、削除後に送信番号だけをいつまで残すか決める。隔離試験用 SQL は本番に適用しない。
-2. **東京で行う試験**　検証用の[請求設定](https://docs.cloud.google.com/billing/docs/how-to/modify-project)・費用と権限を確認し、Google 側の認証を準備する。検証用のイメージ保管先、専用の実行アカウント、ログ制御を用意し、非公開での起動確認を先に行う。その後、架空データで4処理の連携、外部接続、通知、障害復旧と切り戻しを検証する。本人認証や追加費用が必要になる前に Mash に伝える。
+1. **手元の準備**　上記6項目の隔離試験まで完了。通知の実送信・設定移管、旧更新処理の廃止、実環境の権限と実機での確認、期限の確定は本番への適用前に行う。隔離 SQL は本番に適用しない。
+2. **東京で行う試験**　接続確認までが今回の範囲。次は検証専用の操作権限、対象サービスの有効化と費用の確認。イメージ保管先、処理別の実行アカウントとログ制御を用意し、非公開で起動を確認する。続いて架空データで4処理の連携、外部接続、通知、障害復旧と切り戻しを試す。本人認証や追加費用が必要になる前に Mash に伝える。
 3. **本番切替**　[照会](#inquiry)への回答を含む取扱条件、第6・7節の試験、初回 Web 配布物、外部通知先、復旧先を確認してから判断する。iOS・Android の接続は各版の初回公開前に確認する。
 
 [Cloud Run の終了猶予](https://docs.cloud.google.com/run/docs/container-contract)は10秒。処理の途中で停止しても入力や返事を失わないことを試す。[常駐ワーカー](https://docs.cloud.google.com/run/docs/deploy-worker-pools)で計画停止時の猶予が足りなければ、ワーカーのみを [Compute Engine](https://docs.cloud.google.com/compute/docs/instances/graceful-shutdown-overview) に移す案も比較する。突発停止への備えはどちらでも必要。Google Cloud 内の代替構成でも必須条件が満たせず、Render がその条件と契約条件を満たすと確認できた場合に、Render の継続が必要と判断する。
