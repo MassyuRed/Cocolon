@@ -19,6 +19,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PIN = "d094ed776ea3c1bb9f8376e8891d823357cfed17"
+# Same number:project identity as the Tokyo install in provision/first.json.
+# Matching two caller-provided strings alone would also admit a different project.
+TARGET_HASH = "46cff8653b1d71a305a95868ed6a96dea52103f2bcb2c1fe696b86a3e1e2b355"
 INPUTS = (
     "App.js AppRuntimeContext.js AuthContext.js AuthScreen.js SubscriptionContext.js "
     "TutorialContext.js TutorialOverlay.js UnreadContext.js index.js app.json "
@@ -39,6 +42,8 @@ def check(ok):
 
 
 def origin(value, target):
+    if target:
+        check(hashlib.sha256(target.encode("utf8")).hexdigest() == TARGET_HASH)
     if value == "https://api.emlis.app":
         return value
     check(re.fullmatch(r"[1-9][0-9]{4,19}:emlis-prod-[0-9a-f]{16}", target))
@@ -110,6 +115,32 @@ import { ANALYSIS_WIRE } from "../lib/compat/legacyWireContracts";
   return readRuntimeApiBaseUrl() + "/ops/client-events";
 }
 
+''')
+    # Only submit's confirmed queue receipt can precede a delayed first claim.
+    # Keep the original active-attempt, owner, error and foreground safeguards.
+    modal = "screens/input/EmlisThreadModal.js"
+    replace(modal, "    if (!polling.current || polling.current.inputId", "    if (dto.attempt_id) {", '''    const queued = thread.waitForInitial === true && dto.state === "NOT_CREATED"
+      && !dto.attempt_id && dto.can_write === true;
+    const now = Date.now();
+    if (!polling.current || polling.current.inputId !== inputId) {
+      polling.current = { inputId, startedAt: now, deadlineAt: now + (queued ? 300000 : 35000),
+        queued, serverDeadlineBound: false, attemptId: null, stopped: false };
+    }
+    const budget = polling.current;
+    if (budget.queued && !queued && now < budget.deadlineAt && !budget.stopped) {
+      budget.queued = false;
+      budget.startedAt = now;
+      budget.deadlineAt = now + 35000;
+    }
+    if (budget.attemptId && !dto.attempt_id) budget.stopped = true;
+''')
+    replace(modal, "    }, 1000);\n    // Do not abort", " the hook's shared", '''    }, Math.min(budget.deadlineAt - now,
+      !budget.queued || now - budget.startedAt < 10000 ? 1000
+        : now - budget.startedAt < 30000 ? 2000 : 5000));
+    // Do not abort''')
+    replace(modal, ' : threadStatus(dto));', '  const supplementalAnswer = selectedPieceSupplementalAnswer(dto);',
+            ''' : thread.waitForInitial === true && dto?.state === "NOT_CREATED" && dto.can_write === true
+      ? "記録を保存しました。順番にEmlisの返事を準備しています。" : threadStatus(dto));
 ''')
     # Absolute URLs are used by several screens. Enforce the same exact origin
     # before fetch while preserving relative routes, query strings and signals.
