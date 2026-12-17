@@ -138,10 +138,14 @@ import { ANALYSIS_WIRE } from "../lib/compat/legacyWireContracts";
       !budget.queued || now - budget.startedAt < 10000 ? 1000
         : now - budget.startedAt < 30000 ? 2000 : 5000));
     // Do not abort''')
-    replace(modal, ' : threadStatus(dto));', '  const supplementalAnswer = selectedPieceSupplementalAnswer(dto);',
-            ''' : thread.waitForInitial === true && dto?.state === "NOT_CREATED" && dto.can_write === true
-      ? "記録を保存しました。順番にEmlisの返事を準備しています。" : threadStatus(dto));
-''')
+    # NOT_CREATED is also returned when eligibility changed before the first
+    # claim. A receipt confirms the save, not that generation is in progress.
+    replace(modal, '  const status = error || (', 'readStopped && ["NOT_CREATED"',
+            '''  const checkingInitial = thread.waitForInitial === true && dto?.state === "NOT_CREATED" && dto.can_write === true;
+  const status = error || (checkingInitial
+    ? (readStopped ? "記録は保存されています。返事はまだ確認できません。再入力は不要です。"
+                   : "記録を保存しました。Emlisの返事を確認しています。")
+    : ''')
     # Absolute URLs are used by several screens. Enforce the same exact origin
     # before fetch while preserving relative routes, query strings and signals.
     replace("lib/apiClient.js", "function resolveApiUrl(", "function createFetchSignal", r'''function resolveApiUrl(pathOrUrl, baseUrl = API_BASE_URL) {

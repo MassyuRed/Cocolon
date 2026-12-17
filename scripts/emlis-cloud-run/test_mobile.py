@@ -123,20 +123,44 @@ test('confirmed initial queue backs off, then respects the first active deadline
   assert.equal(gets,before+1);
   await act(async()=>t.mock.timers.tick(5000));
   assert.equal(gets,before+1);
+  assert.match(JSON.stringify(h.root.toJSON()),/応答の準備が続いています/);
 });
 
 test('confirmed initial wait ends after five minutes including background time', async t => {
   t.mock.timers.enable({apis:['setTimeout','Date'],now:1000});
   let gets=0;
-  const h=await mountPollingReader(t,{get:async()=>{gets++;return {state:'NOT_CREATED',original:{id:'input'},can_write:true};}});
+  const h=await mountPollingReader(t,{get:async(id, signal, owner)=>{
+    assert.equal(id,'input'); assert.equal(owner,'owner'); gets++;
+    return {state:'NOT_CREATED',original:{id:'input'},can_write:true};
+  },action:()=>assert.fail('manual check must never regenerate'),answer:()=>assert.fail('no POST')});
   await act(async()=>h.value.open('input',{showNotCreated:true,waitForInitial:true}));
-  assert.match(JSON.stringify(h.root.toJSON()),/記録を保存しました/);
+  const status=()=>h.root.root.findByProps({accessibilityLiveRegion:'polite'}).props.children;
+  assert.equal(status(),'記録を保存しました。Emlisの返事を確認しています。');
   await h.appState('background');
   await act(async()=>t.mock.timers.tick(299000));
   await h.appState('active');
   await act(async()=>t.mock.timers.tick(1000));
   assert.equal(gets,1);
-  assert.match(JSON.stringify(h.root.toJSON()),/応答の準備が続いています/);
+  assert.equal(status(),'記録は保存されています。返事はまだ確認できません。再入力は不要です。');
+  const button=h.root.root.findAllByType('Button').find(x=>x.props.children==='応答を確認する');
+  assert.ok(button && !button.props.disabled);
+  await act(async()=>button.props.onPress());
+  assert.equal(gets,2);
+  assert.equal(status(),'記録を保存しました。Emlisの返事を確認しています。');
+});
+
+test('confirmed initial status keeps a failed read visible', async t => {
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:1000});
+  let gets=0;
+  const h=await mountPollingReader(t,{get:async()=>{
+    if(++gets>1) throw Error('offline');
+    return {state:'NOT_CREATED',original:{id:'input'},can_write:true};
+  }});
+  await act(async()=>h.value.open('input',{showNotCreated:true,waitForInitial:true}));
+  await act(async()=>t.mock.timers.tick(1000));
+  await act(async()=>t.mock.timers.tick(300000));
+  assert.equal(gets,2);
+  assert.match(h.root.root.findByProps({accessibilityLiveRegion:'polite'}).props.children,/通信結果を確認できませんでした/);
 });
 
 test('confirmed initial status does not bypass read-only, history or active attempt identity', async t => {
@@ -152,6 +176,8 @@ test('confirmed initial status does not bypass read-only, history or active atte
     await act(async()=>h.value.open('input',{showNotCreated:true,waitForInitial:mode!=='history'}));
     for(let i=0;i<5;i++)await act(async()=>t.mock.timers.tick(1000));
     assert.equal(gets,['readonly','history'].includes(mode)?1:3);
+    if(mode==='readonly')assert.match(JSON.stringify(h.root.toJSON()),/現在は返事の更新を一時停止しています/);
+    if(mode==='history')assert.match(JSON.stringify(h.root.toJSON()),/この記録への返事はまだ用意されていません/);
     await act(async()=>h.value.close());
   }
 });
