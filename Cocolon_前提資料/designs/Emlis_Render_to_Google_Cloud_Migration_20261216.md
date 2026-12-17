@@ -710,7 +710,7 @@
 
 **切替と復旧**　[購入通知の手順](https://github.com/MassyuRed/mashos-api/blob/b050a6922a3347179f0247db0bcf8302b51683bf/ops/cloud_run/provision/CREATE.md)と[処理](https://github.com/MassyuRed/mashos-api/blob/b050a6922a3347179f0247db0bcf8302b51683bf/ops/cloud_run/provision/play_notifications.py)を移行用ブランチに追加。東京の標準URLと、認証に使う送信者・宛先の2設定、受付の公開・稼働状態、リクエストログの除外を照合する。送信先と認証先を既存の購読1件で一緒に変える。変更結果が不明なときは再送せず読取りで確認。元の購読・送信者・設定の照合値を使い、東京の受付が故障した場合でもRenderの受付に戻す試験をした。購読の重複作成はしない。実際の設定変更、Play Consoleのテスト配信、AppleとStripeの実通知は未実施。
 
-**初回設定の移送**　Renderの4役の設定名と照合し、東京側の対象は受付61件・ワーカー24件・通知4件・日次2件。登録済みのワーカー用AI接続3件を再利用するため、未登録は88件。設定には購入試験・Web通知の対象者ID等が含まれる。対象制限を外して転送せず、取扱条件の確認後に一括で進める。初回の取込はこれまで通り18ファイルを照合。購入通知の担当を変更するときだけ19件目を取得する。
+**初回設定の移送**　Renderの4役の設定名と照合し、東京側の対象は受付61件・ワーカー24件・通知4件・日次2件。登録済みのワーカー用AI接続3件を再利用するため、未登録は88件。設定には購入試験・Web通知の対象者ID等が含まれる。対象制限を外して転送せず、取扱条件の確認後に一括で進める。この時点の取込は18ファイル。現行手順は[18日1時台の更新](#tokyo-payment-handoff)を参照。
 
 - 架空の値で88件の作成・初版の追加・権限登録の返信を1回ずつ失う264通りを試した。管理者のホームとGoogle側の照合番号が一致する作成途中の1件だけ続きを許可。全件1版ずつになり、既存3件への変更は0件。設定一覧が古い場合の二重登録を防ぐため、[版番号で直接読取り](https://docs.cloud.google.com/secret-manager/docs/reference/consistency)を行う。中断時に参照先一覧が未完成なら再認証が必要。実際の91件の値・権限の一致は未確認。
 - 初回設定・切替等は手元の模擬環境で187試験が合格。東京の受付と同じ `f88336d1` のソースを組み立て、認証のない購入通知の拒否、送信者と宛先違いの拒否、再送、Plus・Premiumの権利反映とWeb接続先を含め7試験が合格。隔離したPostgreSQL 17と架空決済を使用。一般販売は停止中。
@@ -730,6 +730,21 @@
 - [東京の通常反映経路での照会](https://github.com/MassyuRed/mashos-api/actions/runs/50082748458)で18日00時01分に4件とも指定版と一致。受付は非公開で起動準備済み。修正と同時に送った26回目の照会は混在を検出してGoogle照会前に停止、照会単独の27回目で完了。東京の稼働版・台数・起動予定は変更していない。
 - 17日23時56分の本番DBでは、配信待ち・既存履歴との重複・候補の不備・東京側の通知実行と送信許可はいずれも0件。この時点はRender稼働中。切替時の停止後に再度照合する。
 - 現行Renderで17日23時55分・18日0時の5分通知処理がそれぞれ23時56分03秒・0時00分48秒に正常終了。18日0時の日次処理は0時03分02秒に正常終了、日次23件を登録し、エラー0件。Supabaseで登録後の推移を件数だけ追い、0時03分48秒に23件の処理完了を確認した。実行中・待機中・直近24時間の失敗・未配信候補・東京の定時実行記録は全て0件。定時処理の終了からワーカーの完了まで約46秒かかった。東京での実行や端末受信の確認は残る。
+
+<a id="tokyo-payment-handoff"></a>
+### 12月18日1時台 JST　通知の引継ぎと初回起動の操作
+
+**確認した範囲**　Stripe本番管理画面で Emlis Web Billing (Live) 1件が有効。現在はRenderの `/subscription/web/webhook` 宛て。API版 `2026-11-18.endive` と11種類の通知（購入手続き2、契約5、請求4）が東京の受付 `f88336d1` の実装と一致した。画面表示のエラー率は0％。この表示から通知実績や未配信0件を推定しない。Appleの管理画面は再ログインが必要で、本番・Sandboxの登録先とバージョンを今回は照合していない。
+
+**初回設定の変更**　[12月18日の管理者用手順](https://github.com/MassyuRed/mashos-api/blob/ccfe4424583a02acf2db30d80dc04f689ba5d3d7/ops/cloud_run/provision/CREATE.md)を使う。以前の初回接続用コマンドは使わない。22ファイルの照合後、東京の標準URL、両Webの許可元、`endpoint`、通知専用プロジェクトIDを指定する。Playの既存購読を読取り、送信先と認証先が同じRenderの受付であることを一時ログイン前に確認する。設定を固定する前に実際の送信者と移送予定の設定が一致すること、購読に変更がないことを再照合する。Appleの試験通知を無効にする設定、Web通知が有効でも同じ壊れた署名鍵や連絡先不備のため送れなくなる設定を拒否する。実際のRenderで不備が見つかったという意味ではない。
+
+**決済通知**　[空の本文を使う試験](https://github.com/MassyuRed/mashos-api/blob/ccfe4424583a02acf2db30d80dc04f689ba5d3d7/ops/cloud_run/provision/billing_probe.py)は初回取込時のRenderと、外部接続直後の東京で行う。Stripeは署名違いと署名確認後のイベント番号なしをエラー内容で区別。東京ではApple本番・Sandbox、Google Playの未認証拒否も確認する。購入者・金額・イベント番号は付けない。東京の応答が期待と違い、同じ版のままなら外部接続を自動で閉じる。切替時はStripeの既存1件のURLを変え、登録前後の照合、事業者からの配送、Emlisでの処理完了、未達分の確認を別々に行う。
+
+**Mashの操作**　[担当交替の画面](https://github.com/MassyuRed/mashos-api/blob/ccfe4424583a02acf2db30d80dc04f689ba5d3d7/ops/cloud_run/provision/ACTIVATE.md)は管理者のCloud Shellで、初回接続に使ったWeb配信元と `--handoff` を使う。確認書の手書きと日時入力を省いた。1台のワーカーを最大8件で起動し、稼働記録を確認してから受付を非公開で常駐させる。外部接続は独立した確認後に限る。1操作ごとに条件と版を照合し、入力待ち15分超、同時操作、未確認の項目追加で停止する。既存のGitHubからの通常反映に管理者の操作を追加していない。
+
+**検証**　管理者向け模擬試験216件合格。操作の中断・再開、誤った順序、古い承認、切戻し、署名の不一致、公開直後の閉鎖を含む。5本の準備用スクリプトの参照延べ84件を照合。東京の受付と同じ版のソースを組み立て、[購入通知と外部接続の試験](https://github.com/MassyuRed/mashos-api/tree/ccfe4424583a02acf2db30d80dc04f689ba5d3d7/ops/cloud_run/tests)8件合格。Plus・Premiumの架空決済で11種類と再送を隔離PostgreSQL 17.12で確認。空の5件では通知の登録・利用権の反映処理は呼び出されなかった。これはローカルの検証であり、実際の鍵、外部からの配信やCloud Shell操作は未検証。
+
+**本番**　Renderの4件は対象と設定名を確認。東京で設定済みは3件、残る88件には試験対象者の識別子等が含まれる。GoogleとRunpodの照会に新たな確答は未着。本人情報の取扱条件を確認してから移送する。本番の鍵・記録・送信先・起動設定は今回変更していない。一般販売は停止中。旧配布版の接続、実機受信、実際の通知と日次の引継ぎ、切戻しを確認するまでRenderの契約を維持する。
 
 ### 初回の担当と実証順序
 
@@ -786,9 +801,9 @@ Free でも本人の文章を処理する。一般購入の停止だけではこ
 
 ### 決済通知は購入ボタンと分けて切り替える
 
-- **Stripe**　連携はサンドボックス。12月17日に本番管理画面でRender宛の送信先1件とイベント11種類を確認した。切替直前に未配信・失敗を再確認する。[受信処理](https://github.com/MassyuRed/mashos-api/blob/840c25594baa0281d8619dcec27465ed8da77ebd/ai/services/ai_inference/api_stripe_web.py#L666) は `POST /subscription/web/webhook`。署名検証まで元のリクエスト本文を保つ。既存宛先の URL 編集と新規宛先の追加を区別し、新規なら専用の署名鍵を用意する。現実装は受信先ごとに一つの鍵を想定。旧鍵で新しい宛先を検証しない。
+- **Stripe**　連携はサンドボックス。12月18日に本番管理画面で[送信先1件とイベント11種類・API版を再照合](#tokyo-payment-handoff)した。切替直前に未配信・失敗を再確認する。[受信処理](https://github.com/MassyuRed/mashos-api/blob/840c25594baa0281d8619dcec27465ed8da77ebd/ai/services/ai_inference/api_stripe_web.py#L666) は `POST /subscription/web/webhook`。署名検証まで元のリクエスト本文を保つ。現実装は署名鍵1件を使う。既存の宛先の[URLだけを編集](https://docs.stripe.com/api/webhook_endpoints/update)して照合する。新しい宛先は作らない。
 - **販売状態**　`EMLIS_STRIPE_ENABLED` を一律に無効にすると通知まで 503 になり得る。`EMLIS_STRIPE_CHECKOUT_ENABLED`、`EMLIS_STRIPE_PREMIUM_CHECKOUT_ENABLED` は一般販売停止を維持。`EMLIS_STRIPE_ACCOUNT_DELETE_GUARD` と Web の戻り先 `EMLIS_STRIPE_WEB_ORIGIN` を照合。購入・解約・返金・未払い・遅延・重複・逆順を架空決済で試し、イベント ID と `emlis_stripe_apply_subscription` の結果を突き合わせる。販売開始や特商法表示の変更は別判断。
-- **ストア**　Google Play は `/subscription/webhooks/google`、Pub/Sub の送信先・期待する宛先（`COCOLON_IAP_GOOGLE_PUBSUB_AUDIENCE`）・送信主体を一組で照合。[現行の送信先と認証先の一致を確認](#tokyo-play)。Apple は `/subscription/webhooks/apple` と `/subscription/webhooks/apple/sandbox` の登録先を本番・試験ごとに確認する。`COCOLON_IAP_PUBLIC_API_BASE_URL` を明示し、Render が自動設定する URL への依存を外す。
+- **ストア**　Google Play は `/subscription/webhooks/google`、Pub/Sub の送信先・期待する宛先（`COCOLON_IAP_GOOGLE_PUBSUB_AUDIENCE`）・送信主体を一組で照合。[現行の送信先と認証先の一致を確認](#tokyo-play)。Apple は `/subscription/webhooks/apple` と `/subscription/webhooks/apple/sandbox` の[登録先とV2の設定](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/enter-server-urls-for-app-store-server-notifications/)を本番・試験ごとに確認する。`COCOLON_IAP_PUBLIC_API_BASE_URL` を明示し、Render が自動設定する URL への依存を外す。
 - **切替中**　有効な受信先、最後に反映したイベント、未配信分を控える。新しい受信先の署名・権限反映を確認し、未達だけを照合・再送する。旧環境と新環境の両方が無条件で利用権を更新しないようにする。[Stripe の受信仕様](https://docs.stripe.com/webhooks)
 
 <a id="tests"></a>
