@@ -818,9 +818,23 @@
 |---|---|---|
 | 12月17日の[東京から既存9B](#tokyo-updated-9b) | Free初回、架空の1・10・100人の全111件で保存と返答、再読を確認 | Webの実画面、本人の認証、本番DB、独立した常駐版、有料の質問 |
 | 12月18日の[Web画面から入力・履歴再読](https://github.com/MassyuRed/emlis-web/blob/61a052398def412714c8c84a96a72d3ca05b2dcf/ops/cloud_run/web_cmee_submit.cjs) | 東京と同じ受付とワーカーを別プロセスで起動。通常幅と390×844のタッチ操作で各3プラン、計6例。各1回だけ保存し、初回応答の全文、履歴の思考本文・平穏の強度・仕事を確認。履歴から同じ返答を再表示 | 本人のログイン、クラウド上の実通信、本番DB、実AI。Chromiumで実施し、利用者端末には配信していない |
-| 12月18日の[3プランの5例](https://github.com/MassyuRed/mashos-api/blob/5487f7f69406e9de8acf03beb2c6676b9b84cc9f/ops/cloud_run/live/measure/cmee.py) | [GitHubの事前試験](https://github.com/MassyuRed/mashos-api/actions/runs/50217184112)で3プランの初回、Plusの1問、Premiumの3問を確認。問いの途中は観測本文を出さず、回答後に返答。本人が再読し、別人の取得は拒否 | この事前試験は模擬AI。実際のWeb画面を通す試験は上の別工程。新たなマップ作成・ピース・もしもルートは対象外 |
+| 12月18日の[東京から既存9Bへ3プランの5例](https://github.com/MassyuRed/mashos-api/blob/5487f7f69406e9de8acf03beb2c6676b9b84cc9f/ops/cloud_run/live/measure/cmee.py) | [事前試験](https://github.com/MassyuRed/mashos-api/actions/runs/50217184112)後、実際の9Bで5件すべて成功。問いの途中に観測本文を出さず、回答後に返答。本人の再読と、別人の取得拒否を確認 | Webの実画面、本人認証、本番DB、独立した常駐版。マップ再生成・ピース・もしもルートは対象外 |
 
-**東京での追加確認**　[5件の専用手順](https://github.com/MassyuRed/mashos-api/blob/727577980b63f83f4403e9fc64b2548d9b39ec66/ops/cloud_run/live/measure/README.md)は、実際に85件を保管した管理者の環境で行う。固定版 `5487f7f69406e9de8acf03beb2c6676b9b84cc9f` の `setup_measure.py` に同じ版と `--cmee` を渡す。12月17日の111件の試験とは別。AI用3件だけを使い、残る82件の保管記録と権限を事前に照合。初回接続と同時に動かさない。5件の結果と試験用ジョブ・保管先の終了は管理者の実行結果待ち。結果不明時は再実行しない。
+**東京での実測**　MashのCloud Shellで、[固定版の5件専用手順](https://github.com/MassyuRed/mashos-api/blob/5487f7f69406e9de8acf03beb2c6676b9b84cc9f/ops/cloud_run/provision/setup_measure.py)の結果 `Emlis-CMEE-READY 5/5 ms=4658/4423/3566/5185/4240` を確認。東京の単発ジョブ内で受付とワーカーを別プロセスで動かし、架空の認証・隔離したPostgreSQL 17と既存の9Bを使用。1件ずつ順に実行した。
+
+| プラン | 感情入力後の流れ | 照合完了まで |
+|---|---|---:|
+| Free | 初回応答 | 4.658秒 |
+| Plus | 初回応答 | 4.423秒 |
+| Premium | 初回応答 | 3.566秒 |
+| Plus | 1問に自動回答後、返答 | 5.185秒 |
+| Premium | 途中で2回継続し、3問に自動回答後、返答 | 4.240秒 |
+
+各例は[感情入力の送信準備から最終照合まで](https://github.com/MassyuRed/mashos-api/blob/5487f7f69406e9de8acf03beb2c6676b9b84cc9f/ops/cloud_run/live/measure/cmee.py#L64-L142)。各1回の実AI呼出しと受信、本人の再読2回で返答と時系列の一致、別人の取得拒否、履歴に本人の入力1件、初回処理の取得1回と完了を確認した。人が考える時間と画面描画を含まない。各条件1例のためプラン間の速度差は判断しない。集計結果に生成文は含まれず、文章の品質評価は別途行う。
+
+**片付けと配備状況**　`Emlis-CLEAN storage=0 job=0 settings=3/3` を確認。今回の試験専用の保管先とジョブは残っていない。AI用3設定は有効。ほかの82件は保管記録・権限を確認し、試験の参照対象から除外。[試験後に東京の4件を再照合](https://github.com/MassyuRed/mashos-api/actions/runs/50220146131)し、受付・ワーカー・通知・日次はすべて指定版と一致、受付は非公開。5件の試験は完了済みで再実行不要。
+
+**本番切替時の確認**　個人情報の取扱条件と残る6件を確認してから、実画面での感情入力、東京の常駐受付とワーカー、実AI、実際の保存先、履歴からの再読を同じ入力で通す。問いが出たときは回答後の返答も確認する。今回の実AI試験と先のブラウザ試験は別々の経路で行った。
 
 **プランごとの履歴**　[隔離環境で同じ場面の過去の記録を用意](https://github.com/MassyuRed/mashos-api/blob/727577980b63f83f4403e9fc64b2548d9b39ec66/ops/cloud_run/live/measure/test_plan_scope.py)。Freeでは当回のみ、Plus・Premiumでは本人の2日前の関連記録をAI送信用の本文で確認。別の利用者の似た記録は3プランとも含まれなかった。[回答後の通信障害](https://github.com/MassyuRed/mashos-api/blob/7ee568f5324e197ed34a7595becf261d6690fe45/ops/cloud_run/live/measure/test_cmee.py)も模擬し、4件目の503で通信を止め、5件目を開始しなかった。実際の文章の品質は別途確認する。
 
