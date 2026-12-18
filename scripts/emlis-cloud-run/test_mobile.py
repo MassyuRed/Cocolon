@@ -1,4 +1,4 @@
-"""Run python3 -IB scripts/emlis-cloud-run/test_mobile.py with Node 20+ and the pinned source commit."""
+"""Run python3 -IB scripts/emlis-cloud-run/test_mobile.py with Node 20+ and the reviewed input tree."""
 import hashlib
 import os
 from pathlib import Path
@@ -19,6 +19,48 @@ FIXTURE_HASH = hashlib.sha256(TARGET.encode("utf8")).hexdigest()
 
 
 class MobileSource(unittest.TestCase):
+    def test_shallow_checkout_needs_only_head_inputs(self):
+        calls = []
+        git = APP["git"]
+        def shallow(*args, **kwargs):
+            calls.append(args)
+            self.assertIn(args, [("ls-tree", "-rz", "HEAD", "--", *APP["INPUTS"]),
+                                 ("cat-file", "--batch")])
+            return git(*args, **kwargs)
+
+        with TemporaryDirectory() as tmp, patch.dict(APP["copy_inputs"].__globals__, git=shallow):
+            root = Path(tmp) / "mobile"
+            APP["stage"](root, DOMAIN)
+            self.assertEqual(len(calls), 2)
+            self.assertIn(DOMAIN, (root / "lib/compat/legacyWireContracts.js").read_text())
+
+    def test_input_drift_never_reuses_reviewed_commit(self):
+        args = ("ls-tree", "-rz", "HEAD", "--", *APP["INPUTS"])
+        tree = APP["git"](*args)
+        self.assertEqual(hashlib.sha256(tree).hexdigest(), APP["INPUT_TREE_SHA256"])
+        first, rest = tree.split(b"\0", 1)
+        mode, kind, tail = first.split(b" ", 2)
+        oid, path = tail.split(b"\t", 1)
+        changes = {
+            "mode": tree.replace(mode, b"100755" if mode == b"100644" else b"100644", 1),
+            "blob": tree.replace(oid, b"0" * len(oid), 1),
+            "path": tree.replace(path, path + b".new", 1),
+            "missing": rest,
+            "extra": tree + first + b".new\0",
+            "omitted": tree.replace(b"android/key.properties\0", b"android/key.other\0"),
+        }
+        for name, changed in changes.items():
+            with self.subTest(name=name), TemporaryDirectory() as tmp:
+                self.assertNotEqual(changed, tree)
+                calls = []
+                def drift(*params, **kwargs):
+                    calls.append(params)
+                    return changed if params == args else APP["git"](*params, **kwargs)
+                with patch.dict(APP["copy_inputs"].__globals__, git=drift), self.assertRaises(ValueError):
+                    APP["stage"](Path(tmp) / "mobile", DOMAIN)
+                self.assertEqual(calls, [args])
+                self.assertFalse(list(Path(tmp).iterdir()))
+
     def test_only_reviewed_origin(self):
         with patch.dict(APP["origin"].__globals__, TARGET_HASH=FIXTURE_HASH):
             self.assertEqual(APP["origin"](DIRECT, TARGET), DIRECT)
@@ -67,7 +109,7 @@ class MobileSource(unittest.TestCase):
                     self.assertNotIn("EXPO_PUBLIC_", (root / name).read_text())
                 for name in ("android/app/build.gradle", "ios/Podfile", "lib/iap/iapConfig.js",
                              "screens/SettingsAppSettingsScreen.js", "package-lock.json"):
-                    self.assertTrue((root / name).read_bytes() == APP["git"]("show", APP["PIN"] + ":" + name))
+                    self.assertTrue((root / name).read_bytes() == APP["git"]("show", "HEAD:" + name))
                 subprocess.run(["node", "--experimental-vm-modules", "--no-warnings",
                                 str(HERE / "check_mobile.mjs")], cwd=root, env=env, check=True, timeout=30)
                 with patch.dict(APP["origin"].__globals__, TARGET_HASH=FIXTURE_HASH), self.assertRaises(ValueError):
@@ -82,8 +124,10 @@ class MobileSource(unittest.TestCase):
             tests = root / "tests"
             tests.mkdir()
             suite = tests / "emlis-thread.test.js"
-            suite.write_bytes(APP["git"]("show", APP["PIN"] + ":tests/emlis-thread.test.js")
-                              + READER_TESTS.encode())
+            reader = APP["git"]("show", "HEAD:tests/emlis-thread.test.js")
+            self.assertEqual(hashlib.sha256(reader).hexdigest(),
+                             "88c5b5a74fc3afdf02c2cda31537df5df479d27f76e439d3e1d77d4464ed62f1")
+            suite.write_bytes(reader + READER_TESTS.encode())
             subprocess.run(["node", "--test", "--test-name-pattern=confirmed initial|natural reply waits|pending reader|GPU queue",
                             str(suite)], cwd=root, check=True, timeout=60,
                            env={"PATH": os.environ["PATH"], "NODE_PATH": os.environ["EMLIS_MOBILE_TEST_MODULES"]})

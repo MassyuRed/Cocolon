@@ -3,7 +3,8 @@
 Run python3 -IB scripts/emlis-cloud-run/stage_mobile.py <new-directory-outside-repo>
 with EMLIS_MOBILE_API_ORIGIN set to the separately verified HTTPS origin. For the
 direct Tokyo URL, supply EMLIS_PRODUCTION_TARGET from the protected environment.
-The reviewed commit must be present locally. No network, build, signing or upload.
+HEAD must have exactly the reviewed input tree, even on a shallow checkout.
+No network, build, signing or upload.
 Provide Firebase configuration and signing inputs only in a protected build step.
 Check both final packages with the API repository's ops/cloud_run/check_endpoints.py
 and verify the actual device traffic before distribution.
@@ -19,6 +20,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PIN = "d094ed776ea3c1bb9f8376e8891d823357cfed17"
+# SHA-256 of git ls-tree -rz <PIN> -- <INPUTS>, before any omissions.
+INPUT_TREE_SHA256 = "34bf2f490c045e42e23ab4708c69e51c10c947b06822eb333c13b8f8e91108c7"
 # Same number:project identity as the Tokyo install in provision/first.json.
 # Matching two caller-provided strings alone would also admit a different project.
 TARGET_HASH = "46cff8653b1d71a305a95868ed6a96dea52103f2bcb2c1fe696b86a3e1e2b355"
@@ -60,11 +63,12 @@ def git(*args, data=b""):
 
 
 def copy_inputs(destination):
-    # Fetch only pinned blobs. Local credentials, generated bundles, logs and
-    # ignored/untracked files cannot be pulled in by a workspace copy.
-    check(git("cat-file", "-t", PIN) == b"commit\n")
+    # Check modes, paths and blob IDs together. Never fall back to an older
+    # revision if an input changed. Read exactly the verified IDs below.
+    tree = git("ls-tree", "-rz", "HEAD", "--", *INPUTS)
+    check(hashlib.sha256(tree).hexdigest() == INPUT_TREE_SHA256)
     entries = {}
-    for row in git("ls-tree", "-rz", PIN, "--", *INPUTS).rstrip(b"\0").split(b"\0"):
+    for row in tree.rstrip(b"\0").split(b"\0"):
         metadata, filename = row.split(b"\t", 1)
         mode, kind, oid = metadata.split()
         name = filename.decode("utf8")
