@@ -746,6 +746,19 @@
 
 **本番**　Renderの4件は対象と設定名を確認。東京で設定済みは3件、残る88件には試験対象者の識別子等が含まれる。GoogleとRunpodの照会に新たな確答は未着。本人情報の取扱条件を確認してから移送する。本番の鍵・記録・送信先・起動設定は今回変更していない。一般販売は停止中。旧配布版の接続、実機受信、実際の通知と日次の引継ぎ、切戻しを確認するまでRenderの契約を維持する。
 
+<a id="tokyo-timer-rollback"></a>
+### 12月18日午前 JST　定時処理の引継ぎと切戻し、両OSでの接続先の確認
+
+**本番で確認したこと**　[華恋の通常反映用経路での読取り](https://github.com/MassyuRed/mashos-api/actions/runs/50195848883)で東京の受付・ワーカー・通知・日次集計の4件とも指定版に一致。受付は非公開。Renderは日次0時の回が0時3分2秒、通知9時45分の回が9時46分21秒に正常終了。9時47分38秒の引継ぎ候補は0件。東京の本番DBは通知・日次とも取得枠0件で、初回・最終時刻や途中の欠落数はまだ判定できない。これらは稼働中の一時点の値。切替時には必ず旧側停止後に取り直す。
+
+**切替時の操作**　以後は[初回接続手順](https://github.com/MassyuRed/mashos-api/blob/adbe0041a2bf6e24732cabcc0ed8402080ca66fa/ops/cloud_run/provision/CREATE.md)と同じ版の管理者用スクリプトを使う。23ファイルを照合する。[定時処理の操作](https://github.com/MassyuRed/mashos-api/blob/adbe0041a2bf6e24732cabcc0ed8402080ca66fa/ops/cloud_run/provision/SCHEDULES.md)は確認ファイルの手書き不要。華恋がRenderの最終完了枠を調べ、必要時は直近の保留分の集計を添える。管理者が画面で対象と初回時刻を確認して1件ずつ開始する。先行予約の起動失敗、直近の起動と処理履歴の不一致、受付の公開状態やアクセスログ設定の不一致は停止理由とする。確認中に初回時刻を繰り越さない。
+
+**切戻し**　東京の受付を内部限定に戻し、登録済みの予約を一時停止する。各処理の起動権限だけを外し、予約・実行履歴・通常反映の権限は保持する。途中で通信が途切れても同じ書込みを自動再送しない。[処理した時刻の集計](https://github.com/MassyuRed/mashos-api/blob/adbe0041a2bf6e24732cabcc0ed8402080ca66fa/ops/cloud_run/live/cron/reconcile_slots.sql)で、両端の時刻、途中の欠落、未完了と期限切れを区別する。端末の受信や日次の対象は別に照合する。実行中や結果不明のまま常駐解除や旧側再開に進まない。管理者向け模擬試験236件、通常反映の試験11件、使い捨てのPostgreSQL 17で9件合格。実際の本番予約の作成・停止は行っていない。
+
+**両OS**　現行アプリと対象のソースが一致する `d094ed77` を東京向けに準備し、iOSとAndroidの起動用JSとHermes v96の計4件で東京の標準URLを各1件、RenderのURLと旧変数を各0件確認した。両OSの実際の起動用プログラムを未署名の試験用アーカイブに入れて検査。別ファイルだけに東京URLがあり起動時には旧版を使う例を拒否した。新規9件・既存6件の試験が合格。
+
+**初回配布前に行うこと**　[配布物の検査](../../scripts/emlis-cloud-run/check_packages.py)は起動するファイルを指定位置で確認し、同梱ファイルも検査する。同じ移行用の設定2件と隣の `mashos-api` の照合済み判定処理を使う。署名した最終IPA・AABの検査結果に出たハッシュを、実際に提出するファイルと突き合わせる。現在の配布手順にはまだ組み込んでいない。署名、ストア送信、実機の接続・端末通知、Appleの2つの登録先、決済の実配信は今回の検査に含まない。既存の配布版と一般販売の停止を維持。
+
 ### 初回の担当と実証順序
 
 1. **Mash と確認すること**　検証用プロジェクトは作成済み。本番用プロジェクトと請求先も設定済み。予算通知先、使用するドメインとその管理権限の照合が残る。既存 Firebase の所有・用途を確認し、アプリ通知のためのプロジェクトを不用意に変更しない。本人ログインや契約同意が必要な画面では Mash が対応する。
@@ -792,7 +805,7 @@ Free でも本人の文章を処理する。一般購入の停止だけではこ
 |---|---|---|
 | [Web 検証版](https://github.com/MassyuRed/emlis-web/tree/3a10213d2a7879df3b51b836c687aac8537b7330) | `app/app/client.ts` の `NEXT_PUBLIC_EMLIS_API_URL`、`layout.tsx` の先行接続、`app/u/public-profile.ts` のサーバー側候補と既定値。Vercel で再ビルド | 新しい画面でも古い JS や Render の既定値が使われる。Web は API のリダイレクトを拒否する |
 | [公式サイト](https://github.com/MassyuRed/emlis-web/tree/4f25efa8aafaefe3a02a12cf680423f3f867790c) | `MASHOS_PUBLIC_API_BASE_URL` と `MASHOS_API_BASE_URL`、`app/u/[friend_code]/page.tsx` と `opengraph-image.tsx`。公開サイトと検証版の設定・配備を別々に確認 | 本人画面が動いても公開プロフィールや共有画像だけが失敗する |
-| [iOS・Android](https://github.com/MassyuRed/Cocolon/blob/743df6d6423a20c629587636543add1a66ab4494/lib/compat/legacyWireContracts.js) | `EXPO_PUBLIC_API_BASE_URL`、`EXPO_PUBLIC_PIECE_API_URL`、`EXPO_PUBLIC_ANALYSIS_API_URL`、`EXPO_PUBLIC_MYMODEL_API_URL`、`lib/iap/iapService.js` の既定値とビルド設定。初回配布物に新 API の宛先を組み込む | 各 OS の初回公開前に、審査・配布用ビルドと実機の接続先を確認。Web の切替に一般利用者の端末更新待ちはない |
+| [iOS・Android](https://github.com/MassyuRed/Cocolon/blob/743df6d6423a20c629587636543add1a66ab4494/lib/compat/legacyWireContracts.js) | `EXPO_PUBLIC_API_BASE_URL`、`EXPO_PUBLIC_PIECE_API_URL`、`EXPO_PUBLIC_ANALYSIS_API_URL`、`EXPO_PUBLIC_MYMODEL_API_URL`、`lib/iap/iapService.js` の既定値とビルド設定。初回配布物に新 API の宛先を組み込み、[起動部分を検査](#tokyo-timer-rollback)する | 各 OS の初回公開前に、審査・配布用ビルドと実機の接続先を確認。Web の切替に一般利用者の端末更新待ちはない |
 | 認証・PWA・通知 | Web の公開元、manifest の ID と範囲、VAPID 鍵と連絡先、`EMLIS_WEB_PUSH_ALLOWED_USER_IDS` を維持。Supabase の確認・再設定リンク、サービスワーカー、開きっぱなしの画面、再読込も試す | 再ログイン、再登録や通知重複、検証対象外への誤送信 |
 | API の入口 | `MYMODEL_CORS_ORIGINS` に許可する Web 側の配信元を設定。`Authorization`、`X-Platform`、`Idempotency-Key` とピース・わたしマップ用ヘッダーを含む事前確認を試す。利用者認証、公開経路、署名付き通知、内部処理を区分 | ブラウザだけが失敗する、または内部処理が公開される。CORS は本人確認の代用にならない |
 | 配信元の説明 | 両 Web 版 `app/privacy/page.tsx` の米国 Render 表記、アプリから開くポリシー、利用規約、サポート、`/subscription/bootstrap` のリンク。実際の併存・切替日に合わせて改訂 | 表示内容と実際に処理する会社・国が食い違う |
@@ -853,7 +866,7 @@ Web の待ち時間は通常30秒、テーマ140秒、もしもルート220秒�
 |---|---|---|
 | API の応答・認証・権限異常 | 影響する新規受付 | Google 側で[確認済みの復旧用API](#tokyo-rollback)に通信を戻す。送信番号付きの新規入力と再送を停止し、DBと新形式の処理依頼を維持。安全な版がなければメンテナンスを維持 |
 | ワーカーの滞留・重複 | 新しい仕事の取得 | 実行中を照合して新しい版の台数を0にし、復旧版を1台へ。API の通信切替だけでは戻らない |
-| 定時処理の失敗・誤配信 | 該当 Scheduler と未完了の送信 | 前のジョブ定義・版へ戻し、処理記録を見て欠けた対象だけを補う |
+| 定時処理の失敗・誤配信 | 該当 Scheduler と未完了の送信 | [東京の予約と起動権限を停止](#tokyo-timer-rollback)し、実行結果を照合。前の定義・版と対象枠を確認し、必要な分だけ復旧する |
 | 決済通知の不一致 | 購入受付、誤った利用権の確定 | 受信経路と対応する署名鍵・宛先設定を一組で復旧。決済会社の事実とイベント ID を照合し、未達分だけ再処理 |
 
 **復旧時も保存済みの入力と購入記録を守る。** 送信番号を使う Web の導入後は、[旧版へ戻す前の条件](#rollback-20261216)を確認する。 DB 全体を過去時点に巻き戻さない。Render に実データを渡す条件が成立していない場合は旧環境への転送を行わない。安全な復旧先がなければ受付を止め、保存済みデータを保全してから修復する。
