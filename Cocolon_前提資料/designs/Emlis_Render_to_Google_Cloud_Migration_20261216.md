@@ -759,6 +759,15 @@
 
 **初回配布前に行うこと**　[配布物の検査](../../scripts/emlis-cloud-run/check_packages.py)は起動するファイルを指定位置で確認し、同梱ファイルも検査する。同じ移行用の設定2件と隣の `mashos-api` の照合済み判定処理を使う。署名した最終IPA・AABの検査結果に出たハッシュを、実際に提出するファイルと突き合わせる。現在の配布手順にはまだ組み込んでいない。署名、ストア送信、実機の接続・端末通知、Appleの2つの登録先、決済の実配信は今回の検査に含まない。既存の配布版と一般販売の停止を維持。
 
+<a id="tokyo-apple-destinations"></a>
+### 12月18日10時台 JST　Appleの購入通知の登録先と受信履歴
+
+[App Store Connect](https://appstoreconnect.apple.com/apps/6757227422/distribution/info) で本番はRenderの `/subscription/webhooks/apple`、試験（Sandbox）は同じRenderの `/subscription/webhooks/apple/sandbox` を確認。両方とも東京に用意したパスと一致する。編集画面にはバージョン表示がなく、現在の選択値は未確認。保存・変更はしていない。
+
+[受信履歴の件数照合](https://github.com/MassyuRed/mashos-api/blob/10a5585a328b33c0dbe3907250eaae6e5f962af4/ops/cloud_run/live/apple_delivery.sql)では、本番0件、試験16件（すべてV2）、環境不明0件。12月5日の試験用の自動更新状態変更1件が処理失敗で残っている。同じ試験契約で後続の更新状態変更と期限切れは処理済み。原因と実際の利用権の整合はこの集計から断定せず、失敗記録を残す。古い通知の再送や本番データの書換えはしていない。
+
+[東京の受付と同じ版の決済試験](https://github.com/MassyuRed/mashos-api/blob/10a5585a328b33c0dbe3907250eaae6e5f962af4/ops/cloud_run/tests/test_cutover_payments.py)7件が合格。本番用と試験用の両経路で、購入照会の一時失敗時は再送を求め、同じ通知の再受信で1回だけ反映し、さらに届いた同一通知では反映しないことを確認した。Appleの署名確認と購入照会・保存は模擬。実際の移行では[切替前後の照合](https://github.com/MassyuRed/mashos-api/blob/10a5585a328b33c0dbe3907250eaae6e5f962af4/ops/cloud_run/provision/CREATE.md)を行い、過去の試験失敗を新しい未処理と混同しない。東京での署名付き実通知、実機での受信と権利反映は未実施。
+
 ### 初回の担当と実証順序
 
 1. **Mash と確認すること**　検証用プロジェクトは作成済み。本番用プロジェクトと請求先も設定済み。予算通知先、使用するドメインとその管理権限の照合が残る。既存 Firebase の所有・用途を確認し、アプリ通知のためのプロジェクトを不用意に変更しない。本人ログインや契約同意が必要な画面では Mash が対応する。
@@ -816,7 +825,7 @@ Free でも本人の文章を処理する。一般購入の停止だけではこ
 
 - **Stripe**　連携はサンドボックス。12月18日に本番管理画面で[送信先1件とイベント11種類・API版を再照合](#tokyo-payment-handoff)した。切替直前に未配信・失敗を再確認する。[受信処理](https://github.com/MassyuRed/mashos-api/blob/840c25594baa0281d8619dcec27465ed8da77ebd/ai/services/ai_inference/api_stripe_web.py#L666) は `POST /subscription/web/webhook`。署名検証まで元のリクエスト本文を保つ。現実装は署名鍵1件を使う。既存の宛先の[URLだけを編集](https://docs.stripe.com/api/webhook_endpoints/update)して照合する。新しい宛先は作らない。
 - **販売状態**　`EMLIS_STRIPE_ENABLED` を一律に無効にすると通知まで 503 になり得る。`EMLIS_STRIPE_CHECKOUT_ENABLED`、`EMLIS_STRIPE_PREMIUM_CHECKOUT_ENABLED` は一般販売停止を維持。`EMLIS_STRIPE_ACCOUNT_DELETE_GUARD` と Web の戻り先 `EMLIS_STRIPE_WEB_ORIGIN` を照合。購入・解約・返金・未払い・遅延・重複・逆順を架空決済で試し、イベント ID と `emlis_stripe_apply_subscription` の結果を突き合わせる。販売開始や特商法表示の変更は別判断。
-- **ストア**　Google Play は `/subscription/webhooks/google`、Pub/Sub の送信先・期待する宛先（`COCOLON_IAP_GOOGLE_PUBSUB_AUDIENCE`）・送信主体を一組で照合。[現行の送信先と認証先の一致を確認](#tokyo-play)。Apple は `/subscription/webhooks/apple` と `/subscription/webhooks/apple/sandbox` の[登録先とV2の設定](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/enter-server-urls-for-app-store-server-notifications/)を本番・試験ごとに確認する。`COCOLON_IAP_PUBLIC_API_BASE_URL` を明示し、Render が自動設定する URL への依存を外す。
+- **ストア**　Google Play は `/subscription/webhooks/google`、Pub/Sub の送信先・期待する宛先（`COCOLON_IAP_GOOGLE_PUBSUB_AUDIENCE`）・送信主体を一組で照合。[現行の送信先と認証先の一致を確認](#tokyo-play)。Apple は `/subscription/webhooks/apple` と `/subscription/webhooks/apple/sandbox` の[登録先とV2の設定](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/enter-server-urls-for-app-store-server-notifications/)を本番・試験ごとに確認する。[両方の登録先と過去の試験用V2を確認済み](#tokyo-apple-destinations)。`COCOLON_IAP_PUBLIC_API_BASE_URL` を明示し、Render が自動設定する URL への依存を外す。
 - **切替中**　有効な受信先、最後に反映したイベント、未配信分を控える。新しい受信先の署名・権限反映を確認し、未達だけを照合・再送する。旧環境と新環境の両方が無条件で利用権を更新しないようにする。[Stripe の受信仕様](https://docs.stripe.com/webhooks)
 
 <a id="tests"></a>
