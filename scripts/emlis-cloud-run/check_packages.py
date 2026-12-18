@@ -98,7 +98,7 @@ def inspect_entry(stream, scan, expected, active, remaining):
     return remaining
 
 
-def check_package(path, scan, expected):
+def check_package(path, scan, expected, *, verify=None):
     kind = path.suffix.lower()
     require(kind in (".ipa", ".aab") and path.is_file() and not path.is_symlink(), "input")
     with path.open("rb") as handle:
@@ -119,6 +119,8 @@ def check_package(path, scan, expected):
                                 remaining = inspect_entry(uncompressed, scan, expected, False, remaining)
                         else:
                             remaining = inspect_entry(stream, scan, expected, item.filename == active, remaining)
+            if verify is not None:
+                verify(archive, active)
         after = path.stat()
         require(os.path.samestat(before, after) and before.st_size == after.st_size
                 and before.st_mtime_ns == after.st_mtime_ns and not path.is_symlink(), "changed")
