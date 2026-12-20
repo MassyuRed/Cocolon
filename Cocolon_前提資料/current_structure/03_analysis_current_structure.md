@@ -1906,3 +1906,10 @@ scope75d8633dは失敗時終了条件で閉鎖。追加修正／retry／次scope
 `SemanticWatashiMap.js` は保存済み主要構造の文章を先に表示し、一つ選ぶと関連項目と関係のみの小図を開く。`semanticMapContract.js` は実測幅をレイアウトに使う。最低幅に届かない場合は横に移動できる。`WatashiMapV2Renderer.js` の旧保存形式も最初に本文を読み、操作したときに項目・関係・不確定箇所を展開する。現行と月次の保存・読み戻し、本人資料の内部参照を引き継ぐ。APIは `cores/analysis/semantic_admission.py` の主要構造候補で独立した原記録を照合し、内部の項目番号を出した構造を表示から除外する。 [詳細設計§9.277](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#cmee-9b-observation-piece-map-continuation-20261124)
 
 `CumulativeWatashiMapView.js` では、旧APIの最初の認証済み応答に含まれる本文を表示した状態で、同じ保存ID・月の小図を取得する。本文が表示されても復元処理が終わるまで既読を付けない。権限エラー・版の不一致・所有者切り替えでは先行本文を破棄する。 [詳細設計§9.278](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#cmee-observation-v27-and-map-read-continuation-20261124)
+
+<a id="reply-sequence-20261220"></a>
+## 12/20　同じ依頼や誘いに対して返事を変えた経緯
+
+`cores/analysis/reply_sequence.py` は、本人が記録した依頼と返事を時系列に読み、書かれた理由をそれぞれの返事に結び付ける。`ordinary_choice_evidence.py` と `ordinary_structure_evidence.py` から、同じ対象の別の機会と比較する。別の人の行動、希望だけの記述、返事の抜けを採用しない。`semantic_admission.py` は最終判断の確認が未解決なら保存を許さない。記録の先頭の依頼だけが引用から抜けた場合は同じ欄の冒頭と照合する。
+
+`choice_flow.py` は、Plusでは返事の経緯と場面差を、Premiumでは各判断の理由も示す。もしもルートでは `if_choice_commitments.py` と `if_route_realizer.py` が、各案の条件と行動を同じ選択肢の本文・図に結び付ける。保存形式と読み出し先は継続。[実例と配備版](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-tokyo-20261220)。

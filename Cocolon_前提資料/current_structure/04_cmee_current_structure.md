@@ -2702,3 +2702,6 @@ API f5d8967は既存累積service・model source・semantic adapterからEngine�
 
 > **11/15最新：MERGE v2の原文境界を修復、実統合は意味不一致のため不採用。** dca20231はLEAF自然文・AIunknownを最終作者と公開nodeへ自動継承せず、本人原文24欄全文＋41完全一致引用＋12受領hashから再統合する。関連167件とAnalysis／Pieceの両CI成功。実1MERGEは200／length・4834字を受領したが、主体の混同、否定の反転、後続確認の消失を原文照合で確認し保存0。driver258.180秒、復元込み334.644秒で元提供PID117766へ戻した。低速なPyTorch代替処理も確認し、高速部品を候補専用に隔離準備中。次は同じ新規架空2記録で既存4Bのadapter有無を各1回比較し、改善未確認の全12再試行はしない。通常API／worker24bc228d・DB20261115011424、保存済み当時版、build保留を維持する。詳細§9.83。
 
+## 12/20　観測・問い・分析のつながり
+
+ホームの初問と追加回答は `emlis_question.py` と `natural_reply.py`、別日に移った予定と準備の照合は `observation_action_context.py` で扱う。ピースの日記は `piece_v2_generation.py` で主語と実行の有無を維持する。「わたしを知る問い」と「記録をふりかえる」は `deep_insight_theme.py` と `deep_insight_question.py` で質問を整え、本人回答をそれぞれ元の記録に紐付ける。[分析の比較処理](03_analysis_current_structure.md#reply-sequence-20261220)は、同じ場面で返事を変えた経緯を残した上で別の機会と比べる。旧回答の書き換えは行わない。[試験結果と配備版](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-tokyo-20261220)。
