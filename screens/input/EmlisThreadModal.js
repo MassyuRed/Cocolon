@@ -227,12 +227,20 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
     if (!thread.visible || awaitingChoice) { polling.current = null; if (readStopped) setReadStopped(false); return; }
     const inputId = dto?.original?.id;
     if (!inputId) return;
+    const queued = thread.waitForInitial === true && dto.state === "NOT_CREATED"
+      && !dto.attempt_id && dto.can_write === true;
+    const now = Date.now();
     if (!polling.current || polling.current.inputId !== inputId) {
-      const startedAt = Date.now();
-      polling.current = { inputId, startedAt, deadlineAt: startedAt + 35000,
-        serverDeadlineBound: false, attemptId: null, stopped: false };
+      polling.current = { inputId, startedAt: now, deadlineAt: now + (queued ? 300000 : 35000),
+        queued, serverDeadlineBound: false, attemptId: null, stopped: false };
     }
     const budget = polling.current;
+    if (budget.queued && !queued && now < budget.deadlineAt && !budget.stopped) {
+      budget.queued = false;
+      budget.startedAt = now;
+      budget.deadlineAt = now + 35000;
+    }
+    if (budget.attemptId && !dto.attempt_id) budget.stopped = true;
     if (dto.attempt_id) {
       if (budget.attemptId && budget.attemptId !== dto.attempt_id) budget.stopped = true;
       budget.attemptId = dto.attempt_id;
@@ -253,7 +261,9 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
     const timer = setTimeout(() => {
       if (Date.now() >= budget.deadlineAt) setReadStopped(true);
       else if (AppState?.currentState === "active" && !budget.stopped) thread.refresh();
-    }, 1000);
+    }, Math.min(budget.deadlineAt - now,
+      !budget.queued || now - budget.startedAt < 10000 ? 1000
+        : now - budget.startedAt < 30000 ? 2000 : 5000));
     // Do not abort the hook's shared controller: it may own an answer POST.
     return () => clearTimeout(timer);
   }, [thread.visible, thread.waitForInitial, awaitingChoice, dto, busy, error, uncertain, thread.rejected, thread.pendingAction, appState, thread.refresh, readStopped]);
@@ -312,7 +322,11 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
   useEffect(() => {
     if (Platform.OS !== "ios" && !thread.visible) openPiece();
   }, [thread.visible]);
-  const status = error || (readStopped && ["NOT_CREATED", "INITIALIZING", "REFINING"].includes(dto?.state)
+  const checkingInitial = thread.waitForInitial === true && dto?.state === "NOT_CREATED" && dto.can_write === true;
+  const status = error || (checkingInitial
+    ? (readStopped ? "記録は保存されています。返事はまだ確認できません。再入力は不要です。"
+                   : "記録を保存しました。Emlisの返事を確認しています。")
+    : readStopped && ["NOT_CREATED", "INITIALIZING", "REFINING"].includes(dto?.state)
     ? "応答の準備が続いています。「応答を確認する」から保存状態を確認できます。" : threadStatus(dto));
   const supplementalAnswer = selectedPieceSupplementalAnswer(dto);
   const correction = selectedPieceCorrection(dto);

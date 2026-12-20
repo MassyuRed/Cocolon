@@ -768,16 +768,18 @@ test('unknown ACK labels the cached body as last confirmed, never current', asyn
   await act(async()=>root.unmount());
 });
 
-for (const configuredBase of [null, 'https://emlis-development.invalid///']) {
-  test(`history and saved Emlis use one API origin (${configuredBase ? 'development' : 'default'})`, async t => {
+const tokyoOrigin = 'https://emlis-api-874863250007.asia-northeast1.run.app';
+const obsoleteApiKeys = ['API_BASE_URL', 'PIECE_API_URL', 'ANALYSIS_API_URL', 'MYMODEL_API_URL'].map(k => 'EXPO_PUBLIC_' + k);
+for (const configuredBase of [null, 'https://retired.invalid///']) {
+  test(`history and saved Emlis use one API origin (${configuredBase ? 'stale environment' : 'default'})`, async t => {
     const wire = load('lib/compat/legacyWireContracts.js');
-    for (const key of wire.RUNTIME_COMPAT_ENV.apiBaseUrlKeys) {
+    for (const key of obsoleteApiKeys) {
       const saved = process.env[key];
       t.after(() => { if (saved === undefined) delete process.env[key]; else process.env[key] = saved; });
       delete process.env[key];
     }
     if (configuredBase) process.env.EXPO_PUBLIC_API_BASE_URL = configuredBase;
-    const expectedBase = configuredBase ? 'https://emlis-development.invalid' : 'https://mashos-api.onrender.com';
+    const expectedBase = tokyoOrigin;
     const session = { user: { id: 'owner' }, access_token: 'synthetic-token' };
     const auth = { supabase: { auth: { getSession: async () => ({ data: { session } }) } } };
     const native = Object.fromEntries(['ActivityIndicator', 'KeyboardAvoidingView', 'Modal', 'ScrollView',
@@ -878,7 +880,7 @@ for (const configuredBase of [null, 'https://emlis-development.invalid///']) {
 }
 
 // This build regression also uses the app's existing RN / Metro dependencies.
-test('RN bundle embeds only public API URLs and invalidates cached transforms on rebuild', t => {
+test('RN bundles ignore obsolete API overrides and keep the Tokyo cache key', t => {
   const { execFileSync } = require('node:child_process');
   const fixture = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'emlis-api-bundle-'));
   t.after(() => fs.rmSync(fixture, { recursive: true, force: true }));
@@ -890,7 +892,7 @@ test('RN bundle embeds only public API URLs and invalidates cached transforms on
   fs.symlinkSync(buildModules, path.join(fixture, 'node_modules'), 'dir');
   fs.writeFileSync(path.join(fixture, 'entry.js'),
     "globalThis.__emlisBase = require('./lib/compat/legacyWireContracts').readRuntimeApiBaseUrl();");
-  const keys = load('lib/compat/legacyWireContracts.js').RUNTIME_COMPAT_ENV.apiBaseUrlKeys;
+  const keys = obsoleteApiKeys;
   const child = String.raw`
     const assert = require('node:assert/strict'), path = require('node:path'), vm = require('node:vm');
     const babel = require('@babel/core'), metro = require('metro');
@@ -925,30 +927,27 @@ test('RN bundle embeds only public API URLs and invalidates cached transforms on
       config.serializer.getPolyfills = () => [];
       const bundle = await metro.runBuild(config, { entry: 'entry.js', platform: 'ios', dev: false, minify: false });
       assert.ok(!bundle.code.includes('not-public-api-sentinel'));
+      assert.doesNotMatch(bundle.code, /onrender\.com|EXPO_PUBLIC_.*API_|retired\.invalid/i);
       const runtime = {};
       vm.runInNewContext(bundle.code, runtime);
       process.stdout.write(JSON.stringify({ values, base: runtime.__emlisBase, cacheVersion: config.cacheVersion }));
     })().catch(error => { console.error(error); process.exitCode = 1; });
   `;
-  const cases = [
-    { values: [' https://api-build-a.invalid/// ', 'https://piece.invalid', 'https://analysis.invalid', 'https://model.invalid'], expected: 'https://api-build-a.invalid' },
-    { values: [' ', 'https://piece-build-b.invalid/', 'https://analysis.invalid', 'https://model.invalid'], expected: 'https://piece-build-b.invalid' },
-    { values: ['', '', 'https://analysis-build-c.invalid//', 'https://model.invalid'], expected: 'https://analysis-build-c.invalid' },
-    { values: ['', '', '', 'https://model-build-d.invalid/'], expected: 'https://model-build-d.invalid' },
-    { values: ['', '', '', ''], expected: 'https://mashos-api.onrender.com' },
-  ];
+  const cases = [Array(keys.length).fill(''), Array(keys.length).fill('https://retired.invalid'),
+    ...keys.map((_, i) => keys.map((_, j) => i === j ? 'https://retired.invalid' : ''))];
   const cacheVersions = new Set();
   for (const scenario of cases) {
     const env = { ...process.env, NODE_PATH: buildModules, PRIVATE_API_TEST: 'not-public-api-sentinel' };
-    keys.forEach((key, i) => { if (scenario.values[i]) env[key] = scenario.values[i]; else delete env[key]; });
+    keys.forEach((key, i) => { if (scenario[i]) env[key] = scenario[i]; else delete env[key]; });
     const result = JSON.parse(execFileSync(process.execPath, ['-'], {
       cwd: fixture, env, input: child, encoding: 'utf8', timeout: 60000,
     }));
-    assert.deepEqual(result.values, [scenario.expected, scenario.expected]);
-    assert.equal(result.base, scenario.expected);
+    assert.deepEqual(result.values, [tokyoOrigin, tokyoOrigin]);
+    assert.equal(result.base, tokyoOrigin);
     cacheVersions.add(result.cacheVersion);
   }
-  assert.equal(cacheVersions.size, cases.length);
+  const digest = require('node:crypto').createHash('sha256').update(tokyoOrigin).digest('hex');
+  assert.deepEqual([...cacheVersions], ['emlis-release-' + digest]);
 });
 
 for (const method of ['get', 'answer', 'action', 'frame']) {

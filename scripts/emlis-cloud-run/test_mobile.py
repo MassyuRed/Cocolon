@@ -108,7 +108,7 @@ class MobileSource(unittest.TestCase):
                              "screens/AnalysisEnsureClient.js"):
                     self.assertNotIn("EXPO_PUBLIC_", (root / name).read_text())
                 for name in ("android/app/build.gradle", "ios/Podfile", "lib/iap/iapConfig.js",
-                             "screens/SettingsAppSettingsScreen.js", "package-lock.json"):
+                             "screens/SettingsAppSettingsScreen.js", "screens/input/EmlisThreadModal.js", "package-lock.json"):
                     self.assertTrue((root / name).read_bytes() == APP["git"]("show", "HEAD:" + name))
                 subprocess.run(["node", "--experimental-vm-modules", "--no-warnings",
                                 str(HERE / "check_mobile.mjs")], cwd=root, env=env, check=True, timeout=30)
@@ -126,7 +126,7 @@ class MobileSource(unittest.TestCase):
             suite = tests / "emlis-thread.test.js"
             reader = APP["git"]("show", "HEAD:tests/emlis-thread.test.js")
             self.assertEqual(hashlib.sha256(reader).hexdigest(),
-                             "88c5b5a74fc3afdf02c2cda31537df5df479d27f76e439d3e1d77d4464ed62f1")
+                             "72a90066e82feb2713632422c9d6589d8ea5eee9c9951b93126eeae113651909")
             suite.write_bytes(reader + READER_TESTS.encode())
             subprocess.run(["node", "--test", "--test-name-pattern=confirmed initial|natural reply waits|pending reader|GPU queue",
                             str(suite)], cwd=root, check=True, timeout=60,

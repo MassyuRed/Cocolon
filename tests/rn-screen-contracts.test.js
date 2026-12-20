@@ -1807,15 +1807,15 @@ test('Production monitoring captures RN runtime and API failures without changin
     'export function captureApiError',
     'export function captureClientEvent',
     'EXPO_PUBLIC_COCOLON_MONITORING_ENABLED',
-    'EXPO_PUBLIC_COCOLON_MONITORING_ENDPOINT',
+    'return readRuntimeApiBaseUrl() + "/ops/client-events";',
     'globalThis.fetch(resolveMonitoringUrl()',
-    '/ops/client-events',
     '[redacted]',
     '[redacted-email]',
     '[redacted-token]',
     '[redacted-id]',
     'ErrorUtils',
   ], 'lib/monitoring.js');
+  assert.doesNotMatch(monitoring, /EXPO_PUBLIC_COCOLON_MONITORING_ENDPOINT/);
 
   assertIncludes(rootNavigator, [
     'captureClientError',
