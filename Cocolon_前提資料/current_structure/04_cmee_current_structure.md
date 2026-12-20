@@ -2747,3 +2747,10 @@ API f5d8967は既存累積service・model source・semantic adapterからEngine�
 `observation_action_context.py` は相談した人、聞いた人、直接の発言と推測、本人の希望と実行を区別する。同じ相手への同じ話題でも、前回の実行を今回の予定と混ぜない。`emlis_question.py` と `emlis_answer_update.py` は相談を聞いた本人の回答で、どちらの希望か、相手が実際に話したのか、本人が何をもとに受け取ったのかのうち、はっきりしない点を確認する。`natural_reply.py` で確認した範囲だけを回答後の観測に使う。Freeは0問、Plusは最大1問、Premiumは回答を続けたとき最大3問を維持。
 
 `deep_insight_question.py` は複数の連絡で時点を分け、説明のある場面を再び聞かない。元の引用範囲は保持し、質問の文頭に同じ行動を繰り返さない。テーマの問いとふりかえりの回答を[マップ](03_analysis_current_structure.md#timed-contacts-and-intent-20261220)へ渡す。ピースでは[長文の漢字](02_piece_current_structure.md#repeated-split-kanji-20261220)をモデルとの受け渡しに限って変換する。 [本文・図と保存結果](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-repeated-actions-20261220)。
+
+<a id="observation-contact-turns-20261220"></a>
+## 12/20　誰が相談したか、何回目を尋ねるか
+
+観測では自分から相談した話題と、相手から相談された話題を記録順に扱う。相手の言葉、本人の希望や推測、実際にどう聞いたかを分ける。履歴を使えるプランでも、同じ人の別の話題を前回の同じ相談としない。問いでは話題と行動を示し、直接聞いた希望か、本人がそう受け取ったのか、何を見聞きしたのかを必要な範囲で確かめる。Freeは追加の問いなし、Plusは最大1問、Premiumは回答に応じて最大3問。
+
+「記録をふりかえる」では、時点・相手・手段が同じ場合に、本人が書いた回数・通数で行動と理由を照合する。説明のある連絡を聞き直さない。一方だけ未確認なら、その場面を指定し、原文を回数別にも並べて問いを再確認する。再確認で不採用なら出さない。「わたしを知る問い」との両回答が同じ相手への別の連絡を示す場合、回答の識別子と引用を各図の場面に対応させる。 [入力例と保存・再読の結果](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-contact-turns-20261220)
