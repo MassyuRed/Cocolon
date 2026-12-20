@@ -2740,3 +2740,10 @@ API f5d8967は既存累積service・model source・semantic adapterからEngine�
 `emlis_question.py` は相談相手・話題・聞き方を初問に残し、Premiumで本人の推測の手掛かりと判断の理由を順に確認する。`emlis_question_wording.py` で保存済みの問いとの対応を保つ。`observation_voice.py` と `natural_reply.py` は過去の心配と当日の記述が同じ機会を指すかを確認する。異なる行動を喜びの結果にせず、「休んだ」のような動詞の過去形を敬語にしても保つ。
 
 `deep_insight_question.py` は相手と連絡手段を明示し、思考欄で答えた理由を行動欄から聞き直さないようにする。`deep_insight_theme.py` は5テーマの質問文各1件を調整した。本人の回答を[マップともしもルート](03_analysis_current_structure.md#contact-choice-and-reception-20261220)へ渡す既存の区別を保つ。[ピース](02_piece_current_structure.md#linked-piece-text-20261220)は本人が書いた複数段落の範囲を保持する。 [実際の入力と比較結果](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-linked-accounts-20261220)。
+
+<a id="consultation-perspective-20261220"></a>
+## 12/20　誰の希望かを確かめる観測と問い
+
+`observation_action_context.py` は相談した人、聞いた人、直接の発言と推測、本人の希望と実行を区別する。同じ相手への同じ話題でも、前回の実行を今回の予定と混ぜない。`emlis_question.py` と `emlis_answer_update.py` は相談を聞いた本人の回答で、どちらの希望か、相手が実際に話したのか、本人が何をもとに受け取ったのかのうち、はっきりしない点を確認する。`natural_reply.py` で確認した範囲だけを回答後の観測に使う。Freeは0問、Plusは最大1問、Premiumは回答を続けたとき最大3問を維持。
+
+`deep_insight_question.py` は複数の連絡で時点を分け、説明のある場面を再び聞かない。元の引用範囲は保持し、質問の文頭に同じ行動を繰り返さない。テーマの問いとふりかえりの回答を[マップ](03_analysis_current_structure.md#timed-contacts-and-intent-20261220)へ渡す。ピースでは[長文の漢字](02_piece_current_structure.md#repeated-split-kanji-20261220)をモデルとの受け渡しに限って変換する。 [本文・図と保存結果](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-repeated-actions-20261220)。
