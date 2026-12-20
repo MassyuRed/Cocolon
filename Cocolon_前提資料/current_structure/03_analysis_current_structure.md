@@ -1941,3 +1941,10 @@ scope75d8633dは失敗時終了条件で閉鎖。追加修正／retry／次scope
 `cores/analysis/diary_options.py` と `activity_options.py` は、本人の行動を後の文で名指しした理由を、同じ原文の中で照合する。移動経路、連絡相手や学習対象が一致するかを調べ、行動と理由の2か所を保持する。別の出来事や周囲の予定を理由にしない。`ordinary_structure_evidence.py`、`ordinary_choice_evidence.py`、`semantic_admission.py` では、本人の記録と希望、予定、未確定の箇所を区別する。長文で行動の引用が抜けたときは、前後を本人の記録が挟む一文に限り、後で行動と理由を一緒に明記した全文と照合する。希望や理由だけで実行したことにはしない。
 
 `if_choice_commitments.py`、`if_first_reading.py`、`if_route_realizer.py` は、本人が指定した匿名や録音・動画を公開しない条件を確認し、下見前と下見後、初参加と経験済みを分ける。新しい案を保存した後の復旧には、この読み方を含む受付が必要。[検証と反映](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-many-decisions-20261220)。
+
+<a id="contact-choice-and-reception-20261220"></a>
+## 12/20　複数の人への連絡と、受付を手伝うときの三つの選択
+
+`diary_options.py` と `activity_options.py` は、連絡の相手、方法、完了した行動、本人がその行動に付けた理由を原文と結び付ける。行動欄と別に思考欄に書いた理由も同じ記録の中で照合する。同じ相手への重複、別の話者の理由、後からの訂正を除く。`ordinary_choice_evidence.py`、`ordinary_structure_evidence.py`、`semantic_admission.py` で比較の根拠を選ぶ。自己理解の問いでは本人の回答を扱う。システムの質問文から実行した事実を作らない。
+
+`if_choice_commitments.py` と `if_route_realizer.py` は本人が受付を手伝う意向と、名前を記録しないこと、顔写真を撮影しないことを別々に照合する。実行を断ったこと、名前の記録、顔写真の撮影に反する提案を避ける。三案の準備内容を区別できるときは用紙、確認事項、受付手順に分けて、本人がどのような自分でいたいか考えられる形で提示する。 [実際の入力と比較結果](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-linked-accounts-20261220)。

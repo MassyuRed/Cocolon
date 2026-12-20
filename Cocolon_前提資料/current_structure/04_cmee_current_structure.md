@@ -2733,3 +2733,10 @@ API f5d8967は既存累積service・model source・semantic adapterからEngine�
 `piece_source.py` は従来の長文で選んでいた箇所を優先する。新しい対象では一つの段落にまとまった本人の複数の決定と動機を一緒に残す。行動と、その行動を名指しした理由の間に別の出来事がある場合も、段落を分断しない。選ばなかった段落と行動欄も照合し、別人の文章や撤回・訂正を切り離さない。
 
 `emlis_question.py` と `natural_reply.py` は、日課の決定が二つ並ぶときに、理由が既に書かれた方と未回答の方を分ける。`observation_voice.py` は、一緒に食事をした事実、これからの予定、別の誘いを断った事情と各感情を区別する。`deep_insight_question.py` と `deep_insight_theme.py` は質問に具体的な対象を残し、別の文にある説明も確認する。[検証と反映](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-many-decisions-20261220)。
+
+<a id="listener-and-sources-20261220"></a>
+## 12/20　相談した人と聞いた人、行動と理由、以前の心配と当日の喜び
+
+`emlis_question.py` は相談相手・話題・聞き方を初問に残し、Premiumで本人の推測の手掛かりと判断の理由を順に確認する。`emlis_question_wording.py` で保存済みの問いとの対応を保つ。`observation_voice.py` と `natural_reply.py` は過去の心配と当日の記述が同じ機会を指すかを確認する。異なる行動を喜びの結果にせず、「休んだ」のような動詞の過去形を敬語にしても保つ。
+
+`deep_insight_question.py` は相手と連絡手段を明示し、思考欄で答えた理由を行動欄から聞き直さないようにする。`deep_insight_theme.py` は5テーマの質問文各1件を調整した。本人の回答を[マップともしもルート](03_analysis_current_structure.md#contact-choice-and-reception-20261220)へ渡す既存の区別を保つ。[ピース](02_piece_current_structure.md#linked-piece-text-20261220)は本人が書いた複数段落の範囲を保持する。 [実際の入力と比較結果](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-linked-accounts-20261220)。

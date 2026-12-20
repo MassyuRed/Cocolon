@@ -4471,3 +4471,8 @@ STRUCTURE_MAP_DELTA_PRESENT：共有Emlis有効意味から既存Pieceのsource�
 原七項目・原active nonempty・最大3body block・short_essay・権利／quota・既存唯一作者と独立S7を維持する。回答上限1〜3を訂正回数の上限へ流用しない。原入力・全実回答・全本人説明を全文safety検査し、AI対象引用・質問本文・失効節・選択外ADDを作者の事実へ戻さない。RNは回答と全説明を表示し、GET前・取得中・preview・結果不明save復元で最新ANSWERと最新OBSの両identityを保持する。既存の補助なし／回答だけ／ANSWER0訂正の経路は維持する。
 
 API `24bc228dbf54abc983906323c0ae7d937fae1fd6`／RN `70527711e92821c0ae6f8704be5331f6c8011147`をsource反映済み。通常DBへmigration20261115011424を適用し、API／workerとも24bc228dでLive、Piece／AnalysisとRNのCI成功を確認した。併存経路の通常DB／API反映と対応RN sourceの限定単位は完了。§9.71のANSWER0経路と通常d10c3f86の先行完了を維持する。 実4B・新native画像・本人端末の成功へ換算しない。検証・通常適用の終状態は[補助設計§9.72](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#piece-answer-corrections-normal-rollout-20261115)へ集約する。STRUCTURE_MAP_DELTA_PRESENT（既存corrected sourceへの実回答partition・条件付きpair接続）。
+
+<a id="linked-piece-text-20261220"></a>
+## 12/20　出来事の間隔と、段落をまたぐ説明
+
+受付の `piece_source.py` は、従来の選択が成立しなかった場合に限り、行動と明示的な説明を連続する原文から読む。二つの決定を別の段落に書いた場合は、同じ一人称と共通する目的語があり、どちらにも動機が記され、両方が一緒に収まる場合を扱う。別の選択や撤回を捨てて一方だけに絞らない。`preparation_sources.py` は改行を含む元の位置から各段落の範囲を作る。`piece_model_source.py` から `piece_9b_json.py` を呼び、対象の文字が1種類だけ含まれる長い思考欄では、9Bが一字を複数に分ける漢字を同じ文字を表すJSONの表記にする。送った内容をJSONとして読むと元の漢字に一致する。欠損した出力を後から原文で補う処理はない。従来の内容照合・保存・再読を通す。 [実際の入力と比較結果](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-linked-accounts-20261220)。
