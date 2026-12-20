@@ -1920,3 +1920,10 @@ scope75d8633dは失敗時終了条件で閉鎖。追加修正／retry／次scope
 `cores/analysis/activity_options.py` は、各記録で本人が明記した理由と選択した場所・相談先を対にする。`ordinary_choice_evidence.py` と `ordinary_structure_evidence.py` で同じ活動・悩みかを照合し、`semantic_admission.py` で比較に使える原文が揃った場合に採用する。伝聞、仮定、別人や別の活動、同じ場所を別の呼び方で記しただけの場面は比較しない。`choice_flow.py` はPlusの本文と図に二つの選択を残し、Premiumは図にも対応する理由を添える。
 
 もしもルートの `if_choice_commitments.py` と `if_route_realizer.py` は、誘う側・参加を決める側と費用上限を区別し、選択肢の文章と図を合わせる。既存の保存時の読み方を維持する。[新しい入力での確認](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-new-inputs-20261220)
+
+<a id="daily-decisions-20261220"></a>
+## 12/20　日記の途中にある選択と家事の分担
+
+`cores/analysis/diary_options.py` で、前後に別の出来事がある日記も思考欄・行動欄の全文を確認し、本人が選択と理由を書いた一意の箇所と、読み取った根拠の対応を取る。`activity_options.py` は同じ経路の帰宅方法、同じ相手への連絡方法を識別する。`semantic_admission.py`、`ordinary_choice_evidence.py`、`ordinary_structure_evidence.py` は話題や相手の異なる行動をつながず、訂正・否定・伝聞や比較候補の競合を除く。無関係な文の重複だけで選択を捨てない。
+
+`if_shared_work.py` と `if_route_realizer.py` は分担を相談する前の本人の行動を描く。家族が引き受けるかは未確定。以前の回答を未経験の選択として再利用せず、本文・図・問いの行動を合わせる。[当日の検証](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-diary-20261220)。

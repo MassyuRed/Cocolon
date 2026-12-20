@@ -2712,3 +2712,10 @@ API f5d8967は既存累積service・model source・semantic adapterからEngine�
 `observation_action_context.py` と `observation_voice.py` が本番と練習、連絡した人と気持ちの主体を分ける。`emlis_question.py` と `natural_reply.py` が教材・時間・練習内容、回答済みの条件を保持する。`deep_insight_theme.py` と `deep_insight_question.py` は既出の設問と回答の対応を維持して、後から変えた判断の理由も区別する。
 
 ピースは `piece_semantic_admission.py` でモデル応答の欄を原文と照合し、確認できる2段落の境界を復元してから審査する。`piece_v2_generation.py` は人ごとの場所と実行状況、予定の変更を保って整える。[対象と確認範囲](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-new-inputs-20261220)
+
+<a id="emlis-cmee-diary-and-practice-20261220"></a>
+## 12/20　日記の行動、再会の前後、学習の決定
+
+`piece_source.py` は従来の焦点選択を優先し、長文で本人が一番心に残ったことなどを自分の言葉で一意に書いた場合、段落ごと扱う。`piece_v2_generation.py` で単独の記憶と今の反応、通勤・通学と日課の時点、他者と本人の行動、先送りや未実行を区別する。
+
+`observation_voice.py` では会えたときと別れた後の感情、再会の希望と次の約束を分ける。`emlis_question.py` と `natural_reply.py` は教材や練習内容と付随する準備を整理し、理由、予定が変わる条件、代わりの時間のうち本人にまだ聞く意味があるものを順に扱う。`deep_insight_question.py` と `deep_insight_theme.py` では後で相談した相手、5テーマの質問対象と答えてほしい内容を明示。2種類の回答とマップの対応は[当日の検証](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-diary-20261220)に記載。
