@@ -1927,3 +1927,10 @@ scope75d8633dは失敗時終了条件で閉鎖。追加修正／retry／次scope
 `cores/analysis/diary_options.py` で、前後に別の出来事がある日記も思考欄・行動欄の全文を確認し、本人が選択と理由を書いた一意の箇所と、読み取った根拠の対応を取る。`activity_options.py` は同じ経路の帰宅方法、同じ相手への連絡方法を識別する。`semantic_admission.py`、`ordinary_choice_evidence.py`、`ordinary_structure_evidence.py` は話題や相手の異なる行動をつながず、訂正・否定・伝聞や比較候補の競合を除く。無関係な文の重複だけで選択を捨てない。
 
 `if_shared_work.py` と `if_route_realizer.py` は分担を相談する前の本人の行動を描く。家族が引き受けるかは未確定。以前の回答を未経験の選択として再利用せず、本文・図・問いの行動を合わせる。[当日の検証](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-diary-20261220)。
+
+<a id="adjacent-reasons-20261220"></a>
+## 12/20　選択と理由を別々の文に書いたとき
+
+`cores/analysis/diary_options.py` と `activity_options.py` は、同じ欄で本人が「帰った。雨が強かったからだ」「集中したかった。だから、図書館で勉強した」のように明示した場合、2文の範囲と順序を原文で確かめる。`ordinary_choice_evidence.py`、`ordinary_structure_evidence.py`、`semantic_admission.py` は実行の事実を示す箇所と、希望や条件を示す箇所を区別する。モデルが実行と希望に同じ2文を重複引用した場合も、同じ記録内で実行を確認できるときに限って比較できる。根拠の不足、別の人、訂正、間に別の文が挟まる場合は新しい比較に使わない。
+
+`if_choice_commitments.py` と `if_route_realizer.py` は初出展時の費用・写真の制約を守る。初めての出品に過去の評価を付け足さず、SNS公開と応募方法の確認を分ける。以前に保存した案は元の読み方を維持する。[当日の比較](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-reason-and-action-20261220)。
