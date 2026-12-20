@@ -1913,3 +1913,10 @@ scope75d8633dは失敗時終了条件で閉鎖。追加修正／retry／次scope
 `cores/analysis/reply_sequence.py` は、本人が記録した依頼と返事を時系列に読み、書かれた理由をそれぞれの返事に結び付ける。`ordinary_choice_evidence.py` と `ordinary_structure_evidence.py` から、同じ対象の別の機会と比較する。別の人の行動、希望だけの記述、返事の抜けを採用しない。`semantic_admission.py` は最終判断の確認が未解決なら保存を許さない。記録の先頭の依頼だけが引用から抜けた場合は同じ欄の冒頭と照合する。
 
 `choice_flow.py` は、Plusでは返事の経緯と場面差を、Premiumでは各判断の理由も示す。もしもルートでは `if_choice_commitments.py` と `if_route_realizer.py` が、各案の条件と行動を同じ選択肢の本文・図に結び付ける。保存形式と読み出し先は継続。[実例と配備版](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-tokyo-20261220)。
+
+<a id="choice-of-place-or-adviser-20261220"></a>
+## 12/20　同じ活動をする場所と同じ悩みを相談する相手
+
+`cores/analysis/activity_options.py` は、各記録で本人が明記した理由と選択した場所・相談先を対にする。`ordinary_choice_evidence.py` と `ordinary_structure_evidence.py` で同じ活動・悩みかを照合し、`semantic_admission.py` で比較に使える原文が揃った場合に採用する。伝聞、仮定、別人や別の活動、同じ場所を別の呼び方で記しただけの場面は比較しない。`choice_flow.py` はPlusの本文と図に二つの選択を残し、Premiumは図にも対応する理由を添える。
+
+もしもルートの `if_choice_commitments.py` と `if_route_realizer.py` は、誘う側・参加を決める側と費用上限を区別し、選択肢の文章と図を合わせる。既存の保存時の読み方を維持する。[新しい入力での確認](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-new-inputs-20261220)

@@ -2705,3 +2705,10 @@ API f5d8967は既存累積service・model source・semantic adapterからEngine�
 ## 12/20　観測・問い・分析のつながり
 
 ホームの初問と追加回答は `emlis_question.py` と `natural_reply.py`、別日に移った予定と準備の照合は `observation_action_context.py` で扱う。ピースの日記は `piece_v2_generation.py` で主語と実行の有無を維持する。「わたしを知る問い」と「記録をふりかえる」は `deep_insight_theme.py` と `deep_insight_question.py` で質問を整え、本人回答をそれぞれ元の記録に紐付ける。[分析の比較処理](03_analysis_current_structure.md#reply-sequence-20261220)は、同じ場面で返事を変えた経緯を残した上で別の機会と比べる。旧回答の書き換えは行わない。[試験結果と配備版](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-tokyo-20261220)。
+
+<a id="emlis-cmee-decisions-20261220"></a>
+## 12/20　観測・問いとピースで保持する情報
+
+`observation_action_context.py` と `observation_voice.py` が本番と練習、連絡した人と気持ちの主体を分ける。`emlis_question.py` と `natural_reply.py` が教材・時間・練習内容、回答済みの条件を保持する。`deep_insight_theme.py` と `deep_insight_question.py` は既出の設問と回答の対応を維持して、後から変えた判断の理由も区別する。
+
+ピースは `piece_semantic_admission.py` でモデル応答の欄を原文と照合し、確認できる2段落の境界を復元してから審査する。`piece_v2_generation.py` は人ごとの場所と実行状況、予定の変更を保って整える。[対象と確認範囲](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-new-inputs-20261220)
