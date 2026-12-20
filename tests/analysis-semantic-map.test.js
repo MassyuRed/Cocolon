@@ -186,3 +186,23 @@ test('a primary structure belongs to the saved map and has a known scope and an 
     assert.equal(read(invalid), null);
   }
 });
+
+
+test('map buttons read a reason once without repeating punctuation or the heading', async () => {
+  for (const platform of ['ios', 'android']) {
+    const Map = loadRenderer(platform);
+    const data = copy(fixture);
+    data.nodes[0].summary = '一回目は工具の数を確認したかった。二回目の理由は書かれていません。';
+    data.nodes[1].summary = data.nodes[1].title + '。';
+    data.edges[0].label = '用件は同じですか？';
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(Map, { contentJson: data })); });
+    const label = id => view.root.findByProps({ testID: id }).props.accessibilityLabel;
+    assert.equal(label('semantic-node-' + data.nodes[0].node_ref),
+      data.nodes[0].title + '。' + data.nodes[0].summary + '詳しい説明を開く');
+    assert.equal(label('semantic-node-' + data.nodes[1].node_ref),
+      data.nodes[1].title + '。詳しい説明を開く');
+    assert.ok(label('semantic-edge-' + data.edges[0].edge_ref).endsWith('用件は同じですか？関係の説明を開く'));
+    await act(async () => view.unmount());
+  }
+});

@@ -11,6 +11,17 @@ const scopeLabels = {
   in_this_record: 'この場面から見えること',
 };
 
+function spokenSentence(text) {
+  const value = text.trim();
+  return !value || /[。！？!?]$/.test(value) ? value : value + '。';
+}
+
+function nodeLabel(node) {
+  const title = spokenSentence(node.title);
+  const summary = spokenSentence(node.summary);
+  return title + (summary === title ? '' : summary) + '詳しい説明を開く';
+}
+
 function SemanticMapDiagram({ projection, nodeRefs, colors, styles, choose }) {
   const [width, setWidth] = useState(340);
   const layout = useMemo(() => {
@@ -35,7 +46,7 @@ function SemanticMapDiagram({ projection, nodeRefs, colors, styles, choose }) {
             strokeDasharray={edge.relation_kind === 'SELF_OUTSIDE_GAP' || edge.relation_kind === 'CONTEXT_CONTRAST' ? '5 5' : undefined} />)}
         </Svg>
         {layout.nodes.map(node => <TouchableOpacity key={node.node_ref} testID={`semantic-node-${node.node_ref}`}
-          accessibilityRole="button" accessibilityLabel={`${node.title}。${node.summary}。詳しい説明を開く`}
+          accessibilityRole="button" accessibilityLabel={nodeLabel(node)}
           onPress={() => choose('node', node.node_ref)} style={[styles.node, {
             left: node.box.x, top: node.box.y, width: node.box.width, height: node.box.height },
             node.perspective === 'OBSERVED_INTERACTION' ? styles.outsideNode : null]}>
@@ -43,7 +54,7 @@ function SemanticMapDiagram({ projection, nodeRefs, colors, styles, choose }) {
           <Text style={styles.openHint} maxFontSizeMultiplier={1.2}>詳しく見る</Text>
         </TouchableOpacity>)}
         {layout.edges.map(edge => <TouchableOpacity key={edge.edge_ref} testID={`semantic-edge-${edge.edge_ref}`}
-          accessibilityRole="button" accessibilityLabel={`${nodeName(edge.from_ref)}と${nodeName(edge.to_ref)}：${edge.label}。関係の説明を開く`}
+          accessibilityRole="button" accessibilityLabel={`${nodeName(edge.from_ref)}と${nodeName(edge.to_ref)}：${spokenSentence(edge.label)}関係の説明を開く`}
           onPress={() => choose('edge', edge.edge_ref)} style={[styles.relation, {
             left: edge.labelBox.x, top: edge.labelBox.y, width: edge.labelBox.width, height: edge.labelBox.height }]}>
           <Text style={styles.relationText} numberOfLines={2} maxFontSizeMultiplier={1.2}>{edge.label}</Text>
