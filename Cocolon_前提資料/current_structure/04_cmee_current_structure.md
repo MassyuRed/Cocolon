@@ -2726,3 +2726,10 @@ API f5d8967は既存累積service・model source・semantic adapterからEngine�
 `emlis_question.py` と `natural_reply.py` は左手だけの練習、読む方法と時間、歌う前の準備を質問と観測に残す。`observation_voice.py` は見送ったことと実現したことを分ける。Freeで推測の疑問文が末尾にある場合も、一致する原文と相手を確認した上で問いを含まない本文を再審査する。`deep_insight_question.py` と `deep_insight_theme.py` は、連絡手段の予定と実行、選択前に確かめたい条件を区別する。
 
 `piece_v2_generation.py` は人物と時点が保てる日常動作に限って文をつなぐ。`piece_source.py` は従来の焦点がない場合、動機と決定を本人が一つの段落にまとめたときに原文・行動欄から取り消しや競合がないかを確認する。`piece_v1c.py` では本文の2文にまたがる「そこで、」が理由からのつながりとして読める範囲を限定。`piece_semantic_admission.py` と `piece_deep_insight.py` は保存時と再読時で同じ判断材料を使う。[当日の比較](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-reason-and-action-20261220)。
+
+<a id="multiple-decisions-20261220"></a>
+## 12/20　長文の判断、後で説明した理由、問いの対象
+
+`piece_source.py` は従来の長文で選んでいた箇所を優先する。新しい対象では一つの段落にまとまった本人の複数の決定と動機を一緒に残す。行動と、その行動を名指しした理由の間に別の出来事がある場合も、段落を分断しない。選ばなかった段落と行動欄も照合し、別人の文章や撤回・訂正を切り離さない。
+
+`emlis_question.py` と `natural_reply.py` は、日課の決定が二つ並ぶときに、理由が既に書かれた方と未回答の方を分ける。`observation_voice.py` は、一緒に食事をした事実、これからの予定、別の誘いを断った事情と各感情を区別する。`deep_insight_question.py` と `deep_insight_theme.py` は質問に具体的な対象を残し、別の文にある説明も確認する。[検証と反映](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-many-decisions-20261220)。

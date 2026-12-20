@@ -1934,3 +1934,10 @@ scope75d8633dは失敗時終了条件で閉鎖。追加修正／retry／次scope
 `cores/analysis/diary_options.py` と `activity_options.py` は、同じ欄で本人が「帰った。雨が強かったからだ」「集中したかった。だから、図書館で勉強した」のように明示した場合、2文の範囲と順序を原文で確かめる。`ordinary_choice_evidence.py`、`ordinary_structure_evidence.py`、`semantic_admission.py` は実行の事実を示す箇所と、希望や条件を示す箇所を区別する。モデルが実行と希望に同じ2文を重複引用した場合も、同じ記録内で実行を確認できるときに限って比較できる。根拠の不足、別の人、訂正、間に別の文が挟まる場合は新しい比較に使わない。
 
 `if_choice_commitments.py` と `if_route_realizer.py` は初出展時の費用・写真の制約を守る。初めての出品に過去の評価を付け足さず、SNS公開と応募方法の確認を分ける。以前に保存した案は元の読み方を維持する。[当日の比較](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-reason-and-action-20261220)。
+
+<a id="restated-decisions-20261220"></a>
+## 12/20　途中に別の判断が入る日記と、初めて朗読する場合
+
+`cores/analysis/diary_options.py` と `activity_options.py` は、本人の行動を後の文で名指しした理由を、同じ原文の中で照合する。移動経路、連絡相手や学習対象が一致するかを調べ、行動と理由の2か所を保持する。別の出来事や周囲の予定を理由にしない。`ordinary_structure_evidence.py`、`ordinary_choice_evidence.py`、`semantic_admission.py` では、本人の記録と希望、予定、未確定の箇所を区別する。長文で行動の引用が抜けたときは、前後を本人の記録が挟む一文に限り、後で行動と理由を一緒に明記した全文と照合する。希望や理由だけで実行したことにはしない。
+
+`if_choice_commitments.py`、`if_first_reading.py`、`if_route_realizer.py` は、本人が指定した匿名や録音・動画を公開しない条件を確認し、下見前と下見後、初参加と経験済みを分ける。新しい案を保存した後の復旧には、この読み方を含む受付が必要。[検証と反映](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-many-decisions-20261220)。
