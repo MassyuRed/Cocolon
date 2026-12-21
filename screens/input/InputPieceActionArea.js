@@ -709,7 +709,7 @@ export default class InputPieceActionArea extends React.Component {
       ? (identity, token) => this.savePreview(identity, token, provider, handle, 'image') : null;
     const onOpenSaved = display.phase === 'saved' && this.canOpenSavedPiece()
       ? () => this.openSavedPiece(view.savedReceipt) : null;
-    const saveRetryLabel = display.saveQuotaRejected === true ? '保存枠を確認して再試行' : '同じ保存要求で結果を確認';
+    const saveRetryLabel = display.saveQuotaRejected === true ? '同じ内容で保存を再試行' : '同じ保存要求で結果を確認';
     if (this.savedMode && this.sourcePhase !== 'ready' && !display.previewRestartToken &&
         !['cancel', 'save'].includes(display.retryKind)) {
       const unavailable = this.sourcePhase === 'unavailable';

@@ -326,8 +326,8 @@ export class PieceOwnerHistoryHost extends React.Component {
       } }]);
   }
   confirmDelete(record) {
-    Alert.alert('Pieceを削除しますか？',
-      'Cocolon内のこのPieceを削除します。すでに端末へ保存・外部共有された画像は回収できません。削除しても保存回数は戻りません。',
+    Alert.alert('ピースを削除しますか？',
+      'Emlis内のこのピースを削除します。すでに端末へ保存・外部共有された画像は回収できません。',
       [{ text: 'キャンセル', style: 'cancel' }, { text: '削除する', style: 'destructive',
         onPress: () => this.act('deleteConfirmed', record) }]);
   }
@@ -368,7 +368,7 @@ export class PieceOwnerHistoryHost extends React.Component {
             'この端末では、このPieceの画像を表示・保存・共有できません。') : null,
           exportEnabled ? h(Text,
             { style: { ...ui?.typography?.description, color: colors.TEXT_SUBTLE, marginBottom: 8 } },
-            '保存・共有した画像は、Cocolonで削除・非公開にしても回収できません。') : null,
+            '保存・共有した画像は、Emlisで削除・非公開にしても回収できません。') : null,
           canChangeVisibility || exportEnabled ? h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 } },
             canChangeVisibility ? h(View, { style: { flexGrow: 1, flexBasis: 130 } },
               h(Button, { variant: 'secondary', disabled: exporting,
@@ -391,7 +391,7 @@ export class PieceOwnerHistoryHost extends React.Component {
           pendingOperation ? h(Text, { accessibilityLiveRegion: 'polite', style: { ...ui?.typography?.body, color: colors.TEXT_ON_LIGHT } },
             operation.action === 'saveToPhotos' ? '写真への保存結果を待っています。' : '共有画面の終了を待っています。') : null,
           exportMessage ? h(Text, { accessibilityLiveRegion: 'polite', style: { ...ui?.typography?.body, color: colors.TEXT_ON_LIGHT } }, exportMessage) : null,
-          record && view.permissions.delete ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, textStyle: { color: colors.ERROR }, title: 'このPieceを削除', onPress: () => this.confirmDelete(record) }) : null,
+          record && view.permissions.delete ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, textStyle: { color: colors.ERROR }, title: 'このピースを削除', onPress: () => this.confirmDelete(record) }) : null,
           available && view.canRetryDelete ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: '同じ削除要求で結果を確認', onPress: () => this.act('retryDelete', view.deleteRetryToken) }) : null,
           available && view.canRetryDetail ? h(Button, { variant: 'secondary', style: { marginTop: 12 }, title: target ? '保存したPieceを読み込む' : '同じPieceを読み込み直す',
             onPress: () => this.act('retryDetail', view.detailRetryToken) }) : null,

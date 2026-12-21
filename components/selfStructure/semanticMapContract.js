@@ -1,6 +1,11 @@
 const SCHEMA = 'cocolon.analysis.semantic_map.v1';
 const NODE_KINDS = ['SELF_POSITION', 'TARGET_MEANING', 'CHOICE_OUTPUT', 'STATE_CONTEXT'];
 const RELATION_KINDS = ['SELF_OUTSIDE_GAP', 'CRITERION_EXPRESSION', 'CONTEXT_CONTRAST', 'SHARED_MEANING'];
+const SEMANTIC_SCOPE_LABELS = {
+  across_records: 'いくつかの場面に共通すること',
+  self_report: 'ご自身が気づいたこと',
+  in_this_record: 'この場面から見えること',
+};
 const object = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const text = x => typeof x === 'string' && !!x.trim();
 const exact = (x, names) => object(x) && Object.keys(x).length === names.length
@@ -8,15 +13,21 @@ const exact = (x, names) => object(x) && Object.keys(x).length === names.length
 const unique = xs => new Set(xs).size === xs.length;
 const texts = xs => Array.isArray(xs) && xs.every(text);
 
-function readSemanticMapProjection(content) {
+function readSemanticMapProjection(content, mapSubscriptionTier = null) {
   const p = object(content?.watashiMap) ? content.watashiMap : content;
+  const scoped = ['free', 'plus', 'premium'].includes(mapSubscriptionTier);
+  if (mapSubscriptionTier != null && !scoped) return null;
+  const hasStructureRelations = object(p?.overview)
+    && Object.prototype.hasOwnProperty.call(p.overview, 'structure_relations');
   if (!exact(p, ['schema_version', 'wire_kind', 'projection_of', 'artifact_version', 'period_label',
     'overview', 'nodes', 'edges', 'accessibility_linear_order']) || p.schema_version !== SCHEMA
     || p.wire_kind !== 'watashi.map.v3' || p.artifact_version !== 1
     || !/^artifact:[0-9a-f]{32}@1$/.test(p.projection_of) || !text(p.period_label)
-    || !(exact(p.overview, ['title', 'summary']) || exact(p.overview, ['title', 'summary', 'primary_structures']))
+    || !(hasStructureRelations && mapSubscriptionTier === 'premium'
+      ? exact(p.overview, ['title', 'summary', 'primary_structures', 'structure_relations'])
+      : exact(p.overview, ['title', 'summary']) || exact(p.overview, ['title', 'summary', 'primary_structures']))
     || !text(p.overview.title) || !text(p.overview.summary)
-    || !Array.isArray(p.nodes) || !p.nodes.length || p.nodes.length > 24
+    || !Array.isArray(p.nodes) || (!scoped && !p.nodes.length) || p.nodes.length > 24
     || !Array.isArray(p.edges) || p.edges.length > 48) return null;
   if (!p.nodes.every(n => exact(n, ['node_ref', 'node_kind', 'title', 'summary', 'explanation',
     'perspective', 'context', 'unknowns', 'evidence_badge_count']) && /^n[1-9]\d*$/.test(n.node_ref)
@@ -27,18 +38,34 @@ function readSemanticMapProjection(content) {
   if (!unique(refs) || !texts(p.accessibility_linear_order) || !unique(p.accessibility_linear_order)
     || p.accessibility_linear_order.length !== refs.length
     || !p.accessibility_linear_order.every(ref => refs.includes(ref))) return null;
-  if ('primary_structures' in p.overview) {
+  if (scoped || 'primary_structures' in p.overview) {
     const structures = p.overview.primary_structures;
-    if (!Array.isArray(structures) || structures.length > 3 || !structures.every(s =>
+    if (!Array.isArray(structures) || (scoped && !structures.length && refs.length) || structures.length > 3 || !structures.every(s =>
       exact(s, ['title', 'description', 'scope', 'node_refs']) && text(s.title) && text(s.description)
       && ['across_records', 'self_report', 'in_this_record'].includes(s.scope)
-      && Array.isArray(s.node_refs) && s.node_refs.length > 0 && s.node_refs.length <= 4 && unique(s.node_refs)
+      && Array.isArray(s.node_refs) && (scoped || s.node_refs.length > 0) && s.node_refs.length <= 4 && unique(s.node_refs)
       && s.node_refs.every(ref => refs.includes(ref))) || !unique(structures.map(s => s.title.trim()))) return null;
   }
   if (!p.edges.every(e => exact(e, ['edge_ref', 'from_ref', 'to_ref', 'relation_kind', 'label', 'explanation'])
     && /^e[1-9]\d*$/.test(e.edge_ref) && refs.includes(e.from_ref) && refs.includes(e.to_ref)
     && e.from_ref !== e.to_ref && RELATION_KINDS.includes(e.relation_kind) && text(e.label) && text(e.explanation))
     || !unique(p.edges.map(e => e.edge_ref))) return null;
+  if (hasStructureRelations) {
+    const relations = p.overview.structure_relations;
+    const structureCount = p.overview.primary_structures.length;
+    const knownIndex = index => Number.isInteger(index) && index >= 0 && index < structureCount;
+    if (!Array.isArray(relations) || !relations.length || !relations.every(r =>
+      exact(r, ['kind', 'first_index', 'second_index', 'description'])
+      && ['COEXISTENCE', 'PRIORITY'].includes(r.kind) && text(r.description)
+      && knownIndex(r.first_index) && knownIndex(r.second_index) && r.first_index !== r.second_index)) return null;
+  }
+  if (mapSubscriptionTier === 'free') {
+    const figures = p.overview.primary_structures.filter(structure => structure.node_refs.length);
+    if (figures.length > 1) return null;
+    if (!figures.length && refs.length) return null;
+    if (figures.length && (refs.length < 2 || refs.length > 3 || figures[0].node_refs.length !== refs.length
+      || !refs.every(ref => p.edges.some(edge => edge.from_ref === ref || edge.to_ref === ref)))) return null;
+  }
   return JSON.parse(JSON.stringify(p));
 }
 
@@ -47,13 +74,37 @@ function intersects(a, b, margin = 6) {
     && a.y < b.y + b.height + margin && a.y + a.height + margin > b.y;
 }
 
+function semanticStructureFigureRefs(projection, structure, tier) {
+  const { node_refs: nodeRefs } = structure;
+  if (!tier) return nodeRefs;
+  const linked = new Set(projection.edges.filter(edge => nodeRefs.includes(edge.from_ref) && nodeRefs.includes(edge.to_ref))
+    .flatMap(edge => [edge.from_ref, edge.to_ref]));
+  const figureRefs = nodeRefs.filter(ref => linked.has(ref));
+  if (tier !== 'plus' && tier !== 'premium') return figureRefs;
+
+  // Paid projections can include a verified comparison with an additional
+  // choice outside the four primary references. Attach only leaves whose
+  // starting choice belongs to this section alone.
+  const otherRefs = new Set(projection.overview.primary_structures.filter(section => section !== structure)
+    .flatMap(section => section.node_refs));
+  const choices = new Set(projection.nodes.filter(node => node.perspective === 'SELF' && node.node_kind === 'CHOICE_OUTPUT')
+    .map(node => node.node_ref));
+  const continuations = projection.edges.filter(edge => edge.relation_kind === 'CONTEXT_CONTRAST'
+    && linked.has(edge.from_ref) && !otherRefs.has(edge.from_ref) && choices.has(edge.from_ref)
+    && !nodeRefs.includes(edge.to_ref) && !otherRefs.has(edge.to_ref) && choices.has(edge.to_ref)
+    && projection.edges.filter(link => link.from_ref === edge.to_ref || link.to_ref === edge.to_ref).length === 1);
+  const leafRefs = new Set(continuations.map(edge => edge.to_ref));
+  return [...figureRefs, ...projection.accessibility_linear_order.filter(ref => leafRefs.has(ref))];
+}
+
 // A static layout keeps the same relationships in the same place after a tap.
 // Links are deliberately undirected: a model reading is not a causal arrow.
-function buildSemanticMapLayout(p, availableWidth = 340) {
-  const width = Math.max(280, Math.round(availableWidth));
+function buildSemanticMapLayout(p, availableWidth = 340, textHeights = {}) {
+  // Keep both node touch targets at least 44 points wide when placed side by side.
+  const width = Math.max(136, Math.floor(availableWidth));
   const nodeWidth = Math.min(166, (width - 48) / 2);
-  const nodeHeight = 112;
-  const rowPitch = 216;
+  const nodeHeight = Math.max(112, ...p.nodes.map(node => (textHeights[node.node_ref] || 0) + 26));
+  const labelHeight = Math.max(44, ...p.edges.map(edge => (textHeights[edge.edge_ref] || 0) + 10));
   const adjacency = new Map(p.nodes.map(n => [n.node_ref, []]));
   p.edges.forEach(e => { adjacency.get(e.from_ref).push(e.to_ref); adjacency.get(e.to_ref).push(e.from_ref); });
   const seen = new Set();
@@ -73,6 +124,7 @@ function buildSemanticMapLayout(p, availableWidth = 340) {
     }
   });
   for (let i = 0; i < isolated.length; i += 2) layers.push(isolated.slice(i, i + 2));
+  const rowPitch = nodeHeight + 2 * labelHeight + 28;
   const positions = new Map();
   layers.forEach((layer, row) => layer.forEach((ref, column) => positions.set(ref, {
     x: row === 0 && layer.length === 1 ? (width - nodeWidth) / 2
@@ -84,46 +136,60 @@ function buildSemanticMapLayout(p, availableWidth = 340) {
   let height = (layers.length - 1) * rowPitch + nodeHeight + 48;
   const edges = p.edges.map(edge => {
     const from = positions.get(edge.from_ref), to = positions.get(edge.to_ref);
-    const labelWidth = Math.min(136, width - 32);
     const candidates = [];
     const minRow = Math.min(from.row, to.row), maxRow = Math.max(from.row, to.row);
     const lower = to.row >= from.row ? to : from;
     const upper = to.row >= from.row ? from : to;
     const targetCenter = lower.x + lower.width / 2;
+    const centered = upper.x + upper.width / 2 === width / 2;
+    const leftTarget = targetCenter < width / 2;
+    const upperRef = upper === from ? edge.from_ref : edge.to_ref;
+    // A single item can leave its row on either side. Split branches going
+    // left and right so their paths can avoid each other’s labels.
+    const split = layers[upper.row].length === 1 && adjacency.get(upperRef).some(ref => {
+      const neighbor = positions.get(ref);
+      return neighbor.row === lower.row && (neighbor.x + neighbor.width / 2 < width / 2) !== leftTarget;
+    });
+    const labelWidth = Math.min(136, split ? (width - 32) / 2 : width - 32);
     for (let row = minRow; row < Math.max(minRow + 1, maxRow); row += 1) {
-      [28, 78].forEach(offset => [targetCenter, width / 2, width * 0.25, width * 0.75].forEach(center => {
+      [10, labelHeight + 18].forEach(offset => [targetCenter, width / 2, width * 0.25, width * 0.75].forEach(center => {
         candidates.push({ x: Math.max(8, Math.min(width - labelWidth - 8, center - labelWidth / 2)),
-          y: 16 + row * rowPitch + nodeHeight + offset - 22, width: labelWidth, height: 44 });
+          y: 16 + row * rowPitch + nodeHeight + offset, width: labelWidth, height: labelHeight });
       }));
     }
-    const middle = maxRow === minRow ? from.y + nodeHeight + 52 : lower.y - 52;
-    candidates.sort((a, b) => Math.abs(a.y + 22 - middle) - Math.abs(b.y + 22 - middle));
+    const halfGap = (rowPitch - nodeHeight) / 2;
+    const middle = maxRow === minRow ? from.y + nodeHeight + halfGap : lower.y - halfGap;
+    candidates.sort((a, b) => Math.abs(a.y + labelHeight / 2 - middle) - Math.abs(b.y + labelHeight / 2 - middle));
     let label = candidates.find(c => !boxes.some(b => intersects(c, b)) && !labels.some(b => intersects(c, b)));
     if (!label) {
-      label = { x: (width - labelWidth) / 2, y: height, width: labelWidth, height: 44 };
-      height += 64;
+      label = { x: (width - labelWidth) / 2, y: height, width: labelWidth, height: labelHeight };
+      height += labelHeight + 20;
     }
     labels.push(label);
     height = Math.max(height, label.y + label.height + 16);
     const mx = label.x + label.width / 2, my = label.y + label.height / 2;
     const tx = lower.x + lower.width / 2;
-    let path;
+    let points;
     if (minRow === maxRow) {
       const sx = from.x + from.width / 2, tx2 = to.x + to.width / 2;
-      path = `M ${sx} ${from.y + from.height} L ${sx} ${my} L ${mx} ${my} L ${tx2} ${my} L ${tx2} ${to.y + to.height}`;
+      points = [[sx, from.y + from.height], [sx, my], [mx, my], [tx2, my], [tx2, to.y + to.height]];
     } else {
-      const centered = Math.abs(upper.x + upper.width / 2 - width / 2) < 2;
-      const left = upper.x < width / 2;
-      const track = centered ? width / 2 : left ? 6 : width - 6;
-      const sx = centered ? width / 2 : left ? upper.x : upper.x + upper.width;
-      const sy = centered ? upper.y + upper.height : upper.y + upper.height / 2;
-      path = `M ${sx} ${sy} L ${track} ${sy} L ${track} ${my} L ${mx} ${my} L ${tx} ${my} L ${tx} ${lower.y}`;
+      const useCenter = centered && !split;
+      const left = split ? leftTarget : upper.x < width / 2;
+      const track = useCenter ? width / 2 : left ? 6 : width - 6;
+      const sx = useCenter ? width / 2 : left ? upper.x : upper.x + upper.width;
+      const sy = useCenter ? upper.y + upper.height : upper.y + upper.height / 2;
+      points = [[sx, sy], [track, sy], [track, my], [mx, my], [tx, my], [tx, lower.y]];
+      if (to === upper) points.reverse();
     }
-    return { ...edge, labelBox: label, path };
+    const path = `M ${points.map(point => point.join(' ')).join(' L ')}`;
+    const ys = points.map(point => point[1]);
+    return { ...edge, labelBox: label, path, pathTop: Math.min(...ys), pathBottom: Math.max(...ys) };
   });
   return { width, height, nodes: p.accessibility_linear_order.map(ref => ({
     ...p.nodes.find(n => n.node_ref === ref), box: positions.get(ref),
   })), edges };
 }
 
-module.exports = { SCHEMA, NODE_KINDS, RELATION_KINDS, readSemanticMapProjection, buildSemanticMapLayout };
+module.exports = { SCHEMA, NODE_KINDS, RELATION_KINDS, SEMANTIC_SCOPE_LABELS, readSemanticMapProjection,
+  buildSemanticMapLayout, semanticStructureFigureRefs };

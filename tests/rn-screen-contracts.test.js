@@ -2812,7 +2812,7 @@ test('Kokoro graph uses live periods for all plans and excludes the old report f
     'こころグラフ（日）・こころグラフ（週）・こころグラフ（月）',
     '今日の感情',
     '日・週・月のグラフは全プランで見られます。',
-    '現在のマップは、蓄積した入力全体を対象に全プラン共通で表示します。解析できていない範囲がある場合は、件数を案内します。',
+    'Plusでは、複数の記録を見比べて、場面ごとの選択の違いを振り返れます。Premiumでは、記録から分かる選択の理由や条件も図で確認できます。解析できていない範囲がある場合は、件数を案内します。',
   ], 'guide describes the Free graphs and retains the map');
 
   assertIncludes(terms, [
@@ -2870,7 +2870,7 @@ test('Watashi Map Phase 3 updates top UI labels and keeps Free latest entry open
     'requiresPaid = false',
     'targetRoute: ROUTE_SELF_REPORT_GENERATE',
     'requiresPaid: false',
-    '月次履歴はFreeが直近2回分、Plusが12回分、Premiumが全期間を見比べられます。',
+    'Plusでは、複数の記録を見比べて、場面ごとの選択の違いを振り返れます。Premiumでは、記録から分かる選択の理由や条件も図で確認できます。',
   ], 'Self structure actions keep latest and history route open while screens gate detail');
 
   assertIncludes(generate, [
@@ -2978,7 +2978,7 @@ test('Watashi Map Phase 5 fixes history/detail tier boundaries', () => {
   assertIncludes(actions, [
     'openSelfReportHistory',
     'requiresPaid: false',
-    '月次履歴はFreeが直近2回分、Plusが12回分、Premiumが全期間を見比べられます。',
+    'Plusでは、複数の記録を見比べて、場面ごとの選択の違いを振り返れます。Premiumでは、記録から分かる選択の理由や条件も図で確認できます。',
   ], 'useAnalysisSelfStructureActions.js lets history screen own Free/Plus/Premium gating');
 
   assertIncludes(analysis, [
@@ -4229,3 +4229,23 @@ test('P10 Gate Recovery public boundary RN contract keeps backend-owned passed p
 });
 
 
+
+test('map plan descriptions match the comparison and reason views, and Piece no longer advertises monthly limits', () => {
+  const catalog = read('lib/iap/iapRuntimeCatalog.js');
+  assertIncludes(catalog, [
+    'わたしマップで複数の記録を見比べ、場面ごとの選択の違いを振り返れます。',
+    '記録から分かる選択の理由や条件も図で確認できます。',
+    '画像の配色やEmlisロゴの有無を選べます。',
+    '文章の形式が複数あるときは、形式も選べます。',
+  ], 'Map and Piece plan descriptions');
+  for (const file of ['guide/guidesJa.js', 'guide/termsJa.js', 'tutorial/tutorialScenarioData.js',
+    'screens/analysis/useAnalysisSelfStructureActions.js']) {
+    assertIncludes(read(file), ['Plusでは、複数の記録を見比べて', 'Premiumでは、記録から分かる選択の理由や条件も図で確認できます。'], file);
+    assertNotIncludes(read(file), ['全プラン共通', '今のわたしマップは全プランで利用できます'], file);
+  }
+  for (const file of ['components/EmotionPiecePreviewModal.js', 'components/piece/PiecePreviewModal.js',
+    'screens/input/InputPieceActionArea.js', 'screens/PieceOwnerHistoryScreen.js', 'features/piece/pieceApi.js',
+    'features/piece/PieceCreateController.js', 'features/piece/PieceOwnerHistoryController.js', 'lib/iap/iapRuntimeCatalog.js']) {
+    assertNotIncludes(read(file), ['保存枠', '保存回数', '今月のピース生成回数', '残り回数', 'わたしマップは全プラン共通'], file);
+  }
+});

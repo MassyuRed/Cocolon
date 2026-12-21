@@ -113,7 +113,7 @@ export function createPieceOwnerHistoryController(configuration = {}) {
       } else if (action === 'delete') {
         deletion = null;
         state = { ...empty(), phase: 'idle', deletedPieceId: result.piece_id,
-          message: 'Pieceを削除しました。保存回数は戻りません。' };
+          message: 'ピースを削除しました。' };
       } else {
         // Fetch the current saved record after visibility acknowledgement.
         active = null;

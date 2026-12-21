@@ -4,7 +4,7 @@ import { buildWatashiMapV2ViewModel, NODE_LABELS } from './watashiMapV2Contract'
 import { readSemanticMapProjection } from './semanticMapContract';
 
 export default function WatashiMapV2Renderer(props) {
-  if (readSemanticMapProjection(props.contentJson)) {
+  if (readSemanticMapProjection(props.contentJson, props.mapSubscriptionTier)) {
     const SemanticWatashiMap = require('./SemanticWatashiMap').default;
     return <SemanticWatashiMap {...props} />;
   }

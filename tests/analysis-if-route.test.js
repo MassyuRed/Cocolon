@@ -391,3 +391,98 @@ test('ordinary Premium map exposes Saved history even when the current map is em
   assert(h.calls.some(call => call.url.startsWith('/analysis/saved-route-intents')));
   await act(async () => view.unmount());
 });
+
+test('IF shows the generated question once, preserving the difference between feelings and a wish', async () => {
+  const value = candidate(3);
+  const [feeling, wish, own] = value.projection.scenarios;
+  const step = '相手の考えを最後まで聞きます。そんな自分をどう感じますか？';
+  feeling.nodes[1].visible_label = step;
+  feeling.edges.push({ edge_ref: 'e2', from_ref: 'choice', to_ref: 'after', visible_condition_labels: [] });
+  wish.nodes[1].visible_label = '次の本をみんなで選びます。これからも、そんな自分でいたいですか？';
+  own.nodes[1].origin = 'USER_CHOICE';
+  own.nodes[1].visible_label = 'これからも、そんな自分でいたいですか？';
+  const h = harness(async () => value);
+  const Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Dialog, props())); });
+  await fill(view);
+  await act(async () => view.root.findByProps({ testID: 'analysis-if-create' }).props.onPress());
+  const output = JSON.stringify(view.toJSON());
+  assert.equal(output.split(step).length - 1, 1);
+  assert.equal(output.split('これから、そういう自分でいたいですか？').length - 1, 2);
+  const feelingPrompt = 'この選び方を重ねた自分を想像すると、どう感じますか？';
+  assert.equal(output.split(feelingPrompt).length - 1, 2);
+  assert.equal(output.split(own.nodes[1].visible_label).length - 1, 2);
+  const part = output.slice(output.indexOf('次の本をみんなで選びます。'), output.indexOf('analysis-if-wish-' + wish.scenario_ref));
+  assert(part.includes(feelingPrompt) && part.indexOf(feelingPrompt) < part.indexOf(own.nodes[1].visible_label));
+  assert.equal(wish.nodes[1].visible_label, '次の本をみんなで選びます。これからも、そんな自分でいたいですか？');
+  assert.equal(view.root.findByProps({ testID: 'analysis-if-wish-' + wish.scenario_ref + '-0' }).props.accessibilityLabel,
+    'これからの自分について、そうありたい');
+  assert.ok(output.includes('1. 元のマップの読み取り') && output.includes('2. もしもの選択・仮定'));
+  assert.ok(output.includes('話が終わってから'));
+  await act(async () => view.unmount());
+});
+
+test('IF keeps both prompts once and preserves the number for a standalone simulated wish', async () => {
+  const value = candidate(3);
+  const [both, onlyWish, unrelated] = value.projection.scenarios;
+  const feeling = 'こういう自分をどう思いますか？';
+  const wish = 'これからもそういう自分でいたいですか？';
+  both.nodes[1].visible_label = '次の人を待ちます。' + feeling + wish;
+  onlyWish.nodes[1].visible_label = 'そんな自分でありたいと思いますか？';
+  unrelated.nodes[1].visible_label = '「どう感じますか？」と相手に尋ねます。いつなら話せますか？';
+  const original = copy(value);
+  const h = harness(async () => value);
+  const Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Dialog, props())); });
+  await fill(view);
+  await act(async () => view.root.findByProps({ testID: 'analysis-if-create' }).props.onPress());
+  const output = JSON.stringify(view.toJSON());
+  for (const words of [feeling, wish, onlyWish.nodes[1].visible_label, unrelated.nodes[1].visible_label]) {
+    assert.equal(output.split(words).length - 1, 1);
+  }
+  assert.equal(output.split('この選び方を重ねた自分を想像すると、どう感じますか？').length - 1, 2);
+  assert.equal(output.split('これから、そういう自分でいたいですか？').length - 1, 1);
+  const display = output.slice(output.indexOf(onlyWish.visible_label), output.indexOf(onlyWish.nodes[1].visible_label));
+  assert(display.lastIndexOf('2. もしもの選択・仮定') > display.indexOf('どう感じますか？'));
+  assert.deepEqual(value, original);
+  assert.equal(h.calls.length, 1);
+  await act(async () => view.unmount());
+});
+
+test('three alternatives are the default, fewer are optional, and an answer is local to the open scenario', async () => {
+  for (const count of [3, 1, 2]) {
+    const set = candidate(count);
+    const h = harness(async url => url.includes('saved-route-intents') ? savedFor(set, 0) : set);
+    const Dialog = h.load('components/selfStructure/AnalysisIfRouteDialog.js').default;
+    const p = props();
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(Dialog, p)); });
+    const by = testID => view.root.findByProps({ testID });
+    assert.equal(by('analysis-if-count-3').props.accessibilityState.selected, true);
+    if (count !== 3) await act(async () => by('analysis-if-count-' + count).props.onPress());
+    await fill(view);
+    await act(async () => by('analysis-if-create').props.onPress());
+    assert.equal(h.calls[0].parsedBody.requested_candidate_count, count);
+    assert.equal(JSON.stringify(view.toJSON()).split('話が終わってから').length - 1, count);
+    const ref = set.projection.scenarios[0].scenario_ref;
+    const wish = 'analysis-if-wish-' + ref + '-0';
+    await act(async () => by(wish).props.onPress());
+    assert.equal(by(wish).props.accessibilityState.selected, true);
+    assert.equal(h.calls.length, 1);
+    for (const s of set.projection.scenarios.slice(1)) {
+      assert.equal(by('analysis-if-wish-' + s.scenario_ref + '-0').props.accessibilityState.selected, false);
+    }
+    await act(async () => by('analysis-if-save-' + ref).props.onPress());
+    assert.deepEqual(Object.keys(h.calls[1].parsedBody).sort(),
+      ['idempotency_key', 'selected_scenario_ref', 'source_scenario_set_ref', 'user_note']);
+    assert.equal(h.calls[1].parsedBody.user_note, null);
+    await act(async () => view.update(React.createElement(Dialog, { ...p, visible: false })));
+    await act(async () => view.update(React.createElement(Dialog, p)));
+    assert.equal(by(wish).props.accessibilityState.selected, false);
+    assert(by('analysis-if-saved-marker-' + ref));
+    assert.equal(h.calls.length, 2);
+    await act(async () => view.unmount());
+  }
+});

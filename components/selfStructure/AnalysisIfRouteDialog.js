@@ -10,6 +10,78 @@ const originLabel = { OBSERVED_ANCHOR: '元のマップの読み取り', USER_CH
 const operationKey = () => `if-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 const unknownResult = error => !Number.isInteger(error?.status) || error.status >= 500;
 
+// Only the simulated text can supply a reflection prompt. Keep the stored
+// node intact and move just its final yes/no question next to the answers.
+function reflectionFor(nodes) {
+  let asksFeeling = false;
+  let wish = '';
+  let ref = '';
+  let beforeWish = '';
+  for (const node of nodes) {
+    if (node.origin !== 'SIMULATED_EXTENSION') continue;
+    const text = node.visible_label;
+    const tail = text.match(/(?:^|[。！？!?\n])([^。！？!?\n]*(?:でいたい|でありたい|そうありたい|になりたい)(?:ですか|と思いますか)[？?])\s*$/);
+    if (!wish && tail && !/(?:どんな|どういう|どのような)自分/.test(tail[1])) {
+      wish = tail[1].trim();
+      ref = node.node_ref;
+      beforeWish = text.slice(0, text.lastIndexOf(tail[1])).trimEnd();
+    }
+    if (/(?:どう|どのように|好きだと)(?:感じ|思い)ますか[？?]|どんな気持ちになりますか[？?]|自分に、[^。！？!?]*ところはありますか[？?]/.test(text.replace(/「[^「」]*」|『[^『』]*』/g, ' '))) {
+      asksFeeling = true;
+    }
+  }
+  return { asksFeeling, wish: wish || 'これから、そういう自分でいたいですか？', ref, beforeWish };
+}
+
+function ScenarioReading({ scenario, styles, reflectionKey }) {
+  const prompts = reflectionKey ? reflectionFor(scenario.nodes) : null;
+  const labels = new Map(scenario.nodes.map((node, index) =>
+    [node.node_ref, `${index + 1}. ${originLabel[node.origin]}`]));
+  const edgeConditions = edge => {
+    const conditions = edge.visible_condition_labels;
+    if (!conditions.length) return '';
+    if (conditions.length === scenario.required_conditions.length
+        && conditions.every((text, i) => text === scenario.required_conditions[i])) {
+      return '（下の「大切にしたい条件」を踏まえて）';
+    }
+    return `（${conditions.join('／')}）`;
+  };
+  return <>
+    {scenario.nodes.map(node => {
+      const body = prompts?.ref === node.node_ref ? prompts.beforeWish : node.visible_label;
+      return body ? <View key={node.node_ref} style={styles.node}>
+        <Text style={styles.meta}>{labels.get(node.node_ref)}</Text><Text style={styles.text}>{body}</Text>
+      </View> : null;
+    })}
+    {scenario.edges.length ? <View style={styles.node}><Text style={styles.label}>場面のつながり</Text>
+      {scenario.edges.map(edge => <Text key={edge.edge_ref} style={styles.text}>
+        {labels.get(edge.from_ref)} → {labels.get(edge.to_ref)}
+        {edgeConditions(edge)}
+      </Text>)}</View> : null}
+    {[['required_conditions', '大切にしたい条件'], ['frictions', '負担になりそうなこと'], ['unmodelled_factors', '状況によって変わること']].map(([field, label]) =>
+      scenario[field].length > 0 && <View key={field} style={styles.node}><Text style={styles.label}>{label}</Text>
+        {scenario[field].map((item, index) => <Text key={index} style={styles.text}>{item}</Text>)}
+      </View>)}
+    {prompts && <ImaginedSelf key={reflectionKey} scenarioRef={scenario.scenario_ref} styles={styles}
+      prompts={prompts} origin={!prompts.beforeWish && labels.get(prompts.ref)} />}
+  </>;
+}
+
+function ImaginedSelf({ scenarioRef, styles, prompts, origin }) {
+  const [wish, setWish] = useState(null);
+  return <View style={styles.node}>
+    {!prompts.asksFeeling && <Text style={styles.text}>この選び方を重ねた自分を想像すると、どう感じますか？</Text>}
+    {origin ? <Text style={styles.meta}>{origin}</Text> : null}
+    <Text style={styles.label}>{prompts.wish}</Text>
+    <View style={styles.actions}>{['そうありたい', 'そうは思わない', 'まだ分からない'].map((title, i) =>
+      <CocolonButton key={title} testID={`analysis-if-wish-${scenarioRef}-${i}`} title={title}
+        accessibilityLabel={`これからの自分について、${title}`}
+        variant={wish === i ? 'primary' : 'secondary'} accessibilityState={{ selected: wish === i }}
+        onPress={() => setWish(current => current === i ? null : i)} />)}</View>
+    <Text style={styles.meta}>ここで選んだ答えは、この画面を閉じると消えます。関心のある方向は下のボタンから保存できます。</Text>
+  </View>;
+}
+
 export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier, baseMapRef = null,
   branchPointId = null, branchLabel = '', mode = 'create', colors = {}, themeName = 'light' }) {
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
@@ -20,12 +92,12 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
   const sequence = useRef(0), controllers = useRef(new Set()), operations = useRef(new Map()), inFlight = useRef(null);
   const [state, setState] = useState({ scope: null, panel: mode === 'saved' ? 'saved_intent' : 'form' });
   const [intent, setIntent] = useState(''), [constraint, setConstraint] = useState('');
-  const [noConstraints, setNoConstraints] = useState(false), [count, setCount] = useState(2), [note, setNote] = useState('');
+  const [noConstraints, setNoConstraints] = useState(false), [count, setCount] = useState(3), [note, setNote] = useState('');
   const abortAll = () => { sequence.current += 1; inFlight.current = null; controllers.current.forEach(controller => controller.abort()); controllers.current.clear(); };
   useEffect(() => {
     abortAll();
     setState({ scope, panel: mode === 'saved' ? 'saved_intent' : 'form' });
-    setIntent(''); setConstraint(''); setNoConstraints(false); setCount(2); setNote('');
+    setIntent(''); setConstraint(''); setNoConstraints(false); setCount(3); setNote('');
     return abortAll;
   }, [scope]);
   useEffect(() => {
@@ -179,25 +251,15 @@ export default function AnalysisIfRouteDialog({ visible, onClose, ownerId, tier,
                 constraints_confirmed: noConstraints || !!constraint.trim(), requested_candidate_count: count })} />
           </> : null}
           {result ? <>
-            <Text style={styles.notice}>並び順はおすすめの順位ではありません。</Text>
+            <Text style={styles.notice}>並び順はおすすめの順位ではありません。その自分をどう感じるかと、これからもそうありたいかは、別々に考えられます。</Text>
             {result.projection.scenarios.map(scenario => <View key={scenario.scenario_ref} style={styles.card}>
               <Text style={styles.section}>{scenario.visible_label}</Text>
               {(show.confirmedSaved || []).some(item => item.projection.source_scenario_set_ref === result.scenario_set_ref
                 && item.projection.selected_scenario_ref === scenario.scenario_ref)
                 ? <Text testID={`analysis-if-saved-marker-${scenario.scenario_ref}`} style={styles.notice}
                   accessibilityLiveRegion="polite">保存した関心の方向</Text> : null}
-              {scenario.nodes.map(node => <View key={node.node_ref} style={styles.node}>
-                <Text style={styles.meta}>{originLabel[node.origin]}</Text><Text style={styles.text}>{node.visible_label}</Text>
-              </View>)}
-              {scenario.edges.length ? <View style={styles.node}><Text style={styles.label}>仮に進むつながり</Text>
-                {scenario.edges.map(edge => <Text key={edge.edge_ref} style={styles.text}>
-                  {scenario.nodes.find(node => node.node_ref === edge.from_ref)?.visible_label} → {scenario.nodes.find(node => node.node_ref === edge.to_ref)?.visible_label}
-                  {edge.visible_condition_labels.length ? `（${edge.visible_condition_labels.join('／')}）` : ''}
-                </Text>)}</View> : null}
-              {[['required_conditions', 'この選択で必要になる条件'], ['frictions', '引っかかりそうなこと'], ['unmodelled_factors', 'まだ分からないこと']].map(([field, label]) =>
-                <View key={field} style={styles.node}><Text style={styles.label}>{label}</Text>
-                  {scenario[field].length ? scenario[field].map((item, index) => <Text key={index} style={styles.text}>{item}</Text>) : <Text style={styles.meta}>この候補では、まだ具体的に挙げられていません。</Text>}
-                </View>)}
+              <ScenarioReading scenario={scenario} styles={styles}
+                reflectionKey={JSON.stringify([scope, result.scenario_set_ref, scenario.scenario_ref])} />
               <CocolonButton testID={`analysis-if-save-${scenario.scenario_ref}`} title="この方向を保存" disabled={busy || !!recovery}
                 onPress={() => mutation(`save:${scope}:${scenario.scenario_ref}`, 'save', {
                   source_scenario_set_ref: result.scenario_set_ref, selected_scenario_ref: scenario.scenario_ref,

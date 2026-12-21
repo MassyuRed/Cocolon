@@ -405,7 +405,7 @@ export default function SelfStructureReportHistoryScreen({
       if (!canExportWatashiMapPdf(viewerTier)) {
         Alert.alert(
           "PDF保存",
-          "PDF保存はPlusプラン以上で利用できます。わたしマップ概要はFreeプランでも見られます。",
+          "PDF保存はPlusプラン以上で利用できます。",
           [
             { text: "閉じる", style: "cancel" },
             typeof onOpenSubscription === "function" ? { text: "プランを見る", onPress: onOpenSubscription } : null,

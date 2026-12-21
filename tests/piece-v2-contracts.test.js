@@ -786,7 +786,7 @@ test('save returns only matching closed server errors and does not infer public 
 test('quota exhaustion is a save error and never a preview rejection or save admission', async () => {
   const api = load({ send: async () => ({ status: 409, json: async () => ({ code: 'PIECE_QUOTA_EXHAUSTED' }) }) });
   await assert.rejects(api.requestPieceSave(saveRequest(), options()), error => {
-    assert.equal(error.message, '今月のPiece保存回数の上限に達しています。');
+    assert.equal(error.message, 'このピースは保存されていません。');
     return isCode('PIECE_QUOTA_EXHAUSTED')(error);
   });
   await assert.rejects(api.requestPiecePreview(request(), options()), isCode('PIECE_TEMPORARILY_UNAVAILABLE'));
@@ -809,5 +809,63 @@ for (const [os, rendererVersion, supported] of [
   for (const [, sent] of h.calls) {
     assert.equal(sent.headers['X-Piece-Renderer'], supported ? 'piece.rn_bitmap_renderer.ios.v2' : undefined);
     assert.equal(sent.headers['X-Piece-Palette'], supported ? '3' : undefined);
+  }
+});
+
+function fixedImagePreview(tier) {
+  const value = subscriberVisualPreview(tier);
+  value.quota = { ...value.quota, save_limit: null, saved_count: 41, remaining_count: null, can_save: true };
+  value.plan_capabilities.aspect_ratios = ['9:16'];
+  value.visual_recipe.aspect_ratio = '9:16';
+  value.visual_recipe_hash = digest(JSON.stringify(canonical(value.visual_recipe)));
+  return value;
+}
+
+for (const tier of ['free', 'plus', 'premium']) {
+  test(`fixed 9:16 ${tier} preview and color updates retain the same text without a monthly limit`, async () => {
+    const initial = fixedImagePreview(tier);
+    const updated = copy(initial);
+    updated.visual_recipe.theme.theme_id = 'soft_paper';
+    updated.visual_recipe_hash = digest(JSON.stringify(canonical(updated.visual_recipe)));
+    updated.preview_revision++; updated.row_version++;
+    const api = load({
+      native: { Platform: { OS: 'ios' }, NativeModules: { PieceTextMetrics: { bitmapRendererVersion: 'piece.rn_bitmap_renderer.ios.v2' } } },
+      send: async (_, init) => ({ status: 200, json: async () => init.method === 'POST' ? initial : updated }),
+    });
+    const received = await api.requestPiecePreview(request(), options());
+    assert.deepEqual(copy(received), initial);
+    const next = await api.requestPiecePreviewVisualChange({
+      preview_id: received.preview_id, expected_preview_revision: received.preview_revision,
+      visual_selection: { theme_id: 'soft_paper', aspect_ratio: '9:16', branding_mode: received.visual_recipe.branding.branding_mode },
+    }, { expectedUserId: OWNER });
+    assert.deepEqual(copy(next), updated);
+    assert.equal(next.piece_text, received.piece_text);
+    assert.equal(api.calls.length, 2);
+    for (const [, init] of api.calls) {
+      assert.equal(init.headers['X-Piece-Image-Quota'], '2');
+      assert.equal(init.headers['X-Piece-Image-Policy'], '2');
+      assert.equal(init.headers['X-Piece-Palette'], '3');
+      assert.equal(init.headers['X-Piece-Layout-Fit'], undefined);
+    }
+  });
+}
+
+test('unlimited metadata does not authorize extra colors, logos, ratios or invalid counters', async () => {
+  for (const change of [
+    value => { value.quota.can_save = false; },
+    value => { value.quota.remaining_count = 0; },
+    value => { value.quota.save_limit = 30; value.quota.remaining_count = 0; value.quota.can_save = false; },
+    value => { value.plan_capabilities.theme_ids.push('rose_paper'); },
+    value => { value.plan_capabilities.aspect_ratios.push('4:5'); },
+    value => { value.plan_capabilities.branding_modes.push('off'); },
+    value => { value.visual_recipe.branding.branding_mode = 'off'; },
+    value => { value.visual_recipe.theme.theme_id = 'ocean_ice'; },
+    value => { value.visual_recipe.aspect_ratio = '4:5'; },
+  ]) {
+    const value = fixedImagePreview('free');
+    change(value);
+    value.visual_recipe_hash = digest(JSON.stringify(canonical(value.visual_recipe)));
+    const api = load({ send: async () => ({ status: 200, json: async () => value }) });
+    await assert.rejects(api.requestPiecePreview(request(), options()), isCode('PIECE_TEMPORARILY_UNAVAILABLE'));
   }
 });

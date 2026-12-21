@@ -150,14 +150,14 @@ export function createPieceCreateController(configuration = {}) {
           saveCode === 'PIECE_TEMPORARILY_UNAVAILABLE'
             ? '保存結果を確認できませんでした。同じ保存要求で結果を確認できます。'
             : saveCode === 'PIECE_QUOTA_EXHAUSTED'
-              ? '今月のPiece保存回数の上限に達したため、このPieceは保存されていません。保存枠が変わった後に、同じ保存要求で再試行できます。'
+              ? 'このピースは保存されていません。時間をおいて、同じ内容で保存を再試行できます。'
             : saveCode ? new PieceApiError(saveCode).message : '' });
     }
     if (!disposed && enabled && cancelIntent) {
       return Object.freeze({ ...view, phase: cancelPhase, preview: null,
         loadingKind: 'cancel', retryKind: 'cancel',
         canRetry: cancelPhase === 'unavailable' && cancelCode === 'PIECE_TEMPORARILY_UNAVAILABLE',
-        message: cancelPhase === 'cancelled' ? '候補を取り消しました。保存回数は消費していません。' :
+        message: cancelPhase === 'cancelled' ? '候補を取り消しました。' :
           cancelCode === 'PIECE_TEMPORARILY_UNAVAILABLE'
             ? '取消結果を確認できませんでした。同じ候補の取消を再試行できます。'
             : cancelCode ? new PieceApiError(cancelCode).message : '' });

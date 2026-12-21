@@ -327,7 +327,7 @@ test('an observed native-host expiry cannot reappear after a later local clock r
 
 
 for (const tier of ['free', 'plus', 'premium']) {
-  test(`preview shows ${tier} capability and quota with only entitled visual choices, no save/export`, async () => {
+  test(`preview honors ${tier} legacy rights without showing old monthly limits or enabling save/export`, async () => {
     const raw = response(tier === 'premium' ? 'quote' : 'short_essay');
     if (tier === 'plus') {
       raw.quota = { ...raw.quota, subscription_tier: 'plus', save_limit: 30, remaining_count: 28 };
@@ -341,8 +341,8 @@ for (const tier of ['free', 'plus', 'premium']) {
     u.mount(); u.host.start(); await pieceTick();
     const nodes = u.nodes(u.tree());
     const labels = nodes.filter(n => n.type === 'Text').map(n => n.children.join('')).join('\n');
-    assert.match(labels, /2026-10（日本時間）の保存枠/);
-    assert.ok(labels.includes({ free: '残り0回 / 5回', plus: '残り28回 / 30回', premium: '回数制限なし' }[tier]));
+    assert.doesNotMatch(labels, /保存枠|残り\d+回|回数制限なし|保存時に残り回数/);
+    assert.equal(nodes.some(n => n.props.testID === 'piece-save-quota'), false);
     assert.ok(labels.includes({ free: '形式：エッセイ（固定）', plus: '形式：入力に合う形式を自動選択', premium: '選択できる形式：引用' }[tier]));
     assert.equal(labels.includes('静かな夜'), true, 'paid choices remain visible when locked');
     assert.equal(labels.includes('9:16'), true);
@@ -361,6 +361,7 @@ for (const tier of ['free', 'plus', 'premium']) {
     assert.equal(nodes.some(n => n.props.testID === 'piece-visual-branding_mode'), true);
     assert.equal(nodes.some(n => n.type === 'Button' && /保存|書き出し|共有/.test(n.props.title)), false);
     const display = u.read(receivedView(raw), NOW);
+    assert.deepEqual(clone(display.preview.quota), raw.quota);
     assert.equal(display.canSave, false); assert.equal(display.canExport, false);
     u.advance(1123);
     assert.equal(u.nodes(u.tree()).some(n => n.props.testID === 'piece-plan-details'), false);
@@ -2451,7 +2452,7 @@ for (const closeFirst of [false, true]) {
     const rejected = u.host.controller.getView();
     assert.equal(rejected.canRetry, true); assert.equal(rejected.saveQuotaRejected, true);
     assert.match(rejected.message, /保存されていません/);
-    assert.doesNotMatch(rejected.message, /保存結果を確認できません/);
+    assert.doesNotMatch(rejected.message, /保存結果を確認できません|保存枠|保存回数/);
     assert.equal(u.store.isQuotaExhausted(u.entry), true);
     assert.doesNotMatch(JSON.stringify(u.entry), /piece_text"|content_payload"|visual_recipe"/);
     assert.equal(uiButton(u, '保存入力を確認し直す'), undefined);
@@ -2460,7 +2461,7 @@ for (const closeFirst of [false, true]) {
       u.host.context = { ...u.host.context, runtime: {} }; u.host.componentDidUpdate();
       assert.equal(u.calls.length, 3, 'closing or a new runtime never starts a save');
     }
-    const button = uiButton(u, '保存枠を確認して再試行'); assert.ok(button);
+    const button = uiButton(u, '同じ内容で保存を再試行'); assert.ok(button);
     button.props.onPress(); button.props.onPress(); await pieceTick();
     assert.equal(u.calls.length, 4);
     assert.equal(u.calls[3][1].body, u.calls[2][1].body);
@@ -2482,7 +2483,7 @@ test('known quota rejection survives navigation with a distinct message and orig
   assert.equal(next.host.controller.getView().saveQuotaRejected, true);
   assert.match(JSON.stringify(next.tree()), /保存されていません/);
   assert.equal(uiButton(next, '同じ保存要求で結果を確認'), undefined);
-  uiButton(next, '保存枠を確認して再試行').props.onPress(); await pieceTick();
+  uiButton(next, '同じ内容で保存を再試行').props.onPress(); await pieceTick();
   assert.equal(next.calls.length, 1);
   assert.ok(next.calls[0][0].endsWith('/save'));
   assert.equal(next.calls[0][1].body, savedCall.body);
@@ -2493,7 +2494,7 @@ test('known quota rejection survives navigation with a distinct message and orig
 test('quota retry becomes unknown before transport and preserves the same save through later navigation', async () => {
   const pending = deferredPieceResponse();
   const first = await quotaRejectedHost({ afterQuota: () => pending.promise });
-  const button = uiButton(first, '保存枠を確認して再試行'); button.props.onPress();
+  const button = uiButton(first, '同じ内容で保存を再試行'); button.props.onPress();
   assert.equal(first.store.isQuotaExhausted(first.entry), false, 'a request in flight is no longer a known rejection');
   assert.equal(first.host.controller.getView().saveQuotaRejected, false);
   button.props.onPress(); await pieceTick(); assert.equal(first.calls.length, 4);
@@ -2507,7 +2508,7 @@ test('quota retry becomes unknown before transport and preserves the same save t
   next.host.context = { ...first.host.context, runtime: {} }; next.mount();
   assert.equal(next.calls.length, 0);
   assert.equal(next.host.controller.getView().saveQuotaRejected, false);
-  assert.equal(uiButton(next, '保存枠を確認して再試行'), undefined);
+  assert.equal(uiButton(next, '同じ内容で保存を再試行'), undefined);
   uiButton(next, '同じ保存要求で結果を確認').props.onPress(); await pieceTick();
   assert.equal(next.calls.length, 1);
   assert.equal(next.calls[0][1].body, first.calls[2][1].body);
@@ -2520,7 +2521,7 @@ for (const code of ['PIECE_QUOTA_EXHAUSTED', 'PIECE_PREVIEW_EXPIRED', 'PIECE_PRE
     const u = await quotaRejectedHost({ afterQuota: () => ({ status: code === 'PIECE_AUTH_REQUIRED' ? 401
       : code === 'PIECE_SOURCE_NOT_ELIGIBLE' ? 422 : 409,
       json: async () => ({ code }) }) });
-    const oldQuotaRetry = uiButton(u, '保存枠を確認して再試行');
+    const oldQuotaRetry = uiButton(u, '同じ内容で保存を再試行');
     oldQuotaRetry.props.onPress(); await pieceTick();
     assert.equal(u.calls.length, 4);
     assert.equal(u.calls[3][1].body, u.calls[2][1].body);
@@ -2536,10 +2537,10 @@ for (const code of ['PIECE_QUOTA_EXHAUSTED', 'PIECE_PREVIEW_EXPIRED', 'PIECE_PRE
       // A real plan update may invalidate the original Emlis saved context.
       // Same-key confirmation must expose that new rejection, never force it
       // through or resurrect the earlier quota outcome after a runtime update.
-      assert.equal(uiButton(u, '保存枠を確認して再試行'), undefined);
+      assert.equal(uiButton(u, '同じ内容で保存を再試行'), undefined);
       u.host.close(); u.host.context = { ...u.host.context, runtime: {} }; u.host.componentDidUpdate();
       oldQuotaRetry.props.onPress(); await pieceTick(); assert.equal(u.calls.length, 4);
-      assert.equal(uiButton(u, '保存枠を確認して再試行'), undefined);
+      assert.equal(uiButton(u, '同じ内容で保存を再試行'), undefined);
       assert.match(u.host.controller.getView().message, /この入力からは現在Pieceを作成できません/);
     }
     u.host.componentWillUnmount();
@@ -2548,7 +2549,7 @@ for (const code of ['PIECE_QUOTA_EXHAUSTED', 'PIECE_PREVIEW_EXPIRED', 'PIECE_PRE
 
 for (const boundary of ['owner', 'input', 'save-off', 'runtime-off', 'inactive', 'unmount']) {
   test(`quota retry respects current ${boundary} boundary`, async () => {
-    const u = await quotaRejectedHost(), button = uiButton(u, '保存枠を確認して再試行');
+    const u = await quotaRejectedHost(), button = uiButton(u, '同じ内容で保存を再試行');
     if (boundary === 'owner' || boundary === 'input') {
       u.host.props = { ...u.host.props, savedInput: { ...u.host.props.savedInput,
         ...(boundary === 'owner' ? { expectedUserId: 'other-owner' }

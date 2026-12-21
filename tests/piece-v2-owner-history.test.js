@@ -486,7 +486,7 @@ test('native host renders complete canonical text, privacy, confirmation and no 
   host.componentDidMount(); await host.act('loadHistory'); await host.act('openDetail', PID);
   const view = host.render(); const content = texts(view).join('\n');
   assert.ok(content.includes(record().piece_text)); assert.match(content, /非公開（自分のみ）/); assert.match(content, /まだ利用できません/);
-  nodes(view).find(n => n.props.title === 'このPieceを削除').props.onPress();
+  nodes(view).find(n => n.props.title === 'このピースを削除').props.onPress();
   assert.equal(h.calls.length, 2); assert.match(h.alerts[0][1], /回収できません/); assert.equal(h.alerts[0][2][0].style, 'cancel');
   h.background('background'); h.alerts[0][2][1].onPress(); await tick();
   assert.equal(h.calls.length, 2); assert.ok(!texts(host.render()).includes(record().piece_text));
@@ -859,13 +859,13 @@ test('confirmed direct-entry delete leaves history available and never offers to
   } });
   const host = ownerHost(h, savedEntry(), { flags });
   host.componentDidMount(); await tick();
-  button(host, 'このPieceを削除').props.onPress();
+  button(host, 'このピースを削除').props.onPress();
   await h.alerts[0][2][1].onPress();
   assert.equal(button(host, '保存したPieceを読み込む'), undefined);
   await host.openSavedDetail(host.targetKey(), PID);
   assert.equal(h.calls.length, 2);
   await button(host, '同じ削除要求で結果を確認').props.onPress();
-  assert.match(texts(host.render()).join(' '), /Pieceを削除しました/);
+  assert.match(texts(host.render()).join(' '), /ピースを削除しました/);
   assert.equal(button(host, '保存したPieceを読み込む'), undefined);
   await host.openSavedDetail(host.targetKey(), PID);
   h.background('background'); h.background('active'); await tick();
@@ -887,7 +887,7 @@ test('returning to the same saved entry can confirm a delete that committed befo
   const host = ownerHost(h, savedEntry(), { flags });
   host.componentDidMount(); await tick();
   const staleHistory = button(host, '履歴に戻る');
-  button(host, 'このPieceを削除').props.onPress();
+  button(host, 'このピースを削除').props.onPress();
   const first = h.alerts[0][2][1].onPress(); await tick();
   assert.equal(deletes, 1);
 
@@ -911,13 +911,13 @@ test('returning to the same saved entry can confirm a delete that committed befo
   finishFirst(packet({ piece_id: PID, receipt_id: RID, outcome: 'succeeded', idempotency_replayed: false }));
   await first; await tick();
   assert.equal(host.controller.getView().canRetryDelete, true);
-  assert.doesNotMatch(texts(host.render()).join(' '), /Pieceを削除しました/);
+  assert.doesNotMatch(texts(host.render()).join(' '), /ピースを削除しました/);
   await retry.props.onPress();
   assert.equal(deletes, 2);
   assert.equal(h.calls[2][0], h.calls[1][0]);
   assert.equal(h.calls[2][1].body, h.calls[1][1].body);
   assert.equal(h.calls[2][1].headers['Idempotency-Key'], h.calls[1][1].headers['Idempotency-Key']);
-  assert.match(texts(host.render()).join(' '), /Pieceを削除しました/);
+  assert.match(texts(host.render()).join(' '), /ピースを削除しました/);
   assert.equal(button(host, '保存したPieceを読み込む'), undefined);
   host.componentWillUnmount();
 });
@@ -931,7 +931,7 @@ test('a previous retry button cannot revive across focus while the new button ke
   } });
   const host = ownerHost(h, savedEntry(), { flags });
   host.componentDidMount(); await tick();
-  button(host, 'このPieceを削除').props.onPress();
+  button(host, 'このピースを削除').props.onPress();
   await h.alerts[0][2][1].onPress();
   const staleRetry = button(host, '同じ削除要求で結果を確認');
   host.props = { ...host.props, enabled: false }; host.componentDidUpdate();
@@ -1026,7 +1026,7 @@ for (const ordinary of [false, true]) {
         u.finishFirst(packet({ piece_id: PID, receipt_id: RID, outcome: 'succeeded', idempotency_replayed: false }));
         await u.pending;
         assert.equal(u.host.controller.getView().canRetryDelete, true);
-        assert.ok(!texts(u.host.render()).includes('Pieceを削除しました。保存回数は戻りません。'));
+        assert.ok(!texts(u.host.render()).includes('ピースを削除しました。'));
       }
       const retry = button(u.host, '同じ削除要求で結果を確認');
       const next = retry.props.onPress();
@@ -1037,7 +1037,7 @@ for (const ordinary of [false, true]) {
       assert.equal(requests[1][0], u.originalRequest[0]);
       assert.equal(requests[1][1].body, u.originalRequest[1].body);
       assert.equal(requests[1][1].headers['Idempotency-Key'], u.originalRequest[1].headers['Idempotency-Key']);
-      assert.ok(texts(u.host.render()).includes('Pieceを削除しました。保存回数は戻りません。'));
+      assert.ok(texts(u.host.render()).includes('ピースを削除しました。'));
       assert.equal(u.host.controller.getView().canRetryDelete, false);
       assert.equal(button(u.host, '保存したPieceを読み込む'), undefined);
       if (!ordinary) {
@@ -1358,7 +1358,7 @@ test('saved detail only offers image preparation on devices that support the sav
     await tick();
     const tree = host.render();
     assert.ok(texts(tree).includes(saved.piece_text));
-    assert.ok(button(host, 'このPieceを削除'));
+    assert.ok(button(host, 'このピースを削除'));
     assert.equal(nodes(tree).some(n => n.type === 'PieceVisualCard'), supported);
     assert.equal(!!button(host, '画像を保存'), supported);
     assert.equal(texts(tree).includes('この端末では、このPieceの画像を表示・保存・共有できません。'), !supported);
@@ -1940,4 +1940,27 @@ test('late known export stop during suspension clears a pre-OS operation without
   assert.ok(!texts(u.host.render()).some(value => /写真への保存結果|写真に保存しました/.test(value)));
   assert.equal(button(u.host, '画像を保存').props.disabled, false);
   u.host.componentWillUnmount();
+});
+
+test('owner reads request both the current tall Free image and older 4:5 works without altering them', async () => {
+  const legacy = record();
+  const current = record({ piece_id: RID, public_id: 'piece:' + RID, saved_at: '2026-10-10T00:59:00+00:00',
+    renderer_version: 'piece.rn_bitmap_renderer.ios.v2' });
+  const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+  const digest = value => crypto.createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
+  current.format_type = current.visual_recipe.format_type = current.content_payload.format_type = 'short_essay';
+  current.visual_recipe.template.template_id = 'essay_frame';
+  current.visual_recipe.aspect_ratio = '9:16';
+  current.visual_recipe.branding.branding_mode = 'required_small';
+  current.content_payload_hash = digest(current.content_payload);
+  current.visual_recipe_hash = digest(current.visual_recipe);
+  const h = harness({ send: async url => url.includes('/history') ? packet(page([legacy, current])) : packet(current) });
+  const result = await h.requestPieceOwner('history', { cursor: null }, options);
+  assert.deepEqual(copy(result.items), [legacy, current]);
+  for (const action of ['detail', 'export']) {
+    const saved = await h.requestPieceOwner(action, { piece_id: RID }, options);
+    assert.deepEqual(copy(saved), current);
+  }
+  for (const [, init] of h.calls) assert.equal(init.headers['X-Piece-Image-Policy'], '2');
 });

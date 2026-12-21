@@ -38,8 +38,10 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     visual_recipe_hash: preview.visual_recipe_hash,
   } : null;
   const freePlan = preview?.quota.subscription_tier === 'free';
+  const fixedImage = preview?.plan_capabilities.aspect_ratios.length === 1 &&
+    preview.plan_capabilities.aspect_ratios[0] === '9:16';
   const showLockedSetting = () => Alert.alert(freePlan ? 'サブスク加入者限定です' : '画像設定を選択できません',
-    freePlan ? 'サブスクに加入すると、すべてのカラー・画像の比率・Emlisロゴの有無を選べます。'
+    freePlan ? 'サブスクに加入すると、すべてのカラーとEmlisロゴの有無を選べます。'
       : '現在、この画像設定は利用できません。時間をおいて、もう一度お試しください。');
   const changeVisual = (field, value) => {
     if (typeof onVisualChange === 'function') {
@@ -114,7 +116,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
               style: { position: 'absolute', top: 2, right: 2, fontSize: 12, lineHeight: 20,
                 paddingHorizontal: 3, borderRadius: 10, backgroundColor: colors.FIELD_BG } }, '🔒') : null);
         }))) : null;
-  const aspectPicker = preview ? choices('画像の比率', 'aspect_ratio', ['4:5', '9:16'],
+  const aspectPicker = preview && !fixedImage ? choices('画像の比率', 'aspect_ratio', ['4:5', '9:16'],
     preview.plan_capabilities.aspect_ratios) : null;
   const brandingPicker = preview ? choices('Emlisロゴ', 'branding_mode',
     [selection.branding_mode === 'required_small' ? 'required_small' : 'required_subtle', 'off'],
@@ -136,7 +138,7 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
     display.loadingKind === 'format' ? '選んだ形式でPieceを作成しています。' :
     display.loadingKind === 'recover' ? '最新のプレビューを取得しています。' : 'Pieceを取得しています。';
   const retryLabel = display.retryKind === 'save'
-    ? display.saveQuotaRejected === true ? '保存枠を確認して再試行' : '同じ保存要求で結果を確認'
+    ? display.saveQuotaRejected === true ? '同じ内容で保存を再試行' : '同じ保存要求で結果を確認'
     : display.retryKind === 'cancel' ? '同じ候補の取消を再試行' :
     display.retryKind === 'recover' ? '最新のプレビューを取得' : '同じ要求で再試行';
   const recoveryActions = [
@@ -213,13 +215,6 @@ export default function PiecePreviewModal({ visible = false, retainDismiss = fal
           palettePicker,
           aspectPicker,
           brandingPicker,
-        ) : null,
-        preview ? element(View, { style: { paddingHorizontal: 4, paddingBottom: 16, gap: 6 } },
-          element(Text, { testID: 'piece-save-quota', style: { ...ui.typography.description, color: colors.TEXT_ON_LIGHT } },
-            `${preview.quota.month_key}（日本時間）の保存枠：${preview.quota.remaining_count === null
-              ? '回数制限なし' : `残り${preview.quota.remaining_count}回 / ${preview.quota.save_limit}回`}`),
-          element(Text, { style: { ...ui.typography.meta, color: colors.TEXT_SUBTLE } },
-            '取得時点の情報です。保存時に残り回数を確認します。'),
         ) : null,
         (canSave || saving || display.phase === 'saved') ? element(Text,
           { style: { ...ui.typography.meta, color: colors.TEXT_SUBTLE, marginBottom: 16 } },

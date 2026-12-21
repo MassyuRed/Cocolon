@@ -89,6 +89,22 @@ test('Free reads the common full map and acknowledges only its displayed identit
   await act(async()=>view.unmount());
 });
 
+test('Free explains a confirmed paid-plan requirement without prompting a network retry', async () => {
+  for (const detail of ['watashi_map_paid_plan_required', 'unrelated_denial']) {
+    const h = harness(async () => { throw Object.assign(new Error('denied'), { status: 403, body: { detail } }); });
+    const View = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(View)); });
+    const planRequired = detail === 'watashi_map_paid_plan_required';
+    const rendered = JSON.stringify(view.toJSON());
+    assert.equal(rendered.includes('わたしマップは有料プランでご利用いただけます。'), planRequired);
+    assert.equal(rendered.includes('再取得'), !planRequired);
+    assert.equal(rendered.includes('watashi-map-v2'), false);
+    assert.equal(h.calls.length, 1);
+    await act(async () => view.unmount());
+  }
+});
+
 test('month comparison fetches current separately and preserves the captured projection',async()=>{
   const stored=row();const before=JSON.stringify(stored);const h=harness(async url=>url.includes('/reports/')?{item:stored}:latest());
   const View=h.load('components/selfStructure/CumulativeWatashiMapView.js').default;let view;
@@ -539,4 +555,76 @@ test('an invalidated saved map clears immediately and keeps polling until its ba
   assert(!JSON.stringify(view.toJSON()).includes('わたしマップを更新中です。'));
   assert.equal(h.calls.filter(c=>c[1].includes('ensure=true')).length,1,'replacement polling cannot enqueue another job');
   await act(async()=>view.unmount());
+});
+
+function scopedReport(tier) {
+  const p = copy(semantic);
+  p.nodes = []; p.edges = []; p.accessibility_linear_order = [];
+  const primary_structures = ['自分で決めること', '予定を守ること', '相手に合わせること'].map((title, i) => ({
+    title, scope: 'in_this_record', node_refs: [], description: ['自分で返事を決めました。', '先約を守りました。', '相談して都合を合わせました。'][i],
+  }));
+  p.overview.primary_structures = primary_structures;
+  if (tier === 'premium') p.overview.structure_relations = [
+    { kind: 'COEXISTENCE', first_index: 0, second_index: 1, description: '自分の意思で、先約を守ると答えました。' },
+    { kind: 'PRIORITY', first_index: 1, second_index: 2, description: '誘われたときも、先約を優先しました。' },
+  ];
+  p.overview.summary = primary_structures.map(s => s.description).concat((p.overview.structure_relations || []).map(r => r.description)).join('\n');
+  return { ...latest(p), map_plan_scoped: true, map_subscription_tier: tier };
+}
+
+test('paid maps ask for v3, keep written readings without diagrams, and only Premium requests structure relations', async () => {
+  for (const tier of ['plus', 'premium']) {
+    const data = scopedReport(tier);
+    const h = harness(async () => data); h.plan.tier = tier;
+    const View = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+    let view;
+    await act(async () => { view = Renderer.create(React.createElement(View)); });
+    assert.equal(h.calls.length, 1);
+    assert.equal(requestedRenderer(h.calls[0][2]), 'semantic.v3');
+    assert.equal(h.calls[0][2].headers['X-Watashi-Map-Structure-Relations'], tier === 'premium' ? 'v1' : undefined);
+    const body = JSON.stringify(view.toJSON());
+    for (const section of data.meta.overview.primary_structures) assert.equal(body.split(section.description).length - 1, 1);
+    assert(!body.includes('semantic-structure-toggle-') && !body.includes('項目を一覧で読む'));
+    assert.equal(body.includes('semantic-structure-relations'), tier === 'premium');
+    if (tier === 'premium') {
+      for (const r of data.meta.overview.structure_relations) assert.equal(body.split(r.description).length - 1, 1);
+      assert(body.includes('自分で決めることと予定を守ることが両立した関係'));
+      assert(body.includes('予定を守ることを相手に合わせることより優先した関係'));
+      const { mapCorrectionTargets } = require('../components/selfStructure/mapCorrectionContract');
+      assert.equal(mapCorrectionTargets(data.meta, 'overview', 'overview', tier)[0].text, data.meta.overview.title);
+    }
+    await act(async () => view.unmount());
+  }
+});
+
+test('an authorized Free scoped reading missing from a v2 result is recovered without a second ensure', async () => {
+  const data = scopedReport('free');
+  const h = harness(async (_, options) => requestedRenderer(options) === 'semantic.v2' ? { ...data, meta: null } : data);
+  const View = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(View)); });
+  assert.deepEqual(h.calls.map(c => requestedRenderer(c[2])), ['semantic.v2', 'semantic.v3']);
+  assert(h.calls[1][1].endsWith('?ensure=false&background=true'));
+  assert.equal(h.calls[1][2].headers['X-Watashi-Map-Structure-Relations'], undefined);
+  assert(JSON.stringify(view.toJSON()).includes(data.meta.overview.primary_structures[0].description));
+  await act(async () => view.unmount());
+});
+
+test('scoped plans and Premium relation references bind to the displayed current or saved map', () => {
+  const data = scopedReport('premium');
+  const saved = row('2026-11-01', data.meta);
+  assert.equal(contract.checkedMapRow(saved, data, 'premium').map_subscription_tier, 'premium');
+  assert.throws(() => contract.checkedMapRow(saved, data, 'plus'));
+  assert.throws(() => contract.checkedCurrentResult(data, 'free'));
+  for (const mutation of [
+    d => { d.map_subscription_tier = 'plus'; }, d => { d.map_subscription_tier = null; },
+    d => { d.map_plan_scoped = false; }, d => { d.map_plan_scoped = 'true'; },
+    d => { d.meta.overview.structure_relations[0].second_index = 0; },
+    d => { d.meta.overview.structure_relations[0].first_index = 3; },
+    d => { d.meta.overview.structure_relations[0].kind = 'CAUSE'; },
+    d => { d.meta.overview.structure_relations[0].source_text = 'private'; },
+  ]) {
+    const bad = copy(data); mutation(bad);
+    assert.throws(() => contract.checkedCurrentResult(bad));
+  }
 });

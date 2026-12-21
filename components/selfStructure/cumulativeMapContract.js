@@ -1,6 +1,16 @@
 const { readWatashiMapV2Projection } = require('./watashiMapV2Contract');
 const { readSemanticMapProjection } = require('./semanticMapContract');
 
+function checkedMapAccess(data, viewerTier) {
+  const tier = data?.map_subscription_tier;
+  const scoped = data?.map_plan_scoped;
+  if ((tier != null && !['free', 'plus', 'premium'].includes(tier)) || (viewerTier && tier && viewerTier !== tier)
+      || (scoped !== undefined && typeof scoped !== 'boolean') || (scoped && !tier)) {
+    throw new Error('analysis_map_access_invalid');
+  }
+  return { tier: tier ?? null, scoped: scoped === true };
+}
+
 function checkCoverage(c) {
   if (!c || c.profile !== 'cumulative.v1') return false;
   const keys = ['source_count', 'processed_count', 'mapped_count', 'unparsed_count', 'excluded_count', 'stale_supplement_count'];
@@ -9,15 +19,18 @@ function checkCoverage(c) {
     && c.mapped_count <= c.processed_count && c.unparsed_count <= c.processed_count;
 }
 
-function checkedMapRow(row) {
-  const projection = readSemanticMapProjection(row?.content_json) || readWatashiMapV2Projection(row?.content_json);
+function checkedMapRow(row, source = row, viewerTier = null) {
+  const { tier, scoped } = checkedMapAccess(source, viewerTier);
+  const projection = readSemanticMapProjection(row?.content_json, scoped ? tier : null)
+    || (!scoped && readWatashiMapV2Projection(row?.content_json));
   if (row?.source_profile !== 'cumulative.v1' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(row.id || '')
     || !projection || projection.projection_of !== `artifact:${row.id.replace(/-/g, '')}@1`
     || !checkCoverage(row.content_json.map_context)) throw new Error('analysis_saved_artifact_invalid');
-  return row;
+  return { ...row, map_subscription_tier: tier, map_plan_scoped: scoped };
 }
 
-function checkedCurrentResult(data) {
+function checkedCurrentResult(data, viewerTier = null) {
+  checkedMapAccess(data, viewerTier);
   if (data?.status !== 'ok' || data.source_profile !== 'cumulative.v1' || typeof data.has_visible_content !== 'boolean') {
     throw new Error('analysis_saved_artifact_invalid');
   }
@@ -29,7 +42,7 @@ function checkedCurrentResult(data) {
   }
   return checkedMapRow({ id: data.report_id, generated_at: data.generated_at,
     content_json: { watashiMap: data.meta, map_context: data.map_context },
-    source_profile: data.source_profile, snapshot_month: null });
+    source_profile: data.source_profile, snapshot_month: null }, data, viewerTier);
 }
 
 function isLegacySemanticDowngrade(row) {

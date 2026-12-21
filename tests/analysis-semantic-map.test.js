@@ -206,3 +206,84 @@ test('map buttons read a reason once without repeating punctuation or the headin
     await act(async () => view.unmount());
   }
 });
+
+function twoChoices() {
+  const value = copy(fixture);
+  value.nodes = value.nodes.slice(0, 2).map((node, i) => {
+    const reason = i ? '一度やってみたかった' : '時間がなかった';
+    const title = i ? '発表を引き受けた' : '発表を断った';
+    return { ...node, title, perspective: 'SELF', node_kind: 'CHOICE_OUTPUT', context: ['選んだ理由', reason],
+      summary: title + '。', explanation: reason + 'ので、' + title + '。' };
+  });
+  value.accessibility_linear_order = ['n1', 'n2'];
+  value.edges = [{ edge_ref: 'e1', from_ref: 'n1', to_ref: 'n2', relation_kind: 'CONTEXT_CONTRAST',
+    label: '発表を頼まれたときの返事', explanation: '発表の依頼に対する返事が分かれました。' }];
+  value.overview.primary_structures = [{ title: '同僚からの依頼', scope: 'across_records',
+    description: '発表を断った日と引き受けた日がありました。', node_refs: ['n1', 'n2'] }];
+  value.overview.summary = value.overview.primary_structures[0].description;
+  return value;
+}
+
+test('Premium shows both reasons only when they are in the two explanations and keeps details accessible', async () => {
+  for (const os of ['ios', 'android']) {
+    const Map = loadRenderer(os);
+    for (const tier of ['plus', 'premium']) {
+      const p = twoChoices();
+      p.nodes[0].summary = '時間がなかったので、発表を断りました。';
+      const ui = contentJson => React.createElement(Map, { contentJson, mapSubscriptionTier: tier });
+      let view;
+      await act(async () => { view = Renderer.create(ui(p)); });
+      assert.equal(JSON.stringify(view.toJSON()).split(p.overview.summary).length - 1, 1);
+      await act(async () => view.root.findByProps({ testID: 'semantic-structure-toggle-0' }).props.onPress());
+      const flowCount = () => view.root.findAllByProps({ testID: 'semantic-choice-flow' }).length;
+      assert.equal(flowCount(), tier === 'premium' ? 1 : 0);
+      const node = view.root.findByProps({ testID: 'semantic-node-n1' });
+      if (tier === 'premium') {
+        assert.equal(node.props.accessibilityLabel, '場面1。選んだ理由。時間がなかった。取った行動。発表を断った。詳しい説明を開く');
+        assert(JSON.stringify(view.toJSON()).includes('一度やってみたかった'));
+      }
+      await act(async () => node.props.onPress());
+      assert(JSON.stringify(view.toJSON()).includes(p.nodes[0].explanation));
+      await act(async () => view.root.findByType('ModalContent').props.onRequestClose());
+      await act(async () => view.root.findByProps({ testID: 'semantic-edge-e1' }).props.onPress());
+      assert(JSON.stringify(view.toJSON()).includes(p.edges[0].explanation));
+      await act(async () => view.root.findByType('ModalContent').props.onRequestClose());
+      const unsupported = copy(p);
+      unsupported.nodes[0].context[1] = '根拠のない理由';
+      await act(async () => view.update(ui(unsupported)));
+      assert.equal(flowCount(), 0);
+      assert(view.root.findByProps({ testID: 'semantic-map-graph' }));
+      assert(!JSON.stringify(view.toJSON()).includes('根拠のない理由'));
+      await act(async () => view.unmount());
+    }
+  }
+});
+
+test('a measured long label and title remain complete and do not overlap after a width change', async () => {
+  const Map = loadRenderer(), p = twoChoices();
+  p.nodes[0].title = '先輩の依頼は引き受け、同僚の依頼は断った理由を自分の言葉で伝えた';
+  p.edges[0].label = 'どちらの依頼を引き受けるかを決めるときに考えたこと';
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Map, { contentJson: p, mapSubscriptionTier: 'plus' })); });
+  const by = testID => view.root.findByProps({ testID });
+  const box = testID => Object.assign({}, ...by(testID).props.style);
+  await act(async () => by('semantic-structure-toggle-0').props.onPress());
+  for (const [width, nodeHeight, edgeHeight] of [[280, 205, 110], [420, 120, 62], [200, 310, 142]]) {
+    await act(async () => by('semantic-map-graph').props.onLayout({ nativeEvent: { layout: { width } } }));
+    const title = by('semantic-node-n1').findAllByType('Text').find(t => t.props.children === p.nodes[0].title);
+    const edge = by('semantic-edge-e1').findByType('Text');
+    assert.equal(title.props.numberOfLines, undefined);
+    assert.equal(edge.props.numberOfLines, undefined);
+    assert.equal(edge.props.children, p.edges[0].label);
+    await act(async () => {
+      title.parent.props.onLayout({ nativeEvent: { layout: { height: nodeHeight } } });
+      edge.props.onLayout({ nativeEvent: { layout: { height: edgeHeight } } });
+    });
+    const a = box('semantic-node-n1'), relation = box('semantic-edge-e1'), b = box('semantic-node-n2');
+    assert(a.height >= nodeHeight && relation.height >= edgeHeight);
+    assert(a.top + a.height < relation.top && relation.top + relation.height < b.top);
+    for (const item of [a, relation, b]) assert(item.left >= 0 && item.left + item.width <= width);
+    assert(view.root.findAllByType('Svg').every(svg => svg.props.height <= 512));
+  }
+  await act(async () => view.unmount());
+});

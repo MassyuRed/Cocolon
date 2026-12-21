@@ -10,14 +10,15 @@ import { apiFetch, getAccessToken } from "../../lib/apiClient";
 import { NativeModules, Platform } from 'react-native';
 import { PIECE_LEGACY_THEME_IDS, PIECE_THEME_IDS, PIECE_VISUAL_CATALOG_V1 } from './piecePalette';
 
-const PALETTE_HEADER = { 'X-Piece-Palette': '3' };
+// The current bridge can read both existing 4:5 works and fixed 9:16 images.
+const IMAGE_HEADERS = { 'X-Piece-Palette': '3', 'X-Piece-Image-Policy': '2' };
 
 // Only advertise the compiled bridge's explicit brand/renderer capability.
 // No import from layout/renderer: those modules depend on this transport.
 function rendererHeaders() {
   return typeof Platform !== 'undefined' && Platform.OS === 'ios' &&
     typeof NativeModules !== 'undefined' && NativeModules.PieceTextMetrics?.bitmapRendererVersion === 'piece.rn_bitmap_renderer.ios.v2'
-    ? { 'X-Piece-Renderer': 'piece.rn_bitmap_renderer.ios.v2', ...PALETTE_HEADER } : {};
+    ? { 'X-Piece-Renderer': 'piece.rn_bitmap_renderer.ios.v2', ...IMAGE_HEADERS } : {};
 }
 
 
@@ -55,7 +56,7 @@ const MESSAGES = Object.freeze({
   PIECE_PREVIEW_EXPIRED: 'プレビューの有効期限が切れています。',
   PIECE_CONFLICT: '入力またはプレビューの状態が変わっています。',
   PIECE_HASH_MISMATCH: 'プレビューの内容を確認できませんでした。',
-  PIECE_QUOTA_EXHAUSTED: '今月のPiece保存回数の上限に達しています。',
+  PIECE_QUOTA_EXHAUSTED: 'このピースは保存されていません。',
   PIECE_SOURCE_NOT_ELIGIBLE: 'この入力からは現在Pieceを作成できません。',
   PIECE_PUBLICATION_NOT_ALLOWED: 'このピースは投稿できません。自分のピースには保存されています。',
   PIECE_FORMAT_NOT_ELIGIBLE: 'この形式は現在選択できません。',
@@ -144,7 +145,8 @@ function validatePreviewPlan(value) {
     reject('PIECE_TEMPORARILY_UNAVAILABLE');
   }
   const tier = quota.subscription_tier;
-  const limit = { free: 5, plus: 30, premium: null }[tier];
+  const limit = quota.save_limit;
+  const supportedLimit = limit === null || (tier === 'free' && limit === 5) || (tier === 'plus' && limit === 30);
   // Keep complete legacy snapshots readable during a staged API/app rollout.
   // The new policy is accepted only as its exact tier-specific combination;
   // a larger palette alone never grants ratio or logo selection.
@@ -162,11 +164,12 @@ function validatePreviewPlan(value) {
     aspect_ratios: tier === 'free' ? ['4:5'] : ['4:5', '9:16'],
     branding_modes: tier === 'free' ? ['required_small'] : ['required_subtle', 'off'],
   };
-  const allowed = [legacy, current].find(policy => exact(caps, Object.keys(policy)) &&
+  const fixed = { ...current, aspect_ratios: ['9:16'] };
+  const allowed = [legacy, current, fixed].find(policy => exact(caps, Object.keys(policy)) &&
     caps.format_selection === policy.format_selection &&
     ['theme_ids', 'aspect_ratios', 'branding_modes'].every(key => Array.isArray(caps[key]) &&
       caps[key].length === policy[key].length && caps[key].every((item, i) => item === policy[key][i])));
-  if (quota.save_limit !== limit ||
+  if (!supportedLimit ||
       quota.remaining_count !== (limit === null ? null : Math.max(0, limit - quota.saved_count)) ||
       quota.can_save !== (limit === null || quota.saved_count < limit) ||
       !allowed ||
@@ -236,8 +239,7 @@ function validatePieceArtifact(value) {
       recipe.font_style.font_style_version !== 1 ||
       !['required_small', 'required_subtle', 'off'].includes(recipe.branding.branding_mode) ||
       recipe.branding.branding_mark_id !== 'cocolon_text_mark' || recipe.branding.branding_mark_version !== 1 ||
-      (recipe.branding.branding_mode === 'required_small' &&
-        (recipe.aspect_ratio !== '4:5' || !PIECE_LEGACY_THEME_IDS.includes(recipe.theme.theme_id)))) {
+      (recipe.branding.branding_mode === 'required_small' && !PIECE_LEGACY_THEME_IDS.includes(recipe.theme.theme_id))) {
     reject('PIECE_TEMPORARILY_UNAVAILABLE');
   }
 }
@@ -311,7 +313,8 @@ async function requestPieceData(value, options = {}, savedInputId = null, visual
       mutation ? `${PATH}/${mutation.preview_id}` : PATH;
     const response = await apiFetch(endpoint, {
       method: sourceRead ? 'GET' : mutation ? 'PATCH' : 'POST', auth: true, expectedUserId,
-      headers: { ...rendererHeaders(), ...(sourceRead || mutation ? { 'Cache-Control': 'no-store' } : { 'Idempotency-Key': idempotencyKey }) },
+      headers: { ...rendererHeaders(), ...(!sourceRead ? { 'X-Piece-Image-Quota': '2' } : {}),
+        ...(sourceRead || mutation ? { 'Cache-Control': 'no-store' } : { 'Idempotency-Key': idempotencyKey }) },
       body, signal,
       // Shared 4B may wait for the existing GPU lock before generating. Only
       // first/replayed POST uses this deadline; ordinary reads/PATCH keep the
@@ -578,7 +581,7 @@ export async function requestPieceOwner(action, value = {}, options = {}) {
     checkAbort(signal);
     if (!text(expectedUserId)) reject('PIECE_AUTH_REQUIRED');
     const input = JSON.parse(JSON.stringify(value));
-    const headers = { 'Cache-Control': 'no-store', ...PALETTE_HEADER };
+    const headers = { 'Cache-Control': 'no-store', ...IMAGE_HEADERS };
     let endpoint, method = 'GET', body;
     const receiptHeader = 'X-Piece-Export-Receipt';
     if (action === 'history') {

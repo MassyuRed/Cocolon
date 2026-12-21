@@ -69,13 +69,25 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     mapLoad.current = controller;
     const active = () => currentKey.current === key && request.current === seq;
-    const readMap = (path, renderer = 'semantic.v2') => apiGet(path, {
-      expectedUserId: owner, headers: { 'X-Watashi-Map-Renderer': renderer },
-      signal: controller?.signal, timeoutMs: 15000,
-    });
+    const readMap = async (path, renderer = tier === 'free' ? 'semantic.v2' : 'semantic.v3') => {
+      const get = (url, version) => apiGet(url, {
+        expectedUserId: owner, headers: { 'X-Watashi-Map-Renderer': version,
+          ...(tier === 'premium' && version === 'semantic.v3' ? { 'X-Watashi-Map-Structure-Relations': 'v1' } : {}) },
+        signal: controller?.signal, timeoutMs: 15000,
+      });
+      const data = await get(path, renderer);
+      // Scoped maps require v3 even when only a written reading is available.
+      // Never repeat the initial request to generate or force an update.
+      if (active() && renderer === 'semantic.v2' && data?.map_plan_scoped === true
+          && (data.has_visible_content || data.item)) {
+        const latest = SELF_STRUCTURE_WIRE.routes.latest;
+        return get(path.split('?')[0] === latest ? `${latest}?ensure=false&background=true` : path, 'semantic.v3');
+      }
+      return data;
+    };
     const readDetail = async (id, snapshotMonth, renderer) => {
       const data = await readMap(buildSelfStructureReportDetailPath(id, snapshotMonth), renderer);
-      const result = checkedMapRow(data?.item);
+      const result = checkedMapRow(data?.item, data, tier);
       if (result.id !== id || (snapshotMonth && result.snapshot_month !== snapshotMonth)) throw new Error('analysis_month_mismatch');
       return result;
     };
@@ -101,7 +113,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
       } else {
         const data = await readMap(`${SELF_STRUCTURE_WIRE.routes.latest}?${readOnly ? 'ensure=false&background=true' : `ensure=true&background=true${force ? '&force=true' : ''}`}`);
         if (!active()) return;
-        row = checkedCurrentResult(data);
+        row = checkedCurrentResult(data, tier);
         refreshStatus = readRefreshStatus(data);
         if (!row) {
           if (active()) setState({ key, empty: true, insufficient: data.reason === 'insufficient_input', coverage: data?.map_context, refreshStatus });
@@ -114,7 +126,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         try {
           const data = await readMap(`${SELF_STRUCTURE_WIRE.routes.latest}?${readOnly ? 'ensure=false&background=true' : 'ensure=true&background=true'}`);
           if (!active()) return;
-          const current = checkedCurrentResult(data);
+          const current = checkedCurrentResult(data, tier);
           refreshStatus = readRefreshStatus(data);
           now = await restoreSemanticMap(current);
         } catch (error) {
@@ -127,13 +139,18 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         setState({ key, row, now, comparisonUnavailable: withCurrent && !now, comparisonFailed, refreshStatus });
       }
     } catch (error) {
-      if (active()) setState(previous => previous.key === key && previous.row && temporarilyUnavailable(error)
+      if (!active()) return;
+      if (tier === 'free' && error?.status === 403 && error?.body?.detail === 'watashi_map_paid_plan_required') {
+        setState({ key, planRequired: true });
+        return;
+      }
+      setState(previous => previous.key === key && previous.row && temporarilyUnavailable(error)
         ? { ...previous, loading: false, refreshStatus: null, refreshError: true }
         : { key, error: 'マップを取得できませんでした。通信状況や現在の閲覧範囲を確認して、再取得してください。' });
     } finally {
       if (mapLoad.current === controller) mapLoad.current = null;
     }
-  }, [key, owner, reportId, month]);
+  }, [key, owner, reportId, month, tier]);
 
   useEffect(() => {
     const listener = AppState.addEventListener('change', next => setAppActive(next === 'active'));
@@ -227,6 +244,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
   const renderMap = row => <View>
     {row.content_json?.watashiMap?.wire_kind === 'watashi.map.v3'
       ? <SemanticWatashiMap key={`${key}:${row.id}`} contentJson={row.content_json} colors={colors} isDark={themeName === 'dark'}
+          mapSubscriptionTier={row.map_plan_scoped ? row.map_subscription_tier : null}
           onExploreIf={!reportId && tier === 'premium' ? branchRef => {
             const map = row.content_json.watashiMap;
             if (currentKey.current !== key || stateRef.current.row?.content_json?.watashiMap?.projection_of !== map.projection_of) return;
@@ -238,7 +256,8 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
             const map = row.content_json.watashiMap;
             if (currentKey.current !== key || stateRef.current.row?.content_json?.watashiMap?.projection_of !== map.projection_of) return;
             setCorrectionNotice(null);
-            setMapCorrection({ key, visible: true, projection: map, kind, targetRef });
+            setMapCorrection({ key, visible: true, projection: map, kind, targetRef,
+              mapSubscriptionTier: row.map_plan_scoped ? row.map_subscription_tier : null });
           } : undefined} />
       : <WatashiMapV2Renderer key={`${key}:${row.id}`} contentJson={row.content_json} colors={colors} isDark={themeName === 'dark'} />}
     {about ? <View style={{ marginTop: 16 }}>
@@ -274,6 +293,9 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         {retryUpdate ? '更新結果を取得できませんでした。更新を再試行できます。'
           : refreshing ? '更新状況を取得できませんでした。引き続き確認します。'
             : '更新結果を取得できませんでした。再取得で確認できます。'}
+      </Text> : null}
+      {visible && state.planRequired && !state.loading ? <Text style={[styles.bodyText, { color: ink }]} accessibilityLiveRegion="polite">
+        わたしマップは有料プランでご利用いただけます。
       </Text> : null}
       {visible && state.error ? <Text style={styles.error} accessibilityRole="alert">{state.error}</Text> : null}
       {correctionNotice?.key === key ? <Text style={[styles.bodyText, { color: ink }]} accessibilityLiveRegion="polite">
@@ -320,7 +342,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
             : '訂正を保存しました。分析の更新が完了してから、読み直した結果を確認できます。' });
         load(compareRef.current, false, true);
       }}
-      ownerId={owner} projection={mapCorrection?.projection} kind={mapCorrection?.kind}
+      ownerId={owner} projection={mapCorrection?.projection} kind={mapCorrection?.kind} mapSubscriptionTier={mapCorrection?.mapSubscriptionTier}
       targetRef={mapCorrection?.targetRef} colors={colors} themeName={themeName} />
   </Container>;
 }

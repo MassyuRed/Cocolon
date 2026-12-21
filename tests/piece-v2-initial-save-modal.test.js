@@ -321,3 +321,31 @@ test('saving spinner and message remain the existing save outcome UI', async () 
 // separately and include the existing actual controller with synthetic IO.
 require('./piece-v2-initial-save-host.test.js');
 
+
+test('a fixed tall image hides quota and aspect controls, without changing color, logo or save rights', async () => {
+  for (const tier of ['free', 'plus', 'premium']) {
+    const display = fixture({ canSave: false }), calls = [];
+    const { preview } = display;
+    preview.quota = { subscription_tier: tier, saved_count: 45, save_limit: null, remaining_count: null, can_save: true };
+    preview.plan_capabilities.aspect_ratios = ['9:16'];
+    preview.visual_recipe.aspect_ratio = '9:16';
+    if (tier !== 'free') {
+      preview.plan_capabilities.format_selection = tier === 'plus' ? 'automatic' : 'eligible_choice';
+      preview.plan_capabilities.branding_modes = ['required_subtle', 'off'];
+      preview.visual_recipe.branding.branding_mode = 'required_subtle';
+    }
+    const tree = await render(display, { onVisualChange: change => calls.push(change) });
+    assert.match(text(tree), /9:16/);
+    assert.doesNotMatch(text(tree), /保存枠|残り回数|画像の比率|4:5/);
+    assert.equal(initial(tree).length, 0);
+    const all = nodes(tree);
+    assert.equal(all.some(n => n.props.testID === 'piece-visual-aspect_ratio'), false);
+    const press = testID => all.find(n => n.props.testID === testID).props.onPress();
+    press('piece-theme-option-quiet_night');
+    press('piece-option-branding_mode-off');
+    assert.equal(calls.length, tier === 'free' ? 1 : 2);
+    assert(calls.every(choice => choice.aspect_ratio === '9:16'));
+    assert.equal(calls[0].branding_mode, tier === 'free' ? 'required_small' : 'required_subtle');
+    if (tier !== 'free') assert.equal(calls[1].branding_mode, 'off');
+  }
+});

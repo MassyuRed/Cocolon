@@ -54,7 +54,7 @@ export function useAnalysisSelfStructureActions({
 
         Alert.alert(
           "詳しい自己分析レポート",
-          "現在のわたしマップは全プラン共通です。月次履歴はFreeが直近2回分、Plusが12回分、Premiumが全期間を見比べられます。",
+          "Plusでは、複数の記録を見比べて、場面ごとの選択の違いを振り返れます。Premiumでは、記録から分かる選択の理由や条件も図で確認できます。",
           [
             { text: "閉じる", style: "cancel" },
             { text: "プランを見る", onPress: goSubscription },
