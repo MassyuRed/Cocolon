@@ -8088,3 +8088,42 @@ Mashが隔離試験後の追加を承認。本人の対象の問いだけを照�
 [受付 1acbb7a4](https://github.com/MassyuRed/mashos-api/commit/1acbb7a49df225c030264de7a1978ad2fdd12456)と[ワーカー cbc24fdc](https://github.com/MassyuRed/mashos-api/commit/cbc24fdc06471b661cbe3b1a7c188e8f38d6ca9b)を[検査して非公開保管](https://github.com/MassyuRed/mashos-api/actions/runs/50728483497)後、処理中の8項目が0件のときに[受付](https://github.com/MassyuRed/mashos-api/actions/runs/50728761257)と[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/50729029277)を順番に更新。[東京の4処理](https://github.com/MassyuRed/mashos-api/actions/runs/50729207051)と[稼働版の記録](https://github.com/MassyuRed/mashos-api/commit/dee82da1472bfab331eefa52f3e7f9960533d8bf)を照合した。直前の受付 1afb5198 とワーカー 2ab872e7 では、独立していた比較が出ない場合がある。既存の保存物は一括で作り直していない。次に生成・更新する際に適用する。
 
 [わたしマップの現行仕様](../current_structure/03_analysis_current_structure.md#analysis-independent-map-comparisons-20261221)
+
+<a id="emlis-targeted-answer-revisions-20261221"></a>
+### 12/21 JST　複数の依頼のうち一件だけ理由を訂正した記録と、回答後の本人の訂正
+
+[前回の続き](#emlis-independent-map-comparisons-20261221)。ピース、共通・Plusのわたしマップ、Free・Plusの観測と問いを各25％、Premiumのマップを10％、Premiumの観測、もしもルート、二つの問いを各5％とする優先配分を継続。実作業時間を測った比率ではない。以下は架空入力での結果。利用者全体の生成率・出題率は測っていない。
+
+#### ピースの作成、保存、再表示
+
+- 依頼が二件・三件ある、姉と妹から同じ送迎を頼まれた、両方とも断ったなど、新規9場面を用意した。前後に別の出来事を含む長文、思考欄と行動欄に分けた記録、一つの欄にまとめた記録の計27件。各プラン9件。前の版では24件が生成依頼前に止まり、残り3件は固定した候補で作成できた。修正後は既存の9Bで27件すべて作成した。隔離DBで9対16の画像設定、保存・再読、元の記録と観測の不変、同じ保存を再試行しても回数を重ねて数えないことを確認。
+- 本文内の訂正では、訂正に至った記述を含めて一続きで残す。わたしマップではその記録から確認できる最後の理由を使う。指定された依頼と別の依頼の理由を入れ替えない。
+- 観測が完了した後、本人が選んだ回答を直した3件、取り消した2件は、以前は5件ともピースへの引き渡しで停止した。修正後は9Bで5件とも作成、見た目の変更、保存、再表示まで確認した。
+- 追加で、Premiumで2問中1問目、3問中2問目の「私は怖かった」を「私は寂しかった」に直した。最後の「私は嬉しかった」と元の思考・行動を残すと、生成先の三欄を超えた。四欄を送る案は実際の生成先が拒否したため不採用。元の二欄を一つの段落にして全文の一致を確かめ、境界を戻して別々に照合する。9Bで2件とも生成・保存・再読。行動の欠落、前後の入れ替え、反復、別の行動の追加は拒否する。
+- 訂正の対象は同じ記録にある本人の回答一つに特定できるもの。部分一致、複数候補、他人の言葉、推測だけの表現を本人の確定した変更にしない。
+
+#### 観測と問い
+
+迷っている7場面を各プランで確認した。Freeは当回の状態と不安の強さを扱い、問いは0。Plusは7件とも一問。Premiumは最初の5場面中、三問目まで進んだのが2件から5件になり、引用を含む追加2件も合わせ7件とも、本人が続けたときに三問目まで進んだ。9Bの応答と隔離DBで、問いの途中に観測を出さず、終了後にまとめて提示することを確認。Plusの初問は元の5件でも出ていた。
+
+- 「参加費」から「終電に間に合うか心配」に直しても、「みんなと話したい」を残す。「同僚を手伝いたい」を「後輩の力になりたい」に直した場合、体力の心配は変えない。気がかり、希望、何を重視するかを一つずつ尋ねる。
+- 「わたしを知る問い」の「その日の予定が急に変わったとき、用事を全部はこなせないとしたら、何を基準に優先する用事を決めますか？」と「記録をふりかえる」の「同僚から案内と発表を頼まれたとき、発表を断ったのはなぜですか？」は、対象が明確なため維持した。回答中の訂正、一度直した後の再訂正、「ではなく」による言い直しを照合した。Plus・Premiumのマップ上で、本人が挙げた基準「相手の都合」と、発表を断った理由「練習する時間がなかった」を別々に表示。問いと回答の原文も再読した。すでに保存したこの二つの問いに別の回答を再送して上書きする操作は対象外。
+
+#### わたしマップともしもルート
+
+- 先輩から音響と照明を頼まれた二つの記録では、一方で照明を断った理由のみを「時間がなかった」から「授業と重なった」に訂正。もう一方で音響を断った理由だけを「体力がなかった」から「日程が合わなかった」に訂正。二件を比較できなかった状態から、両方の返事と理由を一つの比較にできた。訂正を含む本人の全文に続いて同じ判断が引用された場合は重複を照合。9Bの出力で作成した同じマップをPlus、Premium、Plusと再読し、本文、小図、比較の線、参照元を確認した。
+- ホームで回答後に観測を訂正すると、訂正の対象を元の入力だけに探し、回答一式をマップに渡せない場合があった。本人が明示した回答を一意に照合する。Plus・Premiumで一問、二問の先頭、三問の途中と最後を含む5件で、残す回答・訂正後の言葉・月次版を照合した。過去の保存物は当時の方式でも照合できる。
+- 明後日のお花見に誘われた例で、返事の期限を「明日まで」から「今日中」に直す、逆に延ばす、もう一度直す三場面を試した。9B出力で三つずつ計9案を保存・再読。休む時間、行きたい気持ち、別の日の提案がそれぞれ別の問いになるようにした。「その日に行けるとしても、自分の希望で別の日を提案することをどう感じますか？」など、同じ表現の重なりを直した。過去の三案は前の表現のまま検証できる。
+
+#### 検証と通常反映
+
+ピースの依頼・長文など1,263件、回答・訂正141件、生成欄など426件、問いからピース保存までの隔離試験28件、ワーカーのマップ・二つの問い等167件と観測140件、もしもルート関連は受付・ワーカー各138件が合格。試験群には重複がある。旧試験の文言一件を既存の「どんなことがつらかったですか？」に合わせ、以前に保存した問いはそのまま読み直す。
+
+1. [受付 996f54d7](https://github.com/MassyuRed/mashos-api/commit/996f54d72eb07dd4aa626c66f576f4e787e0b0db)と[ワーカー b65c4f07](https://github.com/MassyuRed/mashos-api/commit/b65c4f073800e1130d3d895a9b08ab7e5d0df3e6)を[事前検査](https://github.com/MassyuRed/mashos-api/actions/runs/50731718773)し、[受付](https://github.com/MassyuRed/mashos-api/actions/runs/50731996958)、[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/50732144330)の順に反映。[稼働確認](https://github.com/MassyuRed/mashos-api/actions/runs/50732307480)と[記録](https://github.com/MassyuRed/mashos-api/commit/e226f0f34585b608f60a619485de24a2437c9316)を照合。
+2. 先の回答を直す追加修正は[受付 8d0abef7](https://github.com/MassyuRed/mashos-api/commit/8d0abef769b86e21b9b010ae59c976d2b3def606)、[ワーカー ff2fccea](https://github.com/MassyuRed/mashos-api/commit/ff2fccea7a47a00e2197a1cc4b152fe44fc11921)で[検査](https://github.com/MassyuRed/mashos-api/actions/runs/50732896396)。この中間版は保管のみ。問いの文面を含めた[受付 50cfc234](https://github.com/MassyuRed/mashos-api/commit/50cfc234a1360905a86527bcb51107b8f9cda057)と[ワーカー f9cc7cd5](https://github.com/MassyuRed/mashos-api/commit/f9cc7cd5a497cee5d756f98f3a2fc477a925f3e5)を[再検査](https://github.com/MassyuRed/mashos-api/actions/runs/50733202263)して[受付](https://github.com/MassyuRed/mashos-api/actions/runs/50733480844)と[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/50733646622)へ反映。[東京の4処理](https://github.com/MassyuRed/mashos-api/actions/runs/50733830031)と[稼働版の記録](https://github.com/MassyuRed/mashos-api/commit/7ce947d1ff7dc81d8ce767ce8006d3dbd3b56b92)を照合。
+
+各切替前に処理中の8項目が0件であることを確認。通知・日次の版、販売・購入条件、本番DBの定義は変更なし。既存GPUは停止せず、架空入力の一時ファイルは削除した。実機での画面操作や本番利用者の記録を使った試験は行っていない。既存の保存物は一括再生成しない。
+
+切り戻す場合は、直前の稼働版 996f54d7・b65c4f07 または作業前の 1acbb7a4・cbc24fdc と、更新後に保存した訂正付きの作品・マップ・三案の読み取り互換性を先に照合する。旧版は新しい保存形式の一部を再現できない可能性がある。
+
+[ピース](../current_structure/02_piece_current_structure.md#piece-targeted-answer-revisions-20261221)・[分析](../current_structure/03_analysis_current_structure.md#analysis-targeted-answer-revisions-20261221)・[観測と問い](../current_structure/04_cmee_current_structure.md#cmee-targeted-answer-revisions-20261221)
