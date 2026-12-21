@@ -90,28 +90,36 @@ export function selectedPieceCorrection(dto) {
   const answers = dto.timeline.filter(event => event?.kind === 'ANSWER');
   const questions = dto.timeline.filter(event => event?.kind === 'QUESTION');
   const current = observations.filter(event => event.is_current === true);
+  // Question-first threads have one reply after the last answer. Older
+  // threads include an opening reply and one reply after each answer.
+  const questionFirst = rounds > 0 && dto.timeline[0]?.kind === 'QUESTION';
+  const base = questionFirst ? 0 : rounds;
   if (corrections.length < 1 || answers.length !== rounds || questions.length !== rounds ||
-      observations.length !== rounds + corrections.length + 1 || current.length !== 1 ||
+      observations.length !== base + corrections.length + 1 || current.length !== 1 ||
       current[0].event_id !== dto.current_observation.event_id || current[0].stage !== 'CORRECTED' ||
       current[0].round_index !== rounds) return null;
-  if (observations[0].stage !== 'INITIAL' || observations[0].round_index !== 0 ||
+  if (observations[0].stage !== (questionFirst ? 'REFINED' : 'INITIAL') ||
+      observations[0].round_index !== (questionFirst ? rounds : 0) ||
+      dto.timeline.length !== observations.length + corrections.length + answers.length + questions.length ||
       !observations.every(event => savedIdentity(event.event_id)) ||
       new Set([...corrections, ...observations, ...answers, ...questions].map(event => event.event_id)).size !==
         corrections.length + observations.length + answers.length + questions.length) return null;
   for (let i = 0; i < rounds; i += 1) {
-    const question = questions[i], answer = answers[i], before = observations[i], result = observations[i + 1];
+    const question = questions[i], answer = answers[i];
+    const before = questionFirst ? answers[i - 1] : observations[i];
+    const result = questionFirst ? observations[0] : observations[i + 1];
     if (!savedIdentity(question.event_id) || !savedIdentity(answer.event_id) ||
         question.round_index !== i + 1 || answer.round_index !== i + 1 ||
         typeof question.question_id !== 'string' || !question.question_id || answer.question_id !== question.question_id ||
         typeof answer.text !== 'string' || !answer.text.trim() ||
-        result.stage !== 'REFINED' || result.round_index !== i + 1 ||
-        dto.timeline.indexOf(before) >= dto.timeline.indexOf(question) ||
+        result.stage !== 'REFINED' || result.round_index !== (questionFirst ? rounds : i + 1) ||
+        (before && dto.timeline.indexOf(before) >= dto.timeline.indexOf(question)) ||
         dto.timeline.indexOf(question) >= dto.timeline.indexOf(answer) ||
         dto.timeline.indexOf(answer) >= dto.timeline.indexOf(result)) return null;
   }
   if (new Set(questions.map(event => event.question_id)).size !== rounds) return null;
   for (let i = 0; i < corrections.length; i += 1) {
-    const correction = corrections[i], target = observations[rounds + i], result = observations[rounds + i + 1];
+    const correction = corrections[i], target = observations[base + i], result = observations[base + i + 1];
     if (!savedIdentity(correction.event_id) || correction.round_index !== rounds || correction.assessment !== 'UNASSESSED' ||
         typeof correction.text !== 'string' || !correction.text.trim() ||
         typeof correction.target_text !== 'string' || !correction.target_text.trim() ||

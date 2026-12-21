@@ -346,26 +346,49 @@ function answeredCorrected(rounds = 1, corrections = 1) {
   return { ...d, issued_count: rounds, answer_saved: true, answer_assessment: 'RESOLVED', meaning_updated: false,
     timeline, current_observation: { event_id: timeline[timeline.length - 1].event_id, text: timeline[timeline.length - 1].text } };
 }
-for (const rounds of [1, 2, 3]) for (const corrections of [1, 2]) {
-  test(`corrected choice co-selects the latest real answer and current OBS (${rounds}/${corrections})`, async t => {
-    const d = answeredCorrected(rounds, corrections), h = await mount(t, { dto: d });
-    const answer = d.timeline.filter(e => e.kind === 'ANSWER').at(-1);
-    assert.equal(selectedPieceSupplementalAnswer(d), answer);
-    assert.equal(selectedPieceCorrection(d), d.timeline.filter(e => e.kind === 'CORRECTION').at(-1));
-    const texts = h.root.root.findAllByType('Text').map(e => e.props.children);
-    assert.ok(texts.includes(answer.text));
-    for (const c of d.timeline.filter(e => e.kind === 'CORRECTION')) assert.ok(texts.includes(c.text));
-    for (const a of d.timeline.filter(e => e.kind === 'ANSWER').slice(0, -1)) assert.ok(!texts.includes(a.text));
-    assert.equal(h.button(CREATE_ANSWER_CORRECTED).props.disabled, false);
-    await act(async () => h.button(CREATE_ANSWER_CORRECTED).props.onPress()); await h.dismiss();
-    const target = h.routes[0][1].params.savedInput;
-    assert.equal(target.supplementalAnswerIdentity, answer.event_id);
-    assert.equal(target.expectedObservationIdentity, d.current_observation.event_id);
-    assert.equal(target.expectedStage, 'corrected_observation');
-    assert.equal(Object.keys(target).length, 6);
-    assert.doesNotMatch(JSON.stringify(target), /本人説明|回答後|訂正後|issued-/);
-  });
+function questionFirstCorrected(rounds, corrections) {
+  const d = answeredCorrected(rounds, corrections);
+  d.timeline = d.timeline.filter(e => e.kind !== 'OBSERVATION' || e.round_index === rounds);
+  return d;
 }
+for (const create of [answeredCorrected, questionFirstCorrected]) {
+  for (const rounds of [1, 2, 3]) for (const corrections of [1, 2]) {
+    test(`${create.name} selects the latest real answer and current OBS (${rounds}/${corrections})`, async t => {
+      const d = create(rounds, corrections), h = await mount(t, { dto: d });
+      const answer = d.timeline.filter(e => e.kind === 'ANSWER').at(-1);
+      assert.equal(selectedPieceSupplementalAnswer(d), answer);
+      assert.equal(selectedPieceCorrection(d), d.timeline.filter(e => e.kind === 'CORRECTION').at(-1));
+      const texts = h.root.root.findAllByType('Text').map(e => e.props.children);
+      assert.ok(texts.includes(answer.text));
+      for (const c of d.timeline.filter(e => e.kind === 'CORRECTION')) assert.ok(texts.includes(c.text));
+      for (const a of d.timeline.filter(e => e.kind === 'ANSWER').slice(0, -1)) assert.ok(!texts.includes(a.text));
+      assert.equal(h.button(CREATE_ANSWER_CORRECTED).props.disabled, false);
+      await act(async () => h.button(CREATE_ANSWER_CORRECTED).props.onPress()); await h.dismiss();
+      const target = h.routes[0][1].params.savedInput;
+      assert.equal(target.supplementalAnswerIdentity, answer.event_id);
+      assert.equal(target.expectedObservationIdentity, d.current_observation.event_id);
+      assert.equal(target.expectedStage, 'corrected_observation');
+      assert.equal(Object.keys(target).length, 6);
+      assert.doesNotMatch(JSON.stringify(target), /本人説明|回答後|訂正後|issued-/);
+    });
+  }
+}
+for (const mutate of [
+  d => { d.timeline.splice(1, 1); },
+  d => { [d.timeline[1], d.timeline[2]] = [d.timeline[2], d.timeline[1]]; },
+  d => { d.timeline[4].stage = 'INITIAL'; },
+  d => { d.timeline[4].round_index = 1; },
+  d => { d.timeline[3].event_id = d.timeline[1].event_id; },
+  d => { d.timeline[5].target_event_id = d.timeline[3].event_id; },
+  d => { d.timeline[7].target_event_id = d.timeline[4].event_id; },
+  d => { d.current_observation.event_id = d.timeline[6].event_id; },
+  d => { d.timeline.unshift(answeredCorrected().timeline[0]); },
+]) test('question-first rejects incomplete, reordered or stale corrections', () => {
+  const d = questionFirstCorrected(2, 2);
+  mutate(d);
+  assert.equal(selectedPieceCorrection(d), null, mutate.toString());
+  assert.equal(selectedPieceSupplementalAnswer(d), null, mutate.toString());
+});
 for (const mutate of [
   d => { d.answer_saved = false; }, d => { d.answer_saved = 1; },
   d => { d.meaning_updated = true; }, d => { delete d.meaning_updated; },

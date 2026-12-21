@@ -21,7 +21,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 TOKYO_ORIGIN_SHA256 = "755ebab82b0681ddded8e7caf5c9933cc61422109a665592b3d7cc00cc45c2f5"
 # SHA-256 of git ls-tree -rz HEAD -- <INPUTS>, before any omissions.
-INPUT_TREE_SHA256 = "087ecc8b42cb097418e70c03d81775b0bd6360817b8902d3b365b89f3d7bb221"
+INPUT_TREE_SHA256 = "8cd2cbd22566687b3a26f9136eb90e5428c6681a5d0f60bf6fb2753587d7f414"
 # Same number:project identity as the Tokyo install in provision/first.json.
 # Matching two caller-provided strings alone would also admit a different project.
 TARGET_HASH = "46cff8653b1d71a305a95868ed6a96dea52103f2bcb2c1fe696b86a3e1e2b355"
