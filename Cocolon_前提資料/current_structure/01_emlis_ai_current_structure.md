@@ -2171,3 +2171,10 @@ STRUCTURE_MAP_DELTA_PRESENT。既存natural_reply.pyの対象投影、新testと
 STRUCTURE_MAP_DELTA_NONE：今回は実比較・同源泉保存再読・採否記録だけで、製品source／test／公開DTO/API／DB/SQL／RN／モデル／通常selectorの変更0。通常selector OFF、新10b563不採用を維持し、一般応答品質・反復修正時の対象復元・二欄訂正からframe／他coreへの意味伝播・live／本人端末・正式受入れは未完である。
 
 詳細・private原本・採否と保存の範囲は[補助設計§9.38](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#emlis-frame-feedback-target-context-actual-20261113)を正本とする。
+
+<a id="observation-daily-choices-and-limits-20261221"></a>
+### 12/21　休日の過ごし方、買い物、返事のタイミング
+
+- 天気予報を見た、値段を調べた、メールを読み返したという行動を選択の結果に置き換えない。本人の現在の迷いと、選択した感情の強さを分けて受け取る。
+- Freeは当回の観測。Plusは何が気になるかを一度尋ねる。Premiumは本人が続ける場合に、回答を踏まえて希望、判断するときに大切にしたいことへ進む。最大3問。回答の対応が不明なときに次の内容を推定しない。問いと回答を履歴に残し、終了後にまとめて応答する。
+- [本人向けの問いと検証](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-daily-choices-and-limits-20261221)
