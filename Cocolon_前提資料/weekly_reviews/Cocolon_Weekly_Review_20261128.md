@@ -8272,3 +8272,54 @@ Premiumで二つの理由を答え、片方を2問目で訂正して終える2�
 - [受付 38041e24](https://github.com/MassyuRed/mashos-api/commit/38041e24c6357c7c578298512bf6a8562069bead)と[ワーカー f933a794](https://github.com/MassyuRed/mashos-api/commit/f933a79479b8e9da2dbde359bc5eda144f597bde)を[配備前に検査](https://github.com/MassyuRed/mashos-api/actions/runs/50743897474)。切替前の待機・実行状況8項目がすべて0件の状態で、[東京の受付](https://github.com/MassyuRed/mashos-api/actions/runs/50744163428)、[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/50744405210)の順に反映した。[稼働照合](https://github.com/MassyuRed/mashos-api/actions/runs/50744599353)で受付とワーカーは検査済みの版、通知と日次は従来の版であることを確認し、[稼働記録 60ec656e](https://github.com/MassyuRed/mashos-api/commit/60ec656ea7d9a27a2a054f724c5a94ad77a0121b)に残した。一般販売、契約、GPU構成は変更していない。
 
 [観測](../current_structure/01_emlis_ai_current_structure.md#observation-reasons-from-answers-20261221)・[ピース](../current_structure/02_piece_current_structure.md#piece-reasons-from-answers-20261221)・[分析](../current_structure/03_analysis_current_structure.md#analysis-reasons-from-answers-20261221)・[CMEE](../current_structure/04_cmee_current_structure.md#cmee-reasons-from-answers-20261221)
+
+<a id="emlis-daily-checks-and-revised-reasons-20261221"></a>
+### 12/21 JST　迷っている間に取った行動、選択の理由の訂正と問いへの回答
+
+[前回](#emlis-reasons-from-answers-and-single-edits-20261221)に続き、[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)に沿って、すでにしたこと、これから決めること、本人が大切にしたいことを分けた。優先配分はピース25%、共通・Plusマップ25%、Free・Plusの観測と問い25%、Premiumマップ10%、Premium観測5%、もしもルート5%、二つの問い5%を継続。
+
+#### ピース
+
+初めて使う架空の入力を全プラン各9件で比較した。思考と行動の二欄を使う18件、日常の行動の理由を言い直す9件。旧版は4件が作成できず、22件は確認した行動や訂正が欠落し、必要な内容が揃ったのは1件だった。修正後は27件とも作成、保存、再読した。
+
+- 「駅まで歩くかバスに乗るか迷ってた」「雨が降ってきたのでバスに乗った」は二欄を保持。「時刻表を見た。」とだけ書いた人には、行動の結論を追加しない。
+- 「翌朝が早かったし、疲れていたので、私は早めに寝た。」の後に「正確には、疲れていたのではなく、頭が痛かった。」と書いた場合も両方を表示。原文の訂正の経緯を維持する。
+- 行動の追加や改変、他人の行動へのすり替え、未決定の末尾を削る変換は許可しない。公開設定、利用回数、投稿・画像の操作は変更していない。
+
+#### わたしマップ
+
+- 「上司からの資料作成」「夕食」「駅までの移動」を実9Bで比較。旧版は1件で理由のみ表示、2件は主要な構造を作れなかった。新版は3件とも保存し、Plus→Premium→Plusで同じ保存IDと、最初と最後のPlusの本文・図の一致を確認。各ノードの元記録も確認した。
+- 駅までの移動は「時刻表を見た。どちらにするかは未定」。気がかりは雨、希望は「時間に余裕を持って着きたい」。Premiumでは「時間に間に合うこと」を大切にしたいと答えたことも示した。条件や希望を選んだ理由と決めつけない。
+- 朝市の手伝いを二度断った別の比較では、二つの理由を順番に直した回と、片方だけ直した回がある。旧版の図はどちらも「断った」で、本文に訂正前の理由が残った。新版は共通の「足が痛かった」と、それぞれ異なる「家族の送迎があった」「雨が強かった」を本文と図に反映。訂正を含む原記録を根拠として再読できた。
+
+#### 観測と二つの問い
+
+6場面を各プランで比較。Freeは6件とも問いなし。Plusの1問目は2件から6件、Premiumの1問目は2件から6件、3問目まで進んだ例は1件から6件。発行した24問と、回答後を含む18件の表示を点検した。問いを続けられる架空の回答での結果で、全利用者の発動率を示すものではない。途中終了やスキップも検査した。
+
+1. 今夜は自炊するか、外食するかで迷っているのですね。どんなことが気になっていますか？
+2. 帰宅時間が気になるのですね。食事について、ご自身はどうしたいと思っていますか？
+3. 家でゆっくり食べたいのですね。どちらにするかを決めるとき、何を大切にしたいですか？
+
+「わたしを知る問い」は「人から頼み事を受けたとき、相手に何を確かめてから返事をしたいですか？」と尋ねる。「いつまでに必要か」は希望として表示する。「記録をふりかえる」は写真撮影を依頼されたときの保留と翌日の辞退を区別した。前者への回答「家族の予定を確認したかったからです。」を、後者の理由には使わない。旧文・新文と対象2通りの計4組で、両方の問いと回答、Plus・Premiumの本文と図、根拠を隔離DBで確認した。
+
+#### もしもルート
+
+「答えは教えたくない」「一緒に考えられる時間に限りがある」という本人の条件を、考えを聞く、問題文を読む、見守るの三案に反映した。過去の食事の誘いについての振り返りを分岐元に、本人が別の題材を指定する試験では、娘の算数15分、弟の数学20分、生徒の課題は30分を訂正して10分。過去の記録と仮定を区別し、別場面の理由を新しい行動の理由に流用せず、全9案で相手と時間を確認した。冒頭の元の記録は分岐元のまま表示する。同じ題材の二つの記録から引き受けた日を選ぶと、その日の記録から3案が作られ、別の日に断ったことは混ざらなかった。合計4件・12案の表示と12件の意向を保存・再読し、再送しても同じ結果になることを確認した。
+
+#### 追加確認　1件だけで手伝いの返事と理由が揃うとき
+
+「仕事が早く終わったので、私は娘の算数の宿題の手伝いを引き受けた。」を実9Bで検証した。初回はモデルが複数の記録を前提とする傾向に広げ、主要構造が確定せず未生成。試験用の出力で一場面の本文だけを作っても、図に選べる項目がなく、もしもルートを開始できなかった。
+
+本人の記録全文、対象、時間の事情、返事とその出所を照合できたときに、この1件だけの関係を表示する。モデルが傾向を提案しても、一場面の範囲を越える結論は表示しない。Plusの本文は「娘の算数の宿題の手伝いを引き受けました。理由として『仕事が早く終わった』と書いています。」、Premiumは「娘の算数の宿題の手伝いを引き受けたのは、仕事が早く終わったからです。」。図の「娘の算数の宿題」を省くと分岐先からも相手と教科が抜けるので、省略しない。
+
+娘の算数、仕事が長引き息子の数学の宿題の手伝いを断った例、予定が空いて文化祭の手伝いを引き受けた例の3件をそれぞれ単独で実9Bに通し、保存、Plus→Premium→Plusの再読、根拠の原文を確認した。娘の例はそのマップの図から、引き受けた日を元に15分以内で答えは教えない3案を実9Bで作成。すべての意向の保存・再読、再送時の重複防止、元マップ不変を確認した。後半2案の「まだ分からないこと」は、時間に関する表現が近い。今回のもしもルートは先の4件を含め5件・15案。
+
+#### 試験と反映
+
+- 既存RunPodの9Bへ送ったのは架空入力のみ。返却内容を同じ要求と照合し、隔離DBで保存・再読した。混雑で応答を得られなかったもしもルートは順番に再実行した。二つの問いからマップを作る試験と、最初の4件のもしもルートの分岐元を作る工程には試験用のモデル応答を使用した。追加の娘の例はマップともしもルートの両方が実9B。
+- 共通の関連試験は受付・ワーカー各384件、最終調整後に該当範囲を各108件再確認した。ピースは最終版の関連8ファイルで769件と保存等10件を分けて実行し、計779件が合格。実機の画像化、投稿、既存保存物の一括更新は行っていない。未対応の言い回しや根拠が曖昧な場合に生成を保証しない。「緊急度」だけの回答を分析に渡す範囲も広げていない。
+- [受付 cf155fe3](https://github.com/MassyuRed/mashos-api/commit/cf155fe3f3df2a0704c1f306f4a23eae5d10bf1b)と[ワーカー 8ccf496b](https://github.com/MassyuRed/mashos-api/commit/8ccf496b81a56f98b35ef09957f48b19b17897a2)を[配備前に検査](https://github.com/MassyuRed/mashos-api/actions/runs/50747959866)。待機・実行状況8項目が0件の時点で[東京の受付](https://github.com/MassyuRed/mashos-api/actions/runs/50748265223)、[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/50748474996)の順に反映。[稼働照合](https://github.com/MassyuRed/mashos-api/actions/runs/50748675334)で受付とワーカーは検査を通した版、通知と日次は従来の版と確認し、[稼働記録 53b82e2f](https://github.com/MassyuRed/mashos-api/commit/53b82e2fba1a3b5398dccd6cbcb1b8df40c53d0b)に残した。本番DBの定義、公開範囲、販売・課金、GPU構成は変更していない。初回の反映を切り戻す場合は前回の[稼働記録](https://github.com/MassyuRed/mashos-api/commit/60ec656ea7d9a27a2a054f724c5a94ad77a0121b)の受付・ワーカーを参照する。
+
+- 追加した1件の場面に関する試験は、最終版の受付とワーカー各93件が合格。 [受付 4e4b5858](https://github.com/MassyuRed/mashos-api/commit/4e4b58583fd0c08549c1cc6df976f37cb61aaf8f)と[ワーカー 5c3953df](https://github.com/MassyuRed/mashos-api/commit/5c3953dffc24f998efcd05de8f8e43696493c66d)を[検査](https://github.com/MassyuRed/mashos-api/actions/runs/50749739729)し、[受付](https://github.com/MassyuRed/mashos-api/actions/runs/50750036655)、[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/50750192382)の順に通常反映。切替前の待機・処理中の8項目はそれぞれ0件。[稼働照合](https://github.com/MassyuRed/mashos-api/actions/runs/50750404274)では通知と日次が従来の版、受付・ワーカーは新しい版であることを確認し、[稼働記録 2404ff3c](https://github.com/MassyuRed/mashos-api/commit/2404ff3c87504a07a447e998723d2c72d5372320)を更新した。追加分だけを戻す場合は先の[初回の稼働記録 53b82e2f](https://github.com/MassyuRed/mashos-api/commit/53b82e2fba1a3b5398dccd6cbcb1b8df40c53d0b)を参照する。
+
+[観測](../current_structure/01_emlis_ai_current_structure.md#observation-daily-checks-20261221)・[ピース](../current_structure/02_piece_current_structure.md#piece-daily-checks-20261221)・[分析](../current_structure/03_analysis_current_structure.md#analysis-daily-checks-20261221)・[CMEE](../current_structure/04_cmee_current_structure.md#cmee-daily-checks-20261221)
