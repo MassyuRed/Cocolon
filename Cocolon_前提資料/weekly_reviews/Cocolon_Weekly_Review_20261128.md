@@ -8502,3 +8502,26 @@ Premiumで二つの理由を答え、片方を2問目で訂正して終える2�
 - 今回も原文と回答の照合が成立する範囲に限定。別の依頼や行動を挟む返事、複数人の意向、本人の訂正を含む条件は、確認できない状態で推測して補わない。戻す場合は新たに発行した問い、本人の回答、保存済みの図と元の記録の読取互換を維持する。
 
 [観測](../current_structure/01_emlis_ai_current_structure.md#observation-retry-and-contact-20261221)・[ピース](../current_structure/02_piece_current_structure.md#piece-retry-and-contact-20261221)・[分析](../current_structure/03_analysis_current_structure.md#analysis-retry-and-contact-20261221)・[問いの対応](../current_structure/04_cmee_current_structure.md#cmee-retry-and-contact-20261221)
+
+<a id="emlis-measured-activities-and-contact-times-20261221"></a>
+### 12/21 JST　取り組んだ量、連絡した時刻と理由、進めにくさや二択についての問い
+
+[前回](#emlis-retry-and-contact-20261221)から継続。[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)に沿い、準備・本人の思い・実際に進めた範囲を分けた。同じ相手への同じ連絡でも時刻と理由を対応させ、本人が心配していることから、判断の決め手や行動した理由を補わない。優先配分はピース、共通・Plusのマップ、Free・Plusの観測と問いに各25％、Premiumのマップに10％、Premiumの観測、もしもルート、二つの自己理解の問いに各5％。新しい架空入力29件（ピース10件、連絡7記録、ホーム12件）を前の受付・ワーカー、前提資料、手元にある過去の試験用入力と照合した。
+
+| 比較したもの | 直前版 | 修正版 |
+| --- | --- | --- |
+| 量や時間を含む日記10例×全3プラン | 15件は生成できず、15件は行動欄が欠落 | 30件すべてで二欄を保持。保存・再読、画像用の9対16の情報まで照合 |
+| 連絡した時刻と理由を含む5組、計7記録 | 3組未生成、2組は片方の場面のみ。図なし | 5組とも本文と図を再読。7場面と二つの比較を保持 |
+| 進められないこと6例と、迷い・二択6例の初問 | Plus・Premiumそれぞれ2/12 | それぞれ12/12。Freeは前後とも0/12 |
+| 本人が続行を選んだPremiumで3問に到達 | 0/12 | 12/12。Plusは全例1問で終了 |
+
+- 稼働中の9Bへ架空の入力だけを送り、得られた生成結果を隔離DBの処理に戻した。本番利用者の自然な発動率や端末操作の計測ではない。ピースで二欄が届いた段階でも数字の幅・空白の差で止まった件数は14件。最初の旧版の生成不可15件とは段階が異なる。過去2回の60件も再読し、数量・単位や出所の変更を受け入れない試験を含め関連631件を確認。
+- わたしマップはPlus・Premiumの切替4回で元の記録への対応28件が一致。受付とワーカーで同じ結果を再現。過去5回分25組の125表示も一致した。時刻が重なる場合の誤比較を避け、同じ連絡手段と理由でも時間帯が明確に異なる場合は3件を残した。連絡の比較に関する試験515件通過。
+- ホームは修正後の36応答と48問を確認。準備と希望の文の配置48通り、二択の読点と記載順48通りは、いずれも最初の問いが0件から48件になった。他人の判断、すでに決めたこと、質問を望まない場合など計58通りでは追加の問いなし。二択など6例で1・2・3問目にスキップするか「今は話したくありません」と答える36通りも、その時点で出題を終え保存後も一致。直前の36件の応答と出題内容も維持した。
+- 通学の二択で本人の希望と大切にしたいことへの参照が欠けた回があったため、二つの選択肢と本人の回答を欄ごとに拾うよう指示した。必要な根拠の照合を維持。ホーム12件の固定候補によるマップ試験に加え、通学、夕食、資格の勉強を9Bで照合。Plusは気がかりと希望、Premiumはさらに大切にしたいことが、本文と図に残ることを確認した。
+- 「わたしを知る問い」「記録をふりかえる」は相談後の返事、再連絡までの期間、食事の時間を確認。新規31試験は旧版で22件が通らず、修正後は31件通過。うち3件は隔離DBで元の問いと本人の回答をたどった。既存を含む関連試験2,329件を確認。「兄と話し合ってから」のように伝聞と区別できない書き方は今回の追加対象外。「もしもルート」は固定候補による試験。過去の連絡方法に引かれて今回の相手別の条件に反する16件は保存せず聞き返し、条件に沿う4件は選択して再読できた。関連1,953件を確認した。
+- 反映対象の版で重点試験を再実行し、受付376件、ワーカー278件すべて通過。機能別試験と重なるため合算しない。
+- [受付 5bb83f69](https://github.com/MassyuRed/mashos-api/commit/5bb83f694fc7f0d8271b535dbfc48154b5b0be85)と[ワーカー 29cea03c](https://github.com/MassyuRed/mashos-api/commit/29cea03c4a4051daf1feeb29502fc89e3941a794)を[反映前に検査](https://github.com/MassyuRed/mashos-api/actions/runs/50790562785)。待機・実行・未確認の12項目が0件の時点で[受付](https://github.com/MassyuRed/mashos-api/actions/runs/50790994489)、[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/50791229249)を順に更新した。[東京の稼働照合](https://github.com/MassyuRed/mashos-api/actions/runs/50791464490)、[稼働版記録 a3be3876](https://github.com/MassyuRed/mashos-api/commit/a3be387656a071fad58c8bdf6e535bf0f7545d71)で4処理を照合。通知・日次は従来版を維持。更新後21.09秒の間に、初回と後続の取得照会はそれぞれ21回、21回増加し、12項目0件を再確認した。本人限定、一般利用・販売の停止を維持。本番DB仕様や契約の変更なし。
+- 今回も原文と回答の照合が成立する範囲に限定。三つ以上の選択肢、複数人の意向、時刻が重なり得る連絡は、確認できない状態で推測して補わない。戻す場合は新たに発行した問い、本人の回答、保存済みの図と元の記録の読取互換を維持する。
+
+[観測](../current_structure/01_emlis_ai_current_structure.md#observation-measured-activities-and-contact-times-20261221)・[ピース](../current_structure/02_piece_current_structure.md#piece-measured-activities-and-contact-times-20261221)・[分析](../current_structure/03_analysis_current_structure.md#analysis-measured-activities-and-contact-times-20261221)・[問いの対応](../current_structure/04_cmee_current_structure.md#cmee-measured-activities-and-contact-times-20261221)
