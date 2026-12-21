@@ -474,6 +474,92 @@ test('a queued update displays the saved map immediately and rereads only the co
   await act(async()=>view.unmount());
 });
 
+test('a retained map stays readable without current-map actions, including on the embedded analysis screen', async () => {
+  for (const tier of ['plus', 'premium']) {
+    const data = scopedReport(tier);
+    let retained = true;
+    const h = harness(async () => retained
+      ? { ...data, reason:'analysis_previous_map_retained', refresh_status:null } : data);
+    h.plan.tier = tier;
+    const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+    const embedded = tier === 'premium';
+    const screen = () => React.createElement(Screen, { embedded, hideHeader:embedded });
+    let view;
+    await act(async () => { view = Renderer.create(screen()); });
+    const body = () => JSON.stringify(view.toJSON());
+    const map = () => view.root.findByType(h.load('components/selfStructure/SemanticWatashiMap.js').default);
+    assert.equal(body().includes('前回保存したマップ'), !embedded);
+    assert(body().includes('前回の分析を表示しています。'));
+    assert(!body().includes('今のわたしマップ') && !body().includes('更新中です'));
+    assert(body().includes(data.meta.overview.primary_structures[0].description));
+    assert(!body().includes('semantic-overview-correction'));
+    assert.equal(map().props.onExploreIf, undefined);
+    assert.equal(!!button(view, '保存した関心の方向'), tier === 'premium');
+    h.focus.value = false;
+    await act(async () => view.update(screen()));
+    retained = false;
+    h.focus.value = true;
+    await act(async () => view.update(screen()));
+    assert(!body().includes('前回の分析') && !body().includes('前回保存したマップ'));
+    assert.equal(body().includes('今のわたしマップ'), !embedded);
+    assert(body().includes('semantic-overview-correction'));
+    assert.equal(typeof map().props.onExploreIf === 'function', tier === 'premium');
+    assert.equal(h.calls.length, 2);
+    await act(async () => view.unmount());
+  }
+});
+
+test('status changes between current and retained reread the same map version without requesting generation', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const data = scopedReport('plus');
+  let checks = 0;
+  const h = harness(async url => {
+    if (url.endsWith('/latest/status')) {
+      checks++;
+      return { status:'ok', version_key:data.meta.projection_of, has_visible_content:true,
+        skip_reason:checks === 1 ? 'analysis_previous_map_retained' : null, refresh_status:checks === 1 ? 'running' : null };
+    }
+    return { ...data, reason:checks === 1 ? 'analysis_previous_map_retained' : 'up_to_date',
+      refresh_status:['queued','running',null][checks] };
+  });
+  h.plan.tier = 'plus';
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen)); });
+  const body = () => JSON.stringify(view.toJSON());
+  assert(body().includes('semantic-overview-correction'));
+  await act(async () => { t.mock.timers.tick(3000); });
+  assert(body().includes('前回の分析を表示しています。') && body().includes('わたしマップを更新中です。'));
+  assert(!body().includes('semantic-overview-correction') && !body().includes('保存したマップを先に表示'));
+  await act(async () => { t.mock.timers.tick(3000); });
+  assert(body().includes('今のわたしマップ') && body().includes('semantic-overview-correction'));
+  assert(!body().includes('前回の分析') && !body().includes('更新中です'));
+  assert.equal(h.calls.filter(c => c[1].includes('ensure=true')).length, 1);
+  assert.equal(h.calls.filter(c => c[1].endsWith('?ensure=false&background=true')).length, 2);
+  await act(async () => view.unmount());
+});
+
+test('a retained comparison is labeled separately from the monthly snapshot and the current map', async () => {
+  const stored = row();
+  const h = harness(async url => url.includes('/reports/') ? {item:stored}
+    : { ...latest(semantic), reason:'analysis_previous_map_retained', refresh_status:'failed' });
+  h.plan.tier = 'plus';
+  const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
+  let view;
+  await act(async () => { view = Renderer.create(React.createElement(Screen,{reportId:stored.id,month:stored.snapshot_month})); });
+  await act(async () => button(view,'現在のマップと見比べる').props.onPress());
+  const labels = view.root.findAllByType('Text').map(n => [].concat(n.props.children).join(''));
+  assert(labels.includes('当時：2026年10月') && !labels.includes('現在'));
+  const previous = labels.indexOf('前回保存したマップ');
+  assert(previous > labels.indexOf('当時：2026年10月'));
+  assert.equal(labels[previous + 1], '前回の分析を表示しています。');
+  assert(labels.includes(semantic.overview.title));
+  assert(button(view,'再取得') && !button(view,'更新を再試行'));
+  await act(async () => button(view,'当時のマップだけを見る').props.onPress());
+  assert(!JSON.stringify(view.toJSON()).includes('前回の分析'));
+  await act(async () => view.unmount());
+});
+
 test('an empty queued map waits without a blank-result error and offers explicit retry after failure',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   const empty={...latest(),report_id:null,has_visible_content:false,meta:null,content_text:null,map_context:null,refresh_status:'queued'};

@@ -21,6 +21,9 @@ const dateLabel = value => value ? new Date(value).toLocaleString('ja-JP', { tim
 const monthLabel = value => value ? `${value.slice(0, 4)}年${Number(value.slice(5, 7))}月` : '';
 const REFRESH_POLL_MS = 3000;
 const pendingRefresh = value => value === 'queued' || value === 'running';
+// The full response uses reason, while latest/status uses skip_reason.
+const isRetained = data => data?.reason === 'analysis_previous_map_retained'
+  || data?.skip_reason === 'analysis_previous_map_retained';
 function readRefreshStatus(data) {
   const value = data?.refresh_status;
   if (value == null || ['queued', 'running', 'failed'].includes(value)) return value || null;
@@ -105,7 +108,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
       }
     };
     try {
-      let row, now = null, comparisonFailed = false, refreshStatus = null;
+      let row, now = null, comparisonFailed = false, refreshStatus = null, retained = false;
       if (reportId) {
         row = await readDetail(reportId, month);
         if (!active()) return;
@@ -120,6 +123,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
           return;
         }
         row = await restoreSemanticMap(row);
+        retained = isRetained(data);
       }
       if (withCurrent && reportId) {
         if (!active()) return;
@@ -129,6 +133,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
           const current = checkedCurrentResult(data, tier);
           refreshStatus = readRefreshStatus(data);
           now = await restoreSemanticMap(current);
+          retained = !!now && isRetained(data);
         } catch (error) {
           if (!active()) return;
           if (!temporarilyUnavailable(error)) throw error;
@@ -136,7 +141,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         }
       }
       if (active()) {
-        setState({ key, row, now, comparisonUnavailable: withCurrent && !now, comparisonFailed, refreshStatus });
+        setState({ key, row, now, retained, comparisonUnavailable: withCurrent && !now, comparisonFailed, refreshStatus });
       }
     } catch (error) {
       if (!active()) return;
@@ -167,12 +172,12 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
   }, [key]);
 
   useEffect(() => {
-    const version = state.row?.content_json?.watashiMap?.projection_of;
+    const version = state.retained ? null : state.row?.content_json?.watashiMap?.projection_of;
     setIfDialog(previous => previous?.visible && previous.mode === 'create' && previous.baseMapRef !== version
       ? { ...previous, visible: false } : previous);
     setMapCorrection(previous => previous?.visible && previous.projection?.projection_of !== version
       ? { ...previous, visible: false } : previous);
-  }, [state.row?.content_json?.watashiMap?.projection_of]);
+  }, [state.retained, state.row?.content_json?.watashiMap?.projection_of]);
 
   useEffect(() => {
     if (!planLoading && focused && appActive) load(compareRef.current);
@@ -195,7 +200,8 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         const refreshStatus = readRefreshStatus(data);
         const displayed = reportId ? stateRef.current.now : stateRef.current.row;
         const version = displayed?.content_json?.watashiMap?.projection_of || null;
-        if ((data.version_key || null) !== version || (!!displayed !== data.has_visible_content)) {
+        if ((data.version_key || null) !== version || (!!displayed !== data.has_visible_content)
+            || (displayed && stateRef.current.retained !== isRetained(data))) {
           await load(compareRef.current, false, true);
           return;
         }
@@ -241,20 +247,23 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     {value.stale_supplement_count ? <Text style={[styles.bodyText, { color: ink }]}>編集前の入力に結び付いた補足は、現在の入力の説明には使用していません（{value.stale_supplement_count}件）。</Text> : null}
   </View> : null;
 
+  const canUseCurrentMap = !reportId && !state.retained;
+  const isCurrentMap = map => currentKey.current === key && !stateRef.current.retained
+    && stateRef.current.row?.content_json?.watashiMap?.projection_of === map.projection_of;
   const renderMap = row => <View>
     {row.content_json?.watashiMap?.wire_kind === 'watashi.map.v3'
       ? <SemanticWatashiMap key={`${key}:${row.id}`} contentJson={row.content_json} colors={colors} isDark={themeName === 'dark'}
           mapSubscriptionTier={row.map_plan_scoped ? row.map_subscription_tier : null}
-          onExploreIf={!reportId && tier === 'premium' ? branchRef => {
+          onExploreIf={canUseCurrentMap && tier === 'premium' ? branchRef => {
             const map = row.content_json.watashiMap;
-            if (currentKey.current !== key || stateRef.current.row?.content_json?.watashiMap?.projection_of !== map.projection_of) return;
+            if (!isCurrentMap(map)) return;
             const target = map.nodes.find(node => node.node_ref === branchRef) || map.edges.find(edge => edge.edge_ref === branchRef);
             if (target) setIfDialog({ key, visible: true, mode: 'create', baseMapRef: map.projection_of,
               branchPointId: branchRef, branchLabel: target.title || target.label });
           } : undefined}
-          onCorrectMap={!reportId ? (kind, targetRef) => {
+          onCorrectMap={canUseCurrentMap ? (kind, targetRef) => {
             const map = row.content_json.watashiMap;
-            if (currentKey.current !== key || stateRef.current.row?.content_json?.watashiMap?.projection_of !== map.projection_of) return;
+            if (!isCurrentMap(map)) return;
             setCorrectionNotice(null);
             setMapCorrection({ key, visible: true, projection: map, kind, targetRef,
               mapSubscriptionTier: row.map_plan_scoped ? row.map_subscription_tier : null });
@@ -268,6 +277,10 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
   </View>;
 
   const visible = state.key === key && !planLoading;
+  const retained = visible && state.retained;
+  const retainedNotice = retained ? <Text style={[styles.meta, { color: ink }]} accessibilityLiveRegion="polite">
+    前回の分析を表示しています。
+  </Text> : null;
   const refreshing = pendingRefresh(state.refreshStatus);
   const refreshFailed = state.refreshStatus === 'failed';
   const retryUpdate = !reportId && refreshFailed;
@@ -278,7 +291,8 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     style={[embedded ? styles.embeddedRoot : styles.root, { backgroundColor: paper }]}>
     {!hideHeader ? <View style={styles.header}>
       <CocolonBackButton onPress={onBack} accessibilityLabel="わたしマップから戻る" />
-      <Text style={[styles.title, { color: colors.TITLE_GOLD }]}>{reportId ? `${monthLabel(month)}のわたしマップ` : '今のわたしマップ'}</Text>
+      <Text style={[styles.title, { color: colors.TITLE_GOLD }]}>{reportId ? `${monthLabel(month)}のわたしマップ`
+        : retained ? '前回保存したマップ' : '今のわたしマップ'}</Text>
       <View style={{ width: 44 }} />
     </View> : null}
     <Body {...(embedded ? { style: [styles.body, styles.embeddedBody] } : { contentContainerStyle: styles.body })}>
@@ -287,7 +301,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         <Text style={[styles.meta, { color: ink }]}>保存したマップを取得しています。</Text>
       </View> : null}
       {visible && refreshing ? <Text style={[styles.meta, { color: ink }]} accessibilityLiveRegion="polite">
-        わたしマップを更新中です。{state.row ? '保存したマップを先に表示しています。' : '更新が終わると表示されます。'}
+        わたしマップを更新中です。{retained ? null : state.row ? '保存したマップを先に表示しています。' : '更新が終わると表示されます。'}
       </Text> : null}
       {visible && (refreshFailed || state.refreshError) ? <Text style={styles.error} accessibilityRole="alert">
         {retryUpdate ? '更新結果を取得できませんでした。更新を再試行できます。'
@@ -307,8 +321,13 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         {reportId ? <CocolonButton variant="secondary" onPress={() => { setCompare(!compare); load(!compare); }}
           title={compare ? '当時のマップだけを見る' : '現在のマップと見比べる'} /> : null}
         {compare ? <Text style={[styles.sectionTitle, { color: ink }]}>当時：{monthLabel(month)}</Text> : null}
+        {!reportId ? retainedNotice : null}
         {renderMap(state.row)}
-        {compare && state.now ? <><Text style={[styles.sectionTitle, { color: ink }]}>現在</Text>{renderMap(state.now)}</> : null}
+        {compare && state.now ? <>
+          <Text style={[styles.sectionTitle, { color: ink }]}>{retained ? '前回保存したマップ' : '現在'}</Text>
+          {retainedNotice}
+          {renderMap(state.now)}
+        </> : null}
         {compare && state.comparisonUnavailable && !refreshing ? <Text style={[styles.bodyText, { color: ink }]} accessibilityRole={state.comparisonFailed ? 'alert' : undefined}>
           {state.comparisonFailed
             ? '現在のマップを取得できませんでした。当時のマップは保存されています。再取得で確認できます。'
@@ -325,12 +344,12 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
         testID="analysis-if-saved-open" title="保存した関心の方向" onPress={() => setIfDialog({ key, visible: true, mode: 'saved' })} /> : null}
     </Body>
     <AnalysisIfRouteDialog visible={!!ifDialog?.visible && ifDialog.key === key && !planLoading && focused && appActive
-        && (ifDialog.mode === 'saved' || ifDialog.baseMapRef === state.row?.content_json?.watashiMap?.projection_of)}
+        && (ifDialog.mode === 'saved' || (canUseCurrentMap && ifDialog.baseMapRef === state.row?.content_json?.watashiMap?.projection_of))}
       onClose={() => setIfDialog(previous => previous ? { ...previous, visible: false } : null)}
       ownerId={owner} tier={tier} baseMapRef={ifDialog?.baseMapRef} branchPointId={ifDialog?.branchPointId}
       branchLabel={ifDialog?.branchLabel} mode={ifDialog?.mode} colors={colors} themeName={themeName} />
     <MapInterpretationCorrectionDialog
-      visible={!!mapCorrection?.visible && mapCorrection.key === key && !planLoading && focused && appActive
+      visible={!!mapCorrection?.visible && mapCorrection.key === key && !planLoading && focused && appActive && canUseCurrentMap
         && mapCorrection.projection?.projection_of === state.row?.content_json?.watashiMap?.projection_of}
       onClose={() => setMapCorrection(previous => previous ? { ...previous, visible: false } : null)}
       onSaved={result => {
