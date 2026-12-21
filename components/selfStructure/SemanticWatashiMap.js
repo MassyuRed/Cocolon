@@ -10,10 +10,12 @@ function spokenSentence(text) {
   return !value || /[。！？!?]$/.test(value) ? value : value + '。';
 }
 
+function hasDistinctSummary(node) {
+  return spokenSentence(node.title) !== spokenSentence(node.summary);
+}
+
 function nodeLabel(node) {
-  const title = spokenSentence(node.title);
-  const summary = spokenSentence(node.summary);
-  return title + (summary === title ? '' : summary) + '詳しい説明を開く';
+  return spokenSentence(node.title) + (hasDistinctSummary(node) ? spokenSentence(node.summary) : '') + '詳しい説明を開く';
 }
 
 function SemanticMapDiagram({ projection, nodeRefs, colors, styles, choose }) {
@@ -237,7 +239,8 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
       {projection.accessibility_linear_order.map(ref => {
         const node = projection.nodes.find(n => n.node_ref === ref);
         return <TouchableOpacity key={ref} accessibilityRole="button" style={styles.linearItem} onPress={() => choose('node', ref)}>
-          <Text style={styles.sectionTitle}>{node.title}</Text><Text style={styles.body}>{node.summary}</Text>
+          <Text style={styles.sectionTitle}>{node.title}</Text>
+          {hasDistinctSummary(node) ? <Text style={styles.body}>{node.summary}</Text> : null}
         </TouchableOpacity>;
       })}
       {projection.edges.map(edge => <TouchableOpacity key={edge.edge_ref} accessibilityRole="button"
@@ -257,9 +260,8 @@ export default function SemanticWatashiMap({ contentJson, mapSubscriptionTier = 
           </View>
           <ScrollView key={`${projection.projection_of}:${selection?.kind}:${selection?.ref}`} contentContainerStyle={styles.detailBody}>
             {selection?.kind === 'edge' && chosen ? <Text style={styles.context}>{nodeName(chosen.from_ref)} ／ {nodeName(chosen.to_ref)}</Text> : null}
-            {selection?.kind === 'node' && chosen ? <>
-              <Text style={styles.summary}>{chosen.summary}</Text>
-            </> : null}
+            {selection?.kind === 'node' && chosen && hasDistinctSummary(chosen)
+              ? <Text style={styles.summary}>{chosen.summary}</Text> : null}
             <Text style={styles.body}>{selection?.kind === 'overview' ? chosen?.summary : chosen?.explanation}</Text>
             {selection?.kind === 'overview' ? <View style={styles.relatedNodes}>
               <Text style={styles.sectionTitle}>地図の項目</Text>

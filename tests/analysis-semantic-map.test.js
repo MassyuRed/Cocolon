@@ -224,6 +224,41 @@ function twoChoices() {
   return value;
 }
 
+test('map list and details show repeated headings once and preserve distinct summaries and evidence', async () => {
+  for (const os of ['ios', 'android']) {
+    const Map = loadRenderer(os);
+    for (const tier of ['plus', 'premium']) {
+      const data = twoChoices();
+      const [first, second] = data.nodes;
+      first.summary = first.title + (tier === 'premium' ? '。' : '');
+      first.explanation = '時間がなかったからです。';
+      first.unknowns = ['ほかに理由があったかどうか'];
+      second.summary = second.title + 'のは、以前から関心があったからです。';
+      const original = copy(data);
+      let view;
+      await act(async () => { view = Renderer.create(React.createElement(Map, { contentJson: data, mapSubscriptionTier: tier })); });
+      const text = element => element.findAllByType('Text').map(n => n.props.children);
+      const row = title => view.root.findAllByType('Text').find(n => n.props.children === title).parent;
+      await act(async () => row('項目を一覧で読む').props.onPress());
+      for (const node of [first, second]) {
+        const item = row(node.title);
+        assert.deepEqual(text(item), node === first ? [first.title] : [second.title, second.summary]);
+        await act(async () => item.props.onPress());
+        const dialog = view.root.findByType('ModalContent');
+        const labels = text(dialog);
+        assert.equal(labels.filter(label => label === node.title || label === node.summary).length, node === first ? 1 : 2);
+        assert(labels.includes(node.title));
+        if (node === second) assert(labels.includes(second.summary));
+        assert(labels.includes(node.explanation));
+        for (const unknown of node.unknowns) assert(labels.includes(unknown));
+        await act(async () => dialog.props.onRequestClose());
+      }
+      assert.deepEqual(data, original);
+      await act(async () => view.unmount());
+    }
+  }
+});
+
 test('Premium shows both reasons only when they are in the two explanations and keeps details accessible', async () => {
   for (const os of ['ios', 'android']) {
     const Map = loadRenderer(os);
