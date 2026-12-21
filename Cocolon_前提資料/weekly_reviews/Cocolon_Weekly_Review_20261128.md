@@ -8060,3 +8060,31 @@ Mashが隔離試験後の追加を承認。本人の対象の問いだけを照�
 次回は依頼が二つあり理由の訂正が片方だけを指す場面、希望を答えてから本人が答え直す場面、返事をする期限と出かける日が異なる場面を増やす。
 
 [ピース](../current_structure/02_piece_current_structure.md#piece-changed-plans-20261221)・[マップともしもルート](../current_structure/03_analysis_current_structure.md#analysis-changed-plans-20261221)・[観測と問い](../current_structure/04_cmee_current_structure.md#cmee-changed-plans-20261221)
+
+<a id="emlis-map-opposite-choice-20261221"></a>
+### 12/21 JST　同じ条件で判断が分かれた場合の追加修正
+
+[予定変更後の応答とわたしマップの反映](#emlis-reply-and-reason-20261221)に続く確認で、変更前からの3件の不一致を再現した。元の試験の期待値は維持した。
+
+- 録音機を買ったかどうかについて、保存場所に空きがあっても買わなかった記録がある。それでも、最初の二件だけで空きの有無によって購入が分かれたと読める説明が再び出ていた。独立した読書会の受付の比較を残し、録音機の説明を外した。
+- 手袋があるときにも温室の作業を引き受けなかった記録がある。「手袋があった」と「手袋がありました」を同じ条件として扱い、手袋の有無で引き受けたかどうかを説明する箇所を外した。棚の空きと模型購入の比較は残した。
+- 通常の処理で外した比較が別の二件比較で復活しないよう、同じ対象・条件に対して本人が逆の行動を取ったかも照合する。新規8件を含む34件と、更新再開・条件の言い換え・保存済みの月次版を含む6件を、受付とワーカーの両方で確認した。過去の保存物に一括変更は加えていない。
+
+[受付 1afb5198](https://github.com/MassyuRed/mashos-api/commit/1afb5198157f9c106cdab4137b29b624a8a926ff)・[ワーカー 2ab872e7](https://github.com/MassyuRed/mashos-api/commit/2ab872e744a8e8b2dc1148e9ae2300ec059578f8)を[検査して非公開保管](https://github.com/MassyuRed/mashos-api/actions/runs/50727458792)。処理中の8項目を確認し、[受付](https://github.com/MassyuRed/mashos-api/actions/runs/50727737839)、[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/50727884726)の順に更新した。[東京の4処理の照合](https://github.com/MassyuRed/mashos-api/actions/runs/50728046683)と[稼働版の記録](https://github.com/MassyuRed/mashos-api/commit/59ff38e146d0a7eb3b47663eb29b0260ab3f7cff)まで完了。通知・日次集計と販売設定は維持。直前の受付 800c60c9 とワーカー c5ac4e8f に戻すと、上記の比較が再び現れる可能性がある。
+
+[マップの現行仕様](../current_structure/03_analysis_current_structure.md#analysis-opposite-choice-20261221)
+
+<a id="emlis-independent-map-comparisons-20261221"></a>
+### 12/21 JST　問いへの回答を加えたときの更新と、独立した比較の保持
+
+[同条件の反例](#emlis-map-opposite-choice-20261221)の確認を広げたところ、二種類の説明の根拠をまとめて照合したために、記録から確認できた別の比較まで消える場合があった。以前からの説明を保つか判断する段階で、別の比較を立証できず、過去のマップ全体がそのまま表示される場合もあった。
+
+- 「手袋が使えても、受付当番が重なる日は断った」という趣旨の回答を、根拠に挙げただけで本文の比較には含めていない例を確認した。手袋だけが決め手に見える説明を除き、模型の購入に関する説明は残す。今のマップは更新し、前の月次版は残す。
+- 体験券について、風の状態と案内が届いたかどうかをそれぞれ判断した四つの記録を一つの項目にまとめ、別の「布地の見本」の比較も残した。比較の根拠が完全に重なる場合、先に並んだ一般的な見出しが具体的な条件の説明を押し出さないようにした。
+- 旧試験1件は現行の「同じ行動・異なる理由」に合わせた。会場が空いたかどうかで購入が決まったとは言えないが、買わなかった二つの場面は比較できる。以前から表示できていた本文・両方の理由・比較の線を確認し、購入を決める条件だとは表示しないこと、現在版・月次版・詳細の一致を試験する。
+
+修正前に開始したマップ関連試験は1,294件中1,280件が合格し、14件が不一致だった。実装を修正した13件と、試験の期待値を改めた1件を含む24件を隔離DBで再試験し、全件合格した。このうち9件はワーカー側でも合格した。今回の9Bの出力を再利用し、二組のPlus・Premiumの本文と図の一致、根拠の参照、もしもルート3場面9案の保存・再読も確認した。
+
+[受付 1acbb7a4](https://github.com/MassyuRed/mashos-api/commit/1acbb7a49df225c030264de7a1978ad2fdd12456)と[ワーカー cbc24fdc](https://github.com/MassyuRed/mashos-api/commit/cbc24fdc06471b661cbe3b1a7c188e8f38d6ca9b)を[検査して非公開保管](https://github.com/MassyuRed/mashos-api/actions/runs/50728483497)後、処理中の8項目が0件のときに[受付](https://github.com/MassyuRed/mashos-api/actions/runs/50728761257)と[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/50729029277)を順番に更新。[東京の4処理](https://github.com/MassyuRed/mashos-api/actions/runs/50729207051)と[稼働版の記録](https://github.com/MassyuRed/mashos-api/commit/dee82da1472bfab331eefa52f3e7f9960533d8bf)を照合した。直前の受付 1afb5198 とワーカー 2ab872e7 では、独立していた比較が出ない場合がある。既存の保存物は一括で作り直していない。次に生成・更新する際に適用する。
+
+[わたしマップの現行仕様](../current_structure/03_analysis_current_structure.md#analysis-independent-map-comparisons-20261221)
