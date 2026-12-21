@@ -7,7 +7,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 export function threadStatus(dto) {
   if (dto?.state === "NOT_CREATED") return dto.can_write === false ? "この記録への返事はまだ用意されていません。現在は返事の更新を一時停止しています。" : "この記録への返事はまだ用意されていません。";
   if (!dto || dto.state === "NOT_CREATED") return "この記録への返事はまだ用意されていません。";
-  if (dto.body_state === "CONTEXT_CHANGED") return "参照できる記録や解釈が変わっています。以前の返事は履歴として表示しています。";
+  if (dto.body_state === "CONTEXT_CHANGED") {
+    if (archivedPieceSource(dto)) return "現在のプランでは、以前の返事は表示できません。";
+    return dto.timeline?.some(event => event.kind === "OBSERVATION")
+      ? "参照できる記録や解釈が変わっています。以前の返事は履歴として表示しています。"
+      : "参照できる記録や解釈が変わったため、以前の返事は表示できません。";
+  }
   if (dto.failure_code === "save_result_unknown") return "処理の完了を確認できません。「応答を確認する」から保存状態を確認できます。";
   if (dto.can_write === false && (!dto.current_observation || dto.pending_question || dto.can_continue)) return "応答の更新を一時停止しています。保存済みの本文と回答は確認できます。";
   if (dto.failure_code === "safe_state_answer_owner_required") return "この内容への専用の返事はまだ用意できていません。記録は保存されています。";
@@ -119,8 +124,18 @@ export function selectedPieceCorrection(dto) {
   return corrections[corrections.length - 1];
 }
 
+// A change of plan can hide the reply while the server still explicitly
+// offers the original alone. The source request rechecks access and version.
+function archivedPieceSource(dto) {
+  return dto?.saved_original_piece_available === true && dto.state === "COMPLETED"
+    && dto.body_state === "CONTEXT_CHANGED" && !dto.current_observation && savedIdentity(dto.original?.id)
+    && dto.issued_count === 0 && dto.answer_saved === false && dto.correction_saved === false
+    && !dto.pending_question && !dto.can_continue && !dto.can_retry && !dto.failure_code
+    && Array.isArray(dto.timeline) && dto.timeline.length === 0;
+}
+
 function originalPieceSource(dto) {
-  return !!dto?.current_observation && !dto.correction_saved && !dto.answer_saved && savedIdentity(dto.original?.id)
+  return archivedPieceSource(dto) || !!dto?.current_observation && !dto.correction_saved && !dto.answer_saved && savedIdentity(dto.original?.id)
     && dto.state === "COMPLETED" && dto.body_state === "FINAL" && !dto.pending_question
     && Array.isArray(dto.timeline) && !dto.timeline.some(event => ['ANSWER', 'CORRECTION'].includes(event?.kind));
 }
@@ -128,7 +143,7 @@ function originalPieceSource(dto) {
 function pieceSourceStamp(dto) {
   if (!originalPieceSource(dto) && !selectedPieceSupplementalAnswer(dto) && !selectedPieceCorrection(dto)) return null;
   return JSON.stringify([dto.thread_id, dto.revision, dto.original.id, dto.body_state,
-    dto.current_observation.event_id, selectedPieceSupplementalAnswer(dto)?.event_id || null]);
+    dto.current_observation?.event_id ?? null, selectedPieceSupplementalAnswer(dto)?.event_id || null]);
 }
 
 function FrameEditor({ frame, thread, textStyle, borderColor }) {
@@ -411,6 +426,8 @@ export default function EmlisThreadModal({ thread, colors, navigation, userId = 
             <Text key={event.event_id} selectable style={[s.body, textStyle]}>{event.text}</Text>)}
           <Text style={[s.description, textStyle]}>{supplementalAnswer ? '元の記録と、表示した回答・説明を使います。' : dto.timeline.filter(event => event.kind === 'CORRECTION').length === 1 ? '元の記録と、この説明を使います。' : '元の記録と、ここに表示した説明を使います。'}</Text>
         </View>}
+        {archivedPieceSource(dto) && canCreatePiece(live.current) &&
+          <Text style={[s.description, textStyle]}>ピースには元の記録だけを使います。</Text>}
         {!deferReply && <CocolonButton disabled={!canCreatePiece(live.current)} onPress={createPiece}>{correction && supplementalAnswer ? '回答と説明を含めてピースを作成' : correction ? '説明を含めてピースを作成' : supplementalAnswer ? "この回答を含めてピースを作成" : "ピースの作成"}</CocolonButton>}
         <CocolonButton variant="secondary" onPress={thread.close} accessibilityLabel={awaitingChoice ? "質問画面を閉じる" : "Emlisからの応答を閉じる"}>閉じる</CocolonButton>
         </ScrollView>

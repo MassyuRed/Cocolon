@@ -127,8 +127,9 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       if (target === 'AuthContext.js') return { useAuth: () => ({ user: session()?.user, session: session(), initializing: false,
         recoveryMode: false, authOwnerGeneration: control.generation }) };
       if (target === 'UnreadContext.js') return { useUnread: () => unread };
-      if (target === 'SubscriptionContext.js') return { useSubscription: () => ({ isPaid: false, loading: false,
-        tier: 'free', subscriptionBootstrapLoaded: true, subscriptionBootstrapLoading: false }) };
+      if (target === 'SubscriptionContext.js') return { useSubscription: () => ({
+        isPaid: ['plus', 'premium'].includes(control.tier), loading: false,
+        tier: control.tier || 'free', subscriptionBootstrapLoaded: true, subscriptionBootstrapLoading: false }) };
       if (target === 'TutorialContext.js') return { useTutorial: () => ({ isTutorialMode: false, tutorialStep: 0, tutorialPieces,
         tutorialFlagsLoaded: true, tutorialCompleted: true, ensureTutorialPiecesSeed: noop, setTutorialStep: noop }) };
       if (target === 'AppRuntimeContext.js') return { useAppRuntime: () => ({
@@ -670,6 +671,23 @@ test('a queued empty initial status is announced when the first visible map comp
   h.control.mapStatus = { version_key: 'map-new', has_visible_content: true, refresh_status: null };
   await h.pollMapStatus();
   assert.equal(h.bannerCount(), 1);
+});
+
+test('a retained Plus map is readable without a new unread badge or completion banner', async t => {
+  const previous = { version_key: 'map-old', has_visible_content: true,
+    skip_reason: 'analysis_previous_map_retained', refresh_status: 'running' };
+  const h = await harness(t, 'navigation/MainTabs.js', 'following', { tier: 'plus', mapStatus: previous });
+  const unread = () => h.events.findLast(([event, scope, value]) =>
+    event === 'unreadGroup' && scope === 'Analysis' && 'selfStructure' in value)?.[2].selfStructure;
+  assert.equal(unread(), false);
+  await h.push(mapPush('A', 'map-old'));
+  await h.pollMapStatus();
+  assert.equal(h.bannerCount(), 0, 'a delayed notification cannot announce a previous analysis');
+  h.control.mapStatus = { version_key: 'map-new', has_visible_content: true };
+  await h.pollMapStatus();
+  assert.equal(h.bannerCount(), 1);
+  await act(async () => h.find('AnalysisStackNavigator').props.onRefreshTabUnread());
+  assert.equal(unread(), true);
 });
 
 test('restoring source validity for the same saved map is not a new completion', async t => {

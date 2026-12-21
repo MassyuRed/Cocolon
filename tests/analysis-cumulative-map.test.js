@@ -478,12 +478,18 @@ test('a retained map stays readable without current-map actions, including on th
   for (const tier of ['plus', 'premium']) {
     const data = scopedReport(tier);
     let retained = true;
-    const h = harness(async () => retained
-      ? { ...data, reason:'analysis_previous_map_retained', refresh_status:null } : data);
+    const seen = [];
+    const h = harness(async (_, options) => {
+      if (!retained) return data;
+      if (options.headers['X-Watashi-Map-Retained-Read'] === 'v1') {
+        return { ...data, reason:'analysis_previous_map_retained', refresh_status:null };
+      }
+      return { ...data, report_id:null, meta:null, has_visible_content:false, reason:'no_visible_content' };
+    });
     h.plan.tier = tier;
     const Screen = h.load('components/selfStructure/CumulativeWatashiMapView.js').default;
     const embedded = tier === 'premium';
-    const screen = () => React.createElement(Screen, { embedded, hideHeader:embedded });
+    const screen = () => React.createElement(Screen, { embedded, hideHeader:embedded, onLatestSeenVersion:key=>seen.push(key) });
     let view;
     await act(async () => { view = Renderer.create(screen()); });
     const body = () => JSON.stringify(view.toJSON());
@@ -493,6 +499,7 @@ test('a retained map stays readable without current-map actions, including on th
     assert(!body().includes('今のわたしマップ') && !body().includes('更新中です'));
     assert(body().includes(data.meta.overview.primary_structures[0].description));
     assert(!body().includes('semantic-overview-correction'));
+    assert.deepEqual(seen, [], 'a previous map cannot replace the latest read receipt');
     assert.equal(map().props.onExploreIf, undefined);
     assert.equal(!!button(view, '保存した関心の方向'), tier === 'premium');
     h.focus.value = false;
@@ -503,6 +510,7 @@ test('a retained map stays readable without current-map actions, including on th
     assert(!body().includes('前回の分析') && !body().includes('前回保存したマップ'));
     assert.equal(body().includes('今のわたしマップ'), !embedded);
     assert(body().includes('semantic-overview-correction'));
+    assert.deepEqual(seen, [data.meta.projection_of]);
     assert.equal(typeof map().props.onExploreIf === 'function', tier === 'premium');
     assert.equal(h.calls.length, 2);
     await act(async () => view.unmount());
@@ -536,6 +544,7 @@ test('status changes between current and retained reread the same map version wi
   assert(!body().includes('前回の分析') && !body().includes('更新中です'));
   assert.equal(h.calls.filter(c => c[1].includes('ensure=true')).length, 1);
   assert.equal(h.calls.filter(c => c[1].endsWith('?ensure=false&background=true')).length, 2);
+  assert(h.calls.every(c => c[2].headers?.['X-Watashi-Map-Retained-Read'] === 'v1'));
   await act(async () => view.unmount());
 });
 
@@ -549,6 +558,8 @@ test('a retained comparison is labeled separately from the monthly snapshot and 
   await act(async () => { view = Renderer.create(React.createElement(Screen,{reportId:stored.id,month:stored.snapshot_month})); });
   await act(async () => button(view,'現在のマップと見比べる').props.onPress());
   const labels = view.root.findAllByType('Text').map(n => [].concat(n.props.children).join(''));
+  assert(h.calls.filter(c => c[1].includes('/reports/')).every(c => !c[2].headers?.['X-Watashi-Map-Retained-Read']));
+  assert.equal(h.calls.find(c => c[1].includes('/latest?'))[2].headers?.['X-Watashi-Map-Retained-Read'], 'v1');
   assert(labels.includes('当時：2026年10月') && !labels.includes('現在'));
   const previous = labels.indexOf('前回保存したマップ');
   assert(previous > labels.indexOf('当時：2026年10月'));

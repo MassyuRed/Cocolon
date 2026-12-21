@@ -6,7 +6,7 @@ import { useAuth } from '../../AuthContext';
 import { useSubscription } from '../../SubscriptionContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { apiGet, apiPost } from '../../lib/apiClient';
-import { SELF_STRUCTURE_WIRE, buildSelfStructureReportDetailPath } from '../../lib/compat/legacyWireContracts';
+import { SELF_STRUCTURE_WIRE, buildSelfStructureReportDetailPath, isRetainedWatashiMap as isRetained } from '../../lib/compat/legacyWireContracts';
 import { getWatashiMapHistoryRetentionLabel } from './watashiMapAccessPolicy';
 import WatashiMapV2Renderer from './WatashiMapV2Renderer';
 import SemanticWatashiMap from './SemanticWatashiMap';
@@ -21,9 +21,10 @@ const dateLabel = value => value ? new Date(value).toLocaleString('ja-JP', { tim
 const monthLabel = value => value ? `${value.slice(0, 4)}年${Number(value.slice(5, 7))}月` : '';
 const REFRESH_POLL_MS = 3000;
 const pendingRefresh = value => value === 'queued' || value === 'running';
-// The full response uses reason, while latest/status uses skip_reason.
-const isRetained = data => data?.reason === 'analysis_previous_map_retained'
-  || data?.skip_reason === 'analysis_previous_map_retained';
+// The server only offers a previous Premium map to a reader that can
+// distinguish it from a current map and disable current-only actions.
+const retainedReadHeaders = tier => tier === 'plus' || tier === 'premium'
+  ? { 'X-Watashi-Map-Retained-Read': 'v1' } : {};
 function readRefreshStatus(data) {
   const value = data?.refresh_status;
   if (value == null || ['queued', 'running', 'failed'].includes(value)) return value || null;
@@ -75,6 +76,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     const readMap = async (path, renderer = tier === 'free' ? 'semantic.v2' : 'semantic.v3') => {
       const get = (url, version) => apiGet(url, {
         expectedUserId: owner, headers: { 'X-Watashi-Map-Renderer': version,
+          ...(url.split('?')[0] === SELF_STRUCTURE_WIRE.routes.latest ? retainedReadHeaders(tier) : {}),
           ...(tier === 'premium' && version === 'semantic.v3' ? { 'X-Watashi-Map-Structure-Relations': 'v1' } : {}) },
         signal: controller?.signal, timeoutMs: 15000,
       });
@@ -193,7 +195,9 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     const schedule = () => { timer = setTimeout(poll, REFRESH_POLL_MS); };
     const poll = async () => {
       try {
-        const data = await apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, { expectedUserId: owner, timeoutMs: 15000 });
+        const data = await apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, {
+          expectedUserId: owner, timeoutMs: 15000, headers: retainedReadHeaders(tier),
+        });
         if (!active()) return;
         if (data?.status !== 'ok' || typeof data.has_visible_content !== 'boolean'
             || (data.version_key != null && typeof data.version_key !== 'string')) throw new Error('analysis_refresh_status_invalid');
@@ -222,7 +226,7 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
     };
     schedule();
     return () => { disposed = true; clearTimeout(timer); };
-  }, [focused, appActive, planLoading, state.key, state.loading, state.refreshStatus, key, owner, reportId, compare, load]);
+  }, [focused, appActive, planLoading, state.key, state.loading, state.refreshStatus, key, owner, reportId, compare, load, tier]);
 
   useEffect(() => {
     if (state.key !== key || !state.row || planLoading || !focused || !appActive) return;
@@ -230,10 +234,10 @@ export default function CumulativeWatashiMapView({ reportId = null, month = null
       apiPost('/report-reads/mark', { report_id: state.row.id,
         report_table: 'analysis_observed_artifacts', report_scope: 'myprofile' },
       { expectedUserId: owner }).catch(() => {});
-    } else if (typeof seenCallback.current === 'function') {
+    } else if (!state.retained && typeof seenCallback.current === 'function') {
       try { Promise.resolve(seenCallback.current(state.row.content_json.watashiMap.projection_of)).catch(() => {}); } catch {}
     }
-  }, [state.key, state.row, key, reportId, owner, planLoading, focused, appActive]);
+  }, [state.key, state.row, state.retained, key, reportId, owner, planLoading, focused, appActive]);
 
   const coverage = (value, isSemantic = false) => value ? <View style={styles.notice}>
     <Text style={[styles.bodyText, { color: ink }]}>{isSemantic

@@ -380,3 +380,55 @@ for (const mutate of [
   assert.equal(selectedPieceCorrection(d), null, mutate.toString());
   assert.equal(selectedPieceSupplementalAnswer(d), null, mutate.toString());
 });
+
+function originalAfterPlanChange() {
+  return { ...refined(), current_observation: null, timeline: [], body_state: 'CONTEXT_CHANGED',
+    saved_original_piece_available: true, answer_saved: false, correction_saved: false,
+    issued_count: 0, answer_assessment: 'NOT_APPLICABLE', meaning_updated: false };
+}
+
+test('after a plan change a hidden reply can still lead to a Piece using only the saved original', async t => {
+  const dto = originalAfterPlanChange();
+  const h = await mount(t, { dto });
+  const create = h.button('ピースの作成');
+  assert.equal(create.props.disabled, false);
+  const texts = h.root.root.findAllByType('Text').map(x => x.props.children);
+  assert.ok(texts.includes(dto.original.memo));
+  assert.ok(texts.includes('現在のプランでは、以前の返事は表示できません。'));
+  assert.ok(texts.includes('ピースには元の記録だけを使います。'));
+  assert.doesNotMatch(JSON.stringify(texts), /履歴として表示|初回の返事|Emlisが生成した返事/);
+  await act(async () => { create.props.onPress(); create.props.onPress(); });
+  assert.equal(h.routes.length, 0);
+  await h.dismiss(); await h.dismiss();
+  assert.equal(h.routes.length, 1);
+  const request = h.routes[0][1].params.savedInput;
+  assert.deepEqual(Object.keys(request).sort(), ['expectedUserId', 'idempotencyKey', 'savedInputId']);
+  assert.equal(request.savedInputId, INPUT);
+  assert.equal(request.expectedUserId, 'owner');
+  assert.doesNotMatch(JSON.stringify(h.routes), /褒められた|Emlis|初回の返事/);
+});
+
+test('the saved-original flag cannot override questions, corrections, errors or disabled Piece creation', async t => {
+  const dto = originalAfterPlanChange();
+  const h = await mount(t, { dto });
+  for (const changed of [
+    { saved_original_piece_available: false }, { saved_original_piece_available: 'true' },
+    { state: 'RESPONSE_FAILED' }, { body_state: 'SAFETY' }, { body_state: 'FINAL' },
+    { issued_count: 1 }, { can_continue: true }, { can_retry: true }, { failure_code: 'save_result_unknown' },
+    { answer_saved: true }, { correction_saved: true }, { timeline: [corrected().timeline[1]] },
+    { timeline: [refined().timeline[1]] }, { timeline: [refined().timeline[2]] },
+  ]) {
+    await h.thread({ dto: { ...dto, ...changed } });
+    const create = h.button('ピースの作成');
+    assert.equal(create.props.disabled, true, JSON.stringify(changed));
+    await act(async () => create.props.onPress());
+  }
+  await h.props({ pieceEnabled: false }); await h.thread({ dto });
+  assert.equal(h.button('ピースの作成').props.disabled, true);
+  assert.doesNotMatch(JSON.stringify(h.root.toJSON()), /ピースには元の記録/);
+  await h.props({ pieceEnabled: true });
+  await act(async () => h.button('ピースの作成').props.onPress());
+  await h.thread({ dto: { ...dto, saved_original_piece_available: false } });
+  await h.dismiss();
+  assert.equal(h.routes.length, 0);
+});

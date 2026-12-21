@@ -14,7 +14,7 @@ import { useSubscription } from "../SubscriptionContext";
 import { useTutorial } from "../TutorialContext";
 import { useTheme } from "../theme/ThemeContext";
 import { supabase } from "../lib/supabase";
-import { ANALYSIS_WIRE, PIECE_WIRE, SELF_STRUCTURE_WIRE, buildSelfStructureReportHistoryPath, deleteWireSectionKeys, readWireSectionObject } from "../lib/compat/legacyWireContracts";
+import { ANALYSIS_WIRE, PIECE_WIRE, SELF_STRUCTURE_WIRE, buildSelfStructureReportHistoryPath, currentWatashiMapVersion, deleteWireSectionKeys, readWireSectionObject } from "../lib/compat/legacyWireContracts";
 import { getCurrentUserId } from "../lib/user";
 import { API_BASE_URL, apiFetch, apiGet, apiPost } from "../lib/apiClient";
 import { getNexusPiecesAsQnaList } from "../lib/nexusApi";
@@ -562,12 +562,10 @@ export default function MainTabs() {
     ]);
     if (!isOwnerCurrent(ownerRequest)) return false;
 
-    const versionKey = String(statusJson?.version_key || "").trim();
-    const hasVisibleContent = !!statusJson?.has_visible_content;
+    const versionKey = currentWatashiMapVersion(statusJson);
     const seenKey = String(seenVersionKey || "").trim();
 
-    if (!versionKey || !hasVisibleContent) return false;
-    return versionKey !== seenKey;
+    return versionKey !== null && versionKey !== seenKey;
   }, [getAnalysisSelfStructureLatestSeenStorageKey, isPaid, ownerRequest, isOwnerCurrent]);
 
   const fetchAnalysisSelfStructureHistoryUnread = React.useCallback(async () => {
@@ -1005,8 +1003,7 @@ export default function MainTabs() {
       const json = await apiGet(SELF_STRUCTURE_WIRE.routes.latestStatus, ownerRequest.options);
       if (!isOwnerCurrent(ownerRequest) || AppState.currentState !== "active"
         || sequence !== selfStructureStatusSequenceRef.current) return;
-      const hasVisibleContent = json?.has_visible_content === true;
-      const nextVersionKey = hasVisibleContent ? String(json?.version_key || "").trim() || null : null;
+      const nextVersionKey = currentWatashiMapVersion(json);
       const reportMode = String(json?.saved_report_mode || "").trim().toLowerCase() === "deep" ? "deep" : "standard";
       const initialized = selfStructureLatestInitializedRef.current;
       const changed = (selfStructureLatestVersionRef.current || null) !== nextVersionKey;
@@ -1014,7 +1011,7 @@ export default function MainTabs() {
       selfStructureLatestInitializedRef.current = true;
       if (nextVersionKey) selfStructureLatestVersionRef.current = nextVersionKey;
       if (pushMatches) selfStructurePushVersionRef.current = null;
-      if (nextVersionKey && hasVisibleContent && ((initialized && changed) || pushMatches)) {
+      if (nextVersionKey && ((initialized && changed) || pushMatches)) {
         showSelfStructureBanner(reportMode, nextVersionKey);
       }
     } catch {}
