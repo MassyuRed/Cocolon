@@ -14,6 +14,8 @@ recorder: "華恋"
 
 Mashの指示で報告会を開始し、11/21の前回報告会後から11/28の確認時点までの作業と成果を記録する。日付と時刻はJST。
 
+**12/21の決定。** [公式Web版への統合、本人限定とPlus単独の販売準備](#web-owner-only-20261221)
+
 **12/12の検討。** [Premiumのわたしマップともしもルート、Emlis全体の「選択」](#premium-self-observation-20261212) ・ [仕様検討記録と分析例](../designs/cmee/Emlis_Premium_Specification_and_Design_Discussion_20261212.md)
 
 **12/10の追記。** [Emlis Web版の公開計画・全導線の確認・Plus決済・スマホ通知](#web-edition-release-plan-20261210)
@@ -8323,3 +8325,25 @@ Premiumで二つの理由を答え、片方を2問目で訂正して終える2�
 - 記録1件から理由を表示する修正は、見出し調整前に始めた既存のマップ生成・保存・再読・統合等の試験が受付・ワーカー各1,147件、最終版の対象試験が各93件合格した。各試験群には重複がある。上記の件数は架空の入力と表示用データに基づき、スマートフォンでの図の描画や実利用時の発動率は未確認。[受付 4e4b5858](https://github.com/MassyuRed/mashos-api/commit/4e4b58583fd0c08549c1cc6df976f37cb61aaf8f)と[ワーカー 5c3953df](https://github.com/MassyuRed/mashos-api/commit/5c3953dffc24f998efcd05de8f8e43696493c66d)を[検査](https://github.com/MassyuRed/mashos-api/actions/runs/50749739729)し、[受付](https://github.com/MassyuRed/mashos-api/actions/runs/50750036655)、[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/50750192382)の順に通常反映。切替前の待機・処理中の8項目はそれぞれ0件。[稼働照合](https://github.com/MassyuRed/mashos-api/actions/runs/50750404274)では通知と日次が従来の版、受付・ワーカーは新しい版であることを確認し、[稼働記録 2404ff3c](https://github.com/MassyuRed/mashos-api/commit/2404ff3c87504a07a447e998723d2c72d5372320)を更新した。追加分だけを戻す場合は先の[初回の稼働記録 53b82e2f](https://github.com/MassyuRed/mashos-api/commit/53b82e2fba1a3b5398dccd6cbcb1b8df40c53d0b)を参照する。
 
 [観測](../current_structure/01_emlis_ai_current_structure.md#observation-daily-checks-20261221)・[ピース](../current_structure/02_piece_current_structure.md#piece-daily-checks-20261221)・[分析](../current_structure/03_analysis_current_structure.md#analysis-daily-checks-20261221)・[CMEE](../current_structure/04_cmee_current_structure.md#cmee-daily-checks-20261221)
+
+<a id="web-owner-only-20261221"></a>
+### 12/21 JST　公式ドメインにWebアプリを統合し、Mashの利用だけに限定
+
+**決定。** 今後のWeb修正は [公式Web版](https://emlis.app/app/home) を対象に、[emlis-web の main](https://github.com/MassyuRed/emlis-web/tree/main) に反映する。公式トップとWebアプリを同じサイトで管理する。Mashの開始指示まで一般利用と新規販売はともに停止する。初回はFreeとPlus（月額680円、税込）。Premiumの新規選択・購入案内は出さない。実装・実際の利用権・既存契約の管理は残し、販売を追加するときに別途判断する。販売者の氏名・住所・電話番号を掲載する時期はMashの準備後とし、今回の変更には含めない。Googleへの照会は継続し、回答前に開始するかはMashが判断する。
+
+**実装と実測。**
+
+- [統合](https://github.com/MassyuRed/emlis-web/commit/5c1f43a0548b574f3c9a633fcd6e277038d75356) と [検査を追加した配備版](https://github.com/MassyuRed/emlis-web/commit/edbea8500a9fdc93f196f201d43a0c9ac5e517a5) を公式サイトの本番環境へ反映した。公式トップは「公開準備中」でアプリへのリンク0件、Premiumの表示なし。公式Webのホームと設定は未ログインでログイン画面を表示し、新規登録・購入・デモへの導線なし。パスワードの再設定ページも到達確認。アプリは検索対象外とし、ログイン復元時も東京で本人を照合するまで利用画面を出さない。
+- [旧検証先](https://github.com/MassyuRed/emlis-web/commit/6a467c1562b507f848eb46591820d4447bce44e7) から新しいログイン画面への移動を実ブラウザーで確認。URLのパラメータや認証情報は移さない。ホーム画面から起動したときや通知登録済みの場合は移行案内を表示する。旧端末の保存前の下書き、ログイン、アプリのアイコン、通知の登録はサイトごとに別。必要な下書きは移行前に確認する。保存済みの記録は同じ本人アカウントで使う。旧端末の通知停止は本人が選べる。
+- Supabaseで新規登録を停止し、メール確認の設定は維持。公式の登録確認とWebパスワード再設定を許可した。再設定メールは以前の検証用URLだけをWeb用として扱っていたので、公式Web、旧Web、スマホの3経路を区別した。保存・再読した本文が一致。実メールの送信やパスワード変更は行っていない。
+- 認証全体の制限はMashが隔離試験後の反映を承認。[本人判定関数](https://github.com/MassyuRed/mashos-api/commit/84ac13dae761843c5bd56f3b506eb3fdb3684736) をSupabaseで有効にした。認証サービスから呼び出し、本人の権限情報を変更しない。Webとスマホ共通。隔離DBで5種類の認証・不一致・欠損・権限を検査し、本番では既存28件の識別子に対しログイン・自動更新・再設定の判定を集計。各回とも本人1件を許可し、ほか27件を拒否した。実際の全員分のログイン操作や既存アカウントの停止・削除はしていない。
+- [東京の受付](https://github.com/MassyuRed/mashos-api/commit/dc53f0e847f893cc6ebc893205da509e70a07c71) は本人限定を初期状態にした。既発行の認証情報を含め、認証サービスで確認した本人にだけ利用を許可する。署名付き決済通知・定時処理・稼働確認は従来の検証を維持。一般利用停止中や本番決済の戻り先が公式と異なる場合は、新規購入の予約前に停止する。[4処理の稼働版](https://github.com/MassyuRed/mashos-api/commit/7f942e8d0e00ff716df6cefac0b3870c413d4ee8) を照合。今回の切替対象は受付のみ。実際の起動情報は一般利用・Plusの販売ともに停止を示した。
+- [管理者向け操作](https://github.com/MassyuRed/mashos-api/tree/1d8988191c6c75ce1c46962f0fb7e7d7b082596d/ops/cloud_run/billing) の読み取りをMashが実行。一般利用と両プランの購入受付が停止しており、本番モード、退会時の契約保護、公式の戻り先と通信許可、契約管理とPlus価格の識別子形式、Premiumとの区別、リクエストログの除外、実配備との一致の9項目がすべてOK。価格識別子の形式と実際の販売時の価格照合は分ける。本番の購入・請求・返金は行っていない。
+- Webの試験36件、旧URLの移行試験4件、本人限定とStripe契約の試験39件、管理者操作の模擬試験18件が成功。WebはVercelで候補・本番のビルド成功を確認した。実機での公式ドメインへの初回ログイン・新規ホーム画面追加・通知の再許可と受信は未確認。
+
+**開始時の手順。** 通常の更新だけで公開・販売・一般向け通知を開始しない。
+
+1. Mashが開始を指示した範囲、事業者情報と各社照会の扱い、公式サイトの料金・規約・解約案内を確認する。Web通知は受付とワーカーの両方に検証対象者の制限がある。端末での再登録と一般向け通知の切替は別に確認する。本人の通知許可や個別の送信設定を上書きしない。
+2. 公開時にSupabaseの該当する本人限定フックを無効にし、新規登録を再開する。確認メール、匿名認証、権限情報、記録の公開範囲は変えない。東京の管理手順で一般利用だけを開く。公式トップの開始ボタン・Webの新規登録は起動情報と連動する。新規登録、メール確認、ログイン、Freeでの記録と再読を確認する。
+3. Plusの販売開始指示を確認してから、本番の月額680円の価格、請求管理、東京の決済通知先を照合。管理手順でPlusの受付だけを開く。Premiumは引き続き停止。戻り先だけで有料化せず、支払いと本人の契約を再確認する。将来のPremium追加時は料金・案内とWebの申込対象を更新し、別の販売開始操作を使う。
+4. 再停止するときはまず新規購入、次に一般利用を停止し、本人限定フックと新規登録停止を戻す。既存の契約・決済通知や発行済みの支払い画面は新規購入停止だけでは終了しない。制限を持たない旧版への切戻しは避ける。
