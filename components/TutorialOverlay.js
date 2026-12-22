@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import { useTheme } from "../theme/ThemeContext";
+import { useTutorial } from "../TutorialContext";
 
 const DEFAULT_DIM_OPACITY = 0.62;
 const DEFAULT_TARGET_PADDING = 8;
@@ -674,6 +675,19 @@ export async function syncTutorialSpotlightTarget({
  * - action モード: 対象UIだけ押せる（穴あきスポットライト）
  * - onTargetPress が渡された action モードでは、穴の上に透明な proxy Pressable を置きます
  */
+// The existing skip action clears tutorial data and returns to the home tab.
+// It never records a decision about health information.
+export function LeaveTutorial({ color }) {
+  const { isTutorialMode, skipTutorial, tutorialCompletionInProgress } = useTutorial();
+  if (!isTutorialMode || tutorialCompletionInProgress) return null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="チュートリアルを閉じる"
+      onPress={skipTutorial} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ color, fontSize: 14, lineHeight: 22 }}>チュートリアルを閉じる</Text>
+    </Pressable>
+  );
+}
+
 export default function TutorialOverlay({
   visible,
   targetRect,
@@ -1197,6 +1211,7 @@ export default function TutorialOverlay({
             </Text>
           </Pressable>
         ) : null}
+        <LeaveTutorial color={titleColor} />
         </ScrollView>
       </View>
     </View>

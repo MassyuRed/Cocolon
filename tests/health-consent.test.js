@@ -1,0 +1,381 @@
+// Offline only. No network, device storage, Supabase session or real records.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const ts = require("typescript");
+const React = require("react");
+const Renderer = require("react-test-renderer");
+const { act } = Renderer;
+const h = React.createElement;
+const compiled = new Map();
+
+function load(file, dependency) {
+  if (!compiled.has(file)) {
+    const source = fs.readFileSync(path.join(__dirname, "..", file + ".js"), "utf8");
+    const out = ts.transpileModule(source, { fileName: file + ".tsx", reportDiagnostics: true,
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.React, esModuleInterop: true } });
+    assert.equal(out.diagnostics.length, 0);
+    compiled.set(file, Function("require", "exports", out.outputText));
+  }
+  const result = {};
+  compiled.get(file)(dependency, result);
+  return result;
+}
+const contract = load("features/healthConsent/healthConsentClient", () => assert.fail("Unexpected import"));
+const pending = (id = "fixture-user") => ({ user_id: id, version: "emlis-20261222-v1", decision: "pending",
+  health: false, overseas: false, revision: 0, recorded_at: null });
+const choose = (state, decision) => ({ ...state, decision, health: decision === "granted", overseas: decision === "granted",
+  revision: state.revision + 1, recorded_at: "2026-12-22T00:00:00Z" });
+
+function app(t, platform, options = {}) {
+  const calls = [], urls = [];
+  const flow = { owner: "fixture-user", generation: 1, focused: true, ready: true,
+    flags: { tutorialFlagsLoaded: true, isTutorialMode: false, tutorialCompleted: true, tutorialSkipped: false },
+    record: pending(), ...options };
+  const stateListeners = new Set();
+  const storage = new Map();
+  const supabase = {
+    auth: { getSession: async () => ({ data: { session: {
+      user: { id: flow.tokenOwner || flow.owner }, access_token: "offline-test" } } }) },
+    rpc(fn, args) {
+      assert.equal(fn, "emlis_my_health_consent");
+      assert.deepEqual(Object.keys(args).sort(), ["p_change", "p_expected_user_id", "p_version"]);
+      assert.equal(args.p_version, "emlis-20261222-v1");
+      assert.equal(args.p_expected_user_id, flow.owner);
+      return { async abortSignal(signal) {
+        assert.equal(signal.aborted, false);
+        const body = args.p_change;
+        const request = { method: body === null ? "GET" : "PUT", body, signal };
+        calls.push(request);
+        if (flow.transport) return { data: await flow.transport(request), error: flow.rpcError };
+        if (body !== null) flow.record = choose(flow.record, body.decision);
+        return { data: flow.record, error: flow.rpcError };
+      } };
+    },
+  };
+  const modules = new Map();
+  const rn = { BackHandler: { exitApp() { flow.exited = true; } }, Platform: { OS: platform }, StyleSheet: { create: value => value },
+    Modal: "Modal", View: "View", Pressable: "Pressable", ScrollView: "ScrollView", Text: "Text",
+    ActivityIndicator: "Spinner", Linking: { openURL: async url => urls.push(url) },
+    AppState: { currentState: "active", addEventListener: (_, fn) => {
+      stateListeners.add(fn); return { remove: () => stateListeners.delete(fn) };
+    } } };
+  const resolve = name => {
+    if (name === "react") return React;
+    if (name === "react-native") return rn;
+    if (name === "react-native-safe-area-context") return { SafeAreaProvider: React.Fragment, SafeAreaView: "Safe" };
+    if (name === "@react-navigation/native") return { NavigationContainer: "NavigationContainer",
+      useIsFocused: () => flow.focused, useFocusEffect() {} };
+    if (name.endsWith("/bottom-tabs") || name.endsWith("/native-stack")) {
+      const make = () => ({ Navigator: "Navigator", Screen: "Screen" });
+      return { createBottomTabNavigator: make, createNativeStackNavigator: make };
+    }
+    if (name === "@react-native-firebase/messaging") return () => ({
+      onNotificationOpenedApp(listener) { flow.opened = listener; return () => { flow.opened = null; }; },
+      getInitialNotification: async () => ({ example: true }),
+    });
+    if (name.endsWith("/monitoring")) return { initProductionMonitoring() {} };
+    if (name.endsWith("/notificationRouting")) return { requestOpenRouteFromNotification() {
+      flow.notifications = (flow.notifications || 0) + 1;
+    } };
+    if (name.endsWith("/linkingRuntime")) return { appLinking: { enabled: true } };
+    if (name.endsWith("/navigationRef")) return { tryOpenRouteIfPending() {} };
+    if (name.endsWith("/RootNavigator")) return Workspace;
+    if (name.endsWith("/AppRuntimeBootstrapGate")) return React.Fragment;
+    if (name.endsWith("/AppRuntimeContext")) return { AppRuntimeProvider: React.Fragment };
+    if (name.endsWith("/UnreadContext")) return { UnreadProvider: React.Fragment };
+    if (name.endsWith("/SubscriptionContext")) return { SubscriptionProvider: React.Fragment };
+    if (name.endsWith("/AuthContext")) return { AuthProvider: React.Fragment,
+      useAuth: () => ({ session: flow.owner ? { user: { id: flow.owner } } : null,
+        initializing: flow.initializing, recoveryMode: flow.recovery,
+        user: { id: flow.owner }, authOwnerGeneration: flow.generation }) };
+    if (name.endsWith("/TutorialContext")) return { TutorialProvider: React.Fragment, useTutorial: () => flow.flags };
+    if (name.endsWith("/ThemeContext")) return { ThemeProvider: React.Fragment, useTheme: () => ({ colors: {} }) };
+    if (name.endsWith("/FirstVisitNavigator")) return renderModule("features/healthConsent/FirstVisitNavigator");
+    if (name.endsWith("/uiTokens")) return { makeUiTokens: () => ({ typography: {} }) };
+    if (name.endsWith("/applyTypographyTokens")) return { applyTypographyTokens: styles => styles };
+    if (name.endsWith("/healthConsentClient")) return contract;
+    if (name.endsWith("/healthConsentStore")) return renderModule("features/healthConsent/healthConsentStore");
+    if (name.endsWith("/supabase")) return { supabase };
+    if (name.endsWith("/inputDraftModel")) return renderModule("screens/input/inputDraftModel");
+    if (name.endsWith("/inputOptions")) return renderModule("screens/input/inputOptions");
+    if (name === "@react-native-async-storage/async-storage") return {
+      getItem: async key => storage.get(key), setItem: async (key, value) => storage.set(key, value),
+      removeItem: async key => storage.delete(key),
+    };
+    if (name.endsWith("/useOwnerRequestScope")) return renderModule("hooks/useOwnerRequestScope");
+    if (name.endsWith("/HealthConsent")) return renderModule("features/healthConsent/HealthConsent");
+    if (name.endsWith("/AnalysisMenuCommon")) return { AnalysisMenuScroll: "ScrollView", useAnalysisMenuStyles: () => ({ ui: {}, colors: {} }) };
+    return name.split("/").pop();
+  };
+  function renderModule(file) {
+    if (!modules.has(file)) modules.set(file, load(file, resolve));
+    return modules.get(file);
+  }
+  let root;
+  t.after(() => { if (root) act(() => root.unmount()); });
+  const Main = renderModule("App").default;
+  const settings = renderModule("screens/SettingsScreen").SettingsHomeContent;
+  function InputDraft() {
+    const [memo, setMemo] = React.useState("");
+    const { useInputDraftPersistence } = renderModule("screens/input/useInputDraftPersistence");
+    const { pendingInputDraft } = useInputDraftPersistence({
+      currentUserId: flow.owner, isTutorialMode: false, inputDraftData: { memo },
+    });
+    return h("Memo", { memo, setMemo, pendingInputDraft });
+  }
+  function Workspace() {
+    React.useEffect(() => { flow.mounts = (flow.mounts || 0) + 1; }, []);
+    if (flow.draft) return h(InputDraft);
+    return flow.settings ? h(settings, { navigation: {}, subscription: { currentLabel: "Free", links: {} } }) :
+      h("NoticeModal", { visible: true });
+  }
+  const build = () => h(Main);
+  const show = async () => act(async () => { if (root) root.update(build()); else root = Renderer.create(build()); });
+  const all = type => root.root.findAllByType(type);
+  const button = label => all("CocolonButton").find(x => x.props.title === label);
+  const checks = () => all("Pressable").filter(x => x.props.accessibilityRole === "checkbox");
+  const press = node => act(async () => { assert.ok(node); assert.ok(!node.props.disabled); node.props.onPress(); });
+  return { flow, show, calls, urls, all, button, checks, press, renderModule, storage,
+    row: () => all("CocolonPressable").find(x => x.props.accessibilityLabel === "健康情報の取り扱い"),
+    async appState(value) {
+      await act(async () => { for (const fn of [...stateListeners]) fn(value); });
+    } };
+}
+
+for (const os of ["ios", "android"]) {
+  test(os + " a mismatched Supabase session cannot read or change another account", async t => {
+    const a = app(t, os, { tokenOwner: "different", record: choose(pending(), "granted") });
+    await a.show();
+    assert.equal(a.calls.length, 0);
+    assert.equal(a.all("NavigationContainer").length, 0);
+    assert.ok(a.button("設定を読み直す"));
+    a.flow.tokenOwner = a.flow.owner;
+    a.flow.rpcError = { code: "42501" };
+    await a.press(a.button("設定を読み直す"));
+    assert.equal(a.all("NavigationContainer").length, 0);
+    assert.ok(a.button("設定を読み直す"));
+  });
+  for (const skipped of [false, true]) test(os + " after tutorial " + (skipped ? "close" : "finish"), async t => {
+    const a = app(t, os);
+    const { flags } = a.flow;
+    flags.tutorialCompleted = false;
+    flags.isTutorialMode = true;
+    await a.show();
+    assert.equal(a.all("Modal").length, 0);
+    if (skipped) {
+      flags.skipTutorial = () => { flags.tutorialSkipped = true; flags.isTutorialMode = false; };
+      const Leave = a.renderModule("components/TutorialOverlay").LeaveTutorial;
+      let exit;
+      act(() => { exit = Renderer.create(h(Leave)); });
+      await a.press(exit.root.findByType("Pressable"));
+      act(() => exit.unmount());
+    } else {
+      flags.isTutorialMode = false;
+      flags.tutorialCompleted = true;
+    }
+    assert.deepEqual(a.all("Screen").map(x => x.props.name), ["Input", "Analysis", "Piece"]);
+    assert.equal(a.all("NavigationContainer")[0].props.linking, undefined);
+    assert.ok(!a.flow.opened);
+    flags.tutorialCompletionInProgress = true;
+    await a.show();
+    assert.equal(a.calls.length, 0);
+    flags.tutorialCompletionInProgress = false;
+    await a.show();
+    assert.equal(a.calls.length, 1);
+    assert.equal(a.all("HomeScreenIntro").length, 1);
+    assert.equal(a.all("NavigationContainer").length, 0);
+    assert.equal(a.all("NoticeModal").length, 0);
+    assert.ok(!a.flow.notifications);
+    assert.equal(a.checks().length, 0);
+    assert.deepEqual(a.all("CocolonButton").map(n => n.props.title), ["同意する"]);
+    assert.ok(a.all("Text").some(x => String(x.props.children).includes("国外の委託先への提供に同意します")));
+    assert.ok(a.all("Text").some(x => String(x.props.children).includes("健康について記録するかどうかは、ご自身で選べます。")));
+    assert.ok(a.all("Text").some(x => String(x.props.children).includes("ほかの方を特定できる健康情報は書かないでください。")));
+    const links = a.all("Pressable").filter(x => x.props.accessibilityRole === "link");
+    for (const link of links) await a.press(link);
+    assert.deepEqual(a.urls, ["https://emlis.app/terms#health", "https://emlis.app/privacy#health", "https://emlis.app/privacy#partners"]);
+    const grant = a.button("同意する");
+    await act(async () => { grant.props.onPress(); grant.props.onPress(); });
+    assert.equal(a.calls.length, 2);
+    assert.deepEqual(a.calls[1].body, { version: "emlis-20261222-v1", decision: "granted",
+      health: true, overseas: true, expected_revision: 0 });
+    assert.equal(a.all("NoticeModal")[0].props.visible, true);
+    assert.equal(a.flow.notifications, 1);
+    assert.ok(a.flow.opened);
+    assert.ok(a.all("NavigationContainer")[0].props.linking);
+  });
+  test(os + " backing out cannot dismiss, save, or expose any protected route", async t => {
+    const a = app(t, os);
+    await a.show();
+    await act(async () => a.all("Modal")[0].props.onRequestClose());
+    assert.equal(!!a.flow.exited, os === "android");
+    await a.appState("background");
+    await a.appState("active");
+    assert.ok(a.button("同意する"));
+    assert.ok(!a.flow.opened);
+    assert.equal(a.all("NavigationContainer").length, 0);
+    assert.ok(a.calls.every(c => c.method === "GET"));
+  });
+  test(os + " confirmed consent is reused without flashing the sheet on launch and resume", async t => {
+    let resolve;
+    const a = app(t, os, { transport: () => new Promise(done => { resolve = done; }) });
+    await a.show();
+    for (let i = 0; i < 2; i++) {
+      if (i) { await a.appState("background"); await a.appState("active"); }
+      assert.equal(a.button("同意する"), undefined);
+      assert.equal(a.all("AppStartupLoadingView").length, 1);
+      assert.equal(a.all("NavigationContainer").length, i);
+      assert.equal(a.all("NavigationContainer")[0]?.props.linking, undefined);
+      assert.ok(!a.flow.opened);
+      await act(async () => resolve(choose(pending(), "granted")));
+      assert.equal(a.all("Modal").length, 0);
+      assert.equal(a.all("NoticeModal").length, 1);
+    }
+    assert.deepEqual(a.calls.map(c => c.method), ["GET", "GET"]);
+    assert.equal(a.flow.notifications, 1);
+    assert.equal(a.flow.mounts, 1);
+  });
+  test(os + " resume preserves the input and persisted draft for the same account only", async t => {
+    const a = app(t, os, { record: choose(pending(), "granted"), draft: true });
+    await a.show();
+    await act(async () => a.all("Memo")[0].props.setMemo("架空の下書き"));
+    await a.appState("background");
+    assert.equal(JSON.parse(a.storage.get("cocolon.inputDraft.v1:fixture-user")).data.memo, "架空の下書き");
+    let resolve;
+    a.flow.transport = () => new Promise(done => { resolve = done; });
+    await a.appState("active");
+    assert.equal(a.all("AppStartupLoadingView").length, 1);
+    assert.ok(a.all("View").some(node => node.props.pointerEvents === "none" && node.props.style.display === "none"));
+    assert.ok(!a.flow.opened);
+    await act(async () => resolve(choose(pending(), "granted")));
+    assert.equal(a.all("Memo")[0].props.memo, "架空の下書き");
+    assert.equal(a.flow.mounts, 1);
+    a.flow.owner = "second";
+    a.flow.generation++;
+    a.flow.transport = null;
+    a.flow.record = choose(pending("second"), "granted");
+    await a.show();
+    assert.equal(a.all("Memo")[0].props.memo, "");
+    assert.equal(a.all("Memo")[0].props.pendingInputDraft, null);
+    assert.equal(a.flow.mounts, 2);
+  });
+  test(os + " remote withdrawal on resume removes the previously accepted workspace", async t => {
+    const a = app(t, os, { record: choose(pending(), "granted") });
+    await a.show();
+    await a.appState("background");
+    a.flow.record = choose(a.flow.record, "withdrawn");
+    await a.appState("active");
+    assert.equal(a.all("NavigationContainer").length, 0);
+    assert.ok(a.button("同意する"));
+    assert.ok(!a.flow.opened);
+  });
+  test(os + " withdrawal locks all screens immediately until a new affirmative action", async t => {
+    const a = app(t, os, { settings: true, record: choose(pending(), "granted") });
+    await a.show();
+    await a.press(a.row());
+    await a.press(a.button("閉じる"));
+    assert.equal(a.all("Modal").length, 0);
+    await a.press(a.row());
+    await a.press(a.button("同意を撤回する"));
+    assert.deepEqual(a.calls.at(-1).body, { version: "emlis-20261222-v1", decision: "withdrawn",
+      health: false, overseas: false, expected_revision: 1 });
+    assert.equal(a.button("閉じる"), undefined);
+    assert.equal(a.all("NavigationContainer").length, 0);
+    assert.ok(!a.flow.opened);
+    assert.ok(!a.row());
+    a.flow.settings = false;
+    await a.press(a.button("同意する"));
+    assert.equal(a.calls.at(-1).body.expected_revision, 2);
+    assert.equal(a.all("NoticeModal").length, 1);
+  });
+}
+
+test("stale account, legacy refusal, ambiguous write and withdrawal cannot unlock", async t => {
+  const a = app(t, "ios", { record: choose(pending(), "declined") });
+  await a.show();
+  assert.equal(a.all("NavigationContainer").length, 0);
+  let resolve;
+  a.flow.transport = () => new Promise(done => { resolve = done; });
+  await a.press(a.button("同意する"));
+  a.flow.owner = "fixture-user-b";
+  a.flow.record = pending(a.flow.owner);
+  a.flow.transport = null;
+  await a.show();
+  await act(async () => resolve(choose(choose(pending(), "declined"), "granted")));
+  assert.equal(a.all("NavigationContainer").length, 0);
+  a.flow.transport = async () => ({ conflict: true });
+  await a.press(a.button("同意する"));
+  assert.equal(a.all("NavigationContainer").length, 0);
+  a.flow.transport = null;
+  a.flow.record = choose(a.flow.record, "withdrawn");
+  await a.press(a.button("設定を読み直す"));
+  assert.equal(a.all("NavigationContainer").length, 0);
+  assert.ok(a.button("同意する"));
+});
+
+test("authentication, recovery and unknown tutorial state precede access", async t => {
+  const a = app(t, "ios", { owner: null });
+  await a.show();
+  assert.equal(a.all("AuthScreen").length, 1);
+  a.flow.owner = "fixture-user";
+  a.flow.recovery = true;
+  await a.show();
+  assert.equal(a.all("AuthScreen").length, 1);
+  a.flow.recovery = false;
+  a.flow.flags.tutorialFlagsLoaded = false;
+  await a.show();
+  assert.equal(a.all("AppStartupLoadingView").length, 1);
+  assert.equal(a.calls.length, 0);
+});
+
+test("settings cannot retain a stale grant after a withdrawal on another device", async t => {
+  const a = app(t, "ios", { settings: true, record: choose(pending(), "granted") });
+  await a.show();
+  a.flow.record = choose(a.flow.record, "withdrawn");
+  await a.press(a.row());
+  assert.equal(a.all("NavigationContainer").length, 0);
+  assert.equal(a.button("閉じる"), undefined);
+  assert.ok(a.button("同意する"));
+});
+
+test("an unavailable tutorial can be closed but does not grant access", async t => {
+  const a = app(t, "android");
+  const { flags } = a.flow;
+  flags.tutorialCompleted = false;
+  flags.startTutorial = () => false;
+  flags.skipTutorial = () => { flags.tutorialSkipped = true; };
+  await a.show();
+  assert.equal(a.calls.length, 0);
+  await a.press(a.button("チュートリアルを閉じる"));
+  await a.show();
+  assert.ok(a.button("同意する"));
+  assert.equal(a.all("NavigationContainer").length, 0);
+  assert.deepEqual(a.calls.map(x => x.method), ["GET"]);
+});
+
+test("invalid records, partial consent, stale revisions and owner mismatches are rejected", async () => {
+  const options = { expectedUserId: "fixture-user", signal: new AbortController().signal };
+  let value = pending(), writes = 0;
+  const service = contract.createHealthConsentClient(async (_, request) => {
+    if (request.method === "PUT") writes++;
+    return value;
+  });
+  for (const patch of [{ version: "old" }, { user_id: "another" }, { revision: -1 }, { overseas: true },
+    { decision: "other" }, { recorded_at: "invalid" }, { decision: "granted", health: true, overseas: true }]) {
+    value = { ...pending(), ...patch };
+    await assert.rejects(service.read(options));
+  }
+  await assert.rejects(service.save(options, pending(), "granted", true, false));
+  await assert.rejects(service.save(options, pending(), "withdrawn", false, false));
+  await assert.rejects(service.save(options, pending(), "declined", false, false));
+  assert.equal(writes, 0);
+  value = { ...choose(pending(), "granted"), revision: 0 };
+  await assert.rejects(service.read(options));
+  for (const revision of [0, 2]) {
+    value = { ...choose(pending(), "granted"), revision };
+    await assert.rejects(service.save(options, pending(), "granted", true, true));
+  }
+});

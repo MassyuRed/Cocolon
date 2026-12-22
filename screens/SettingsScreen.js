@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
+import { SettingsConsent } from "../features/healthConsent/HealthConsent";
 import { useAuth } from "../AuthContext";
 import { useTutorial } from "../TutorialContext";
 import CocolonScreenIntro from "../components/CocolonScreenIntro";
@@ -87,6 +88,9 @@ export function SettingsHomeContent({ navigation, subscription }) {
   const { isTutorialMode } = useTutorial();
   const { scope: ownerRequest, isCurrent: isOwnerCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
   const [unreadNoticeScope, setUnreadNoticeScope] = useState(null);
+  const [consentOwner, setConsentOwner] = useState(null);
+  const canManageConsent = !isTutorialMode && !!user?.id;
+  const identity = JSON.stringify([user?.id, authOwnerGeneration]);
 
   useFocusEffect(useCallback(() => {
     if (isTutorialMode || !isOwnerCurrent(ownerRequest)) return;
@@ -134,6 +138,13 @@ export function SettingsHomeContent({ navigation, subscription }) {
         item={{ label: "アカウント", accessibilityLabel: "アカウントを開く", icon: "person-outline", onPress: () => navigation.navigate("Account") }}
         styles={styles} colors={colors}
       />
+      {canManageConsent ? <SettingsMenuRow
+        item={{ label: "健康情報の取り扱い", icon: "shield-checkmark-outline", onPress: () => setConsentOwner(identity) }}
+        styles={styles} colors={colors}
+      /> : null}
+      {canManageConsent && consentOwner === identity ? <SettingsConsent
+        owner={user.id} generation={authOwnerGeneration} onClose={() => setConsentOwner(null)}
+      /> : null}
       <SettingsMenuRow
         item={{ label: "アプリの使い方", icon: "book-outline", onPress: () => navigation.navigate("CocolonGuide") }}
         styles={styles} colors={colors} last

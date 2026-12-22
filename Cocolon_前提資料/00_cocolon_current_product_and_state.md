@@ -2,6 +2,8 @@
 
 # **初版公開はFree・Plus。Premiumは権限のある本人向けに実装し、販売・選択は停止。**
 
+**12/22 JST・初回の同意と健康情報。** 「健康について記録するかどうかは、ご自身で選べます。」を採用。本人の健康情報の記録を一律に禁止する文案は不採用。チュートリアルの完了または終了後にホームで「同意する」だけを表示し、現在の版への同意をアカウントごとに確認。同じ版に同意済みなら再表示しない。Webと保存先を本番に反映。スマホ版は次の配布用ソースに反映し、実機確認・配布は別途行う。一般利用・販売は停止を維持。[決定・確認待ち](weekly_reviews/Cocolon_Weekly_Review_20261128.md#account-consent-20261222)
+
 **12/21 JST・Webの通常更新先は [公式Web版](https://emlis.app/app/home)。** 今後は [emlis-web の main](https://github.com/MassyuRed/emlis-web/tree/main) に反映する。Webとスマホの認証・東京の受付はMashの1アカウントだけに限定した。公式トップの開始ボタン、新規登録、一般利用、両プランの購入受付は停止中。初回の有料プランはPlusだけ（月額680円、税込）。Premiumの申込表示・販売は別途開始し、実装と既存の権限は維持する。氏名・住所・電話番号の掲載はMashの準備後。Google側の決済後の戻り先など9項目を確認済み。公式ドメインの初回ログイン・ホーム画面と通知の再登録は本人端末で未確認。[反映内容・開始時の手順](weekly_reviews/Cocolon_Weekly_Review_20261128.md#web-owner-only-20261221) を優先する。
 
 **12/12 JST・Emlisの中心思想とPremiumの決定。** 「自分を知り、世界との関わり方を選び、これからの自分を選択する。」を採用した。[思想 第16章](cocolon_thought_material_for_karen.md#emlis-choice-20261212)に、発信・受信から自己の在り方まで本人が選べる理由を記した。両機能の目的は、本人が自分を一人の人間として観測できること。Premiumのわたしマップでは思考と選択の分岐を文章とフローチャートで示す。もしもルートでは三つのifを体験し、その先の自分になりたいかを本人が選ぶ。この決定後にMashから実装の指示を受けた。今回の反映範囲は下記の通り。一般公開は保留。問い、評価の活用などの検討状況は[Premium仕様検討記録](designs/cmee/Emlis_Premium_Specification_and_Design_Discussion_20261212.md#premium-decisions-20261212)、分析の考え方は[理論 第13〜21章](designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#thinking-choices-20261212)、決定の背景は[議事録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#premium-self-observation-20261212)を参照する。

@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { NavigationContainer } from "@react-navigation/native";
 import messaging from "@react-native-firebase/messaging";
@@ -11,6 +11,7 @@ import { TutorialProvider } from "./TutorialContext";
 import { UnreadProvider } from "./UnreadContext";
 import AppRuntimeBootstrapGate from "./runtime/AppRuntimeBootstrapGate";
 import RootNavigator from "./navigation/RootNavigator";
+import { AuthenticatedConsent, useConsentNavigationReady } from "./features/healthConsent/HealthConsent";
 import { appLinking } from "./navigation/linkingRuntime";
 import { requestOpenRouteFromNotification } from "./navigation/notificationRouting";
 import { navigationRef, tryOpenRouteIfPending } from "./navigation/navigationRef";
@@ -24,25 +25,6 @@ export default function App() {
     initProductionMonitoring();
   }, []);
 
-  useEffect(() => {
-    const unsubscribeOpened = messaging().onNotificationOpenedApp((remoteMessage) => {
-      requestOpenRouteFromNotification(remoteMessage);
-    });
-
-    messaging().getInitialNotification().then((remoteMessage) => {
-      if (remoteMessage) requestOpenRouteFromNotification(remoteMessage);
-    }).catch((e) => {
-      console.log("[push] getInitialNotification failed:", e?.message || e);
-      captureClientError(e, { event_name: "push_initial_notification_failed", scope: "push" });
-    });
-
-    return () => {
-      try {
-        if (typeof unsubscribeOpened === "function") unsubscribeOpened();
-      } catch {}
-    };
-  }, []);
-
   return (
     <SafeAreaProvider>
       <ThemeProvider>
@@ -52,15 +34,9 @@ export default function App() {
               <TutorialProvider>
                 <UnreadProvider>
                   <AppRuntimeBootstrapGate>
-                    <NavigationContainer
-                      ref={navigationRef}
-                      linking={appLinking}
-                      onReady={() => {
-                        tryOpenRouteIfPending();
-                      }}
-                    >
-                      <RootNavigator />
-                    </NavigationContainer>
+                    <AuthenticatedConsent>
+                      <AppNavigation />
+                    </AuthenticatedConsent>
                   </AppRuntimeBootstrapGate>
                 </UnreadProvider>
               </TutorialProvider>
@@ -69,5 +45,41 @@ export default function App() {
         </AppRuntimeProvider>
       </ThemeProvider>
     </SafeAreaProvider>
+  );
+}
+
+function useNotificationRouting(enabled) {
+  const checkedInitial = useRef(false);
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    const unsubscribeOpened = messaging().onNotificationOpenedApp((remoteMessage) => {
+      if (active) requestOpenRouteFromNotification(remoteMessage);
+    });
+
+    if (!checkedInitial.current) messaging().getInitialNotification().then((remoteMessage) => {
+      if (active) checkedInitial.current = true;
+      if (active && remoteMessage) requestOpenRouteFromNotification(remoteMessage);
+    }).catch((e) => {
+      console.log("[push] getInitialNotification failed:", e?.message || e);
+      captureClientError(e, { event_name: "push_initial_notification_failed", scope: "push" });
+    });
+
+    return () => {
+      active = false;
+      try {
+        if (typeof unsubscribeOpened === "function") unsubscribeOpened();
+      } catch {}
+    };
+  }, [enabled]);
+}
+
+function AppNavigation() {
+  const ready = useConsentNavigationReady();
+  useNotificationRouting(ready);
+  return (
+    <NavigationContainer ref={navigationRef} linking={ready ? appLinking : undefined} onReady={() => ready && tryOpenRouteIfPending()}>
+      <RootNavigator />
+    </NavigationContainer>
   );
 }

@@ -1,0 +1,211 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, BackHandler, Linking, Platform, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import AuthScreen from "../../AuthScreen";
+import AppStartupLoadingView from "../../runtime/AppStartupLoadingView";
+import HomeScreenIntro from "../../screens/input/HomeScreenIntro";
+import FirstVisitNavigator from "./FirstVisitNavigator";
+import { useAuth } from "../../AuthContext";
+import { useTutorial } from "../../TutorialContext";
+import { useOwnerRequestScope } from "../../hooks/useOwnerRequestScope";
+import CocolonButton from "../../components/CocolonButton";
+import { makeUiTokens, MODAL_ORIENTATIONS } from "../../ui/uiTokens";
+import { useTheme } from "../../theme/ThemeContext";
+import { healthConsentClient } from "./healthConsentStore";
+
+const WithdrawConsent = createContext(null);
+const NavigationReady = createContext(false);
+export const useConsentNavigationReady = () => useContext(NavigationReady);
+
+// All signed-in screens, startup prompts, links and notification listeners are
+// children of this guard. A dismissed native sheet cannot expose the workspace.
+export function AuthenticatedConsent({ children }) {
+  const { session, initializing, recoveryMode, authOwnerGeneration } = useAuth();
+  const { tutorialFlagsLoaded, isTutorialMode, tutorialCompleted, tutorialSkipped,
+    tutorialCompletionInProgress } = useTutorial();
+  const owner = session?.user?.id;
+  if (initializing) return <AppStartupLoadingView />;
+  if (!owner || recoveryMode) return <AuthScreen />;
+  if (!tutorialFlagsLoaded || tutorialCompletionInProgress) return <AppStartupLoadingView />;
+  const identity = JSON.stringify([owner, authOwnerGeneration]);
+  if (isTutorialMode || !(tutorialCompleted || tutorialSkipped)) {
+    return <FirstVisitNavigator key={identity} />;
+  }
+  return <ConsentDialog key={identity} owner={owner} generation={authOwnerGeneration}>
+    {children}
+  </ConsentDialog>;
+}
+
+export function SettingsConsent({ owner, generation, onClose }) {
+  const focused = useIsFocused();
+  if (!focused || !owner) return null;
+  return <ConsentDialog key={JSON.stringify([owner, generation])} owner={owner}
+    generation={generation} onClose={onClose} />;
+}
+
+function ConsentDialog({ owner, generation, children, onClose }) {
+  const withdraw = useContext(WithdrawConsent);
+  const { scope, isCurrent } = useOwnerRequestScope(owner, generation);
+  const { colors, themeName } = useTheme();
+  const ui = makeUiTokens(colors, themeName);
+  const { typography } = ui;
+  const [result, setResult] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [saving, setSaving] = useState(null);
+  const [linkError, setLinkError] = useState(false);
+  const request = useRef(null);
+  const settings = !!onClose;
+  const current = result?.scope === scope ? result : null;
+  const record = current?.record;
+  const granted = record?.decision === "granted";
+  const busy = saving === scope;
+  const title = [typography.modalTitle, { color: colors.TITLE_GOLD }];
+  const text = [typography.description, { color: colors.TEXT_ON_LIGHT }];
+  const link = [typography.description, styles.link, { color: colors.TITLE_GOLD }];
+
+  const lockWorkspace = useCallback(confirmed => {
+    if (!isCurrent(scope)) return;
+    if (confirmed) setResult({ scope, record: confirmed });
+    else {
+      setResult(null);
+      setAttempt(n => n + 1);
+    }
+  }, [isCurrent, scope]);
+
+  useEffect(() => {
+    if (!isCurrent(scope)) return;
+    let active = true;
+    request.current = null;
+    healthConsentClient.read(scope.options).then(value => {
+      if (!active || !isCurrent(scope)) return;
+      // A withdrawal made elsewhere also invalidates the surrounding session.
+      if (settings && value.decision !== "granted" && withdraw) withdraw(value);
+      else setResult({ scope, record: value });
+    }).catch(() => {
+      if (active && isCurrent(scope)) setResult({ scope, error: "設定を確認できませんでした。" });
+    });
+    return () => { active = false; };
+  }, [attempt, scope, isCurrent, settings, withdraw]);
+
+  async function save(decision) {
+    if (!record || !isCurrent(scope) || request.current === scope) return;
+    const grant = decision === "granted";
+    request.current = scope;
+    setSaving(scope);
+    try {
+      const confirmed = await healthConsentClient.save(scope.options, record, decision, grant, grant);
+      if (!isCurrent(scope)) return;
+      if (settings && !grant && withdraw) withdraw(confirmed);
+      else setResult({ scope, record: confirmed });
+    } catch {
+      if (!isCurrent(scope)) return;
+      // Never keep a stale grant if the withdrawal might have reached the server.
+      if (settings && !grant && withdraw) withdraw(null);
+      else setResult({ scope, error: "変更結果を確認できませんでした。最新の設定を読み直してください。" });
+    } finally {
+      if (isCurrent(scope)) {
+        request.current = null;
+        setSaving(null);
+      }
+    }
+  }
+
+  function documentLink(label, page) {
+    return <Pressable accessibilityRole="link" accessibilityLabel={label} disabled={busy}
+      onPress={() => {
+        setLinkError(false);
+        Linking.openURL("https://emlis.app/" + page).catch(() => setLinkError(true));
+      }} style={styles.target}><Text style={link}>{label}</Text></Pressable>;
+  }
+
+  // After a grant, retain the same mounted navigator and draft state on resume.
+  // Cover it and suspend all incoming routes until this session is revalidated.
+  // A new identity remounts the entire gate. A denial or error removes the tree.
+  const checkingAgain = !current && result?.record?.decision === "granted";
+  if (!settings && (granted || checkingAgain)) {
+    return <WithdrawConsent.Provider value={lockWorkspace}>
+      <NavigationReady.Provider value={granted}>
+        <View style={checkingAgain ? styles.hidden : styles.workspace}
+          pointerEvents={checkingAgain ? "none" : "auto"} accessibilityElementsHidden={checkingAgain}
+          importantForAccessibility={checkingAgain ? "no-hide-descendants" : "auto"}>
+          {children}
+        </View>
+        {checkingAgain ? <Modal visible animationType="none" supportedOrientations={MODAL_ORIENTATIONS}
+          onRequestClose={() => {}}><AppStartupLoadingView /></Modal> : null}
+      </NavigationReady.Provider>
+    </WithdrawConsent.Provider>;
+  }
+  if (!settings && !current) return <AppStartupLoadingView />;
+
+  return <>
+    {!settings ? <SafeAreaView style={[styles.home, { backgroundColor: colors.BG_SILVER }]}
+      accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <HomeScreenIntro colors={colors} ui={ui} />
+    </SafeAreaView> : null}
+    <Modal visible transparent animationType="none" supportedOrientations={MODAL_ORIENTATIONS}
+      onRequestClose={() => {
+        if (busy) return;
+        if (settings) onClose();
+        else if (Platform.OS === "android") BackHandler.exitApp();
+      }}>
+    <SafeAreaView style={styles.backdrop}>
+      <View style={[styles.card, { backgroundColor: colors.FIELD_BG }]} accessibilityViewIsModal>
+        <ScrollView contentContainerStyle={styles.contents} bounces={false}>
+          <Text accessibilityRole="header" style={title}>健康情報の取り扱い</Text>
+          {!current ? <ActivityIndicator accessibilityLabel="設定を確認中" color={colors.TITLE_GOLD} /> : null}
+          {current?.error ? <>
+            <Text accessibilityRole="alert" style={text}>{current.error}</Text>
+            <CocolonButton title="設定を読み直す" onPress={() => { setResult(null); setAttempt(n => n + 1); }} />
+          </> : null}
+          {record ? <>
+            {settings ? <Text accessibilityLiveRegion="polite" style={text}>
+              {granted ? "現在、同意しています。" : record.decision === "withdrawn" ? "同意を撤回しています。" : "現在、同意していません。"}
+            </Text> : null}
+            <Text style={text}>健康について記録するかどうかは、ご自身で選べます。</Text>
+            <Text style={text}>病歴、診断名、治療内容などが記録や回答に含まれると、その内容も保存されます。EmlisAIは、返事や問い、分析結果、ピースを作るために、関連する履歴を含めて必要な部分を原文のまま処理することがあります。</Text>
+            <Text style={text}>AI処理を米国のRunpod Inc.に委託します。計算はスウェーデンで行います。保守やログ、バックアップには米国など他の国が関わることがあります。</Text>
+            <View>
+              <View style={styles.details}>
+                <Text style={text}>スウェーデンでは、EUの一般データ保護規則（GDPR）が個人データの利用や本人の権利を定めています。米国では民間の全分野を一律に規律する連邦の個人情報保護法はなく、分野や州によって保護の内容が異なります。</Text>
+                <Text style={text}>Runpodとのデータ処理契約では、委託した内容に沿った処理、担当者の守秘義務、アクセスの制限、再委託先に対する同等の保護義務を定めています。</Text>
+                <Text style={text}>保守の担当拠点や再委託先は作業内容によって変わるため、すべての取扱国をあらかじめ特定することはできません。</Text>
+                <Text style={text}>記録の本文はフォロワーに公開されません。通常の感情入力では、初期設定で許可した相手に名前、日時、感情と強さが通知されます。ピースの投稿や画像の共有は別の操作です。共有前に内容をご確認ください。</Text>
+                <Text style={text}>未成年の方は保護者など法定代理人と一緒に確認し、その同意を得てください。</Text>
+              </View>
+              {documentLink("利用規約", "terms#health")}
+              {documentLink("プライバシーポリシー", "privacy#health")}
+              {documentLink("国外の制度と委託先の保護措置", "privacy#partners")}
+              {linkError ? <Text accessibilityRole="alert" style={text}>ページを開けませんでした。もう一度お試しください。</Text> : null}
+            </View>
+            <Text style={text}>ほかの方を特定できる健康情報は書かないでください。</Text>
+            {granted ? <>
+              <Text style={text}>撤回すると、再び同意するまでEmlisを利用できません。保存済みの記録や投稿は自動では消えず、有料プランの更新も止まりません。</Text>
+              <CocolonButton title="同意を撤回する" variant="secondary" disabled={busy} onPress={() => save("withdrawn")} />
+            </> : <>
+              <Text style={text}>同意しない場合はアプリを閉じてください。同意は「設定」で撤回できます。</Text>
+              <Text style={text}>「同意する」を押すと、ご自身の健康情報を含む記録の取得・保存、EmlisAIでの利用、国外の委託先への提供に同意します。</Text>
+              <CocolonButton title="同意する" disabled={busy} onPress={() => save("granted")} />
+            </>}
+            {busy ? <Text accessibilityLiveRegion="polite" style={text}>設定を保存しています…</Text> : null}
+          </> : null}
+          {settings ? <CocolonButton variant="secondary" title="閉じる" disabled={busy} onPress={onClose} /> : null}
+        </ScrollView>
+      </View>
+    </SafeAreaView>
+    </Modal>
+  </>;
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: "center", alignItems: "center", padding: 12, backgroundColor: "rgba(0,0,0,0.44)" },
+  card: { width: "100%", maxWidth: 520, maxHeight: "96%", borderRadius: 24, overflow: "hidden" },
+  contents: { padding: 20, gap: 14 },
+  details: { gap: 10, paddingVertical: 10 },
+  link: { textDecorationLine: "underline" },
+  target: { minHeight: 44, justifyContent: "center" },
+  home: { flex: 1, padding: 20 },
+  workspace: { flex: 1 },
+  hidden: { display: "none" },
+});

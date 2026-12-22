@@ -140,6 +140,7 @@ test('home initial read settles on failure, can retry, and ignores requests from
 
 function loadTutorialOverlay({ width = 844, height = 390, insets } = {}) {
   return load('components/TutorialOverlay.js', {
+    '../TutorialContext': { useTutorial: () => ({ isTutorialMode: true }) },
     'react-native': {
       View: 'View', Text: 'Text', ScrollView: 'ScrollView', Pressable: 'Pressable',
       StyleSheet: { create: x => x, absoluteFillObject: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } },
