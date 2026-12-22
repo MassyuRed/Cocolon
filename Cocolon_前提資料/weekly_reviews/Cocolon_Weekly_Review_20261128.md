@@ -14,6 +14,14 @@ recorder: "華恋"
 
 Mashの指示で報告会を開始し、11/21の前回報告会後から11/28の確認時点までの作業と成果を記録する。日付と時刻はJST。
 
+<a id="business-disclosure-form-20261222"></a>
+
+## 12/22　事業者情報の開示請求
+
+- **請求方法。** 特商法・サポート・プライバシーポリシーの開示請求を、ログイン不要・返信先メールアドレスのみの[フォーム](https://emlis.app/disclosure-request)に統一。氏名は公開表示のまま。フォームからは運営者に請求を通知し、氏名・住所・電話番号はMashがメールで返信する。フォーム上で住所・電話番号を自動開示しない。利用できない場合は直接メールでも請求できる。
+- **運用。** 送信専用のGoogle Apps Scriptが固定のサポート窓口へ通知する。署名確認、重複抑制、一定期間の送信上限を設けた。本番の必要な設定を登録。設定・復旧は[運用手順](https://github.com/MassyuRed/emlis-web/blob/efc28717335ff7e3623eacf5c03d05aacde8abb4/scripts/disclosure/README.md)を参照。鍵や送信先の機微情報は記録しない。
+- **検証と反映。** [Webソース](https://github.com/MassyuRed/emlis-web/commit/efc28717335ff7e3623eacf5c03d05aacde8abb4)をVercel本番に反映。隔離試験7件と対象のTypeScript型確認が通過。公式サイトで公開氏名、請求への導線、販売受付停止を確認。12/22 21:46 JSTの実際の試験1件はフォーム上の成功表示と送信元Gmailの送信済みを確認した。サポート側受信箱での受信は未確認。一般利用・一般販売は開始していない。
+
 <a id="account-consent-20261222"></a>
 
 ## 12/22　Emlisの初回同意と健康情報
