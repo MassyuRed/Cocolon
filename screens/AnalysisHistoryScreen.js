@@ -198,10 +198,10 @@ function renderHighlightedText(text, rx, highlightStyle) {
     .filter(Boolean);
 }
 
-export default function AnalysisHistoryScreen({ onBack, navigation }) {
+export default function AnalysisHistoryScreen({ onBack, navigation, withdrawnManagement = false }) {
   const { session } = useAuth();
   const { isFeatureEnabled } = useAppRuntime();
-  const emlisThread = useEmlisThread({ userId: session?.user?.id || "" });
+  const emlisThread = useEmlisThread({ userId: session?.user?.id || "", enabled: withdrawnManagement ? false : undefined });
   const [query, setQuery] = useState(""); // 入力中（未実行でも変わる）
   const [executedQuery, setExecutedQuery] = useState(""); // 最後に実行した検索語
   const [secretFilter, setSecretFilter] = useState("all"); // all | public | secret
@@ -329,7 +329,7 @@ export default function AnalysisHistoryScreen({ onBack, navigation }) {
       try {
         const { data: sessionData } = await supabase.auth.getSession();
         const accessToken = sessionData?.session?.access_token ?? null;
-        if (!accessToken) {
+        if (!accessToken || sessionData?.session?.user?.id !== session?.user?.id) {
           setErrorMsg("認証情報がありません（ログインしてください）");
           setRows([]);
           setHasMore(false);
@@ -437,7 +437,7 @@ export default function AnalysisHistoryScreen({ onBack, navigation }) {
         if (showLoading) setLoading(false);
       }
     },
-    [executedQuery, secretFilter, order, mapApiRow]
+    [executedQuery, secretFilter, order, mapApiRow, session?.user?.id]
   );
 
   // 初回は最新を読む（クエリ無し / all / desc）
@@ -476,13 +476,14 @@ export default function AnalysisHistoryScreen({ onBack, navigation }) {
 
   const updateSecret = useCallback(
     async (row) => {
+      if (withdrawnManagement) return;
       const nextVal = !row.isSecret;
       setUpdatingId(row.id);
       setErrorMsg("");
       try {
         const { data: sessionData } = await supabase.auth.getSession();
         const accessToken = sessionData?.session?.access_token ?? null;
-        if (!accessToken) {
+        if (!accessToken || sessionData?.session?.user?.id !== session?.user?.id) {
           setErrorMsg("認証情報がありません（ログインしてください）");
           return;
         }
@@ -525,7 +526,7 @@ export default function AnalysisHistoryScreen({ onBack, navigation }) {
         setUpdatingId(null);
       }
     },
-    [secretFilter]
+    [secretFilter, withdrawnManagement, session?.user?.id]
   );
 
   const deleteRow = useCallback(async (row) => {
@@ -533,7 +534,7 @@ export default function AnalysisHistoryScreen({ onBack, navigation }) {
     setErrorMsg("");
     try {
       await apiJson(`/emotion/history/${encodeURIComponent(String(row.id))}`, {
-        method: "DELETE",
+        method: "DELETE", expectedUserId: session?.user?.id,
       });
       setRows((prev) => prev.filter((r) => r.id !== row.id));
       emlisThread.reset();
@@ -542,7 +543,7 @@ export default function AnalysisHistoryScreen({ onBack, navigation }) {
     } finally {
       setDeletingId(null);
     }
-  }, []);
+  }, [session?.user?.id]);
 
   const confirmDelete = useCallback(
     (row) => {
@@ -841,8 +842,8 @@ export default function AnalysisHistoryScreen({ onBack, navigation }) {
 
   return (
     <SafeAreaView edges={["left", "right"]} style={[styles.container, themed.container]}>
-      <EmlisThreadModal thread={emlisThread} colors={colors} navigation={navigation}
-        userId={session?.user?.id || ""} pieceEnabled={isFeatureEnabled("piece_v2_preview_enabled", false) === true && supportsPieceBitmapCreation()} />
+      {!withdrawnManagement && <EmlisThreadModal thread={emlisThread} colors={colors} navigation={navigation}
+        userId={session?.user?.id || ""} pieceEnabled={isFeatureEnabled("piece_v2_preview_enabled", false) === true && supportsPieceBitmapCreation()} />}
       {/* ヘッダー（上段：戻る＋検索、右にソート） */}
       <View style={[styles.header, themed.header]}>
         <View style={styles.headerRow}>
@@ -1025,7 +1026,7 @@ export default function AnalysisHistoryScreen({ onBack, navigation }) {
                   </Text>
                 </View>
               )}
-              {emlisThread.enabled && <TouchableOpacity onPress={() => emlisThread.open(item.id, { showNotCreated: true })}
+              {!withdrawnManagement && emlisThread.enabled && <TouchableOpacity onPress={() => emlisThread.open(item.id, { showNotCreated: true })}
                 accessibilityRole="button" accessibilityLabel="この記録のEmlisからの応答を開く" style={styles.replyButton}>
                 <Text style={styles.replyText}>Emlisからの応答を開く</Text>
               </TouchableOpacity>}

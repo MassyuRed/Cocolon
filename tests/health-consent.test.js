@@ -24,7 +24,7 @@ function load(file, dependency) {
   return result;
 }
 const contract = load("features/healthConsent/healthConsentClient", () => assert.fail("Unexpected import"));
-const pending = (id = "fixture-user") => ({ user_id: id, version: "emlis-20261223-v1", decision: "pending",
+const pending = (id = "fixture-user") => ({ user_id: id, version: "emlis-20261223-v2", decision: "pending",
   health: false, overseas: false, revision: 0, recorded_at: null });
 const choose = (state, decision) => ({ ...state, decision, health: decision === "granted", overseas: decision === "granted",
   revision: state.revision + 1, recorded_at: "2026-12-22T00:00:00Z" });
@@ -42,7 +42,7 @@ function app(t, platform, options = {}) {
     rpc(fn, args) {
       assert.equal(fn, "emlis_my_health_consent");
       assert.deepEqual(Object.keys(args).sort(), ["p_change", "p_expected_user_id", "p_version"]);
-      assert.equal(args.p_version, "emlis-20261223-v1");
+      assert.equal(args.p_version, "emlis-20261223-v2");
       assert.equal(args.p_expected_user_id, flow.owner);
       return { async abortSignal(signal) {
         assert.equal(signal.aborted, false);
@@ -69,7 +69,15 @@ function app(t, platform, options = {}) {
     if (name === "@react-navigation/native") return { NavigationContainer: "NavigationContainer",
       useIsFocused: () => flow.focused, useFocusEffect() {} };
     if (name.endsWith("/bottom-tabs") || name.endsWith("/native-stack")) {
-      const make = () => ({ Navigator: "Navigator", Screen: "Screen" });
+      const make = () => ({ Navigator: ({ children, ...props }) => {
+        const screens = React.Children.toArray(children);
+        const [active, setActive] = React.useState("WithdrawnHome");
+        const screen = screens.find(x => x.props.name === active);
+        // First-visit tests inspect route definitions only. The restricted
+        // management stack also renders the active component for interaction.
+        const navigation = { navigate: setActive, goBack: () => setActive("WithdrawnHome") };
+        return h("Navigator", props, children, screen ? h(screen.props.component, { navigation }) : null);
+      }, Screen: "Screen" });
       return { createBottomTabNavigator: make, createNativeStackNavigator: make };
     }
     if (name === "@react-native-firebase/messaging") return () => ({
@@ -83,10 +91,16 @@ function app(t, platform, options = {}) {
     if (name.endsWith("/linkingRuntime")) return { appLinking: { enabled: true } };
     if (name.endsWith("/navigationRef")) return { tryOpenRouteIfPending() {} };
     if (name.endsWith("/RootNavigator")) return Workspace;
+    if (name.endsWith("/WithdrawnConsentNavigator")) return renderModule("navigation/WithdrawnConsentNavigator");
     if (name.endsWith("/AppRuntimeBootstrapGate")) return React.Fragment;
     if (name.endsWith("/AppRuntimeContext")) return { AppRuntimeProvider: React.Fragment };
     if (name.endsWith("/UnreadContext")) return { UnreadProvider: React.Fragment };
-    if (name.endsWith("/SubscriptionContext")) return { SubscriptionProvider: React.Fragment };
+    if (name.endsWith("/SubscriptionContext")) return { SubscriptionProvider: React.Fragment,
+      useSubscription: () => ({ subscriptionBootstrapLoaded: true }) };
+    if (name.endsWith("/iapService")) return {
+      startIapPurchaseObserver: async () => { flow.billingObserver = true; },
+      stopIapPurchaseObserver: () => { flow.billingObserver = false; },
+    };
     if (name.endsWith("/AuthContext")) return { AuthProvider: React.Fragment,
       useAuth: () => ({ session: flow.owner ? { user: { id: flow.owner } } : null,
         initializing: flow.initializing, recoveryMode: flow.recovery,
@@ -217,16 +231,17 @@ for (const os of ["ios", "android"]) {
     assert.ok(!a.flow.notifications);
     assert.equal(a.checks().length, 0);
     assert.deepEqual(a.all("CocolonButton").map(n => n.props.title), ["同意する", "同意しない"]);
-    assert.ok(a.all("Text").some(x => String(x.props.children).includes("国外の委託先への提供に同意します")));
-    assert.ok(a.all("Text").some(x => String(x.props.children).includes("健康について記録するかどうかは、ご自身で選べます。")));
+    assert.ok(a.all("Text").some(x => String(x.props.children).includes("国外の委託先への提供について、ご同意いただける場合は")));
+    assert.ok(a.all("Text").some(x => String(x.props.children).includes("Emlisでは、ご自身の健康に関することも記録できます。健康情報の取り扱いについて、以下の内容をご確認ください。")));
     assert.ok(a.all("Text").some(x => String(x.props.children).includes("ほかの方を特定できる健康情報は書かないでください。")));
+    assert.ok(!a.all("Text").some(x => String(x.props.children).includes("同意しない場合")));
     const links = a.all("Pressable").filter(x => x.props.accessibilityRole === "link");
     for (const link of links) await a.press(link);
     assert.deepEqual(a.urls, ["https://emlis.app/terms#health", "https://emlis.app/privacy#health", "https://emlis.app/privacy#partners"]);
     const grant = a.button("同意する");
     await act(async () => { grant.props.onPress(); grant.props.onPress(); });
     assert.equal(a.calls.length, 2);
-    assert.deepEqual(a.calls[1].body, { version: "emlis-20261223-v1", decision: "granted",
+    assert.deepEqual(a.calls[1].body, { version: "emlis-20261223-v2", decision: "granted",
       health: true, overseas: true, expected_revision: 0 });
     assert.equal(a.all("NoticeModal")[0].props.visible, true);
     assert.equal(a.flow.notifications, 1);
@@ -294,11 +309,13 @@ for (const os of ["ios", "android"]) {
     await a.appState("background");
     a.flow.record = choose(a.flow.record, "withdrawn");
     await a.appState("active");
-    assert.equal(a.all("NavigationContainer").length, 0);
-    assert.ok(a.button("同意する"));
+    assert.equal(a.all("NavigationContainer").length, 1);
+    assert.equal(a.all("NavigationContainer")[0].props.linking, undefined);
+    assert.equal(a.all("NoticeModal").length, 0);
+    assert.ok(a.button("送信").props.disabled);
     assert.ok(!a.flow.opened);
   });
-  test(os + " withdrawal locks all screens immediately until a new affirmative action", async t => {
+  test(os + " withdrawal switches to restricted management until a new affirmative action", async t => {
     const a = app(t, os, { settings: true, record: choose(pending(), "granted") });
     await a.show();
     await a.press(a.row());
@@ -306,13 +323,32 @@ for (const os of ["ios", "android"]) {
     assert.equal(a.all("Modal").length, 0);
     await a.press(a.row());
     await a.press(a.button("同意を撤回する"));
-    assert.deepEqual(a.calls.at(-1).body, { version: "emlis-20261223-v1", decision: "withdrawn",
+    assert.deepEqual(a.calls.at(-1).body, { version: "emlis-20261223-v2", decision: "withdrawn",
       health: false, overseas: false, expected_revision: 1 });
     assert.equal(a.button("閉じる"), undefined);
-    assert.equal(a.all("NavigationContainer").length, 0);
+    assert.equal(a.all("NavigationContainer").length, 1);
+    assert.equal(a.all("NavigationContainer")[0].props.linking, undefined);
+    assert.equal(a.all("NoticeModal").length, 0);
     assert.ok(!a.flow.opened);
     assert.ok(!a.row());
+    assert.ok(a.button("送信").props.disabled);
+    assert.equal(a.button("送信").props.onPress, undefined);
+    assert.equal(a.flow.billingObserver, true);
+    assert.deepEqual(a.all("Screen").map(x => x.props.name), ["WithdrawnHome", "WithdrawnHistory", "WithdrawnPieces", "WithdrawnSubscriptions", "WithdrawnAccount"]);
+    await a.press(a.button("感情入力履歴"));
+    assert.equal(a.all("AnalysisHistoryScreen")[0].props.withdrawnManagement, true);
+    await act(async () => a.all("AnalysisHistoryScreen")[0].props.onBack());
+    await a.press(a.button("保存済みピース"));
+    assert.equal(a.all("PieceOwnerHistoryScreen")[0].props.withdrawnManagement, true);
+    await act(async () => a.all("PieceOwnerHistoryScreen")[0].props.navigation.goBack());
+    await a.press(a.button("プランと契約の管理"));
+    assert.equal(a.all("SubscriptionSelectScreen").length, 1);
+    await act(async () => a.all("SubscriptionSelectScreen")[0].props.navigation.goBack());
+    await a.press(a.button("アカウントの管理"));
+    assert.equal(a.all("SettingsOtherScreen")[0].props.withdrawnManagement, true);
+    await act(async () => a.all("SettingsOtherScreen")[0].props.navigation.goBack());
     a.flow.settings = false;
+    await a.press(a.button("健康情報の取り扱い"));
     await a.press(a.button("同意する"));
     assert.equal(a.calls.at(-1).body.expected_revision, 2);
     assert.equal(a.all("NoticeModal").length, 1);
@@ -338,8 +374,10 @@ test("stale account, legacy refusal, ambiguous write and withdrawal cannot unloc
   a.flow.transport = null;
   a.flow.record = choose(a.flow.record, "withdrawn");
   await a.press(a.button("設定を読み直す"));
-  assert.equal(a.all("NavigationContainer").length, 0);
-  assert.ok(a.button("同意する"));
+  assert.equal(a.all("NavigationContainer").length, 1);
+  assert.equal(a.all("NavigationContainer")[0].props.linking, undefined);
+  assert.ok(a.button("送信").props.disabled);
+  assert.ok(!a.flow.opened);
 });
 
 test("authentication, recovery and unknown tutorial state precede access", async t => {
@@ -362,9 +400,11 @@ test("settings cannot retain a stale grant after a withdrawal on another device"
   await a.show();
   a.flow.record = choose(a.flow.record, "withdrawn");
   await a.press(a.row());
-  assert.equal(a.all("NavigationContainer").length, 0);
+  assert.equal(a.all("NavigationContainer").length, 1);
+  assert.equal(a.all("NavigationContainer")[0].props.linking, undefined);
   assert.equal(a.button("閉じる"), undefined);
-  assert.ok(a.button("同意する"));
+  assert.ok(a.button("送信").props.disabled);
+  assert.ok(!a.flow.opened);
 });
 
 test("an unavailable tutorial can be closed but does not grant access", async t => {

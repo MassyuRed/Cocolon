@@ -5,16 +5,18 @@ import messaging from "@react-native-firebase/messaging";
 
 import { ThemeProvider } from "./theme/ThemeContext";
 import { AppRuntimeProvider } from "./AppRuntimeContext";
-import { AuthProvider } from "./AuthContext";
-import { SubscriptionProvider } from "./SubscriptionContext";
+import { AuthProvider, useAuth } from "./AuthContext";
+import { SubscriptionProvider, useSubscription } from "./SubscriptionContext";
 import { TutorialProvider } from "./TutorialContext";
 import { UnreadProvider } from "./UnreadContext";
 import AppRuntimeBootstrapGate from "./runtime/AppRuntimeBootstrapGate";
 import RootNavigator from "./navigation/RootNavigator";
-import { AuthenticatedConsent, useConsentNavigationReady } from "./features/healthConsent/HealthConsent";
+import WithdrawnConsentNavigator from "./navigation/WithdrawnConsentNavigator";
+import { AuthenticatedConsent, useConsentAccessMode, useConsentNavigationReady } from "./features/healthConsent/HealthConsent";
 import { appLinking } from "./navigation/linkingRuntime";
 import { requestOpenRouteFromNotification } from "./navigation/notificationRouting";
 import { navigationRef, tryOpenRouteIfPending } from "./navigation/navigationRef";
+import { startIapPurchaseObserver, stopIapPurchaseObserver } from "./lib/iap/iapService";
 import { captureClientError, initProductionMonitoring } from "./lib/monitoring";
 
 export { navigationRef } from "./navigation/navigationRef";
@@ -74,11 +76,37 @@ function useNotificationRouting(enabled) {
   }, [enabled]);
 }
 
+// Receipt/entitlement reconciliation is separate from health processing and
+// remains available in withdrawn management, including store plan changes.
+function useBillingObserver() {
+  const { session, recoveryMode, authOwnerGeneration } = useAuth();
+  const { subscriptionBootstrapLoaded } = useSubscription();
+  useEffect(() => {
+    if (!session?.user?.id || recoveryMode || !subscriptionBootstrapLoaded) {
+      stopIapPurchaseObserver();
+      return;
+    }
+    startIapPurchaseObserver().catch(e => {
+      captureClientError(e, { event_name: "iap_observer_start_failed", scope: "iap" });
+    });
+    return () => stopIapPurchaseObserver();
+  }, [session?.user?.id, recoveryMode, subscriptionBootstrapLoaded, authOwnerGeneration]);
+}
+
 function AppNavigation() {
+  useBillingObserver();
   const ready = useConsentNavigationReady();
+  const mode = useConsentAccessMode();
   useNotificationRouting(ready);
+  if (mode === "withdrawn") {
+    // No global navigation ref, links, notification listener, or normal tabs.
+    // Changing modes destroys the old stack and any open input/generation UI.
+    return <NavigationContainer key="withdrawn">
+      <WithdrawnConsentNavigator />
+    </NavigationContainer>;
+  }
   return (
-    <NavigationContainer ref={navigationRef} linking={ready ? appLinking : undefined} onReady={() => ready && tryOpenRouteIfPending()}>
+    <NavigationContainer key="granted" ref={navigationRef} linking={ready ? appLinking : undefined} onReady={() => ready && tryOpenRouteIfPending()}>
       <RootNavigator />
     </NavigationContainer>
   );

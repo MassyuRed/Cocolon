@@ -17,6 +17,8 @@ import { healthConsentClient } from "./healthConsentStore";
 
 const WithdrawConsent = createContext(null);
 const NavigationReady = createContext(false);
+const ConsentAccessMode = createContext(null);
+export const useConsentAccessMode = () => useContext(ConsentAccessMode);
 export const useConsentNavigationReady = () => useContext(NavigationReady);
 
 // All signed-in screens, startup prompts, links and notification listeners are
@@ -62,19 +64,29 @@ function ConsentDialog({ owner, generation, children, onClose }) {
   const current = result?.scope === scope ? result : null;
   const record = current?.record;
   const granted = record?.decision === "granted";
+  const withdrawn = record?.decision === "withdrawn";
   const busy = saving === scope;
   const title = [typography.modalTitle, { color: colors.TITLE_GOLD }];
   const text = [typography.description, { color: colors.TEXT_ON_LIGHT }];
   const link = [typography.description, styles.link, { color: colors.TITLE_GOLD }];
 
+  const confirmRecord = useCallback(confirmed => {
+    setResult(previous => {
+      // A slower read must not restore an earlier consent revision that a
+      // settings request has already superseded in this foreground scope.
+      if (previous?.scope === scope && previous.record?.revision > confirmed.revision) return previous;
+      return { scope, record: confirmed };
+    });
+  }, [scope]);
+
   const lockWorkspace = useCallback(confirmed => {
     if (!isCurrent(scope)) return;
-    if (confirmed) setResult({ scope, record: confirmed });
+    if (confirmed) confirmRecord(confirmed);
     else {
       setResult(null);
       setAttempt(n => n + 1);
     }
-  }, [isCurrent, scope]);
+  }, [isCurrent, scope, confirmRecord]);
 
   useEffect(() => {
     if (!isCurrent(scope)) return;
@@ -82,14 +94,18 @@ function ConsentDialog({ owner, generation, children, onClose }) {
     request.current = null;
     healthConsentClient.read(scope.options).then(value => {
       if (!active || !isCurrent(scope)) return;
-      // A withdrawal made elsewhere also invalidates the surrounding session.
-      if (settings && value.decision !== "granted" && withdraw) withdraw(value);
-      else setResult({ scope, record: value });
+      // A settings read can detect a change made elsewhere; always reconcile
+      // against the authoritative record, including when already withdrawn.
+      confirmRecord(value);
+      if (settings && withdraw) withdraw(value);
     }).catch(() => {
-      if (active && isCurrent(scope)) setResult({ scope, error: "設定を確認できませんでした。" });
+      if (!active || !isCurrent(scope)) return;
+      if (settings && withdraw) withdraw(null);
+      else setResult(previous => previous?.scope === scope && previous.record ? previous :
+        { scope, error: "設定を確認できませんでした。" });
     });
     return () => { active = false; };
-  }, [attempt, scope, isCurrent, settings, withdraw]);
+  }, [attempt, scope, isCurrent, settings, withdraw, confirmRecord]);
 
   async function save(decision) {
     if (!record || !isCurrent(scope) || request.current === scope) return;
@@ -99,12 +115,12 @@ function ConsentDialog({ owner, generation, children, onClose }) {
     try {
       const confirmed = await healthConsentClient.save(scope.options, record, decision, grant, grant);
       if (!isCurrent(scope)) return;
-      if (settings && !grant && withdraw) withdraw(confirmed);
-      else setResult({ scope, record: confirmed });
+      confirmRecord(confirmed);
+      if (settings && withdraw) withdraw(confirmed);
     } catch {
       if (!isCurrent(scope)) return;
       // Never keep a stale grant if the withdrawal might have reached the server.
-      if (settings && !grant && withdraw) withdraw(null);
+      if (settings && withdraw) withdraw(null);
       else setResult({ scope, error: "変更結果を確認できませんでした。最新の設定を読み直してください。" });
     } finally {
       if (isCurrent(scope)) {
@@ -142,17 +158,21 @@ function ConsentDialog({ owner, generation, children, onClose }) {
   // After a grant, retain the same mounted navigator and draft state on resume.
   // Cover it and suspend all incoming routes until this session is revalidated.
   // A new identity remounts the entire gate. A denial or error removes the tree.
-  const checkingAgain = !current && result?.record?.decision === "granted";
-  if (!settings && (granted || checkingAgain)) {
+  const previousMode = result?.record?.decision;
+  const checkingAgain = !current && ["granted", "withdrawn"].includes(previousMode);
+  const accessMode = granted ? "granted" : withdrawn ? "withdrawn" : checkingAgain ? previousMode : null;
+  if (!settings && accessMode) {
     return <WithdrawConsent.Provider value={lockWorkspace}>
       <NavigationReady.Provider value={granted}>
-        <View style={checkingAgain ? styles.hidden : styles.workspace}
-          pointerEvents={checkingAgain ? "none" : "auto"} accessibilityElementsHidden={checkingAgain}
-          importantForAccessibility={checkingAgain ? "no-hide-descendants" : "auto"}>
-          {children}
-        </View>
-        {checkingAgain ? <Modal visible animationType="none" supportedOrientations={MODAL_ORIENTATIONS}
-          onRequestClose={() => {}}><AppStartupLoadingView /></Modal> : null}
+        <ConsentAccessMode.Provider value={accessMode}>
+          <View style={checkingAgain ? styles.hidden : styles.workspace}
+            pointerEvents={checkingAgain ? "none" : "auto"} accessibilityElementsHidden={checkingAgain}
+            importantForAccessibility={checkingAgain ? "no-hide-descendants" : "auto"}>
+            {children}
+          </View>
+          {checkingAgain ? <Modal visible animationType="none" supportedOrientations={MODAL_ORIENTATIONS}
+            onRequestClose={() => {}}><AppStartupLoadingView /></Modal> : null}
+        </ConsentAccessMode.Provider>
       </NavigationReady.Provider>
     </WithdrawConsent.Provider>;
   }
@@ -182,7 +202,7 @@ function ConsentDialog({ owner, generation, children, onClose }) {
             {settings ? <Text accessibilityLiveRegion="polite" style={text}>
               {granted ? "現在、同意しています。" : record.decision === "withdrawn" ? "同意を撤回しています。" : "現在、同意していません。"}
             </Text> : null}
-            <Text style={text}>健康について記録するかどうかは、ご自身で選べます。</Text>
+            <Text style={text}>Emlisでは、ご自身の健康に関することも記録できます。健康情報の取り扱いについて、以下の内容をご確認ください。</Text>
             <Text style={text}>病歴、診断名、治療内容などが記録や回答に含まれると、その内容も保存されます。EmlisAIは、返事や問い、分析結果、ピースを作るために、関連する履歴を含めて必要な部分を原文のまま処理することがあります。</Text>
             <Text style={text}>AI処理を米国のRunpod Inc.に委託します。計算はスウェーデンで行います。保守やログ、バックアップには米国など他の国が関わることがあります。</Text>
             <View>
@@ -201,11 +221,11 @@ function ConsentDialog({ owner, generation, children, onClose }) {
             </View>
             <Text style={text}>ほかの方を特定できる健康情報は書かないでください。</Text>
             {granted ? <>
-              <Text style={text}>撤回すると、再び同意するまでEmlisを利用できません。保存済みの記録や投稿は自動では消えず、有料プランの更新も止まりません。</Text>
+              <Text style={text}>撤回した場合、新たな文章入力やAIによる生成ができなくなります。保存済みの記録の削除やプラン変更は引き続き行えます。有料プランは自動で解約されません。</Text>
               <CocolonButton title="同意を撤回する" variant="secondary" disabled={busy} onPress={() => save("withdrawn")} />
             </> : <>
-              <Text style={text}>同意しない場合はログアウトしてログイン画面に戻ります。同意は「設定」で撤回できます。</Text>
-              <Text style={text}>「同意する」を押すと、ご自身の健康情報を含む記録の取得・保存、EmlisAIでの利用、国外の委託先への提供に同意します。</Text>
+              <Text style={text}>同意は設定から撤回できます。撤回後は新たな文章入力やAIによる生成ができなくなります。</Text>
+              <Text style={text}>上記の健康情報の取得・保存、EmlisAIでの利用および国外の委託先への提供について、ご同意いただける場合は「同意する」を選択してください。</Text>
               <CocolonButton title="同意する" disabled={busy} onPress={() => save("granted")} />
             </>}
             {busy ? <Text accessibilityLiveRegion="polite" style={text}>設定を保存しています…</Text> : null}

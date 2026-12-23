@@ -3,9 +3,7 @@ import { View } from "react-native";
 
 import { useAuth } from "../AuthContext";
 import AuthScreen from "../AuthScreen";
-import { useSubscription } from "../SubscriptionContext";
 import { useTutorial } from "../TutorialContext";
-import { startIapPurchaseObserver, stopIapPurchaseObserver } from "../lib/iap/iapService";
 import { startPushTokenSync, syncPushTokenOnce } from "../lib/pushToken";
 import { captureClientError } from "../lib/monitoring";
 import { setNotificationNavigationOwner, tryOpenRouteIfPending } from "./navigationRef";
@@ -14,27 +12,12 @@ import MainTabs from "./MainTabs";
 
 export default function RootNavigator() {
   const { session, initializing, recoveryMode, authOwnerGeneration } = useAuth();
-  const { subscriptionBootstrapLoaded } = useSubscription();
   const { tutorialResetToken } = useTutorial();
 
   useLayoutEffect(() => {
     setNotificationNavigationOwner(session?.user?.id, !initializing && !recoveryMode);
     return () => setNotificationNavigationOwner(null, false);
   }, [initializing, recoveryMode, session?.user?.id, authOwnerGeneration]);
-
-  useEffect(() => {
-    if (!session || recoveryMode || !subscriptionBootstrapLoaded) {
-      stopIapPurchaseObserver();
-      return;
-    }
-    startIapPurchaseObserver().catch((e) => {
-      console.log("IAP observer start failed:", e?.message || e);
-      captureClientError(e, { event_name: "iap_observer_start_failed", scope: "iap" });
-    });
-    return () => {
-      stopIapPurchaseObserver();
-    };
-  }, [!!session, recoveryMode, subscriptionBootstrapLoaded]);
 
   useEffect(() => {
     if (!session || recoveryMode) return;

@@ -412,7 +412,7 @@ export class PieceOwnerHistoryHost extends React.Component {
   }
 }
 
-export default function PieceOwnerHistoryScreen({ navigation, route }) {
+export default function PieceOwnerHistoryScreen({ navigation, route, withdrawnManagement = false }) {
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
   const { session } = useAuth();
@@ -420,7 +420,12 @@ export default function PieceOwnerHistoryScreen({ navigation, route }) {
   const { isTutorialMode } = useTutorial();
   const focused = useIsFocused();
   const flags = Object.fromEntries(flagNames.map(name => [name, runtime.isFeatureEnabled(name, false) === true]));
-  return h(PieceOwnerHistoryHost, { colors, ui, navigation, savedPiece: route?.params?.savedPiece, owner: session?.user?.id || '', flags,
+  if (withdrawnManagement) {
+    flags.piece_v2_visibility_toggle_enabled = false;
+    flags.piece_v2_public_write_enabled = false;
+    flags.piece_v2_export_enabled = false;
+  }
+  return h(PieceOwnerHistoryHost, { colors, ui, navigation, savedPiece: withdrawnManagement ? null : route?.params?.savedPiece, owner: session?.user?.id || '', flags,
     enabled: focused && !isTutorialMode && flags.piece_v2_owner_read_enabled,
     presentationActive: focused && !isTutorialMode,
     runtimePending: runtime.runtime?.loading === true || runtime.runtime?.loaded !== true,

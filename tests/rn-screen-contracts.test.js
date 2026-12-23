@@ -98,6 +98,8 @@ test('App root wires providers through Phase 9 navigation/runtime split modules'
     '<UnreadProvider>',
     '<NavigationContainer',
     '<RootNavigator />',
+    'startIapPurchaseObserver',
+    'stopIapPurchaseObserver',
   ], 'App.js Phase 9 provider shell');
 
   assertIncludes(constants, [
@@ -135,8 +137,6 @@ test('App root wires providers through Phase 9 navigation/runtime split modules'
 
   assertIncludes(rootNavigator, [
     'export default function RootNavigator',
-    'startIapPurchaseObserver',
-    'stopIapPurchaseObserver',
     'syncPushTokenOnce({ userId })',
     'startPushTokenSync({ userId })',
     'tryOpenRouteIfPending();',
@@ -1803,10 +1803,10 @@ test('Production monitoring captures RN runtime and API failures without changin
 
   assertIncludes(rootNavigator, [
     'captureClientError',
-    'iap_observer_start_failed',
     'push_token_sync_once_failed',
     'push_token_sync_start_failed',
   ], 'RootNavigator monitoring instrumentation');
+  assertIncludes(app, ['iap_observer_start_failed'], 'App billing monitoring instrumentation');
 
   assertIncludes(runtimeGate, [
     'captureClientError',

@@ -74,7 +74,7 @@ function SettingActionRow({ title, description, icon, onPress, disabled, destruc
   );
 }
 
-export default function SettingsOtherScreen({ navigation, embedded = false }) {
+export default function SettingsOtherScreen({ navigation, embedded = false, withdrawnManagement = false }) {
   const { signOut, authLoading, user } = useAuth();
   const { startTutorial, setTutorialStep } = useTutorial();
   const { setUnread } = useUnread();
@@ -86,7 +86,7 @@ export default function SettingsOtherScreen({ navigation, embedded = false }) {
   const localStyles = useMemo(() => createLocalStyles(colors, ui), [colors, ui]);
 
   const openTutorialRestart = () => {
-    if (isBusy) return;
+    if (isBusy || withdrawnManagement) return;
 
     Alert.alert(
       "チュートリアル",
@@ -153,7 +153,7 @@ export default function SettingsOtherScreen({ navigation, embedded = false }) {
         onPress: async () => {
           setLocalProcessing(true);
           try {
-            await signOut();
+            await signOut(withdrawnManagement ? { skipPushTokenClear: true, expectedUserId: user?.id } : undefined);
           } finally {
             setLocalProcessing(false);
           }
@@ -244,19 +244,20 @@ export default function SettingsOtherScreen({ navigation, embedded = false }) {
       {!embedded ? <AnalysisSubHeader title="その他" onBack={() => navigation.goBack()} /> : null}
 
       <View style={localStyles.group}>
-        <SettingActionRow
+        {!withdrawnManagement && <SettingActionRow
           title="チュートリアルを再体験する"
           description={embedded ? undefined : "入力や記録はそのままです"}
           icon="book-outline"
           disabled={isBusy}
           onPress={openTutorialRestart}
           position="first"
-        />
+        />}
         <SettingActionRow
           title="ログアウト"
           icon="log-out-outline"
           disabled={isBusy}
           onPress={handleLogout}
+          position={withdrawnManagement ? "first" : undefined}
         />
         <SettingActionRow
           title="アカウント削除"
