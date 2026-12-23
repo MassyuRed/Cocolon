@@ -1,5 +1,7 @@
+> **2026-12-23 Mash決定：ランキングは全面廃止。「今日の全体感情」も廃止。** 個人・全体・感情別など順位やTOPを扱うランキングを実装・再導入・再有効化しない。過去資料の維持・復元指示は現行仕様として無効。残存物は撤去と影響確認のために限り参照する。こころグラフ、感情通知、順位を付けないアカウント情報は別の現行機能。
+
 work_attitude_rules_for_karen
-revision_date: 2026-11-12
+revision_date: 2026-12-23
 created_at: 2026-05-17 18:58:26 JST
 format: UTF-8 text / Notepad向け
 normative_status: CURRENT_ENTRY
