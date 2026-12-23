@@ -1,6 +1,5 @@
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
-import Ionicons from "react-native-vector-icons/Ionicons";
 
 import CocolonButton from "../../components/CocolonButton";
 import PieceScreenIntro from "./PieceScreenIntro";
@@ -14,8 +13,6 @@ export default function PieceHomeMainActions({
   tutorialSurfaceEnabled,
   isTutorialMode,
   tutorialHasSelfPiece,
-  globalPieceCount,
-  globalResonanceCount,
   unreadPieces,
   unreadEmotionLog,
   refs,
@@ -51,31 +48,7 @@ export default function PieceHomeMainActions({
             生成したピースは、あとで一覧から確認できます。
           </Text>
         </View>
-      ) : (
-        <View style={styles.globalSummaryBlock}>
-          <View style={styles.globalSummaryInner}>
-            <View style={styles.globalSummaryHeaderRow}>
-              <Ionicons
-                name="radio-outline"
-                size={14}
-                color={colors.TITLE_GOLD}
-                style={styles.globalSummaryIcon}
-              />
-              <Text style={styles.globalSummaryLabel}>今日の全体活動</Text>
-            </View>
-            <Text style={styles.globalSummaryText}>
-              {`今日、全体で ${
-                typeof globalPieceCount === "number" ? globalPieceCount : "—"
-              } 回のピース閲覧がありました`}
-            </Text>
-            <Text style={styles.globalSummaryText}>
-              {`今日、全体で ${
-                typeof globalResonanceCount === "number" ? globalResonanceCount : "—"
-              } 回の共鳴がありました`}
-            </Text>
-          </View>
-        </View>
-      )}
+      ) : null}
 
       <View ref={refs.pieceLibraryButtonRef} collapsable={false}>
         <PieceHomeActionCard

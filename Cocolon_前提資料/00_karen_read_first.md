@@ -1483,6 +1483,10 @@ coverage:
   grounded_human_reception_full_01_02_regeneration: false
 ---
 
+> **2026-12-23 Mash決定：ランキングは全面廃止。** 個人・全体・感情別など、順位付けやTOP表示を行うランキングはすべて廃止。**「今日の全体感情」も廃止。** 実装・再導入・再有効化をしない。
+> この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
+> 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
+
 > **11/15最新：補足1ZIPを承認どおり隔離配置し、追加一回を実行。最初のLEAFで時間切れ、本文未受領。** 元98fileは無変更・再送0。1POST／0受領、210.305秒timeout、処理211.297秒・前後health200。同時刻の提供ログは生成位置3200後にcomplete_length。意味品質・統合・保存再読は未達。引用候補の短文追加と期限層／段階数に応じた有限総期限を候補bdf39198359f7e205b263657442f80215f6b0725へ修正し、非生成検証308 PASS（新13件・11file、FAIL／SKIP0。71＋140＋97、既存warning1の再表示）。新候補はPod未送付・通常未配置、稼働API／worker24bc228d、追加生成／学習／提供再起動0。この一回分の許可は消費済み。本単位／補助全体未完、build／TestFlight／本人実機保留。[実装・検証・具体的再開§9.73](designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#analysis-semantic-history-candidate-20261115)。
 
 > **2026-10-22 現行必読：全機能・全状態は [Cocolon 最新情報](00_cocolon_current_product_and_state.md) を毎作業、全文確認する。** 作業単位ごとに関連差分を同じ変更単位で置換更新する。旧本文の「最新」・07 EOF優先・08を全体現在地とする指示は履歴。08はCycle001専用、07は節目の履歴。仕様・実装・稼働・本人端末・商品受入れを分け、詳細正本と実物へ進む。
@@ -2296,8 +2300,8 @@ current作業では、次の読み替えを優先する。
 | MyModel系screen | `Piece*` / `Nexus*` / `Resonance*` screen群 |
 | Echoes history | `ResonanceHistoryListScreen.js` / `ResonanceHistoryDetailScreen.js` |
 | EmotionReflection frontend | `EmotionPiecePreviewModal.js` / `lib/api/home/emotionPieceApi.js` |
-| Discoveries/Questions ranking旧screen | `RankingTopScreen.js` と current ranking screen群。単独旧screenはcurrent実ファイルではない |
-| `api_ranking_mymodel_discoveries.py` | currentでは存在しない。`api_ranking.py` / `api_ranking_piece_views.py` / `api_ranking_piece_resonances.py` / `api_ranking_mymodel_views.py` / `api_ranking_mymodel_resonances.py` を確認する |
+| Discoveries/Questions ranking旧screen | ランキング画面は全面廃止。残存ファイルは撤去・依存確認の対象であり、現行画面ではない。 |
+| 旧ランキングAPI | 残存するランキング関連APIは撤去と依存確認の対象。現行機能として利用・再有効化しない。 |
 
 この補正により、旧本文に残る旧pathを見つけても即renameしない。current修正対象は実ファイル一覧に存在するownerへ寄せる。
 
