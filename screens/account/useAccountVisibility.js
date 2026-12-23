@@ -11,7 +11,6 @@ import {
 const DEFAULT_ACCOUNT_VISIBILITY = {
   is_share_code_public: true,
   is_recommendation_enabled: true,
-  is_ranking_visible: true,
   is_private_account: false,
 };
 
@@ -61,7 +60,6 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
           ...prev,
           is_share_code_public: readShareCodePublic(json, false),
           is_recommendation_enabled: !!json.is_recommendation_enabled,
-          is_ranking_visible: !!json.is_ranking_visible,
           is_private_account: !!json.is_private_account,
         }));
       }
@@ -114,10 +112,6 @@ export function useAccountVisibility({ navigation, user, isSelf }) {
             typeof json.is_recommendation_enabled === "boolean"
               ? json.is_recommendation_enabled
               : prev.is_recommendation_enabled,
-          is_ranking_visible:
-            typeof json.is_ranking_visible === "boolean"
-              ? json.is_ranking_visible
-              : prev.is_ranking_visible,
           is_private_account:
             typeof json.is_private_account === "boolean"
               ? json.is_private_account

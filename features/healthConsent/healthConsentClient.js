@@ -1,4 +1,4 @@
-export const HEALTH_CONSENT_VERSION = "emlis-20261222-v1";
+export const HEALTH_CONSENT_VERSION = "emlis-20261223-v1";
 const endpoint = "/account/health-consent";
 
 function validate(value, owner) {

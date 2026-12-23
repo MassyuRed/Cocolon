@@ -77,7 +77,6 @@ test('App root wires providers through Phase 9 navigation/runtime split modules'
   const inputStack = read('navigation/InputStackNavigator.js');
   const analysisStack = read('navigation/AnalysisStackNavigator.js');
   const pieceStack = read('navigation/PieceStackNavigator.js');
-  const rankingStack = read('navigation/RankingStackNavigator.js');
   const settingsStack = read('navigation/SettingsStackNavigator.js');
   const runtimeGate = read('runtime/AppRuntimeBootstrapGate.js');
   const runtimeBlocking = read('runtime/AppRuntimeBlockingScreen.js');
@@ -163,10 +162,7 @@ test('App root wires providers through Phase 9 navigation/runtime split modules'
   assertRegex(analysisStack, /<AnalysisStack\.Screen\s+name="Analysis">/, 'Analysis stack registration');
   assertRegex(pieceStack, /<PieceStack\.Screen\s+name="Piece">/, 'Piece stack registration');
   assertRegex(settingsStack, /<SettingsStack\.Screen\s+name="SubscriptionSelect"\s+component=\{SubscriptionSelectScreen\}/, 'Subscription route registration');
-  assertIncludes(rankingStack, [
-    '<RankingStack.Screen name="RankingTop" component={RankingTopScreen} />',
-    '<RankingStack.Screen name="RankingPieceResonances" component={PieceResonanceRankingScreen} />',
-  ], 'RankingStackNavigator.js');
+  assertNotIncludes(mainTabs, ['RankingStackNavigator', 'RankingTop'], 'retired ranking navigation');
 
   assertIncludes(runtimeGate, [
     'export default function AppRuntimeBootstrapGate',
@@ -1387,7 +1383,6 @@ test('Giant screen pre-split guards cover PieceLibrary, Nexus, and AnalysisRepor
   const nexusEmotionLogSection = read('screens/nexus/NexusEmotionLogSection.js');
   const nexusHistorySection = read('screens/nexus/NexusHistorySection.js');
   const nexusOwnerPickerModal = read('screens/nexus/NexusOwnerPickerModal.js');
-  const nexusTodayEmotionSummary = read('screens/nexus/NexusTodayEmotionSummary.js');
   const viewer = read('screens/AnalysisReportViewerScreen.js');
   const analysisReportAccessPolicy = read('screens/analysisReport/analysisReportAccessPolicy.js');
   const analysisReportFormatters = read('screens/analysisReport/analysisReportFormatters.js');
@@ -1413,7 +1408,6 @@ test('Giant screen pre-split guards cover PieceLibrary, Nexus, and AnalysisRepor
   ], 'PieceLibraryScreen.js split guard');
 
   assertIncludes(nexus, [
-    'rankingState',
     'historyState',
     'historyOrder',
     'getNexusResonancePieces',
@@ -1500,7 +1494,6 @@ test('Giant screen pre-split guards cover PieceLibrary, Nexus, and AnalysisRepor
 test('Piece RN surfaces preserve entry routing, read-side feed, tutorial pieces, unread, resonance paths, and Phase 8 PieceScreen split modules', () => {
   const entry = read('screens/PieceEntryScreen.js');
   const piece = read('screens/PieceScreen.js');
-  const pieceGlobalSummary = read('screens/piece/usePieceHomeGlobalSummary.js');
   const pieceTutorial = read('screens/piece/usePieceHomeTutorial.js');
   const pieceHomeActionCard = read('screens/piece/PieceHomeActionCard.js');
   const pieceHomeMainActions = read('screens/piece/PieceHomeMainActions.js');
@@ -1514,7 +1507,6 @@ test('Piece RN surfaces preserve entry routing, read-side feed, tutorial pieces,
   ], 'PieceEntryScreen.js');
 
   assertIncludes(piece, [
-    'from "./piece/usePieceHomeGlobalSummary";',
     'from "./piece/usePieceHomeTutorial";',
     'PieceHomeMainActions',
     'PieceTutorialCreateModal',
@@ -1522,15 +1514,6 @@ test('Piece RN surfaces preserve entry routing, read-side feed, tutorial pieces,
     'navigation.navigate("EmotionLog")',
     'navigation.navigate("CocolonGuide", { screenId: "piece" })',
   ], 'PieceScreen.js Phase 8 split guard');
-
-  assertIncludes(pieceGlobalSummary, [
-    'export function usePieceHomeGlobalSummary',
-    'GLOBAL_SUMMARY_PASSIVE_ENDPOINT',
-    'readPieceViewCount',
-    'readPieceResonancesTotal',
-    'AppState.addEventListener("change"',
-    'navigation.addListener("focus"',
-  ], 'usePieceHomeGlobalSummary.js');
 
   assertIncludes(pieceTutorial, [
     'export function usePieceHomeTutorial',
@@ -1555,12 +1538,13 @@ test('Piece RN surfaces preserve entry routing, read-side feed, tutorial pieces,
   assertIncludes(pieceHomeMainActions, [
     'export default function PieceHomeMainActions',
     'PieceHomeActionCard',
-    '今日の全体活動',
     'ピース一覧を開く',
     '感情ログを開く',
     '履歴を確認する',
   ], 'PieceHomeMainActions.js');
-  assertNotIncludes(pieceHomeMainActions, ['新しいユーザーを探す', 'onOpenRecommend'], 'retired Piece recommendations');
+  assertNotIncludes(pieceHomeMainActions, ['新しいユーザーを探す', 'onOpenRecommend', '今日の全体活動'], 'retired Piece content');
+  assertNotIncludes(piece, ['usePieceHomeGlobalSummary'], 'retired Piece aggregate');
+  assertNotIncludes(nexus, ['getNexusEmotionRanking', 'rankingState', 'NexusTodayEmotionSummary'], 'retired emotion ranking');
 
   assertIncludes(pieceTutorialCreateModal, [
     'export default function PieceTutorialCreateModal',

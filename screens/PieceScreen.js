@@ -10,7 +10,6 @@ import { makeUiTokens } from "../ui/uiTokens";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
 import PieceHomeMainActions from "./piece/PieceHomeMainActions";
 import PieceTutorialCreateModal from "./piece/PieceTutorialCreateModal";
-import usePieceHomeGlobalSummary from "./piece/usePieceHomeGlobalSummary";
 import usePieceHomeTutorial, { TUTORIAL_TOTAL_STEPS } from "./piece/usePieceHomeTutorial";
 
 /**
@@ -51,11 +50,6 @@ export default function PieceScreen({ route } = {}) {
 
   const unreadPieces = !(tutorialSurfaceEnabled && isTutorialMode) && !!getFeatureUnread("Piece", "piecesNew");
   const unreadEmotionLog = !!getFeatureUnread("EmotionLog", "feed");
-
-  const {
-    globalPieceCount,
-    globalResonanceCount,
-  } = usePieceHomeGlobalSummary({ navigation, isTutorialMode });
 
   const tutorial = usePieceHomeTutorial({
     navigation,
@@ -169,8 +163,6 @@ export default function PieceScreen({ route } = {}) {
           tutorialSurfaceEnabled={tutorialSurfaceEnabled}
           isTutorialMode={isTutorialMode}
           tutorialHasSelfPiece={tutorial.tutorialHasSelfPiece}
-          globalPieceCount={globalPieceCount}
-          globalResonanceCount={globalResonanceCount}
           unreadPieces={unreadPieces}
           unreadEmotionLog={unreadEmotionLog}
           refs={{
@@ -263,36 +255,6 @@ function createStyles(COLORS, ui) {
     },
 
     guideFooter: { marginTop: 16 },
-    globalSummaryBlock: {
-      marginBottom: 20,
-    },
-    globalSummaryInner: {
-      borderTopWidth: 0,
-      borderBottomWidth: 0,
-      borderColor: COLORS.CARD_BORDER,
-      paddingVertical: 16,
-      borderRadius: 24,
-      backgroundColor: COLORS.SURFACE_TONAL,
-      paddingHorizontal: 20,
-    },
-    globalSummaryHeaderRow: {
-      flexDirection: "row",
-      alignItems: 'flex-start',
-      marginBottom: 8,
-    },
-    globalSummaryIcon: {
-      marginRight: 6,
-    },
-    globalSummaryLabel: {
-      letterSpacing: 0,
-      color: COLORS.ON_SURFACE_TONAL,
-      flexShrink: 1,
-    },
-    globalSummaryText: {
-      color: COLORS.ON_SURFACE_TONAL,
-      marginBottom: 4,
-    },
-
     homeActionCard: {
       borderRadius: 24,
       borderWidth: 1,
@@ -644,6 +606,6 @@ function createStyles(COLORS, ui) {
       color: COLORS.ERROR,
       textAlign: "center",
     },
-  }, ui, {"globalSummaryLabel":"button","globalSummaryText":"description","homeActionCardTitle":"sectionTitle","homeActionCardDescription":"description","homeActionButtonText":"button","recoTitle":"sectionTitle","recoSummaryText":"description","recoSectionLabel":"sectionTitle","qnaIntroTitle":"sectionTitle","qnaIntroText":"description","targetLabel":"button","targetName":"button","goldButtonText":"button","neutralButtonText":"button","historyCardTitle":"sectionTitle","historyEntryText":"button","modalTitle":"modalTitle","modalLoadingText":"description","modalEmptyText":"description","rowTitle":"button","activeBadgeText":"meta","tutorialQuestionLabel":"button","tutorialTextArea":"body","tutorialHelperText":"description","modeErrorText":"description"}));
+  }, ui, {"homeActionCardTitle":"sectionTitle","homeActionCardDescription":"description","homeActionButtonText":"button","recoTitle":"sectionTitle","recoSummaryText":"description","recoSectionLabel":"sectionTitle","qnaIntroTitle":"sectionTitle","qnaIntroText":"description","targetLabel":"button","targetName":"button","goldButtonText":"button","neutralButtonText":"button","historyCardTitle":"sectionTitle","historyEntryText":"button","modalTitle":"modalTitle","modalLoadingText":"description","modalEmptyText":"description","rowTitle":"button","activeBadgeText":"meta","tutorialQuestionLabel":"button","tutorialTextArea":"body","tutorialHelperText":"description","modeErrorText":"description"}));
 }
 

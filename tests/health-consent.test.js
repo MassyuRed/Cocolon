@@ -24,7 +24,7 @@ function load(file, dependency) {
   return result;
 }
 const contract = load("features/healthConsent/healthConsentClient", () => assert.fail("Unexpected import"));
-const pending = (id = "fixture-user") => ({ user_id: id, version: "emlis-20261222-v1", decision: "pending",
+const pending = (id = "fixture-user") => ({ user_id: id, version: "emlis-20261223-v1", decision: "pending",
   health: false, overseas: false, revision: 0, recorded_at: null });
 const choose = (state, decision) => ({ ...state, decision, health: decision === "granted", overseas: decision === "granted",
   revision: state.revision + 1, recorded_at: "2026-12-22T00:00:00Z" });
@@ -42,7 +42,7 @@ function app(t, platform, options = {}) {
     rpc(fn, args) {
       assert.equal(fn, "emlis_my_health_consent");
       assert.deepEqual(Object.keys(args).sort(), ["p_change", "p_expected_user_id", "p_version"]);
-      assert.equal(args.p_version, "emlis-20261222-v1");
+      assert.equal(args.p_version, "emlis-20261223-v1");
       assert.equal(args.p_expected_user_id, flow.owner);
       return { async abortSignal(signal) {
         assert.equal(signal.aborted, false);
@@ -90,7 +90,13 @@ function app(t, platform, options = {}) {
     if (name.endsWith("/AuthContext")) return { AuthProvider: React.Fragment,
       useAuth: () => ({ session: flow.owner ? { user: { id: flow.owner } } : null,
         initializing: flow.initializing, recoveryMode: flow.recovery,
-        user: { id: flow.owner }, authOwnerGeneration: flow.generation }) };
+        user: { id: flow.owner }, authOwnerGeneration: flow.generation,
+        signOut: async opts => {
+          flow.signOutCalls = (flow.signOutCalls || 0) + 1;
+          flow.signOutOptions = opts;
+          if (flow.signOutAction) await flow.signOutAction();
+          flow.owner = null;
+        } }) };
     if (name.endsWith("/TutorialContext")) return { TutorialProvider: React.Fragment, useTutorial: () => flow.flags };
     if (name.endsWith("/ThemeContext")) return { ThemeProvider: React.Fragment, useTheme: () => ({ colors: {} }) };
     if (name.endsWith("/FirstVisitNavigator")) return renderModule("features/healthConsent/FirstVisitNavigator");
@@ -146,6 +152,26 @@ function app(t, platform, options = {}) {
 }
 
 for (const os of ["ios", "android"]) {
+  test(os + " decline logs out without granting, blocks duplicates, and reports failure", async t => {
+    let finish;
+    const a = app(t, os, { signOutAction: () => new Promise((resolve, reject) => { finish = { resolve, reject }; }) });
+    await a.show();
+    const decline = a.button("同意しない");
+    await act(async () => { decline.props.onPress(); decline.props.onPress(); });
+    assert.equal(a.flow.signOutCalls, 1);
+    assert.deepEqual(a.flow.signOutOptions, { skipPushTokenClear: true, rethrow: true, expectedUserId: "fixture-user" });
+    assert.equal(a.calls.filter(c => c.method === "PUT").length, 0);
+    assert.equal(a.all("NavigationContainer").length, 0);
+    await act(async () => finish.reject(new Error("offline")));
+    assert.ok(a.all("Text").some(x => String(x.props.children).includes("ログアウトできませんでした")));
+    assert.ok(a.button("同意しない"));
+    await act(async () => { a.button("同意しない").props.onPress(); });
+    assert.equal(a.flow.signOutCalls, 2);
+    await act(async () => finish.resolve());
+    await a.show();
+    assert.equal(a.all("AuthScreen").length, 1);
+    assert.equal(a.calls.filter(c => c.method === "PUT").length, 0);
+  });
   test(os + " a mismatched Supabase session cannot read or change another account", async t => {
     const a = app(t, os, { tokenOwner: "different", record: choose(pending(), "granted") });
     await a.show();
@@ -190,7 +216,7 @@ for (const os of ["ios", "android"]) {
     assert.equal(a.all("NoticeModal").length, 0);
     assert.ok(!a.flow.notifications);
     assert.equal(a.checks().length, 0);
-    assert.deepEqual(a.all("CocolonButton").map(n => n.props.title), ["同意する"]);
+    assert.deepEqual(a.all("CocolonButton").map(n => n.props.title), ["同意する", "同意しない"]);
     assert.ok(a.all("Text").some(x => String(x.props.children).includes("国外の委託先への提供に同意します")));
     assert.ok(a.all("Text").some(x => String(x.props.children).includes("健康について記録するかどうかは、ご自身で選べます。")));
     assert.ok(a.all("Text").some(x => String(x.props.children).includes("ほかの方を特定できる健康情報は書かないでください。")));
@@ -200,7 +226,7 @@ for (const os of ["ios", "android"]) {
     const grant = a.button("同意する");
     await act(async () => { grant.props.onPress(); grant.props.onPress(); });
     assert.equal(a.calls.length, 2);
-    assert.deepEqual(a.calls[1].body, { version: "emlis-20261222-v1", decision: "granted",
+    assert.deepEqual(a.calls[1].body, { version: "emlis-20261223-v1", decision: "granted",
       health: true, overseas: true, expected_revision: 0 });
     assert.equal(a.all("NoticeModal")[0].props.visible, true);
     assert.equal(a.flow.notifications, 1);
@@ -280,7 +306,7 @@ for (const os of ["ios", "android"]) {
     assert.equal(a.all("Modal").length, 0);
     await a.press(a.row());
     await a.press(a.button("同意を撤回する"));
-    assert.deepEqual(a.calls.at(-1).body, { version: "emlis-20261222-v1", decision: "withdrawn",
+    assert.deepEqual(a.calls.at(-1).body, { version: "emlis-20261223-v1", decision: "withdrawn",
       health: false, overseas: false, expected_revision: 1 });
     assert.equal(a.button("閉じる"), undefined);
     assert.equal(a.all("NavigationContainer").length, 0);

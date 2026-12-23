@@ -121,7 +121,7 @@ test('notification all-off stops after its A profile response when B is active',
 
 test('normal visibility read and edit retain their existing boolean fields', async () => {
   const p = harness('screens/account/useAccountVisibility.js','useAccountVisibility'); await p.settle();
-  await p.resolveAllGets({is_private_account:false,is_share_code_public:true,is_recommendation_enabled:true,is_ranking_visible:true});
+  await p.resolveAllGets({is_private_account:false,is_share_code_public:true,is_recommendation_enabled:true});
   await p.value.patchAccountVisibilityMe({is_private_account:true,is_recommendation_enabled:false}); await p.settle();
   assert.equal(p.value.accountVisibility.is_private_account,true);
   assert.equal(p.value.accountVisibility.is_share_code_public,true);

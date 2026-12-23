@@ -33,7 +33,6 @@ import {
   getNexusResonancePieces,
   getNexusEmotionLog,
   getNexusEmotionLogUnreadStatus,
-  getNexusEmotionRanking,
   getNexusFollowingUsers,
   deleteNexusPiece,
   getNexusPieces,
@@ -42,7 +41,6 @@ import {
   postNexusPieceResonance,
 } from "../lib/nexusApi";
 import NexusHeader from "./nexus/NexusHeader";
-import NexusTodayEmotionSummary from "./nexus/NexusTodayEmotionSummary";
 import NexusTabBar from "./nexus/NexusTabBar";
 import NexusPieceFeedSection from "./nexus/NexusPieceFeedSection";
 import NexusEmotionLogSection from "./nexus/NexusEmotionLogSection";
@@ -60,7 +58,6 @@ import {
   HISTORY_ORDER_OLDEST,
 } from "./nexus/nexusRouteModel";
 import {
-  normalizeEmotionRankingItems,
   normalizeEmotionLogItems,
   normalizeFollowListUsers,
   normalizeSavedPieces,
@@ -168,7 +165,7 @@ export default function NexusScreen({ navigation }) {
   const historyReadScope = historyReadScopeRef.current;
   const emotionLogReadScope = useMemo(() => ({ ownerRequest, activeTab, isTutorialMode }),
     [ownerRequest, activeTab, isTutorialMode]);
-  const readSequences = useRef({ pieces: 0, history: 0, ranking: 0, owners: 0, emotions: 0 });
+  const readSequences = useRef({ pieces: 0, history: 0, owners: 0, emotions: 0 });
 
   const tutorialPieceItems = useMemo(
     () => normalizeTutorialPieceItems(tutorialPieces),
@@ -179,7 +176,6 @@ export default function NexusScreen({ navigation }) {
     tutorialStep >= PIECE_TUTORIAL_STEP_START &&
     tutorialStep <= PIECE_TUTORIAL_STEP_END;
 
-  const [rankingState, setRankingState] = useState({ loading: true, items: [], error: "" });
   const [pieceState, setPieceState] = useState({
     loading: true,
     items: [],
@@ -393,30 +389,6 @@ export default function NexusScreen({ navigation }) {
   }, [authInitializing, baseOwnerOptions, isTutorialMode, viewerUserId, ownerRequest, isOwnerCurrent]);
 
 
-  const loadRanking = useCallback(async () => {
-    if (!isOwnerCurrent(ownerRequest)) return;
-    const sequence = ++readSequences.current.ranking;
-    const isFresh = () => isOwnerCurrent(ownerRequest) && sequence === readSequences.current.ranking;
-    if (isTutorialMode) {
-      setRankingState({ loading: false, items: [] });
-      return;
-    }
-
-    try {
-      const json = await getNexusEmotionRanking(3, "day", ownerRequest.options);
-      if (!isFresh()) return;
-      setRankingState({
-        loading: false,
-        items: normalizeEmotionRankingItems(json),
-        error: "",
-      });
-    } catch (e) {
-      if (!isFresh()) return;
-      console.warn("NexusScreen: loadRanking failed", e);
-      setRankingState({ loading: false, items: [], error: "全体感情を取得できませんでした。画面を開き直すと再試行できます。" });
-    }
-  }, [isTutorialMode, ownerRequest, isOwnerCurrent]);
-
   const loadPieces = useCallback(async () => {
     if (isTutorialMode) {
       setPieceState({
@@ -570,10 +542,6 @@ export default function NexusScreen({ navigation }) {
   );
 
   useEffect(() => {
-    void loadRanking();
-  }, [loadRanking]);
-
-  useEffect(() => {
     if (activeTab === "piece") void loadPieces();
   }, [activeTab, loadPieces]);
 
@@ -696,7 +664,6 @@ export default function NexusScreen({ navigation }) {
     if (!navigation?.addListener) return undefined;
     const unsubscribe = navigation.addListener("focus", () => {
       void refreshNexusUnreadState();
-      void loadRanking();
       void loadOwnerOptions();
       if (activeTab === "piece") void loadPieces();
       if (activeTab === "emotion_log") void loadEmotionLog();
@@ -715,7 +682,7 @@ export default function NexusScreen({ navigation }) {
       unsubscribe?.();
       unsubscribeBlur?.();
     };
-  }, [navigation, refreshNexusUnreadState, activeTab, isTutorialMode, loadRanking, loadOwnerOptions,
+  }, [navigation, refreshNexusUnreadState, activeTab, isTutorialMode, loadOwnerOptions,
       loadPieces, loadEmotionLog, loadHistory]);
 
   useEffect(() => {
@@ -1283,13 +1250,6 @@ export default function NexusScreen({ navigation }) {
           handleOpenOwnerHistory={handleOpenOwnerHistory}
         />
 
-        <NexusTodayEmotionSummary
-          visible={!isTutorialMode}
-          rankingState={rankingState}
-          styles={styles}
-          colors={colors}
-        />
-
         <NexusTabBar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
@@ -1370,38 +1330,6 @@ function createStyles(COLORS, ui) {
     },
         ownerHistoryButtonText: {
       color: COLORS.ACCENT_TEXT,
-    },
-        todayOverallEmotionSummary: {
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderTopColor: COLORS.CARD_BORDER,
-      borderBottomColor: COLORS.CARD_BORDER,
-      marginBottom: 16,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: COLORS.CARD_BORDER,
-      borderRadius: 16,
-      backgroundColor: COLORS.FIELD_BG,
-    },
-        todayOverallEmotionHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      marginBottom: 8,
-      flexWrap: 'wrap',
-    },
-        todayOverallEmotionIcon: {
-          marginRight: 6,
-        },
-        todayOverallEmotionTitle: {
-      letterSpacing: 0,
-      color: COLORS.TEXT_ON_LIGHT,
-      flexShrink: 1,
-    },
-        todayOverallEmotionText: {
-      color: COLORS.TEXT_ON_LIGHT,
-    },
-        todayOverallEmotionPlaceholder: {
-      color: COLORS.TEXT_SUBTLE,
     },
         tabBar: {
       flexDirection: "row",
@@ -1750,7 +1678,7 @@ function createStyles(COLORS, ui) {
       width: "100%",
     },
       },
-      ui, {"ownerHistoryButtonText":"button","todayOverallEmotionTitle":"description","todayOverallEmotionText":"description","todayOverallEmotionPlaceholder":"description","tabLabelText":"button","ownerFilterButtonText":"button","pieceSortButtonText":"button","emptyText":"description","errorText":"description","subsectionTitle":"sectionTitle","emotionLogName":"body","emotionLogNoEmotion":"description","emotionLogBadgeText":"description","emotionLogTime":"meta","simpleCardTitle":"body","simpleCardMeta":"meta","historySortButtonText":"button","pickerTitle":"modalTitle","pickerOptionText":"body","pickerOptionMeta":"meta"}
+      ui, {"ownerHistoryButtonText":"button","tabLabelText":"button","ownerFilterButtonText":"button","pieceSortButtonText":"button","emptyText":"description","errorText":"description","subsectionTitle":"sectionTitle","emotionLogName":"body","emotionLogNoEmotion":"description","emotionLogBadgeText":"description","emotionLogTime":"meta","simpleCardTitle":"body","simpleCardMeta":"meta","historySortButtonText":"button","pickerTitle":"modalTitle","pickerOptionText":"body","pickerOptionMeta":"meta"}
     )
   );
 }
