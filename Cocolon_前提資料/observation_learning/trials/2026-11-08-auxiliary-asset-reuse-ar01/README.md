@@ -1,3 +1,7 @@
+> **2026-12-23 Mash決定：ランキングは全面廃止。** 「今日の全体感情」を含め、実装・再導入・再有効化しない。過去のファイル名・索引・記録・圧縮資料に残るランキング記述は現行仕様や実装復元の根拠として無効。記録保全のため機械生成物は改変しない。
+>
+> 対象パスと圧縮資料の扱いは [廃止済みランキングの過去資料一覧](https://github.com/MassyuRed/Cocolon/blob/agent/weekly-review-20261128/Cocolon_%E5%89%8D%E6%8F%90%E8%B3%87%E6%96%99/20261223_abolished_ranking_archive_index.md) を参照。こころグラフ、感情通知、順位のないアカウント表示は別の現行機能。
+
 > 11/9 AR-01続行：既存の依頼役割・未記載受け手を限定投影する候補を実装し、架空12source×補助OFF／ONの24実4B返答を比較。全HTTP200／stop・45.165514秒、対象3だけ変化／対照9不変。明記事実を未記載へ移す誤読が残り通常不採用。267検証PASS、同24rawの隔離SQL保存・同／新service再読一致だがreader全未判定。学習／新load／retry0・同PID／source／Analysis重み不変・health200。API c6555fd5と配置／実DB／RN／通常設定は変更なし。private原本と研究source差分を保全し、次は既存の意味採用→単一本文作者の接続へ戻す。[全結果](request_roleframe_review.md)／[集計](request_roleframe_summary.json)／[不採用source差分](request_roleframe_source_candidate.patch)。
 
 > 11/8 AR-01続行：別命題・感情時点の指示、簡潔化、既存別教師3組の提示で24実応答を比較し4版とも通常不採用。疑問符なしの確認質問2件が初回保存を通る抜けをc6555fd5で修復。250局所PASS、同24rawの隔離SQLは旧24保存→新22保存／2拒否、受理22本文不変・非生成GETを確認。通常生成設定・本番配置は不変、AR-01継続中。[全結果と次作業](conditioning_reuse_review.md)／[集計](conditioning_reuse_summary.json)。
