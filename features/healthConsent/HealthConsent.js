@@ -47,6 +47,7 @@ export function SettingsConsent({ owner, generation, onClose }) {
 
 function ConsentDialog({ owner, generation, children, onClose }) {
   const withdraw = useContext(WithdrawConsent);
+  const { signOut } = useAuth();
   const { scope, isCurrent } = useOwnerRequestScope(owner, generation);
   const { colors, themeName } = useTheme();
   const ui = makeUiTokens(colors, themeName);
@@ -55,6 +56,7 @@ function ConsentDialog({ owner, generation, children, onClose }) {
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(null);
   const [linkError, setLinkError] = useState(false);
+  const [exitError, setExitError] = useState(false);
   const request = useRef(null);
   const settings = !!onClose;
   const current = result?.scope === scope ? result : null;
@@ -104,6 +106,23 @@ function ConsentDialog({ owner, generation, children, onClose }) {
       // Never keep a stale grant if the withdrawal might have reached the server.
       if (settings && !grant && withdraw) withdraw(null);
       else setResult({ scope, error: "変更結果を確認できませんでした。最新の設定を読み直してください。" });
+    } finally {
+      if (isCurrent(scope)) {
+        request.current = null;
+        setSaving(null);
+      }
+    }
+  }
+
+  async function decline() {
+    if (!isCurrent(scope) || request.current === scope) return;
+    request.current = scope;
+    setSaving(scope);
+    setExitError(false);
+    try {
+      await signOut({ skipPushTokenClear: true, rethrow: true, expectedUserId: owner });
+    } catch {
+      if (isCurrent(scope)) setExitError(true);
     } finally {
       if (isCurrent(scope)) {
         request.current = null;
@@ -169,7 +188,8 @@ function ConsentDialog({ owner, generation, children, onClose }) {
             <View>
               <View style={styles.details}>
                 <Text style={text}>スウェーデンでは、EUの一般データ保護規則（GDPR）が個人データの利用や本人の権利を定めています。米国では民間の全分野を一律に規律する連邦の個人情報保護法はなく、分野や州によって保護の内容が異なります。</Text>
-                <Text style={text}>Runpodとのデータ処理契約では、委託した内容に沿った処理、担当者の守秘義務、アクセスの制限、再委託先に対する同等の保護義務を定めています。</Text>
+                <Text style={text}>米国では、犯罪捜査や国家安全保障のため、法律に基づき政府機関が事業者に情報の提供を求める制度があります。適用される条件や手続きは法律によって異なります。</Text>
+                <Text style={text}>EmlisはRunpodとのデータ処理契約に基づき、情報の取り扱いを委託しています。Runpodが公開している契約には、委託者の指示に従う処理、担当者の守秘、アクセス管理、再委託先への同等の保護義務が定められています。</Text>
                 <Text style={text}>保守の担当拠点や再委託先は作業内容によって変わるため、すべての取扱国をあらかじめ特定することはできません。</Text>
                 <Text style={text}>記録の本文はフォロワーに公開されません。通常の感情入力では、初期設定で許可した相手に名前、日時、感情と強さが通知されます。ピースの投稿や画像の共有は別の操作です。共有前に内容をご確認ください。</Text>
                 <Text style={text}>未成年の方は保護者など法定代理人と一緒に確認し、その同意を得てください。</Text>
@@ -184,12 +204,14 @@ function ConsentDialog({ owner, generation, children, onClose }) {
               <Text style={text}>撤回すると、再び同意するまでEmlisを利用できません。保存済みの記録や投稿は自動では消えず、有料プランの更新も止まりません。</Text>
               <CocolonButton title="同意を撤回する" variant="secondary" disabled={busy} onPress={() => save("withdrawn")} />
             </> : <>
-              <Text style={text}>同意しない場合はアプリを閉じてください。同意は「設定」で撤回できます。</Text>
+              <Text style={text}>同意しない場合はログアウトしてログイン画面に戻ります。同意は「設定」で撤回できます。</Text>
               <Text style={text}>「同意する」を押すと、ご自身の健康情報を含む記録の取得・保存、EmlisAIでの利用、国外の委託先への提供に同意します。</Text>
               <CocolonButton title="同意する" disabled={busy} onPress={() => save("granted")} />
             </>}
             {busy ? <Text accessibilityLiveRegion="polite" style={text}>設定を保存しています…</Text> : null}
           </> : null}
+          {!settings && !granted ? <CocolonButton title="同意しない" variant="secondary" disabled={busy} onPress={decline} /> : null}
+          {exitError ? <Text accessibilityRole="alert" style={text}>ログアウトできませんでした。もう一度お試しください。</Text> : null}
           {settings ? <CocolonButton variant="secondary" title="閉じる" disabled={busy} onPress={onClose} /> : null}
         </ScrollView>
       </View>
