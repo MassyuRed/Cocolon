@@ -1293,6 +1293,10 @@ coverage:
   grounded_human_reception_p5_p6_p8_release_allowed: false
   grounded_human_reception_full_01_02_regeneration: false
 ---
+> **2026-12-23 Mash決定：ランキングは全面廃止。** 個人・全体・感情別など、順位付けやTOP表示を行うランキングはすべて廃止。実装・再導入・再有効化をしない。
+> この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
+> 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
+
 # 1. 1行定義
 
 ここでいう国家システムは、**入力保存 API 群 + dispatch / gateway + material snapshot + queue + worker + publish / access policy + startup snapshot + read-side API + RN surface** をまとめた運用全体です。  
