@@ -32,6 +32,8 @@ current_state_preservation:
   analysis_roadmap: "NOT_ACTIVATED_SEPARATE_MASH_APPROVAL_REQUIRED"
 ---
 
+> **2026-12-23 Mash決定：ランキングは全面廃止。「今日の全体感情」も廃止。** 過去の維持・復元・実装指示は現行仕様として無効。ランキングを実装・再導入・再有効化しない。残存コードは撤去と影響確認に限って参照する。こころグラフ、感情通知、順位を付けないアカウント情報は別の現行機能。
+
 # Cocolon Quality Intelligence Foundation
 ## 品質基盤・Piece・分析構造・アプリ全体 活用計画
 

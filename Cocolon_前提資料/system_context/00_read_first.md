@@ -1,3 +1,7 @@
+> **2026-12-23 Mash決定：ランキングは全面廃止。「今日の全体感情」も廃止。** 過去資料にあるランキングの維持・復元・実装指示は現行仕様として無効。実装・再導入・再有効化しない。残存コードは撤去と影響確認のために限って参照する。こころグラフ、感情通知、順位を付けないアカウント情報は別の現行機能。
+>
+> **固定スナップショットの例外。** `current/cmee_working/task_context/cmee/full_text_read_order.md` と `current/cmee_working/task_context/cmee/ultra_context.md` は、`context_manifest.json` に出力ハッシュが記録された過去の生成物であり、前者には旧コード、後者には旧ランキングAPIの参照が含まれる。両ファイルのバイトを変更せずに履歴と照合を保つため、この入口で廃止と現行無効を明記する。両ファイルの該当内容を現行仕様・実装指示・再導入の根拠にしない。
+
 # Cocolon System Context — V1 current technical management entry
 
 status: CURRENT_TECHNICAL_OWNER__V1_MANAGEMENT_ENTRY_ACTIVE_ON_PR37_WORKING_LINEAGE

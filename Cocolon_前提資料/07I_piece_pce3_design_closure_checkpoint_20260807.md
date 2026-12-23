@@ -20,6 +20,8 @@ automatic_progression: false
 production_effect: "exact0"
 ---
 
+> **2026-12-23 Mash決定：ランキングは全面廃止。「今日の全体感情」も廃止。** 過去の維持・復元・実装指示は現行仕様として無効。ランキングを実装・再導入・再有効化しない。残存コードは撤去と影響確認に限って参照する。こころグラフ、感情通知、順位を付けないアカウント情報は別の現行機能。
+
 # Piece PCE-3 record lifecycle / visibility / quota design closure checkpoint
 
 ## 1. Closure result
