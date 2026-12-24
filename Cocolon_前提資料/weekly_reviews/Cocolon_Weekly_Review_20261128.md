@@ -16,6 +16,14 @@ recorder: "華恋"
 
 # Cocolon 第13回報告会（11/28〜12/5）
 
+<a id="official-x-link-20261225"></a>
+
+## 12/25　公式HPへのXリンク
+
+- Mashの指示により、公式トップの紹介直下・ストーリー前に濃いえんじ色の横長案内を追加し、共通フッターにも「Emlis公式X」を配置。遷移先はいずれも [https://x.com/EmlisOfficial](https://x.com/EmlisOfficial)。外部投稿の埋め込みは行わない。
+- [Web `f51b5b1ae7cbcbbcff26c597220743f77bc908e8`](https://github.com/MassyuRed/emlis-web/commit/f51b5b1ae7cbcbbcff26c597220743f77bc908e8) のVercel本番デプロイは成功。実際のPC画面（1363×936）でトップの案内と2か所のリンクを確認し、サポート・利用規約の共通フッターも実際の画面データで確認。スマホ幅320・390はCSSの静的確認のみで、スマホの実画面は未確認。
+- アプリの一般利用・新規登録・Plus販売の設定は変更していない。新規登録・Plus販売は本番画面で停止表示を確認した。
+
 <a id="account-consent-withdrawal-20261223"></a>
 
 ## 12/23　健康情報の同意画面の文面と、撤回後の記録・契約管理

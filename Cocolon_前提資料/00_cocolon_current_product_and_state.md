@@ -2,6 +2,8 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+**12/25 JST・[公式Xへの案内](weekly_reviews/Cocolon_Weekly_Review_20261128.md#official-x-link-20261225)。** 公式トップの紹介直下・ストーリー前に濃いえんじ色の横長案内を追加し、共通フッターにも「Emlis公式X」を掲載。リンク先は [https://x.com/EmlisOfficial](https://x.com/EmlisOfficial)。外部投稿の埋め込みは行わない。一般利用・登録・販売の設定は変更していない。
+
 <a id="first-release-free-plus-premium-deferred-20261130"></a>
 
 # **初版公開はFree・Plus。Premiumは権限のある本人向けに実装し、販売・選択は停止。**
