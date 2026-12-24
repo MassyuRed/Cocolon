@@ -16,6 +16,16 @@ recorder: "華恋"
 
 # Cocolon 第13回報告会（11/28〜12/5）
 
+<a id="free-early-access-20261225"></a>
+
+## 12/25　Free先行利用の開始と認証制限の撤去
+
+- **Mashの決定。** Web版の新規登録を開き、Freeのみ先行提供する。Plus・Premiumの新規販売は停止。既存の利用権限、契約更新・管理・解約・返金Webhookは変更しない。公式HPの「公開準備中」の案内と導線はそのままにし、Mashが選んだ相手にアプリURLを直接伝える。URLを知る人は登録を試せるため技術的な招待制ではない。過去の本人限定・登録停止は当時の記録として残し、本決定を現行方針とする。
+- **認証と修正。** 実メールによるパスワード再設定で認証が拒否された原因は先行公開前のMash限定Authフックだった。Supabaseのフック設定と対応DB関数の撤去を確認。API・ワーカーの現行基準から本人限定と通知試験限定の参照コードを撤去し、API code `afce29093806eebd561dabd34e879159dbce8262`（digest `sha256:2c8a5d26b678d1e3e024314ae9a715aeca6e09321c7b3edfd6374b3ff93bb5cd`）・ワーカー code `d6b9e297...`（digest `21f2d6bf...`）を確認。旧通知環境変数自体の値は未確認。既存アカウントの権限は変更していない。
+- **反映した設定。** Web `a352a3b` のVercel本番成功。Supabase新規登録ON、メール確認ON、匿名認証OFFを保存・再読。Web版 [登録画面](https://emlis.app/app/home) を実ブラウザーで確認。bootstrapの実測値は `public_access_enabled=false`、`web_registration_enabled=true`、`web_plus_sales_enabled=false`、`subscription_sales_enabled=false`。ネイティブストアの販売状態は未実測。
+- **試験で確認済み。** 実メールを用いた新規登録・確認メール到着・リンク認証・初回ログイン、再設定メール到着・別セッションでリンク本人確認・新パスワード更新・新PWでの再ログインを認証APIで確認。試験本人の東京本番APIでFree、認証付き購読状態GETでPlus・Premiumとも購入不可を確認。購入操作は行っていない。実ブラウザーでの確認は登録フォームの表示までで、一連の実ブラウザー操作は未確認。
+- **検証継続中。** 確認コード、使用済み認証情報の再使用拒否、試験の片付けは結果待ち。これらの完了を主張しない。
+
 <a id="password-recovery-reset-20261225"></a>
 
 ## 12/25　パスワード再設定の旧方式の廃止
