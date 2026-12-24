@@ -4,6 +4,8 @@
 
 **12/25 JST・[公式Xへの案内](weekly_reviews/Cocolon_Weekly_Review_20261128.md#official-x-link-20261225)。** 公式トップの紹介直下・ストーリー前に濃いえんじ色の横長案内を追加し、共通フッターにも「Emlis公式X」を掲載。リンク先は [https://x.com/EmlisOfficial](https://x.com/EmlisOfficial)。外部投稿の埋め込みは行わない。一般利用・登録・販売の設定は変更していない。
 
+**12/25 JST・[パスワード再設定の変更](weekly_reviews/Cocolon_Weekly_Review_20261128.md#password-recovery-reset-20261225)。** 再設定メールは公式Webの `/app/auth/reset` に一本化し、ブラウザー間の照合情報に依存する旧方式と旧code受付を廃止。ワンタイム確認コードもメールに記載し、リンクが使えない場合に同じ画面から確認できる。リンクとコードは同じ認証情報のため、使用済み・期限切れの場合は新しいメールを発行する。旧 `/auth/reset` は公式Webの再設定画面に転送する。Web本番とメールテンプレートを反映。実メールの送受信、実際のパスワード変更、ネイティブ実機は未検証。
+
 <a id="first-release-free-plus-premium-deferred-20261130"></a>
 
 # **初版公開はFree・Plus。Premiumは権限のある本人向けに実装し、販売・選択は停止。**

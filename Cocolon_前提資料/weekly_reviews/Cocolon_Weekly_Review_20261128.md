@@ -16,6 +16,15 @@ recorder: "華恋"
 
 # Cocolon 第13回報告会（11/28〜12/5）
 
+<a id="password-recovery-reset-20261225"></a>
+
+## 12/25　パスワード再設定の旧方式の廃止
+
+- **Mashの指示と現行方式。** 再設定メールのリンクを `https://emlis.app/app/auth/reset` に一本化し、Webのブラウザー保存情報に依存するPKCE・旧code受付を廃止。旧 `/auth/reset` からは現在のWeb再設定画面に転送する。新しいメールにワンタイム確認コードも記載し、リンクを使えない場合は同じ再設定画面で入力する。リンクとコードは同じ認証情報のため、一方が使用済みまたは期限切れなら新しいメールを再発行する。
+- **本番反映。** [Web `4529a3929a95f4ab8b0bab5893400014aeb45020`](https://github.com/MassyuRed/emlis-web/commit/4529a3929a95f4ab8b0bab5893400014aeb45020) のVercel production成功。本番の再設定メールテンプレートはSupabaseへの保存と再読後の全文一致を確認し、現行の [`supabase/templates/password-recovery.html`](../../supabase/templates/password-recovery.html) に同期。旧Web検証先への分岐は含めない。再設定案内のFAQ追補 [`018b1c13664239a36eccffa53a99f35a588e5c36`](https://github.com/MassyuRed/emlis-web/commit/018b1c13664239a36eccffa53a99f35a588e5c36) はmain反映、Vercel production成功。
+- **検証範囲。** 別々に初期化した実SDKと架空の認証サービスを使い、端末のローカル保存を禁止した状態で、再設定依頼→別環境での照合→新パスワード更新→セッション破棄を試験。旧code・型違い・重複と使用済みの拒否、確認コードへの切替、新規登録における非PKCE処理も隔離試験で確認。本番画面では旧URLから現行Webへの遷移、認証情報なしのエラー表示、コード入力・再送フォームを確認した。実際のメール送受信、パスワード変更、ネイティブ実機での一連の操作は未検証。
+- **障害確認の限界。** 12/25 6:20〜6:24 JSTの認証サービス記録には、再設定依頼のHTTP 200が2件、照合のHTTP 403が4件あった。それぞれと今回の操作の対応関係や失敗原因は確定していない。実ユーザーのアカウント操作は行っていない。過去の同一ブラウザー案内は当時の経緯として残し、現行方式とは扱わない。
+
 <a id="official-x-link-20261225"></a>
 
 ## 12/25　公式HPへのXリンク
