@@ -2,13 +2,17 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+**12/25 JST・[Free先行利用の決定と反映確認](weekly_reviews/Cocolon_Weekly_Review_20261128.md#free-early-access-20261225)。** MashはWeb版の新規登録を開き、Freeを先行提供すると決定。Plus・Premiumの新規販売は停止し、既存の利用権限、契約更新・管理・解約・返金Webhookは変更しない。公式HPの案内・導線は変更せず「公開準備中」のまま。Mashが選んだ相手に [Web版URL](https://emlis.app/app/home) を直接伝える運用で、URLを知る人が登録を試せるため技術的な招待制ではない。以下の旧本人限定・新規登録停止・FreeとPlus同時公開の記述は各当時の経緯であり、この決定を優先する。
+
+**12/25 JST・先行利用の反映と検証途中。** Mash限定のSupabase Authフック設定と対応DB関数の撤去を確認。API・ワーカーの現行基準から本人限定と通知試験限定の参照コードを撤去、API `afce29093806eebd561dabd34e879159dbce8262`、ワーカー `d6b9e297...` の稼働を確認。旧通知環境変数の値は未確認。Web `a352a3b` のVercel本番配備成功。Supabaseで新規登録ON・メール確認ON・匿名認証OFFを保存して再読し、Web版の登録フォームを実ブラウザーで確認。本番bootstrapは `public_access_enabled=false`、`web_registration_enabled=true`、`web_plus_sales_enabled=false`、`subscription_sales_enabled=false`。実メールでの新規登録・確認メール到着・リンク認証・初回ログイン、再設定メール到着・別セッションでのリンク本人確認・パスワード更新・新PWでの再ログインは認証APIで確認。試験本人は東京本番APIでFree、認証付き購読状態GETでPlus・Premiumとも購入不可を確認、購入操作なし。再使用拒否、確認コードの検証、試験の片付けは検証中。ネイティブストアの販売状態は未実測。[検証詳細](weekly_reviews/Cocolon_Weekly_Review_20261128.md#free-early-access-20261225)。
+
 **12/25 JST・[公式Xへの案内](weekly_reviews/Cocolon_Weekly_Review_20261128.md#official-x-link-20261225)。** 公式トップの紹介直下・ストーリー前に濃いえんじ色の横長案内を追加し、共通フッターにも「Emlis公式X」を掲載。リンク先は [https://x.com/EmlisOfficial](https://x.com/EmlisOfficial)。外部投稿の埋め込みは行わない。一般利用・登録・販売の設定は変更していない。
 
-**12/25 JST・[パスワード再設定の変更](weekly_reviews/Cocolon_Weekly_Review_20261128.md#password-recovery-reset-20261225)。** 再設定メールは公式Webの `/app/auth/reset` に一本化し、ブラウザー間の照合情報に依存する旧方式と旧code受付を廃止。ワンタイム確認コードもメールに記載し、リンクが使えない場合に同じ画面から確認できる。リンクとコードは同じ認証情報のため、使用済み・期限切れの場合は新しいメールを発行する。旧 `/auth/reset` は公式Webの再設定画面に転送する。Web本番とメールテンプレートを反映。実メールの送受信、実際のパスワード変更、ネイティブ実機は未検証。
+**12/25 JST・[パスワード再設定の変更](weekly_reviews/Cocolon_Weekly_Review_20261128.md#password-recovery-reset-20261225)。** 再設定メールは公式Webの `/app/auth/reset` に一本化し、ブラウザー間の照合情報に依存する旧方式と旧code受付を廃止。ワンタイム確認コードもメールに記載し、リンクが使えない場合に同じ画面から確認できる。リンクとコードは同じ認証情報のため、使用済み・期限切れの場合は新しいメールを発行する。旧 `/auth/reset` は公式Webの再設定画面に転送する。Web本番とメールテンプレートを反映。当時は実メールの送受信とパスワード変更が未検証だったが、後続のFree先行利用検証で上記の範囲を確認。ネイティブ実機は未検証。
 
 <a id="first-release-free-plus-premium-deferred-20261130"></a>
 
-# **初版公開はFree・Plus。Premiumは権限のある本人向けに実装し、販売・選択は停止。**
+# **先行利用はFree。Plus・Premiumの新規販売は停止。**
 
 **12/22 JST・[事業者情報の開示請求](weekly_reviews/Cocolon_Weekly_Review_20261128.md#business-disclosure-form-20261222)。** 公式サイトの請求先を、ログイン不要・返信先メールのみのフォームに統一。氏名は公開のまま、住所・電話番号を含む事業者情報は運営者がメールで手動返信する。フォームから運営者への通知は実送信を確認し、Mashが窓口側での受信を確認した。一般利用・販売の停止は維持。
 
