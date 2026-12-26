@@ -2,7 +2,9 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
-**12/26 JST・[公式Xの配置とAPI・CMEEの検査](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-x-and-python-check-20261226)。** [公式HP](https://emlis.app/)の紹介文直下に「Emlisを知る」「Emlis公式Xを見る」を同寸で縦に配置。共通フッターも含めて[公式X](https://x.com/EmlisOfficial)に接続。「公開準備中」の一文は外し、アプリへの入口は引き続き非表示。Webのコード検査は指摘0件。API・ワーカーの検査で、内部診断の理由が抜ける問題、型注釈の参照漏れ、過去の確認用ツールのエラー、現行仕様とずれた試験が残った。通常の利用経路での影響は今回の範囲で確認されていない。
+**12/26 JST・[検査指摘の修正と東京への反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-python-audit-fixes-20261226)。** 応答を作れなかった際の内部診断、重複項目、型情報、通知設定の互換処理、API終了処理を修正。廃止済み機能を前提にした試験も更新し、関連試験3,071件すべて合格。東京のワーカー・APIで稼働版を照合した。書き方の提案や旧実験コードに残る指摘は議事録に区別して記載。
+
+**12/26 JST・[公式Xの配置とAPI・CMEEの検査](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-x-and-python-check-20261226)。** [公式HP](https://emlis.app/)の紹介文直下に「Emlisを知る」「Emlis公式Xを見る」を同寸で縦に配置。共通フッターも含めて[公式X](https://x.com/EmlisOfficial)に接続。「公開準備中」の一文は外し、アプリへの入口は引き続き非表示。Webのコード検査は指摘0件。
 
 **12/26 JST・[公式HPとWeb版ガイドのCMEE紹介](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-public-guide-20261226)。** [公式HPの専用ページ](https://emlis.app/cmee)と「設定」→「アプリの使い方」→「Emlisを支えるAI技術『CMEE』」に、記録・テーマと四つの機能の関係を掲載した。チュートリアルは従来のまま。公式HPのCMEE紹介と「プランを見る」はPC・スマホともこの順で縦に配置。撤回後のピース履歴と同意テストのコード検査2件も解消。
 
