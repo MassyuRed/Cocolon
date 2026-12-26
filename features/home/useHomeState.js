@@ -49,6 +49,7 @@ function toStartupPopupKind(rawKind) {
 }
 
 export function useHomeState({
+  settingsUpdates,
   currentUserId,
   isTutorialMode,
   tutorialFlagsLoaded,
@@ -140,6 +141,7 @@ export function useHomeState({
       const isCurrentRequest = () => homeStateRequestIdRef.current === requestId && currentOwnerRef.current === requestOwner;
       setNoticeLoading(true);
       try {
+        const applyNotices = settingsUpdates?.beginNotices();
         const json = await getHomeState({ forceRefresh: force });
         if (!isCurrentRequest()) {
           return { noticeCandidate: null, aborted: true };
@@ -148,6 +150,7 @@ export function useHomeState({
         setInitialHomeRead({ owner: requestOwner, settled: true, error: false });
         const normalized = applyHomeStatePayload(json);
         const noticesCurrent = normalized?.noticesCurrent || null;
+        if (!isTutorialMode && noticesCurrent) applyNotices?.(noticesCurrent);
         if (isTutorialMode) {
           return {
             noticeCandidate: null,
@@ -202,6 +205,7 @@ export function useHomeState({
     },
     [
       applyHomeStatePayload,
+      settingsUpdates,
       clearNoticeUi,
       currentUserId,
       isTutorialMode,

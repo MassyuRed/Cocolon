@@ -105,7 +105,8 @@ test('the Piece heading comes before the owner history without header shortcuts'
   assert.deepEqual(actions, ['history']);
 });
 
-function mount(t, changes = {}, initialUnreadCount = 0) {
+function mount(t, changes = {}, initialUnreadCount = 0, pending = 0) {
+  let badges;
   const navigated = [], actions = [];
   let unreadCount = initialUnreadCount;
   let focusGeneration = 0;
@@ -122,7 +123,8 @@ function mount(t, changes = {}, initialUnreadCount = 0) {
     if(name==='@react-navigation/native') return {
       useFocusEffect: effect => React.useEffect(effect, [effect, focusGeneration]),
     };
-    if(name==='../AuthContext') return {useAuth:()=>({user:{id:'owner'},authOwnerGeneration:0})};
+    if(name==='../UnreadContext') return badges;
+    if(name.endsWith('/AuthContext')) return {useAuth:()=>({user:{id:'owner'},authOwnerGeneration:0})};
     if(name==='../TutorialContext') return {useTutorial:()=>({isTutorialMode:false})};
     if(name==='../hooks/useOwnerRequestScope') return {useOwnerRequestScope:()=>({scope:noticeScope,isCurrent})};
     if(name==='../lib/noticeApi') return {getNoticesCurrent:async (_params, options) => {
@@ -137,9 +139,17 @@ function mount(t, changes = {}, initialUnreadCount = 0) {
     if(name==='../components/CocolonScreenIntro') return loadSource('components/CocolonScreenIntro.js', dependencies);
     return {__esModule:true,default:name};
   };
+  badges = loadSource('UnreadContext.js', dependencies);
   const { SettingsHomeContent } = loadSource('screens/SettingsScreen.js', dependencies);
   const navigation = { navigate: route => navigated.push(route) };
-  const render = () => React.createElement(SettingsHomeContent, { subscription, navigation });
+  function Content() {
+    const { settingsUpdates } = badges.useUnread();
+    React.useEffect(() => settingsUpdates.beginRequests()({
+      incoming_pending_count: pending, requests_unread: false,
+    }), [settingsUpdates]);
+    return React.createElement(SettingsHomeContent, { subscription, navigation });
+  }
+  const render = () => React.createElement(badges.UnreadProvider, null, React.createElement(Content));
   let root; Renderer.act(()=>{root=Renderer.create(render());});
   t.after(()=>Renderer.act(()=>root.unmount()));
   return {root,actions,navigated,subscription,requests,button:label=>root.root.findAllByType('Pressable').find(x=>x.props.accessibilityLabel===label),
@@ -386,4 +396,22 @@ test('invalid, wrong-owner and unconfirmed responses never show a guessed switch
   assert.deepEqual(h.labels(), []);
   await h.press('通知設定を読み直す');
   assert.equal(h.button('全ての通知').accessibilityState.checked,true);
+});
+
+test('pending requests keep an explicit right-side account label independent of the notice dot', async t => {
+  const h = mount(t, {}, 2, 1);
+  await Renderer.act(async () => {});
+  const account = () => h.button('アカウントを開く');
+  assert.deepEqual(account().findAllByType('Text').map(row => row.props.children),
+    ['アカウント', 'フォロー申請あり']);
+  assert.deepEqual(account().props.accessibilityValue, { text: 'フォロー申請あり' });
+  assert.equal(account().findAllByType('UnreadBadge').length, 0);
+  assert.equal(h.button('お知らせを開く').findAllByType('UnreadBadge').length, 1);
+  account().props.onPress();
+  assert.deepEqual(h.navigated, ['Account']);
+  await h.refocus(0);
+  assert.equal(h.root.root.findAllByType('UnreadBadge').length, 0);
+  assert.deepEqual(account().props.accessibilityValue, { text: 'フォロー申請あり' });
+  const zero = mount(t);
+  assert.equal(zero.button('アカウントを開く').props.accessibilityValue, undefined);
 });

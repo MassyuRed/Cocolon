@@ -141,7 +141,7 @@ export default function FollowListScreen({ navigation, route }) {
 
   const { user, authOwnerGeneration } = useAuth();
   const { scope: ownerRequest, isCurrent: isOwnerCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
-  const { getFeatureUnread, setUnread } = useUnread();
+  const { settings, settingsUpdates } = useUnread();
   const { isFeatureEnabled } = useAppRuntime();
 
   const viewedUserId =
@@ -156,6 +156,7 @@ export default function FollowListScreen({ navigation, route }) {
   const [followerCount, setFollowerCount] = useState(0);
   const [countLoading, setCountLoading] = useState(false);
   const [requestCount, setRequestCount] = useState(0);
+  const [displayedRequests, setDisplayedRequests] = useState(null);
   const [requestedCount, setRequestedCount] = useState(0);
   const [requestActionLoadingId, setRequestActionLoadingId] = useState(null);
   const [emotionNotifMap, setEmotionNotifMap] = useState({});
@@ -189,7 +190,7 @@ export default function FollowListScreen({ navigation, route }) {
     setRequestActionLoadingId(null);
     setEmotionNotifBusyId(null);
   }, [ownerRequest]);
-  const requestsUnread = isSelfList && !!getFeatureUnread("EmotionLog", "requests");
+  const requestsUnread = isSelfList && settings.requests;
 
   const visibleTabs = useMemo(
     () => FOLLOW_TABS.filter((item) => isSelfList || !item.selfOnly),
@@ -222,26 +223,25 @@ export default function FollowListScreen({ navigation, route }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSelfList, tab]);
 
+  // Incoming rows are newest first. Only acknowledge the first request
+  // actually rendered, never a later arrival or a failed/background load.
   useEffect(() => {
-    if (!isSelfList || tab !== TAB_REQUESTS || !isOwnerCurrent(ownerRequest)) return;
+    if (!isSelfList || tab !== TAB_REQUESTS || !isOwnerCurrent(ownerRequest) ||
+        loading || errorText || navigation?.isFocused?.() === false ||
+        !displayedRequests || displayedRequests.selection !== selection ||
+        displayedRequests.sequence !== listRequestSeq.current) return;
 
-    let cancelled = false;
-
-    (async () => {
-      try {
-        await apiPost(FOLLOW_WIRE.routes.requestsRead, {}, ownerRequest.options);
-        if (!cancelled && isOwnerCurrent(ownerRequest)) {
-          setUnread("EmotionLog", "requests", false);
+    const { requestId } = displayedRequests;
+    if (!requestId) return;
+    apiPost(FOLLOW_WIRE.routes.requestsRead, { request_id: requestId }, ownerRequest.options)
+      .then(() => {
+        if (isOwnerCurrent(ownerRequest) && displayedRequests.sequence === listRequestSeq.current) {
+          settingsUpdates.requestsRead(displayedRequests.createdAt);
         }
-      } catch (e) {
-        console.warn("FollowListScreen mark requests read error:", e);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isSelfList, setUnread, tab, ownerRequest, isOwnerCurrent]);
+      })
+      .catch(() => { /* Keep NEW until the server confirms the read. */ });
+  }, [isSelfList, tab, ownerRequest, isOwnerCurrent, navigation, loading, errorText,
+    selection, displayedRequests, settingsUpdates]);
 
   const refreshCounts = useCallback(async () => {
     if (!viewedUserId || !isOwnerCurrent(ownerRequest)) return;
@@ -455,9 +455,11 @@ export default function FollowListScreen({ navigation, route }) {
       if (!isFresh()) return;
 
       if (tab === TAB_REQUESTS) {
-        const reqs = Array.isArray(json?.requests) ? json.requests : [];
-        const total = Number(json?.total_items);
-        setRequestCount(Number.isFinite(total) ? total : reqs.length);
+        if (!Array.isArray(json?.requests)) throw new Error("申請一覧を読み込めませんでした。");
+        const reqs = json.requests;
+        const total = Math.max(Number(json.total_items) || 0, reqs.length);
+        setRequestCount(total);
+        settingsUpdates.pendingCount(total);
 
         const list = reqs
           .map((r) => {
@@ -476,6 +478,9 @@ export default function FollowListScreen({ navigation, route }) {
           .filter(Boolean);
 
         setRows(list);
+        setDisplayedRequests({
+          selection, sequence, requestId: list[0]?._follow_request_id, createdAt: list[0]?._request_created_at,
+        });
       } else {
         const list = Array.isArray(json?.rows) ? json.rows : [];
         if (isSelfList && tab === TAB_FOLLOWERS) followerRowsScope.current = selection;
@@ -489,7 +494,7 @@ export default function FollowListScreen({ navigation, route }) {
     } finally {
       if (isFresh()) setLoading(false);
     }
-  }, [tab, viewedUserId, user, isSelfList, ownerRequest, isOwnerCurrent, selection]);
+  }, [tab, viewedUserId, user, isSelfList, ownerRequest, isOwnerCurrent, selection, settingsUpdates]);
 
   useEffect(() => {
     refreshCounts();
@@ -721,6 +726,7 @@ export default function FollowListScreen({ navigation, route }) {
       }
 
       if (!isOwnerCurrent(ownerRequest) || selectionRef.current !== selection) return;
+      settingsUpdates.pendingCount(Math.max(0, Math.max(requestCount, rows.length) - 1));
       // 一覧から除去
       setRows((prev) =>
         prev.filter((r) => String(r?._follow_request_id || "") !== String(reqId))

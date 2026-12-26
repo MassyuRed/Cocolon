@@ -183,6 +183,8 @@ export default function MainTabs() {
   const tabBarContentHeight = Math.ceil(8 + 10 + tabIconAreaHeight + tabLabelLineHeight * navigationFontScale);
   const {
     getScopeUnread,
+    settings,
+    settingsUpdates,
     getFeatureUnread,
     setUnread,
     setUnreadGroup,
@@ -300,10 +302,11 @@ export default function MainTabs() {
           getFeatureUnread("EmotionLog", "feed")
         );
       }
+      if (routeName === "Settings") return !isTutorialMode && settings.unread;
       if (routeName === "Analysis") return !!getFeatureUnread("Analysis", "selfStructure");
       return !!getScopeUnread(routeName);
     },
-    [getFeatureUnread, getScopeUnread, isTutorialMode]
+    [getFeatureUnread, getScopeUnread, isTutorialMode, settings]
   );
 
   const handleMainTabPress = React.useCallback(
@@ -782,21 +785,21 @@ export default function MainTabs() {
   const refreshEmotionLogUnreadState = React.useCallback(async () => {
     if (!isOwnerCurrent(ownerRequest)) return null;
     try {
+      const applyRequests = settingsUpdates.beginRequests();
       const json = await apiGet("/emotion-log/unread-status", ownerRequest.options);
       if (!isOwnerCurrent(ownerRequest)) return null;
       const nextFeed = !!json?.feed_unread;
       const nextRequests = !!json?.requests_unread;
       setUnread("EmotionLog", "feed", nextFeed);
-      setUnread("EmotionLog", "requests", nextRequests);
+      applyRequests(json);
       return { feed: nextFeed, requests: nextRequests };
     } catch (e) {
       if (!isOwnerCurrent(ownerRequest)) return null;
       console.warn("MainTabs: failed to refresh EmotionLog unread state", e);
-      setUnread("EmotionLog", "feed", false);
-      setUnread("EmotionLog", "requests", false);
+      // Transient network failures are not empty inboxes.
       return null;
     }
-  }, [setUnread, ownerRequest, isOwnerCurrent]);
+  }, [setUnread, settingsUpdates, ownerRequest, isOwnerCurrent]);
 
   const markEmotionLogFeedRead = React.useCallback(async (lastSeenCreatedAt = null) => {
     if (!isOwnerCurrent(ownerRequest)) return;
@@ -1024,7 +1027,7 @@ export default function MainTabs() {
   }, [refreshEmotionLogUnreadState]);
 
   useEffect(() => {
-    if (activeRouteName !== "Piece") return;
+    if (activeRouteName !== "Piece" && activeRouteName !== "Settings") return;
     (async () => { await refreshEmotionLogUnreadState(); })();
   }, [activeRouteName, refreshEmotionLogUnreadState]);
 

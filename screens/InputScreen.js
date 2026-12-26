@@ -140,7 +140,7 @@ function buildSavedPieceInput(savedInputId, expectedUserId) {
  */
 export default function InputScreen({ navigation, route, onInitialInputSettled, appStartupReady = true, saveRecovery }) {
   const { colors, themeName } = useTheme();
-  const { setUnread } = useUnread();
+  const { settingsUpdates } = useUnread();
   const { session, accountDisplayName } = useAuth();
   const {
     isTutorialMode,
@@ -346,6 +346,7 @@ useEffect(() => {
 const buildTutorialStartupCandidate = useCallback(() => null, []);
 
 const homeState = useHomeState({
+  settingsUpdates,
   currentUserId,
   isTutorialMode,
   tutorialFlagsLoaded,
@@ -377,6 +378,7 @@ const {
   markCurrentNoticePopupSeen,
   markCurrentNoticeRead,
 } = useHomeActions({
+  settingsUpdates,
   noticePopup,
   rememberDismissedNotice,
   setNoticePopup,

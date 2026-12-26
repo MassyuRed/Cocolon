@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { useAuth } from "./AuthContext";
 import { ANALYSIS_WIRE, PIECE_WIRE } from "./lib/compat/legacyWireContracts";
 
 /**
@@ -14,7 +15,7 @@ import { ANALYSIS_WIRE, PIECE_WIRE } from "./lib/compat/legacyWireContracts";
  *
  * Example scopes:
  *   - "Analysis": { weekly: true, monthly: false }
- *   - "EmotionLog": { feed: true, requests: false }
+ *   - "EmotionLog": { feed: true }
  */
 
 /**
@@ -196,7 +197,6 @@ function buildStartupHydrationData(rawStartup, options = {}) {
     const emotionLogUnread = pickObject(emotionLogUnreadSection.value);
     unreadPatch.EmotionLog = {
       feed: !!emotionLogUnread.feed_unread,
-      requests: !!emotionLogUnread.requests_unread,
     };
   }
 
@@ -302,7 +302,85 @@ function buildStartupHydrationData(rawStartup, options = {}) {
   };
 }
 
+// These badges belong to one authenticated session. A pending request can
+// remain actionable long after it has stopped being unread.
+const EMPTY_SETTINGS = { pending: false, requests: false, notices: false };
+
+function useSettingsIndicators() {
+  const { user, authOwnerGeneration } = useAuth();
+  const owner = user?.id;
+  const scope = useMemo(() => ({}), [owner, authOwnerGeneration]);
+  const [state, setState] = useState({ scope, ...EMPTY_SETTINGS });
+  if (state.scope !== scope) setState({ scope, ...EMPTY_SETTINGS });
+
+  const settingsUpdates = useMemo(() => {
+    let requestRevision = 0;
+    let latestRequestTime = NaN;
+    let noticeRevision = 0;
+    function update(patch) {
+      if (!owner) return;
+      setState(prev => {
+        if (prev.scope !== scope || Object.keys(patch).every(key => prev[key] === patch[key])) return prev;
+        return { ...prev, ...patch };
+      });
+    }
+    // Capture a revision before fetching. A delayed poll must never undo
+    // a successful read or a decision on the last pending request.
+    return {
+      beginRequests() {
+        const revision = ++requestRevision;
+        return json => {
+          const count = json?.incoming_pending_count;
+          if (revision !== requestRevision || typeof json?.requests_unread !== "boolean") return;
+          // Exact counts may be unavailable even when the newest pending
+          // row was returned. Its timestamp or an unread flag is sufficient.
+          const head = json.requests_head_created_at;
+          const headTime = typeof head === "string" ? Date.parse(head) : NaN;
+          const pending = json.requests_unread || Number.isFinite(headTime) ||
+            (Number.isInteger(count) && count > 0);
+          if (!pending && count !== 0) return;
+          latestRequestTime = headTime;
+          update({ pending, requests: json.requests_unread });
+        };
+      },
+      pendingCount(count) {
+        if (!Number.isInteger(count) || count < 0) return;
+        if (count === 0) {
+          requestRevision++;
+          latestRequestTime = NaN;
+          update({ pending: false, requests: false });
+        } else update({ pending: true });
+      },
+      requestsRead(displayedAt) {
+        if (Date.parse(displayedAt) < latestRequestTime) return;
+        requestRevision++;
+        update({ requests: false });
+      },
+      beginNotices() {
+        const revision = ++noticeRevision;
+        return json => {
+          if (revision !== noticeRevision) return;
+          if (json?.feature_enabled === false) update({ notices: false });
+          else if (Number.isFinite(json?.unread_count)) update({ notices: json.unread_count > 0 });
+        };
+      },
+      reset() {
+        latestRequestTime = NaN;
+        requestRevision++;
+        noticeRevision++;
+        update(EMPTY_SETTINGS);
+      },
+    };
+  }, [scope, owner]);
+
+  const { pending, requests, notices } = state.scope === scope ? state : EMPTY_SETTINGS;
+  return { settingsUpdates, settings: useMemo(() => ({
+    pending, requests, notices, unread: requests || notices,
+  }), [pending, requests, notices]) };
+}
+
 export function UnreadProvider({ children, initialState, initialPrefetch }) {
+  const { settings, settingsUpdates } = useSettingsIndicators();
   const [unreadState, setUnreadState] = useState(() =>
     normalizeUnreadHydrationState(initialState)
   );
@@ -410,7 +488,8 @@ export function UnreadProvider({ children, initialState, initialPrefetch }) {
   const resetAll = useCallback(() => {
     setUnreadState({});
     setPrefetchState({});
-  }, []);
+    settingsUpdates.reset();
+  }, [settingsUpdates]);
 
   // ------------------------------------------------------------
   // Prefetch cache API
@@ -672,6 +751,8 @@ export function UnreadProvider({ children, initialState, initialPrefetch }) {
   const value = useMemo(
     () => ({
       unreadState,
+      settings,
+      settingsUpdates,
       scopeUnreadMap,
       setUnread,
       setUnreadGroup,
@@ -700,6 +781,8 @@ export function UnreadProvider({ children, initialState, initialPrefetch }) {
     }),
     [
       unreadState,
+      settings,
+      settingsUpdates,
       scopeUnreadMap,
       setUnread,
       setUnreadGroup,

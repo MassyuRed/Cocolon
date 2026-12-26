@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import { useTheme } from "../theme/ThemeContext";
+import { useUnread } from "../UnreadContext";
 import { useAuth } from "../AuthContext";
 import { useOwnerRequestScope } from "../hooks/useOwnerRequestScope";
 import { makeUiTokens } from "../ui/uiTokens";
@@ -68,6 +69,7 @@ function formatNoticeDateTimeLabel(value) {
 
 export default function NoticeHistoryScreen({ navigation, route, fromSettings = false }) {
   const { user, authOwnerGeneration } = useAuth();
+  const { settingsUpdates } = useUnread();
   const { scope: ownerRequest, isCurrent: isOwnerCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
   const { colors, themeName } = useTheme();
   const ui = useMemo(() => makeUiTokens(colors, themeName), [colors, themeName]);
@@ -107,6 +109,7 @@ export default function NoticeHistoryScreen({ navigation, route, fromSettings = 
   const load = useCallback(async ({ append = false, offset = 0 } = {}) => {
     if (!isOwnerCurrent(ownerRequest)) return;
     const sequence = ++loadSequenceRef.current;
+    const applyNotices = settingsUpdates.beginNotices();
     const isFresh = () => isOwnerCurrent(ownerRequest) && sequence === loadSequenceRef.current;
     setLoadError(null);
     if (append) setLoadingMore(true);
@@ -128,6 +131,7 @@ export default function NoticeHistoryScreen({ navigation, route, fromSettings = 
             : null,
       );
       setUnreadCount(Math.max(0, Number(json?.unread_count) || 0));
+      applyNotices(json);
     } catch (e) {
       if (!isFresh()) return;
       console.warn("NoticeHistoryScreen: load failed", e);
@@ -137,7 +141,7 @@ export default function NoticeHistoryScreen({ navigation, route, fromSettings = 
       if (append) setLoadingMore(false);
       else setLoading(false);
     }
-  }, [mergeRows, ownerRequest, isOwnerCurrent]);
+  }, [mergeRows, ownerRequest, isOwnerCurrent, settingsUpdates]);
 
   useEffect(() => {
     load({ append: false, offset: 0 });
@@ -195,15 +199,14 @@ export default function NoticeHistoryScreen({ navigation, route, fromSettings = 
       const res = await markNoticesRead({ notice_ids: targetUnreadIds }, ownerRequest.options);
       if (!isOwnerCurrent(ownerRequest)) return;
       markReadLocally(targetUnreadIds, readAt);
-      setUnreadCount(fallbackUnreadCount);
-      if (typeof res?.unread_count === "number") {
-        setUnreadCount(Math.max(0, Number(res.unread_count) || 0));
-      }
+      const remaining = Number.isFinite(res?.unread_count) ? Math.max(0, res.unread_count) : fallbackUnreadCount;
+      setUnreadCount(remaining);
+      settingsUpdates.beginNotices()({ unread_count: remaining });
     } catch (e) {
       if (!isOwnerCurrent(ownerRequest)) return;
       console.warn("NoticeHistoryScreen: mark read failed", e);
     }
-  }, [items, markReadLocally, unreadCount, ownerRequest, isOwnerCurrent]);
+  }, [items, markReadLocally, unreadCount, ownerRequest, isOwnerCurrent, settingsUpdates]);
 
   useEffect(() => {
     if (!requestedOpenId || !requestedOpenKey) return;

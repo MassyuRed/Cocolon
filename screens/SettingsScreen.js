@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { SettingsConsent } from "../features/healthConsent/HealthConsent";
+import { useUnread } from "../UnreadContext";
 import { useAuth } from "../AuthContext";
 import { useTutorial } from "../TutorialContext";
 import CocolonScreenIntro from "../components/CocolonScreenIntro";
@@ -54,10 +55,14 @@ function createLocalStyles(colors, ui) {
     last: { borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
     icon: { width: 32, height: 32, flexShrink: 0, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: colors.SURFACE_TONAL },
     label: { flex: 1, minWidth: 0, color: colors.TEXT_ON_LIGHT },
+    requestStatus: {
+      maxWidth: "49%", color: colors.ON_SURFACE_TONAL, backgroundColor: colors.SURFACE_TONAL,
+      borderRadius: 12, overflow: "hidden", paddingHorizontal: 8, paddingVertical: 4, textAlign: "center",
+    },
     disabled: { opacity: 0.6 },
     footer: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 7, marginVertical: 10 },
     footerLink: { minHeight: 44, justifyContent: "center", paddingHorizontal: 3 }, footerText: { color: colors.TEXT_SUBTLE },
-  }, ui, { planMeta: "description", planName: "sectionTitle", planPrice: "description", section: "sectionTitle", label: "button", footerText: "meta" }));
+  }, ui, { planMeta: "description", planName: "sectionTitle", planPrice: "description", section: "sectionTitle", label: "button", requestStatus: "meta", footerText: "meta" }));
 }
 
 function SettingsMenuRow({ item, styles, colors, first, last }) {
@@ -68,13 +73,14 @@ function SettingsMenuRow({ item, styles, colors, first, last }) {
       accessibilityRole="button"
       accessibilityLabel={item.accessibilityLabel || item.label}
       accessibilityState={{ disabled: !!item.disabled }}
-      accessibilityValue={item.unread ? { text: "未読あり" } : undefined}
+      accessibilityValue={item.status ? { text: item.status } : item.unread ? { text: "未読あり" } : undefined}
       style={[styles.row, first && styles.first, last && styles.last, item.disabled && styles.disabled]}
     >
       <View style={styles.icon} accessible={false} importantForAccessibility="no-hide-descendants">
         <Ionicons name={item.icon} size={18} color={colors.ON_SURFACE_TONAL} />
       </View>
       <Text style={styles.label}>{item.label}</Text>
+      {item.status ? <Text style={styles.requestStatus}>{item.status}</Text> : null}
       {item.unread ? <ScreenUnreadBadge /> : null}
       <Ionicons name={item.external ? "open-outline" : "chevron-forward"} size={16} color={colors.TEXT_SUBTLE} />
     </CocolonPressable>
@@ -87,7 +93,7 @@ export function SettingsHomeContent({ navigation, subscription }) {
   const { user, authOwnerGeneration } = useAuth();
   const { isTutorialMode } = useTutorial();
   const { scope: ownerRequest, isCurrent: isOwnerCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
-  const [unreadNoticeScope, setUnreadNoticeScope] = useState(null);
+  const { settings, settingsUpdates } = useUnread();
   const [consentOwner, setConsentOwner] = useState(null);
   const canManageConsent = !isTutorialMode && !!user?.id;
   const identity = JSON.stringify([user?.id, authOwnerGeneration]);
@@ -95,19 +101,20 @@ export function SettingsHomeContent({ navigation, subscription }) {
   useFocusEffect(useCallback(() => {
     if (isTutorialMode || !isOwnerCurrent(ownerRequest)) return;
     let focused = true;
+    const applyNotices = settingsUpdates.beginNotices();
     getNoticesCurrent({}, ownerRequest.options).then((notices) => {
       if (!focused || !isOwnerCurrent(ownerRequest)) return;
-      const hasUnread = notices?.feature_enabled !== false && Number(notices?.unread_count) > 0;
-      setUnreadNoticeScope(hasUnread ? ownerRequest : null);
+      applyNotices(notices);
     }).catch((error) => {
       if (focused && isOwnerCurrent(ownerRequest)) {
         console.warn("SettingsScreen: notice status load failed", error);
       }
     });
     return () => { focused = false; };
-  }, [isTutorialMode, isOwnerCurrent, ownerRequest]));
+  }, [isTutorialMode, isOwnerCurrent, ownerRequest, settingsUpdates]));
 
-  const hasUnreadNotice = !isTutorialMode && unreadNoticeScope === ownerRequest;
+  const hasUnreadNotice = !isTutorialMode && settings.notices;
+  const requestStatus = !isTutorialMode && settings.pending ? "フォロー申請あり" : null;
   const openPlans = () => { if (!subscription.actionBusy) navigation.navigate("SubscriptionSelect"); };
   const rows = [
     { label: "プランを選ぶ", icon: "diamond-outline", onPress: openPlans, disabled: subscription.actionBusy },
@@ -135,7 +142,7 @@ export function SettingsHomeContent({ navigation, subscription }) {
         styles={styles} colors={colors} first
       />
       <SettingsMenuRow
-        item={{ label: "アカウント", accessibilityLabel: "アカウントを開く", icon: "person-outline", onPress: () => navigation.navigate("Account") }}
+        item={{ label: "アカウント", accessibilityLabel: "アカウントを開く", icon: "person-outline", status: requestStatus, onPress: () => navigation.navigate("Account") }}
         styles={styles} colors={colors}
       />
       {canManageConsent ? <SettingsMenuRow

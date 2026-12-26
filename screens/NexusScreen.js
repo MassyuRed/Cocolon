@@ -327,7 +327,6 @@ export default function NexusScreen({ navigation }) {
     if (!isOwnerCurrent(ownerRequest)) return null;
     if (isTutorialMode) {
       setUnread("EmotionLog", "feed", false);
-      setUnread("EmotionLog", "requests", false);
       return { feed: false, requests: false };
     }
 
@@ -337,7 +336,6 @@ export default function NexusScreen({ navigation }) {
       const nextFeed = !!json?.feed_unread;
       const nextRequests = !!json?.requests_unread;
       setUnread("EmotionLog", "feed", nextFeed);
-      setUnread("EmotionLog", "requests", nextRequests);
       return { feed: nextFeed, requests: nextRequests };
     } catch (e) {
       console.warn("NexusScreen: refreshEmotionLogUnreadState failed", e);

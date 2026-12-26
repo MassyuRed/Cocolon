@@ -39,7 +39,7 @@ test('startup covers the mounted home until subscription I/O and home/draft sett
   }
   const subscription={tier:'plus',isPaid:true,loading:false,subscriptionBootstrapLoaded:true,subscriptionBootstrapLoading:true};
   const tutorial={isTutorialMode:false,tutorialFlagsLoaded:true,tutorialCompleted:true};
-  const unread={getScopeUnread:no,getFeatureUnread:no,setUnread:no,setUnreadGroup:no,getPrefetchEntryFresh:no,setPrefetch:no,applyStartupSnapshot:no};
+  const unread={settings:{},settingsUpdates:{beginRequests:()=>no},getScopeUnread:no,getFeatureUnread:no,setUnread:no,setUnreadGroup:no,getPrefetchEntryFresh:no,setPrefetch:no,applyStartupSnapshot:no};
   function Navigator(props){return React.createElement('Navigator',props,React.Children.toArray(props.children)
     .filter(screen => ['Input', 'Piece'].includes(screen.props.name)));}
   const Screen=props=>typeof props.children==='function'?props.children({}):null;
@@ -271,4 +271,34 @@ test('back controls keep overrides and history priority with a registered home f
   assert.match(fs.readFileSync(path.join(ROOT,'navigation/MainTabs.js'),'utf8'),/<Tab\.Screen\s+name="Input"/);
   for(const file of ['screens/AccountScreen.js','screens/SubscriptionSelectScreen.js'])
     assert.match(fs.readFileSync(path.join(ROOT,file),'utf8'),/fallbackRouteName="Input"/);
+});
+
+test('Home hydrates Settings from existing notices and a popup read never clears pending requests', async t => {
+  const { UnreadProvider, useUnread } = load('UnreadContext.js', {
+    './AuthContext': { useAuth: () => ({ user: { id: 'A' }, authOwnerGeneration: 1 }) },
+  });
+  const { useHomeState } = load('features/home/useHomeState.js', {
+    'react-native': native,
+    '../../lib/api/home/homeStateApi': { getHomeState: async () => ({ sections: {
+      notices_current: { feature_enabled: true, unread_count: 1, popup_notice: { notice_id: 'first' } },
+    } }) },
+  });
+  const { useHomeActions } = load('features/home/useHomeActions.js', {
+    '../../lib/api/home/noticeApi': { markNoticesRead: async () => ({ unread_count: 0 }) },
+  });
+  const navigation = { addListener: () => () => {} };
+  let ctx, actions, root;
+  function Home() {
+    ctx = useUnread();
+    const home = useHomeState({ currentUserId: 'A', isTutorialMode: false, tutorialFlagsLoaded: true,
+      navigation, settingsUpdates: ctx.settingsUpdates });
+    actions = useHomeActions({ ...home, settingsUpdates: ctx.settingsUpdates });
+    return null;
+  }
+  await act(async () => { root = Renderer.create(React.createElement(UnreadProvider, null, React.createElement(Home))); });
+  t.after(() => act(() => root.unmount()));
+  assert.equal(ctx.settings.notices, true);
+  act(() => ctx.settingsUpdates.beginRequests()({ requests_unread: true, incoming_pending_count: 1 }));
+  await act(async () => actions.markCurrentNoticeRead());
+  assert.deepEqual(ctx.settings, { notices: false, pending: true, requests: true, unread: true });
 });

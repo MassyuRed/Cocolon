@@ -72,6 +72,7 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       target_user_id: 'C', target_display_name: 'C-name' }], total_items: 1 };
     if (p.includes('emotion-notification')) return { settings: [] };
     if (p === '/nexus/emotion-log') return { items: [{ id: 'notification', owner_user_id: 'C', created_at: '2026-11-07T00:00:00Z', emotions: ['不安'] }] };
+    if (p === '/emotion-log/unread-status' && control.incoming) return control.incoming;
     if (p.endsWith('/unread-status')) return { feed_unread: true, has_unread: false };
     return { items: [] };
   }
@@ -126,12 +127,21 @@ async function harness(t, file, initialTab = 'following', options = {}) {
       const target = name.startsWith('.') ? path.relative(ROOT, path.resolve(path.dirname(filename), name)) + '.js' : name;
       if (target === 'AuthContext.js') return { useAuth: () => ({ user: session()?.user, session: session(), initializing: false,
         recoveryMode: false, authOwnerGeneration: control.generation }) };
-      if (target === 'UnreadContext.js') return { useUnread: () => unread };
+      if (target === 'UnreadContext.js') return { useUnread: () => {
+        const { settings, settingsUpdates } = load(target).useUnread();
+        control.settings = settings;
+        control.settingsUpdates = settingsUpdates;
+        return { ...unread, settings, settingsUpdates };
+      } };
       if (target === 'SubscriptionContext.js') return { useSubscription: () => ({
         isPaid: ['plus', 'premium'].includes(control.tier), loading: false,
         tier: control.tier || 'free', subscriptionBootstrapLoaded: true, subscriptionBootstrapLoading: false }) };
       if (target === 'TutorialContext.js') return { useTutorial: () => ({ isTutorialMode: false, tutorialStep: 0, tutorialPieces,
         tutorialFlagsLoaded: true, tutorialCompleted: true, ensureTutorialPiecesSeed: noop, setTutorialStep: noop }) };
+      if (target === 'screens/account/useAccountSubscription.js') return { useAccountSubscription: noop };
+      if (target === 'screens/account/useAccountIdSearch.js') return { useAccountIdSearch: () => ({}) };
+      if (target === 'screens/account/useAccountProfile.js') return { useAccountProfile: () => ({}) };
+      if (target.startsWith('screens/account/Account')) return { __esModule: true, default: path.basename(target, '.js') };
       if (target === 'AppRuntimeContext.js') return { useAppRuntime: () => ({
         isFeatureEnabled: name => name === 'follower_sharing_enabled' && !!control.followerSharingEnabled,
       }) };
@@ -165,7 +175,8 @@ async function harness(t, file, initialTab = 'following', options = {}) {
   }
   const Screen = load(file).default;
   let root;
-  const element = () => React.createElement(Screen, { navigation, route: { params: { initialTab, ...options.screenParams } }, ...options.screenProps });
+  const element = () => React.createElement(load('UnreadContext.js').UnreadProvider, null,
+    React.createElement(Screen, { navigation, route: { params: { initialTab, ...options.screenParams } }, ...options.screenProps }));
   await act(async () => { root = Renderer.create(element(), { createNodeMock: options.createNodeMock }); await tick(); });
   t.after(async () => { await act(async () => root.unmount()); });
   const h = { control, calls, events, alerts, routes, root,
@@ -530,9 +541,13 @@ test('notice read is confirmed only by a same-owner receipt and a valid link sti
   await act(async () => h.root.root.findByProps({ accessibilityLabel: 'お知らせ詳細を開く' }).props.onPress());
   await h.flush();
   assert.equal(h.find('List').props.data[0].is_read, false);
+  assert.equal(h.control.settings.notices, true);
+  act(() => h.control.settingsUpdates.beginRequests()(incoming));
   h.control.failWrite = false;
   await act(async () => { await h.root.root.findByProps({ accessibilityLabel: 'リンクを開く' }).props.onPress(); });
   assert.equal(h.find('List').props.data[0].is_read, true);
+  assert.equal(h.control.settings.notices, false);
+  assert.equal(h.control.settings.requests, true);
   assert.deepEqual(h.routes, [['Account', {}]]);
   assert.ok(h.mutations().every(call => call.owner === 'A'));
 });
@@ -982,4 +997,122 @@ test('an old reflection notification opens its own question and answer outside r
   assert.deepEqual(scrolls, [{ y: 310, animated: false }, { y: 540, animated: false }]);
   assert.deepEqual(h.calls.filter(call => call.path === questionPath).map(call => call.owner), ['A', 'A']);
   assert.deepEqual(h.mutations(), []);
+});
+
+const incoming = { requests_unread: true, incoming_pending_count: 1 };
+const requestList = '/follow/requests/incoming';
+const readRequest = '/follow/requests/read';
+
+test('Settings combines independent incoming and notice badges without exposing owner or stale results', async t => {
+  const h = await harness(t, 'navigation/MainTabs.js', undefined, { incoming });
+  const show = () => {
+    const { tabBarIcon } = h.find('Navigator').props.screenOptions({ route: { name: 'Settings' } });
+    return React.Children.toArray(tabBarIcon({ focused: true }).props.children)
+      .some(child => child.type === 'UnreadBadge' && child.props.visible);
+  };
+  const updates = h.control.settingsUpdates;
+  assert.equal(show(), true);
+  assert.equal(h.control.settings.pending, true);
+  assert.equal(h.mutations().some(call => call.path === readRequest), false);
+  const stale = updates.beginRequests();
+  act(() => updates.requestsRead());
+  act(() => stale(incoming));
+  assert.equal(show(), false);
+  assert.equal(h.control.settings.pending, true);
+  act(() => updates.beginNotices()({ unread_count: 1 }));
+  assert.equal(show(), true);
+  act(() => updates.beginRequests()(incoming));
+  act(() => updates.beginNotices()({ unread_count: 0 }));
+  assert.equal(show(), true);
+  const head = "2026-12-26T00:00:00Z";
+  act(() => updates.beginRequests()({ requests_unread: true, incoming_pending_count: 0 }));
+  assert.equal(show(), true);
+  assert.equal(h.control.settings.pending, true);
+  act(() => updates.beginRequests()({ ...incoming, requests_head_created_at: head }));
+  act(() => updates.requestsRead("2026-12-25T00:00:00Z"));
+  assert.equal(show(), true, "a delayed read never acknowledges a newer request");
+  act(() => updates.beginRequests()({ requests_unread: false, incoming_pending_count: 0, requests_head_created_at: head }));
+  assert.equal(show(), false);
+  assert.equal(h.control.settings.pending, true, "pending head wins over an unavailable count");
+  act(() => updates.beginRequests()({ requests_unread: false, incoming_pending_count: 0, requests_head_created_at: null }));
+  assert.equal(show(), false);
+  assert.equal(h.control.settings.pending, false);
+  const previous = updates.beginRequests();
+  h.control.incoming = null;
+  await h.switchTo('B');
+  act(() => previous(incoming));
+  assert.equal(show(), false);
+  assert.equal(h.control.settings.pending, false);
+});
+
+test('only the owner sees a pending shortcut, with NEW until the list is seen', async t => {
+  const own = await harness(t, 'screens/AccountScreen.js');
+  const other = await harness(t, 'screens/AccountScreen.js', undefined, { screenParams: { viewedUserId: 'B' } });
+  const buttons = h => h.root.root.findAllByType('CocolonPressable')
+    .filter(node => node.props.accessibilityLabel === '承認待ちの申請を見る');
+  assert.equal(buttons(own).length, 0);
+  for (const h of [own, other]) act(() => h.control.settingsUpdates.beginRequests()(incoming));
+  assert.equal(buttons(other).length, 0);
+  assert.equal(buttons(own)[0].findAllByType('UnreadBadge').length, 1);
+  act(() => buttons(own)[0].props.onPress());
+  assert.equal(own.routes.at(-1)[0], 'FollowListScreen');
+  assert.equal(own.routes.at(-1)[1].initialTab, 'requests');
+  assert.equal(own.mutations().some(call => call.path === readRequest), false);
+  act(() => own.control.settingsUpdates.requestsRead());
+  assert.equal(buttons(own)[0].findAllByType('UnreadBadge').length, 0);
+  act(() => own.control.settingsUpdates.pendingCount(0));
+  assert.equal(buttons(own).length, 0);
+});
+
+for (const label of ['承認', '拒否']) test('a shown request is acknowledged by ID, then cleared on ' + label, async t => {
+  const h = await harness(t, 'screens/FollowListScreen.js', 'requests');
+  const reads = h.mutations().filter(call => call.path === readRequest);
+  assert.equal(reads.length, 1);
+  assert.deepEqual(JSON.parse(reads[0].options.body), { request_id: 'request' });
+  assert.equal(h.control.settings.pending, true);
+  assert.equal(h.control.settings.requests, false);
+  await act(async () => { await h.root.root.findByProps({ accessibilityLabel: 'C-name：' + label }).props.onPress(); });
+  assert.equal(h.control.settings.pending, false);
+});
+
+test('unavailable, hidden, outgoing and third-party request lists do not acknowledge incoming requests', async t => {
+  for (const [tab, opts] of [
+    ['requests', { failRead: call => call.path === requestList }],
+    ['requests', { noticeNavigation: { isFocused: () => false } }],
+    ['requests', { screenParams: { viewedUserId: 'B' } }],
+    ['requested', {}],
+    ['followers', {}],
+  ]) {
+    const h = await harness(t, 'screens/FollowListScreen.js', tab, opts);
+    assert.equal(h.mutations().some(call => call.path === readRequest), false);
+  }
+});
+
+test('NEW survives a failed read and a later cancelled request clears both indicators', async t => {
+  const h = await harness(t, 'screens/FollowListScreen.js', 'requests', {
+    failWrite: true, holdRead: call => call.path === requestList,
+  });
+  act(() => h.control.settingsUpdates.beginRequests()(incoming));
+  assert.equal(h.mutations().some(call => call.path === readRequest), false);
+  const reads = () => h.calls.filter(call => call.path === requestList);
+  for (const call of reads()) await h.resolve(call, { requests: [{ request_id: 'ID', requester_user_id: 'B' }] });
+  assert.equal(h.mutations().some(call => call.path === readRequest), true);
+  assert.equal(h.control.settings.requests, true);
+  const previous = reads().length;
+  await h.navigationEvent('focus');
+  for (const call of reads().slice(previous)) await h.resolve(call, { requests: [], total_items: 0 });
+  assert.equal(h.control.settings.pending, false);
+  assert.equal(h.control.settings.requests, false);
+  assert.equal(h.mutations().filter(call => call.path === readRequest).length, 1);
+});
+
+test('cancelling an outgoing request cannot remove an incoming request or its NEW indicator', async t => {
+  const h = await harness(t, 'screens/FollowListScreen.js', 'requested');
+  act(() => h.control.settingsUpdates.beginRequests()(incoming));
+  await act(async () => {
+    await h.root.root.findByProps({ accessibilityLabel: 'C-name：取消' }).props.onPress();
+  });
+  assert.equal(h.control.settings.pending, true);
+  assert.equal(h.control.settings.requests, true);
+  assert.equal(h.mutations().some(call => call.path === readRequest), false);
 });

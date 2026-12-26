@@ -10,6 +10,10 @@ import {
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useUnread } from "../UnreadContext";
+import { useTutorial } from "../TutorialContext";
+import UnreadBadge from "../components/UnreadBadge";
+import CocolonPressable from "../components/CocolonPressable";
 import { useAuth } from "../AuthContext";
 import { useTheme } from "../theme/ThemeContext";
 import CocolonBackButton from "../components/CocolonBackButton";
@@ -35,6 +39,8 @@ export default function AccountScreen({ navigation, route, viewedUserId }) {
   const styles = useMemo(() => createStyles(colors, ui), [colors, ui]);
 
   const { user } = useAuth();
+  const { settings } = useUnread();
+  const { isTutorialMode } = useTutorial();
   const routeViewedUserId = route?.params?.viewedUserId;
   const targetUserId = viewedUserId || routeViewedUserId || user?.id || null;
   const isSelf = !!user && String(targetUserId || "") === String(user.id);
@@ -84,6 +90,18 @@ export default function AccountScreen({ navigation, route, viewedUserId }) {
             <View style={{ width: 44 }} />
           </View>
 
+          {isSelf && !isTutorialMode && settings.pending ? (
+            <CocolonPressable
+              accessibilityRole="button"
+              accessibilityLabel="承認待ちの申請を見る"
+              accessibilityValue={settings.requests ? { text: "未読あり" } : undefined}
+              style={[styles.followBtn, styles.followBtnFollowing, { gap: 8, marginBottom: 12 }]}
+              onPress={() => followState.openFollowList("requests")}
+            >
+              <Text style={styles.followBtnText}>承認待ちの申請を見る</Text>
+              {settings.requests ? <UnreadBadge /> : null}
+            </CocolonPressable>
+          ) : null}
           <AccountProfileSection
             styles={styles}
             colors={colors}

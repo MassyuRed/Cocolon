@@ -94,7 +94,7 @@ function app(t, platform, options = {}) {
     if (name.endsWith("/WithdrawnConsentNavigator")) return renderModule("navigation/WithdrawnConsentNavigator");
     if (name.endsWith("/AppRuntimeBootstrapGate")) return React.Fragment;
     if (name.endsWith("/AppRuntimeContext")) return { AppRuntimeProvider: React.Fragment };
-    if (name.endsWith("/UnreadContext")) return { UnreadProvider: React.Fragment };
+    if (name.endsWith("/UnreadContext")) return { UnreadProvider: React.Fragment, useUnread: () => ({ settings: {}, settingsUpdates: { beginNotices: () => () => {} } }) };
     if (name.endsWith("/SubscriptionContext")) return { SubscriptionProvider: React.Fragment,
       useSubscription: () => ({ subscriptionBootstrapLoaded: true }) };
     if (name.endsWith("/iapService")) return {
