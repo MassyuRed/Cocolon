@@ -248,10 +248,11 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const signUp = async ({ email, password, displayName }) => {
+  const signUp = async ({ email, password, displayName, termsAccepted }) => {
     setAuthError("");
     setAuthLoading(true);
     try {
+      if (termsAccepted !== true) throw new Error("利用規約への同意が必要です。");
       const nextDisplayName = normalizeDisplayName(displayName) || "ユーザー";
       if (nextDisplayName.length > DISPLAY_NAME_MAX_LENGTH) {
         throw new Error(`ユーザー名は${DISPLAY_NAME_MAX_LENGTH}文字以内で入力してください。`);
@@ -266,7 +267,7 @@ export function AuthProvider({ children }) {
         email,
         password,
         options: {
-          data: { display_name: nextDisplayName },
+          data: { display_name: nextDisplayName, terms_version: "terms-20261223", terms_accepted: termsAccepted },
           emailRedirectTo,
           // 旧バージョン互換（supabase-js v1 系）
           redirectTo: emailRedirectTo,

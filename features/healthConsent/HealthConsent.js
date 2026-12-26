@@ -10,6 +10,7 @@ import FirstVisitNavigator from "./FirstVisitNavigator";
 import { useAuth } from "../../AuthContext";
 import { useTutorial } from "../../TutorialContext";
 import { useOwnerRequestScope } from "../../hooks/useOwnerRequestScope";
+import ConsentCheckbox from "../../components/ConsentCheckbox";
 import CocolonButton from "../../components/CocolonButton";
 import { makeUiTokens, MODAL_ORIENTATIONS } from "../../ui/uiTokens";
 import { useTheme } from "../../theme/ThemeContext";
@@ -57,12 +58,17 @@ function ConsentDialog({ owner, generation, children, onClose }) {
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(null);
+  const [checks, setChecks] = useState(null);
   const [linkError, setLinkError] = useState(false);
   const [exitError, setExitError] = useState(false);
   const request = useRef(null);
   const settings = !!onClose;
   const current = result?.scope === scope ? result : null;
   const record = current?.record;
+  // Bind the two choices to this exact read. A new account, foreground
+  // session, retry, withdrawal or changed receipt starts with both unchecked.
+  const health = !!record && checks?.source === current && checks.health === true;
+  const overseas = !!record && checks?.source === current && checks.overseas === true;
   const granted = record?.decision === "granted";
   const withdrawn = record?.decision === "withdrawn";
   const busy = saving === scope;
@@ -107,13 +113,23 @@ function ConsentDialog({ owner, generation, children, onClose }) {
     return () => { active = false; };
   }, [attempt, scope, isCurrent, settings, withdraw, confirmRecord]);
 
+  function changeCheck(field, value) {
+    if (!record || !isCurrent(scope) || request.current === scope) return;
+    setChecks(previous => ({
+      ...(previous?.source === current ? previous : { source: current }),
+      [field]: value,
+    }));
+  }
+
   async function save(decision) {
     if (!record || !isCurrent(scope) || request.current === scope) return;
     const grant = decision === "granted";
+    if (grant && !(health && overseas)) return;
     request.current = scope;
     setSaving(scope);
     try {
-      const confirmed = await healthConsentClient.save(scope.options, record, decision, grant, grant);
+      const confirmed = await healthConsentClient.save(scope.options, record, decision,
+        grant && health, grant && overseas);
       if (!isCurrent(scope)) return;
       confirmRecord(confirmed);
       if (settings && withdraw) withdraw(confirmed);
@@ -135,6 +151,7 @@ function ConsentDialog({ owner, generation, children, onClose }) {
     request.current = scope;
     setSaving(scope);
     setExitError(false);
+    setChecks(null);
     try {
       await signOut({ skipPushTokenClear: true, rethrow: true, expectedUserId: owner });
     } catch {
@@ -204,6 +221,7 @@ function ConsentDialog({ owner, generation, children, onClose }) {
             </Text> : null}
             <Text style={text}>Emlisでは、ご自身の健康に関することも記録できます。健康情報の取り扱いについて、以下の内容をご確認ください。</Text>
             <Text style={text}>病歴、診断名、治療内容などが記録や回答に含まれると、その内容も保存されます。EmlisAIは、返事や問い、分析結果、ピースを作るために、関連する履歴を含めて必要な部分を原文のまま処理することがあります。</Text>
+            <Text style={text}>健康情報を含まない通常の記録も、AI処理のため国外の委託先で取り扱います。</Text>
             <Text style={text}>AI処理を米国のRunpod Inc.に委託します。計算はスウェーデンで行います。保守やログ、バックアップには米国など他の国が関わることがあります。</Text>
             <View>
               <View style={styles.details}>
@@ -226,7 +244,11 @@ function ConsentDialog({ owner, generation, children, onClose }) {
             </> : <>
               <Text style={text}>同意は設定から撤回できます。撤回後は新たな文章入力やAIによる生成ができなくなります。</Text>
               <Text style={text}>上記の健康情報の取得・保存、EmlisAIでの利用および国外の委託先への提供について、ご同意いただける場合は「同意する」を選択してください。</Text>
-              <CocolonButton title="同意する" disabled={busy} onPress={() => save("granted")} />
+              <ConsentCheckbox label="健康情報の取得・保存およびEmlisAIによる利用に同意します。"
+                checked={health} disabled={busy} onChange={value => changeCheck("health", value)} />
+              <ConsentCheckbox label="AI処理に必要な情報を国外の委託先に提供することに同意します。"
+                checked={overseas} disabled={busy} onChange={value => changeCheck("overseas", value)} />
+              <CocolonButton title="同意する" disabled={busy || !health || !overseas} onPress={() => save("granted")} />
             </>}
             {busy ? <Text accessibilityLiveRegion="polite" style={text}>設定を保存しています…</Text> : null}
           </> : null}

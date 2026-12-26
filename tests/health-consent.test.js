@@ -116,6 +116,7 @@ function app(t, platform, options = {}) {
     if (name.endsWith("/FirstVisitNavigator")) return renderModule("features/healthConsent/FirstVisitNavigator");
     if (name.endsWith("/uiTokens")) return { makeUiTokens: () => ({ typography: {} }) };
     if (name.endsWith("/applyTypographyTokens")) return { applyTypographyTokens: styles => styles };
+    if (name.endsWith("/ConsentCheckbox")) return renderModule("components/ConsentCheckbox");
     if (name.endsWith("/healthConsentClient")) return contract;
     if (name.endsWith("/healthConsentStore")) return renderModule("features/healthConsent/healthConsentStore");
     if (name.endsWith("/supabase")) return { supabase };
@@ -165,7 +166,37 @@ function app(t, platform, options = {}) {
     } };
 }
 
+async function checkBoth(a) {
+  const before = a.calls.length;
+  const state = () => a.checks().map(node => node.props.accessibilityState.checked);
+  const grant = () => a.button("同意する");
+  assert.deepEqual(state(), [false, false]);
+  assert.equal(grant().props.disabled, true);
+  for (const [i, expected] of [[0, [true, false]], [1, [true, true]], [0, [false, true]], [0, [true, true]]]) {
+    await a.press(a.checks()[i]);
+    assert.deepEqual(state(), expected);
+    assert.equal(grant().props.disabled, !expected.every(Boolean));
+    if (grant().props.disabled) await act(async () => grant().props.onPress());
+  }
+  assert.equal(a.calls.length, before);
+}
+
 for (const os of ["ios", "android"]) {
+  test(os + " an unsubmitted choice never survives resume or an ambiguous write", async t => {
+    const a = app(t, os);
+    await a.show();
+    await checkBoth(a);
+    await a.appState("background");
+    await a.appState("active");
+    await checkBoth(a);
+    a.flow.transport = async () => ({ conflict: true });
+    await a.press(a.button("同意する"));
+    a.flow.transport = null;
+    await a.press(a.button("設定を読み直す"));
+    await checkBoth(a);
+    assert.equal(a.calls.filter(c => c.method === "PUT").length, 1);
+    assert.equal(a.button("同意しない").props.disabled, false);
+  });
   test(os + " decline logs out without granting, blocks duplicates, and reports failure", async t => {
     let finish;
     const a = app(t, os, { signOutAction: () => new Promise((resolve, reject) => { finish = { resolve, reject }; }) });
@@ -229,7 +260,11 @@ for (const os of ["ios", "android"]) {
     assert.equal(a.all("NavigationContainer").length, 0);
     assert.equal(a.all("NoticeModal").length, 0);
     assert.ok(!a.flow.notifications);
-    assert.equal(a.checks().length, 0);
+    assert.deepEqual(a.checks().map(c => c.props.accessibilityLabel), [
+      "健康情報の取得・保存およびEmlisAIによる利用に同意します。",
+      "AI処理に必要な情報を国外の委託先に提供することに同意します。",
+    ]);
+    assert.ok(a.all("Text").some(x => String(x.props.children).includes("健康情報を含まない通常の記録も、AI処理のため国外の委託先で取り扱います。")));
     assert.deepEqual(a.all("CocolonButton").map(n => n.props.title), ["同意する", "同意しない"]);
     assert.ok(a.all("Text").some(x => String(x.props.children).includes("国外の委託先への提供について、ご同意いただける場合は")));
     assert.ok(a.all("Text").some(x => String(x.props.children).includes("Emlisでは、ご自身の健康に関することも記録できます。健康情報の取り扱いについて、以下の内容をご確認ください。")));
@@ -238,11 +273,12 @@ for (const os of ["ios", "android"]) {
     const links = a.all("Pressable").filter(x => x.props.accessibilityRole === "link");
     for (const link of links) await a.press(link);
     assert.deepEqual(a.urls, ["https://emlis.app/terms#health", "https://emlis.app/privacy#health", "https://emlis.app/privacy#partners"]);
+    await checkBoth(a);
     const grant = a.button("同意する");
     await act(async () => { grant.props.onPress(); grant.props.onPress(); });
     assert.equal(a.calls.length, 2);
     assert.deepEqual(a.calls[1].body, { version: "emlis-20261223-v2", decision: "granted",
-      health: true, overseas: true, expected_revision: 0 });
+      health: true, overseas: true, form_version: "checks-20261226-v1", expected_revision: 0 });
     assert.equal(a.all("NoticeModal")[0].props.visible, true);
     assert.equal(a.flow.notifications, 1);
     assert.ok(a.flow.opened);
@@ -349,6 +385,7 @@ for (const os of ["ios", "android"]) {
     await act(async () => a.all("SettingsOtherScreen")[0].props.navigation.goBack());
     a.flow.settings = false;
     await a.press(a.button("健康情報の取り扱い"));
+    await checkBoth(a);
     await a.press(a.button("同意する"));
     assert.equal(a.calls.at(-1).body.expected_revision, 2);
     assert.equal(a.all("NoticeModal").length, 1);
@@ -361,6 +398,7 @@ test("stale account, legacy refusal, ambiguous write and withdrawal cannot unloc
   assert.equal(a.all("NavigationContainer").length, 0);
   let resolve;
   a.flow.transport = () => new Promise(done => { resolve = done; });
+  await checkBoth(a);
   await a.press(a.button("同意する"));
   a.flow.owner = "fixture-user-b";
   a.flow.record = pending(a.flow.owner);
@@ -369,6 +407,7 @@ test("stale account, legacy refusal, ambiguous write and withdrawal cannot unloc
   await act(async () => resolve(choose(choose(pending(), "declined"), "granted")));
   assert.equal(a.all("NavigationContainer").length, 0);
   a.flow.transport = async () => ({ conflict: true });
+  await checkBoth(a);
   await a.press(a.button("同意する"));
   assert.equal(a.all("NavigationContainer").length, 0);
   a.flow.transport = null;
@@ -434,7 +473,9 @@ test("invalid records, partial consent, stale revisions and owner mismatches are
     value = { ...pending(), ...patch };
     await assert.rejects(service.read(options));
   }
-  await assert.rejects(service.save(options, pending(), "granted", true, false));
+  for (const [health, overseas] of [[true, false], [false, true], [true, undefined], ["true", true]]) {
+    await assert.rejects(service.save(options, pending(), "granted", health, overseas));
+  }
   await assert.rejects(service.save(options, pending(), "withdrawn", false, false));
   await assert.rejects(service.save(options, pending(), "declined", false, false));
   assert.equal(writes, 0);
@@ -444,4 +485,86 @@ test("invalid records, partial consent, stale revisions and owner mismatches are
     value = { ...choose(pending(), "granted"), revision };
     await assert.rejects(service.save(options, pending(), "granted", true, true));
   }
+});
+
+for (const os of ["ios", "android"]) test(os + " registration requires a fresh, explicit terms check", async t => {
+  const urls = [], registrations = [];
+  const supabase = { auth: {
+    getSession: async () => ({ data: { session: null } }),
+    onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+    signUp: async args => {
+      registrations.push(args);
+      return { data: { user: null, session: null } };
+    },
+  } };
+  function resolve(name) {
+    if (name === "react") return React;
+    if (name === "react-native") return {
+      Platform: { OS: os }, StyleSheet: { create: x => x },
+      KeyboardAvoidingView: "KeyboardAvoidingView", ScrollView: "ScrollView",
+      Text: "Text", TextInput: "TextInput", View: "View", TouchableOpacity: "TouchableOpacity", Pressable: "Pressable",
+      Linking: { getInitialURL: async () => null, openURL: async url => urls.push(url) },
+    };
+    if (name === "react-native-safe-area-context") return { SafeAreaView: "Safe" };
+    if (name.endsWith("/ThemeContext")) return { useTheme: () => ({ colors: {} }) };
+    if (name.endsWith("/uiTokens")) return { makeUiTokens: () => ({ typography: {}, layout: {}, radius: {}, shadow: {} }) };
+    if (name.endsWith("/ConsentCheckbox")) return load("components/ConsentCheckbox", resolve);
+    if (name.endsWith("/supabase")) return { supabase };
+    if (name.endsWith("/AuthContext")) return auth;
+    return name.split("/").pop();
+  }
+  const auth = load("AuthContext", resolve);
+  const Screen = load("AuthScreen", resolve).default;
+  let root, context;
+  function Form() {
+    context = auth.useAuth();
+    return h(Screen);
+  }
+  await act(async () => { root = Renderer.create(h(auth.AuthProvider, null, h(Form))); });
+  t.after(() => act(() => root.unmount()));
+  const all = type => root.root.findAllByType(type);
+  const action = () => all("CocolonButton")[0];
+  const change = (label, value) => act(() => all("TextInput").find(n => n.props.accessibilityLabel === label).props.onChangeText(value));
+  const toggle = () => act(() => all("TouchableOpacity").at(-1).props.onPress());
+  const box = () => all("Pressable").find(n => n.props.accessibilityRole === "checkbox");
+  const check = () => act(() => box().props.onPress());
+  assert.equal(box(), undefined);
+  await act(async () => {
+    for (const termsAccepted of [undefined, false, "true"]) {
+      await assert.rejects(context.signUp({ termsAccepted }), /利用規約への同意/);
+    }
+  });
+  toggle();
+  assert.equal(box().props.accessibilityLabel, "利用規約に同意します。");
+  assert.equal(box().props.accessibilityState.checked, false);
+  for (const link of all("TouchableOpacity").filter(n => n.props.accessibilityRole === "link")) {
+    await act(async () => link.props.onPress());
+  }
+  assert.deepEqual(urls, ["https://emlis.app/terms", "https://emlis.app/privacy"]);
+  change("メールアドレス", "one@example.test");
+  change("パスワード", "test-only");
+  change("パスワード（確認）", "test-only");
+  change("ユーザー名", "  テスト  ");
+  assert.equal(action().props.disabled, true);
+  await act(async () => action().props.onPress());
+  assert.equal(registrations.length, 0);
+  check();
+  assert.equal(action().props.disabled, false);
+  change("メールアドレス", "two@example.test");
+  assert.equal(box().props.accessibilityState.checked, false);
+  assert.equal(action().props.disabled, true);
+  check();
+  toggle();
+  assert.equal(box(), undefined);
+  assert.equal(action().props.disabled, false);
+  toggle();
+  assert.equal(action().props.disabled, true);
+  check();
+  await act(async () => action().props.onPress());
+  assert.equal(registrations.length, 1);
+  assert.deepEqual(registrations[0].options.data, {
+    display_name: "テスト", terms_version: "terms-20261223", terms_accepted: true,
+  });
+  assert.equal(action().props.title, "ログイン");
+  assert.equal(box(), undefined);
 });

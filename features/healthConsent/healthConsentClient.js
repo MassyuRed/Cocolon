@@ -30,6 +30,7 @@ export function createHealthConsentClient(apiJson) {
         throw new Error("Invalid consent change");
       }
       const body = { version: HEALTH_CONSENT_VERSION, decision, health, overseas, expected_revision: previous.revision };
+      if (grant) body.form_version = "checks-20261226-v1";
       const result = validate(await apiJson(endpoint, { method: "PUT", expectedUserId, signal, body }), expectedUserId);
       if (result.decision !== decision || result.revision !== previous.revision + 1) {
         throw new Error("Consent change was not confirmed");

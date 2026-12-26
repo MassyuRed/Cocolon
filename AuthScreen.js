@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import ConsentCheckbox from "./components/ConsentCheckbox";
 import CocolonButton from "./components/CocolonButton";
 import { useAuth } from "./AuthContext"; // 置いた場所によってパス調整してね
 import { useTheme } from "./theme/ThemeContext";
@@ -46,6 +48,18 @@ export default function AuthScreen() {
   const [mode, setMode] = useState(recoveryMode ? "reset" : "signin");
 
   const [email, setEmail] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [linkError, setLinkError] = useState(false);
+
+  function openPolicy(page) {
+    setLinkError(false);
+    Linking.openURL("https://emlis.app/" + page).catch(() => setLinkError(true));
+  }
+
+  function resetTerms() {
+    setTermsAccepted(false);
+    setLinkError(false);
+  }
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -65,6 +79,7 @@ export default function AuthScreen() {
   }, [recoveryMode]);
 
   const toggleSignMode = () => {
+    resetTerms();
     setMode((m) => (m === "signin" ? "signup" : "signin"));
     setInfo("");
     clearAuthError?.();
@@ -83,6 +98,7 @@ export default function AuthScreen() {
   };
 
   const goSignUp = () => {
+    resetTerms();
     setMode("signup");
     setInfo("");
     clearAuthError?.();
@@ -128,7 +144,7 @@ export default function AuthScreen() {
     }
     if (mode === "signup") {
       const nextDisplayName = normalizeDisplayName(displayName);
-      if (!email || !password || !password2 || !nextDisplayName) return true;
+      if (!termsAccepted || !email || !password || !password2 || !nextDisplayName) return true;
       if (nextDisplayName.length > DISPLAY_NAME_MAX_LENGTH) return true;
       if (password !== password2) return true;
       return false;
@@ -144,7 +160,7 @@ export default function AuthScreen() {
     }
 
     return true;
-  }, [authLoading, mode, email, password, password2, displayName, newPassword, newPassword2]);
+  }, [authLoading, mode, email, password, password2, displayName, newPassword, newPassword2, termsAccepted]);
 
   const primaryButtonLabel = useMemo(() => {
     switch (mode) {
@@ -197,7 +213,9 @@ export default function AuthScreen() {
           setInfo(`ユーザー名は${DISPLAY_NAME_MAX_LENGTH}文字以内で入力してください。`);
           return;
         }
-        const result = await signUp({ email, password, displayName: nextDisplayName });
+        if (disabled || !termsAccepted) return;
+        const result = await signUp({ email, password, displayName: nextDisplayName, termsAccepted });
+        resetTerms();
         if (result?.needsConfirmation) {
           setInfo(`${result.message}\n（メール認証が完了したらログインできます）`);
           setMode("signin");
@@ -310,7 +328,10 @@ export default function AuthScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={value => {
+                    if (mode === "signup" && email !== value) setTermsAccepted(false);
+                    setEmail(value);
+                  }}
                 />
               </View>
 
@@ -366,11 +387,22 @@ export default function AuthScreen() {
                 </View>
               )}
 
-              {mode === "signup" ? (
+              {mode === "signup" ? <>
                 <Text style={styles.noteText}>
                   ※ユーザー名は、他ユーザーに公開されます。（{DISPLAY_NAME_MAX_LENGTH}文字まで）
                 </Text>
-              ) : null}
+                <View style={styles.policyLinks}>
+                  <TouchableOpacity accessibilityRole="link" onPress={() => openPolicy("terms")} style={styles.policyLink}>
+                    <Text style={styles.switchText}>利用規約</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity accessibilityRole="link" onPress={() => openPolicy("privacy")} style={styles.policyLink}>
+                    <Text style={styles.switchText}>プライバシーポリシー</Text>
+                  </TouchableOpacity>
+                </View>
+                {linkError && <Text accessibilityRole="alert" style={styles.error}>ページを開けませんでした。もう一度お試しください。</Text>}
+                <ConsentCheckbox label="利用規約に同意します。" checked={termsAccepted}
+                  disabled={authLoading} onChange={setTermsAccepted} />
+              </> : null}
 
               {/* 「パスワードを忘れた方はこちら」 */}
               {mode === "signin" && (
@@ -455,6 +487,8 @@ function createStyles(COLORS, ui) {
     error: { ...ui.typography.description, color: COLORS.ERROR, backgroundColor: COLORS.ERROR_BG, padding: 12, borderRadius: 12, marginBottom: 12 },
     info: { ...ui.typography.description, color: COLORS.ON_SURFACE_TONAL, backgroundColor: COLORS.SURFACE_TONAL, padding: 12, borderRadius: 12, marginBottom: 12 },
     noteText: { ...ui.typography.description, color: COLORS.TEXT_SUBTLE, marginBottom: 12 },
+    policyLinks: { flexDirection: "row", flexWrap: "wrap", columnGap: 16 },
+    policyLink: { justifyContent: "center", minHeight: 44 },
     bottomLinks: { marginTop: 8 },
     switchMode: { minHeight: 44, marginTop: 12, alignItems: "center", justifyContent: "center" },
     switchText: { ...ui.typography.description, color: COLORS.TITLE_GOLD, textAlign: "center", textDecorationLine: "underline" },
