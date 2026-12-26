@@ -7,6 +7,7 @@ const deferred = () => { let resolve; const promise = new Promise(a => { resolve
 const tick = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 const strip = source => source.replace(/^import\s[\s\S]*?;\r?\n/gm, '').replace(/^export\s+(?:default\s+)?(?=(?:async\s+)?(?:function|const)\b)/gm, '');
 
+const initialPush = { user_id: 'A', all: true, emotion: true, follow_request: false, watashi_map: null, theme: null };
 function harness(file, exportName, args = {}) {
   let owner = 'A', generation = 0, cursor = 0, dirty = false, value, sessionWait = null, writeWait = null;
   const slots = [], effects = [], gets = [], writes = [], alerts = [], signouts = [], users = new Map();
@@ -26,7 +27,7 @@ function harness(file, exportName, args = {}) {
     }
     const body = JSON.parse(opts.body); writes.push({ url, owner: target, body });
     if (writeWait) await writeWait.promise;
-    return response(body);
+    return response(url.endsWith('/account/push-preferences') ? { ...initialPush, ...body } : body);
   };
   const cb = { Platform: { OS: 'android' }, supabase: { auth }, readRuntimeApiBaseUrl: () => 'https://example.test', captureApiError() {},
     fetch, AbortController, setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return t; }, clearTimeout, process: { env: {} } };
@@ -37,8 +38,7 @@ function harness(file, exportName, args = {}) {
     useTheme: () => ({ colors: {}, themeName: 'default' }), useAnalysisMenuStyles: () => ({ ui: {} }),
     createLocalStyles: () => ({}), THEME_VARIANTS: {},
     useUnread: () => ({ setUnread() {} }), useTutorial: () => ({}), useAppRuntime: () => ({ isFeatureEnabled: () => true }),
-    clearDeletedAccountLocalState: async () => {}, EMOTION_NOTIFICATION_GLOBAL_OWNER_ID: 'global',
-    resolveEmotionNotificationEnabled: () => true,
+    clearDeletedAccountLocalState: async () => {},
     ACCOUNT_WIRE: { routes: { visibilityMe: '/account/visibility/me', status: '/account/status' } }, FOLLOW_WIRE: { routes: { create: '/follow/create', delete: '/follow/delete' } },
     buildFollowStatsPath: id => '/follow/stats/' + id,
     readShareCode: value => value?.share_code, readConnectCode: value => value?.connect_code,
@@ -53,11 +53,25 @@ function harness(file, exportName, args = {}) {
       if (!before || deps.some((v,j) => !Object.is(v,before.deps[j]))) { slots[i] = { deps }; effects.push(() => { before?.cleanup?.(); slots[i].cleanup = fn(); }); }
     },
   };
+  bindings.useCallback = (fn, deps) => {
+    const i = slot(() => null);
+    if (!slots[i] || deps.some((v,j) => v !== slots[i].deps[j])) slots[i] = {fn, deps};
+    return slots[i].fn;
+  };
+  bindings.useFocusEffect = fn => bindings.useEffect(fn, [fn]);
+  const active = candidate => candidate.owner === owner && candidate.generation === generation;
+  bindings.useOwnerRequestScope = (id, version) => {
+    const i = slot(() => null);
+    if (!slots[i] || !active(slots[i])) slots[i] = {owner:id, generation:version, options:{expectedUserId:id,signal:new AbortController().signal}};
+    return {scope: slots[i], isCurrent:active};
+  };
   let source = read(file);
   if (exportName.startsWith('Settings')) {
-    source = source.slice(source.indexOf('export default function ' + exportName));
+    const helpers = exportName === 'SettingsAppSettingsScreen'
+      ? source.slice(source.indexOf('const PUSH_PREFERENCES ='), source.indexOf('function createLocalStyles')) : '';
+    source = helpers + source.slice(source.indexOf('export default function ' + exportName));
     source = source.slice(0, source.indexOf('  const Container = embedded ? View : AnalysisMenuScroll;')) +
-      (exportName === 'SettingsAppSettingsScreen' ? 'return {updatePushEnabled,updateEmotionNotificationEnabled};\n}' : 'return {handleDeleteAccount,executeDeleteAccount};\n}');
+      (exportName === 'SettingsAppSettingsScreen' ? 'return {updatePreference,preferences};\n}' : 'return {handleDeleteAccount,executeDeleteAccount};\n}');
   }
   const Component = Function(...Object.keys(bindings), strip(source) + '\nreturn ' + exportName + ';')(...Object.values(bindings));
   const render = () => { cursor = 0; dirty = false; value = Component({ user: currentUser(), targetUserId: owner, isSelf: true, navigation: {}, ...args }); while (effects.length) effects.shift()(); return value; };
@@ -99,24 +113,30 @@ for (const hook of ['useAccountVisibility','useAccountFollowState']) {
 }
 
 test('notification all-off cannot cascade from A into B after the first pending request', async () => {
-  const p = harness('screens/SettingsAppSettingsScreen.js','SettingsAppSettingsScreen'); await p.settle(); await p.resolveAllGets({});
-  const held = p.holdSession(), work = p.value.updatePushEnabled(false); await tick(); p.switchTo('B'); held.resolve(); await work; await p.settle();
+  const p = harness('screens/SettingsAppSettingsScreen.js','SettingsAppSettingsScreen'); await p.settle(); await p.resolveAllGets(initialPush);
+  const held = p.holdSession(), work = p.value.updatePreference('all',false); await tick(); p.switchTo('B'); held.resolve(); await work; await p.settle();
   assert.equal(p.writes.length,0);
 });
 
-test('same-owner notification all-off keeps the active setting writes and omits retired report and question settings', async () => {
-  const p = harness('screens/SettingsAppSettingsScreen.js','SettingsAppSettingsScreen'); await p.settle(); await p.resolveAllGets({});
-  await p.value.updatePushEnabled(false); await p.settle();
-  assert.deepEqual(p.writes.map(x => x.owner),['A','A']);
-  assert.ok(p.writes.every(({ url }) => !url.includes('report-distribution') && !url.includes('today-question')));
+test('all-off writes only the master switch without changing saved details or feed eligibility', async () => {
+  const p = harness('screens/SettingsAppSettingsScreen.js','SettingsAppSettingsScreen'); await p.settle(); await p.resolveAllGets(initialPush);
+  await p.value.updatePreference('all',false); await p.settle();
+  assert.deepEqual(p.writes, [{ url:'https://example.test/account/push-preferences', owner:'A', body:{all:false} }]);
+  assert.deepEqual(p.value.preferences,{...initialPush,all:false});
+  await p.value.updatePreference('emotion',false);
+  assert.equal(p.writes.length,1);
 });
 
-test('notification all-off stops after its A profile response when B is active', async () => {
-  const p = harness('screens/SettingsAppSettingsScreen.js','SettingsAppSettingsScreen'); await p.settle(); await p.resolveAllGets({});
-  const held = p.holdWrite(), work = p.value.updatePushEnabled(false); await tick();
+test('notification all-off ignores a late response for A while B is active', async () => {
+  const p = harness('screens/SettingsAppSettingsScreen.js','SettingsAppSettingsScreen'); await p.settle(); await p.resolveAllGets(initialPush);
+  const held = p.holdWrite(), work = p.value.updatePreference('all',false); await tick();
   assert.equal(p.writes.length,1); assert.equal(p.writes[0].owner,'A');
   p.switchTo('B'); held.resolve(); await work; await p.settle();
   assert.equal(p.writes.length,1);
+  assert.equal(p.value.preferences,null);
+  await p.resolveAllGets({...initialPush,user_id:'B',emotion:false});
+  assert.equal(p.value.preferences.user_id,'B');
+  assert.equal(p.value.preferences.all,true);
 });
 
 test('normal visibility read and edit retain their existing boolean fields', async () => {

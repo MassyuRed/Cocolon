@@ -1,13 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import { useAuth } from "../AuthContext";
 import CocolonPressable from "../components/CocolonPressable";
 import CocolonSwitch from "../components/CocolonSwitch";
 import { applyTypographyTokens } from "../ui/applyTypographyTokens";
-import { apiGet, apiPatch, apiPost } from "../lib/apiClient";
-import { EMOTION_NOTIFICATION_WIRE, readEmotionNotificationOwnerId } from "../lib/compat/legacyWireContracts";
+import { apiGet, apiPatch } from "../lib/apiClient";
+import { useOwnerRequestScope } from "../hooks/useOwnerRequestScope";
 import {
   THEME_LABELS_JA,
   THEME_PALETTES,
@@ -20,33 +21,19 @@ import {
   useAnalysisMenuStyles,
 } from "./AnalysisMenuCommon";
 
-const EMOTION_NOTIFICATION_GLOBAL_OWNER_ID = EMOTION_NOTIFICATION_WIRE.globalOwnerCompatId;
+const PUSH_PREFERENCES = "/account/push-preferences";
+const NOTIFICATION_TYPES = [
+  { field: "emotion", label: "感情通知" },
+  { field: "follow_request", label: "フォロー申請" },
+  { field: "watashi_map", label: "わたしマップの更新" },
+  { field: "theme", label: "わたしを知る問い", hint: "次のテーマの問いを受け取れるときに通知します。" },
+];
 
-function resolveEmotionNotificationEnabled(payload) {
-  const list = Array.isArray(payload)
-    ? payload
-    : Array.isArray(payload?.settings)
-    ? payload.settings
-    : Array.isArray(payload?.data)
-    ? payload.data
-    : [];
-
-  const row = list.find((item) => {
-    const notificationOwnerUserId = readEmotionNotificationOwnerId(item, "");
-
-    return String(notificationOwnerUserId || "").trim() === EMOTION_NOTIFICATION_GLOBAL_OWNER_ID;
-  });
-
-  if (!row || typeof row !== "object") return true;
-
-  const enabled =
-    row?.is_enabled ??
-    row?.isEnabled ??
-    row?.enabled ??
-    row?.is_on ??
-    row?.isOn;
-
-  return typeof enabled === "boolean" ? enabled : true;
+function validPreferences(data, owner) {
+  return data?.user_id === owner && typeof data.all === "boolean"
+    && typeof data.emotion === "boolean" && typeof data.follow_request === "boolean"
+    && (data.watashi_map === null || typeof data.watashi_map === "boolean")
+    && (data.theme === null || typeof data.theme === "boolean");
 }
 
 function createLocalStyles(colors, ui) {
@@ -150,7 +137,7 @@ function SettingSectionRow({ icon, label, summary, expanded, onPress, position }
       style={[localStyles.sectionRow, position === "first" && localStyles.firstRow, position === "last" && localStyles.lastRow]}
       onPress={onPress}
       accessibilityState={{ expanded }}
-      accessibilityLabel={`${label}の設定を${expanded ? "閉じる" : "開く"}`}
+      accessibilityLabel={`${label}を${expanded ? "閉じる" : "開く"}`}
       accessibilityValue={{ text: summary }}
     >
       <View style={localStyles.sectionIcon} accessible={false} importantForAccessibility="no-hide-descendants">
@@ -205,6 +192,7 @@ function SettingSwitchRow({
   label,
   value,
   onValueChange,
+  hint,
   disabled = false,
 }) {
   const { colors, ui } = useAnalysisMenuStyles();
@@ -226,12 +214,17 @@ function SettingSwitchRow({
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
       accessibilityLabel={label}
+      accessibilityHint={hint}
     >
       <View style={localStyles.optionRowInner}>
-        <Text style={[localStyles.optionLabel, disabled && { color: colors.TEXT_SUBTLE }]}>{label}</Text>
+        <View style={localStyles.sectionContent}>
+          <Text style={localStyles.sectionLabel}>{label}</Text>
+          {hint ? <Text style={localStyles.sectionMeta}>{hint}</Text> : null}
+        </View>
         <CocolonSwitch
           containerStyle={{ flexShrink: 0 }}
           accessible={false}
+          iosRightInset={0}
           value={value}
           onValueChange={onValueChange}
           disabled={disabled}
@@ -244,24 +237,17 @@ function SettingSwitchRow({
 export default function SettingsAppSettingsScreen({ navigation, embedded = false }) {
   const { colors, themeName, setThemeName } = useTheme();
   const { user, authLoading, authOwnerGeneration } = useAuth();
-  const ownerRequestRef = useRef(null);
+  const { scope, isCurrent } = useOwnerRequestScope(user?.id, authOwnerGeneration);
   const { ui } = useAnalysisMenuStyles();
   const localStyles = useMemo(() => createLocalStyles(colors, ui), [colors, ui]);
   const [expandedSection, setExpandedSection] = useState(null);
-  const [notificationReadFailures, setNotificationReadFailures] = useState({});
-  const [localProcessing, setLocalProcessing] = useState(false);
-  const [pushEnabled, setPushEnabled] = useState(true);
-  const [pushLoading, setPushLoading] = useState(true);
-  const [emotionNotificationEnabled, setEmotionNotificationEnabled] = useState(true);
-  const [emotionNotificationLoading, setEmotionNotificationLoading] = useState(true);
-
-  const isBusy = authLoading || localProcessing;
-  const notificationSettingsLoading =
-    pushLoading ||
-    emotionNotificationLoading;
-
-  const failedNotificationLabels = Object.entries({ push: '全ての通知', emotion: '感情通知' })
-    .filter(([key]) => !!user?.id && notificationReadFailures[key] === user.id).map(([, label]) => label);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [snapshot, setSnapshot] = useState(null);
+  const [retry, setRetry] = useState(0);
+  const current = useRef(null);
+  const preferences = snapshot?.scope === scope ? snapshot.preferences : null;
+  const error = snapshot?.scope === scope ? snapshot.error : null;
+  const saving = snapshot?.scope === scope && snapshot.saving === true;
 
   const themeOptions = [
     { key: THEME_VARIANTS.DEFAULT },
@@ -269,166 +255,57 @@ export default function SettingsAppSettingsScreen({ navigation, embedded = false
     { key: THEME_VARIANTS.DARK },
   ];
 
-  useEffect(() => {
+  // Re-read the same theme preference as the question screen on each focus.
+  useFocusEffect(useCallback(() => {
+    setSnapshot(null);
+    if (authLoading || !isCurrent(scope)) return;
     const controller = new AbortController();
-    ownerRequestRef.current = { expectedUserId: user?.id, signal: controller.signal };
-    setLocalProcessing(false);
-    setNotificationReadFailures({});
-    return () => controller.abort();
-  }, [user?.id, authOwnerGeneration]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const request = ownerRequestRef.current;
-
-    const loadPushEnabled = async () => {
-      setNotificationReadFailures(previous => ({ ...previous, push: null }));
-      if (!user?.id) {
-        if (!cancelled) {
-          setPushEnabled(true);
-          setPushLoading(false);
-        }
-        return;
+    const abort = () => controller.abort();
+    scope.options.signal.addEventListener("abort", abort);
+    const request = { scope, options: { ...scope.options, signal: controller.signal }, writing: false };
+    current.current = request;
+    apiGet(PUSH_PREFERENCES, request.options).then((data) => {
+      if (controller.signal.aborted || !isCurrent(scope)) return;
+      if (!validPreferences(data, scope.owner)) throw new Error("Invalid notification preferences");
+      setSnapshot({ scope, preferences: data });
+    }).catch(() => {
+      if (!controller.signal.aborted && isCurrent(scope)) {
+        setSnapshot({ scope, error: "通知設定を読み込めませんでした。" });
       }
-
-      setPushLoading(true);
-      try {
-        const json = await apiGet("/account/profile/me", request);
-        const enabled = json?.push_enabled;
-        if (!cancelled) setPushEnabled(enabled !== false);
-      } catch (error) {
-        console.warn("SettingsAppSettingsScreen: load push_enabled failed", error);
-        if (!cancelled) setNotificationReadFailures(previous => ({ ...previous, push: user.id }));
-        if (!cancelled) setPushEnabled(true);
-      } finally {
-        if (!cancelled) setPushLoading(false);
-      }
-    };
-
-    loadPushEnabled();
+    });
     return () => {
-      cancelled = true;
+      scope.options.signal.removeEventListener("abort", abort);
+      controller.abort();
+      current.current = null;
     };
-  }, [user?.id, authOwnerGeneration]);
+  }, [scope, isCurrent, authLoading, retry]));
 
-  useEffect(() => {
-    let cancelled = false;
-    const request = ownerRequestRef.current;
-
-    const loadEmotionNotification = async () => {
-      setNotificationReadFailures(previous => ({ ...previous, emotion: null }));
-      if (!user?.id) {
-        if (!cancelled) {
-          setEmotionNotificationEnabled(true);
-          setEmotionNotificationLoading(false);
-        }
-        return;
-      }
-
-      setEmotionNotificationLoading(true);
-      try {
-        const json = await apiGet("/emotion-notifications/settings", request);
-        if (!cancelled) {
-          setEmotionNotificationEnabled(resolveEmotionNotificationEnabled(json));
-        }
-      } catch (error) {
-        console.warn("SettingsAppSettingsScreen: load emotion notification settings failed", error);
-        if (!cancelled) setNotificationReadFailures(previous => ({ ...previous, emotion: user.id }));
-        if (!cancelled) {
-          setEmotionNotificationEnabled(true);
-        }
-      } finally {
-        if (!cancelled) setEmotionNotificationLoading(false);
-      }
-    };
-
-    loadEmotionNotification();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id, authOwnerGeneration]);
-
-  const toggleSection = (nextKey) => {
-    setExpandedSection((current) => (current === nextKey ? null : nextKey));
-  };
-
-  const persistEmotionNotificationEnabled = async (next, request) => {
-    await apiPost(
-      `/emotion-notifications/settings/${encodeURIComponent(EMOTION_NOTIFICATION_GLOBAL_OWNER_ID)}`,
-      { is_enabled: !!next }, request
-    );
-  };
-
-  const updatePushEnabled = async (next) => {
-    if (isBusy || notificationSettingsLoading) return;
-
-    if (!user?.id) {
-      Alert.alert("通知設定", "ログイン情報が取得できませんでした。");
-      return;
-    }
-
-    const request = ownerRequestRef.current;
-    if (request?.expectedUserId !== user.id || request.signal.aborted) return;
-    const nextEnabled = !!next;
-    const previous = {
-      pushEnabled,
-      emotionNotificationEnabled,
-    };
-
-    setPushEnabled(nextEnabled);
-    if (!nextEnabled) {
-      setEmotionNotificationEnabled(false);
-    }
-
-    setLocalProcessing(true);
+  const updatePreference = async (field, next) => {
+    const request = current.current;
+    if (!isCurrent(scope) || request?.scope !== scope || request.writing || authLoading
+        || typeof preferences?.[field] !== "boolean" || typeof next !== "boolean"
+        || preferences[field] === next || (field !== "all" && !preferences.all)) return;
+    request.writing = true;
+    setSnapshot({ scope, preferences, saving: true });
     try {
-      await apiPatch("/account/profile/me", { push_enabled: nextEnabled }, request);
-      if (request.signal.aborted) return;
-
-      if (!nextEnabled) {
-        try {
-          await persistEmotionNotificationEnabled(false, request);
-        } catch (error) {
-          if (request.signal.aborted || error?.name === "AccountChangedError") return;
-          console.warn("SettingsAppSettingsScreen: emotion notification sync failed after push off", error);
-          Alert.alert("通知設定", "全ての通知はオフになりましたが、感情通知の設定を保存できませんでした。");
-        }
+      const data = await apiPatch(PUSH_PREFERENCES, { [field]: next }, request.options);
+      if (current.current !== request || !isCurrent(scope)) return;
+      if (!validPreferences(data, scope.owner) || data[field] !== next) {
+        throw new Error("Unconfirmed notification preference");
       }
-    } catch (error) {
-      if (request.signal.aborted || error?.name === "AccountChangedError") return;
-      console.warn("SettingsAppSettingsScreen: update push_enabled failed", error);
-      setPushEnabled(previous.pushEnabled);
-      setEmotionNotificationEnabled(previous.emotionNotificationEnabled);
-      Alert.alert("通知設定の更新に失敗しました", String(error?.message || error));
+      setSnapshot({ scope, preferences: data });
+    } catch {
+      if (current.current === request && isCurrent(scope)) {
+        setSnapshot({ scope, error: "通知設定の保存結果を確認できませんでした。" });
+      }
     } finally {
-      if (!request.signal.aborted) setLocalProcessing(false);
+      request.writing = false;
     }
   };
 
-  const updateEmotionNotificationEnabled = async (next) => {
-    if (isBusy || emotionNotificationLoading || !pushEnabled) return;
-
-    if (!user?.id) {
-      Alert.alert("感情通知", "ログイン情報が取得できませんでした。");
-      return;
-    }
-
-    const request = ownerRequestRef.current;
-    if (request?.expectedUserId !== user.id || request.signal.aborted) return;
-    const previous = emotionNotificationEnabled;
-    setEmotionNotificationEnabled(next);
-
-    setLocalProcessing(true);
-    try {
-      await persistEmotionNotificationEnabled(next, request);
-    } catch (error) {
-      if (request.signal.aborted || error?.name === "AccountChangedError") return;
-      console.warn("SettingsAppSettingsScreen: update emotion notification failed", error);
-      setEmotionNotificationEnabled(previous);
-      Alert.alert("感情通知", String(error?.message || "通知設定の更新に失敗しました。"));
-    } finally {
-      if (!request.signal.aborted) setLocalProcessing(false);
-    }
+  const toggleSection = (key) => {
+    setExpandedSection((value) => value === key ? null : key);
+    setDetailsOpen(false);
   };
 
   const Container = embedded ? View : AnalysisMenuScroll;
@@ -465,7 +342,8 @@ export default function SettingsAppSettingsScreen({ navigation, embedded = false
         <SettingSectionRow
           icon="notifications-outline"
           label="通知設定"
-          summary={notificationSettingsLoading ? "読み込み中…" : localProcessing ? "保存中…" : failedNotificationLabels.length > 0 ? "一部の設定を取得できませんでした" : pushEnabled ? "通知オン" : "通知オフ"}
+          summary={error ? "通知設定を確認できません" : !preferences ? "読み込み中…" :
+            saving ? "保存中…" : preferences.all ? "通知オン" : "通知オフ"}
           expanded={expandedSection === "notifications"}
           onPress={() => toggleSection("notifications")}
           position="last"
@@ -474,31 +352,56 @@ export default function SettingsAppSettingsScreen({ navigation, embedded = false
 
       {expandedSection === "notifications" ? (
         <View style={localStyles.groupWrap}>
-          {notificationSettingsLoading ? <Text style={localStyles.helperText} accessibilityLiveRegion="polite">通知設定を読み込んでいます…</Text> : null}
-          {localProcessing ? <Text style={localStyles.helperText} accessibilityLiveRegion="polite">通知設定を保存しています…</Text> : null}
-          {failedNotificationLabels.length > 0 ? <Text style={[localStyles.helperText, { color: colors.ERROR }]} accessibilityRole="alert">読み込みに失敗した項目：{failedNotificationLabels.join('、')}。設定の表示を再確認するには、画面を開き直してください。</Text> : null}
-          <SettingSwitchRow
-            label="全ての通知"
-            value={pushEnabled}
-            onValueChange={updatePushEnabled}
-            disabled={notificationSettingsLoading || isBusy}
-          />
-
-          <SettingSwitchRow
-            label="感情通知"
-            value={emotionNotificationEnabled}
-            onValueChange={updateEmotionNotificationEnabled}
-            disabled={emotionNotificationLoading || isBusy || !pushEnabled}
-          />
-
-          {!pushEnabled ? (
-            <Text style={localStyles.helperText}>
-              全ての通知がオフのため、個別の通知設定は変更できません。
-            </Text>
-          ) : null}
+          {error ? (
+            <>
+              <Text style={[localStyles.helperText, { color: colors.ERROR }]} accessibilityRole="alert">{error}</Text>
+              <CocolonPressable style={localStyles.optionRow} accessibilityLabel="通知設定を読み直す" onPress={() => setRetry(value => value + 1)}>
+                <Text style={localStyles.sectionLabel}>通知設定を読み直す</Text>
+              </CocolonPressable>
+            </>
+          ) : !preferences ? (
+            <Text style={localStyles.helperText} accessibilityLiveRegion="polite">通知設定を読み込んでいます…</Text>
+          ) : (
+            <>
+              <SettingSwitchRow
+                label="全ての通知"
+                hint="オフにしても、アプリ内で確認できます。"
+                value={preferences.all}
+                onValueChange={next => updatePreference("all", next)}
+                disabled={authLoading || saving}
+              />
+              <CocolonPressable
+                style={localStyles.optionRow}
+                accessibilityLabel="通知の詳細設定"
+                accessibilityState={{ expanded: detailsOpen }}
+                onPress={() => setDetailsOpen(value => !value)}
+              >
+                <View style={localStyles.optionRowInner}>
+                  <Text style={localStyles.optionLabel}>通知の詳細設定</Text>
+                  <Ionicons name={detailsOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.TEXT_SUBTLE} />
+                </View>
+              </CocolonPressable>
+              {detailsOpen && (
+                <>
+                  {!preferences.all ? (
+                    <Text style={localStyles.helperText}>オンに戻すと、選んでいた通知が届きます。</Text>
+                  ) : null}
+                  {NOTIFICATION_TYPES.map(({ field, label, hint }) => preferences[field] === null ? null : (
+                    <SettingSwitchRow
+                      key={field}
+                      label={label}
+                      hint={hint}
+                      value={preferences[field]}
+                      onValueChange={next => updatePreference(field, next)}
+                      disabled={authLoading || saving || !preferences.all}
+                    />
+                  ))}
+                </>
+              )}
+            </>
+          )}
         </View>
       ) : null}
     </Container>
   );
 }
-

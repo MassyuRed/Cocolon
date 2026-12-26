@@ -279,3 +279,111 @@ test('manual shortcuts select the requested chapter and the original inline defi
     assert.deepEqual(mountGuide(t, params).selected(), [title]);
   }
 });
+
+async function mountPushPreferences(t, initial) {
+  let focus = 0;
+  let stored = { ...initial };
+  const writes = [];
+  const api = {
+    async apiGet(path, options) {
+      assert.equal(path, '/account/push-preferences');
+      assert.equal(options.expectedUserId, 'owner');
+      return { ...stored };
+    },
+    async apiPatch(path, body, options) {
+      assert.equal(path, '/account/push-preferences');
+      assert.equal(options.expectedUserId, 'owner');
+      writes.push(body);
+      Object.assign(stored, body);
+      return { ...stored };
+    },
+  };
+  const native = { View:'View', Text:'Text', StyleSheet:{create:x=>x}, AppState:{currentState:'active'} };
+  const dependencies = name => {
+    if (name === 'react') return React;
+    if (name === 'react-native') return native;
+    if (name === '@react-navigation/native') return { useFocusEffect: f => React.useEffect(f, [f, focus]) };
+    if (name === '../AuthContext') return { useAuth: () => ({user:{id:'owner'},authOwnerGeneration:0,authLoading:false}) };
+    if (name === '../hooks/useOwnerRequestScope') return loadSource('hooks/useOwnerRequestScope.js', dependencies);
+    if (name === '../theme/ThemeContext') return {useTheme:()=>({colors,themeName:'light'}),THEME_VARIANTS:{},THEME_LABELS_JA:{}};
+    if (name === './AnalysisMenuCommon') return {useAnalysisMenuStyles:()=>({colors,ui})};
+    if (name === '../ui/applyTypographyTokens') return {applyTypographyTokens: styles => styles};
+    if (name === '../lib/apiClient') return api;
+    if (name.includes('Ionicons')) return 'Icon';
+    if (name.endsWith('/CocolonPressable')) return 'Pressable';
+    if (name.endsWith('/CocolonSwitch')) return 'Switch';
+    assert.fail('Unexpected settings dependency ' + name);
+  };
+  const Settings = loadSource('screens/SettingsAppSettingsScreen.js', dependencies).default;
+  const render = () => React.createElement(Settings, {embedded:true});
+  let root;
+  await Renderer.act(async () => { root = Renderer.create(render()); });
+  t.after(() => Renderer.act(() => root.unmount()));
+  const button = label => root.root.findAllByType('Pressable').find(n => n.props.accessibilityLabel === label)?.props;
+  const press = async label => {
+    const item = button(label);
+    assert.ok(item && !item.disabled, label);
+    await Renderer.act(async () => { await item.onPress(); });
+  };
+  await press('通知設定を開く');
+  return { api, button, press, writes,
+    labels: () => root.root.findAllByType('Pressable').filter(n => n.props.accessibilityRole === 'switch').map(n => n.props.accessibilityLabel),
+    async refocus(next) {
+      stored = { ...next };
+      focus += 1;
+      await Renderer.act(async () => root.update(render()));
+    },
+  };
+}
+
+const freePreferences = {user_id:'owner',all:true,emotion:true,follow_request:false,watashi_map:null,theme:null};
+const plusPreferences = {...freePreferences,watashi_map:true,theme:false};
+
+test('notification details start collapsed, show only eligible choices and refresh the question switch on focus', async t => {
+  const h = await mountPushPreferences(t, freePreferences);
+  assert.deepEqual(h.labels(), ['全ての通知']);
+  await h.press('通知の詳細設定');
+  assert.deepEqual(h.labels(), ['全ての通知','感情通知','フォロー申請']);
+  await h.refocus(plusPreferences);
+  assert.deepEqual(h.labels(), ['全ての通知','感情通知','フォロー申請','わたしマップの更新','わたしを知る問い']);
+  assert.equal(h.button('わたしを知る問い').accessibilityState.checked, false);
+  await h.refocus({...plusPreferences,theme:true});
+  assert.equal(h.button('わたしを知る問い').accessibilityState.checked, true);
+  await h.refocus(freePreferences);
+  assert.deepEqual(h.labels(), ['全ての通知','感情通知','フォロー申請']);
+  await h.press('通知の詳細設定');
+  assert.deepEqual(h.labels(), ['全ての通知']);
+  assert.deepEqual(h.writes, []);
+});
+
+test('device notification choices survive master off then on and preserve other switches', async t => {
+  const h = await mountPushPreferences(t, plusPreferences);
+  await h.press('通知の詳細設定');
+  for (const label of ['感情通知','フォロー申請','わたしマップの更新','わたしを知る問い']) await h.press(label);
+  await h.press('全ての通知');
+  const states = () => h.labels().map(label => h.button(label).accessibilityState.checked);
+  assert.deepEqual(states(), [false,false,true,false,true]);
+  assert.ok(h.labels().slice(1).every(label => h.button(label).disabled));
+  await h.press('全ての通知');
+  assert.deepEqual(states(), [true,false,true,false,true]);
+  assert.ok(h.labels().every(label => !h.button(label).disabled));
+  assert.deepEqual(h.writes, [{emotion:false},{follow_request:true},{watashi_map:false},{theme:true},{all:false},{all:true}]);
+});
+
+test('invalid, wrong-owner and unconfirmed responses never show a guessed switch or repeat a write', async t => {
+  const h = await mountPushPreferences(t, {...freePreferences,emotion:'yes'});
+  assert.deepEqual(h.labels(), []);
+  await h.refocus({...plusPreferences,user_id:'different'});
+  assert.deepEqual(h.labels(), []);
+  h.api.apiGet = async () => freePreferences;
+  await h.press('通知設定を読み直す');
+  assert.deepEqual(h.labels(), ['全ての通知']);
+  let calls = 0;
+  h.api.apiPatch = async () => { calls += 1; return freePreferences; };
+  const save = h.button('全ての通知').onPress;
+  await Renderer.act(async () => { save(); save(); });
+  assert.equal(calls,1);
+  assert.deepEqual(h.labels(), []);
+  await h.press('通知設定を読み直す');
+  assert.equal(h.button('全ての通知').accessibilityState.checked,true);
+});
