@@ -17,7 +17,6 @@ import { supabase } from "../lib/supabase";
 import { ANALYSIS_WIRE, PIECE_WIRE, SELF_STRUCTURE_WIRE, buildSelfStructureReportHistoryPath, currentWatashiMapVersion, deleteWireSectionKeys, readWireSectionObject } from "../lib/compat/legacyWireContracts";
 import { getCurrentUserId } from "../lib/user";
 import { API_BASE_URL, apiFetch, apiGet, apiPost } from "../lib/apiClient";
-import { getNexusPiecesAsQnaList } from "../lib/nexusApi";
 import { hasPushNotificationPermission } from "../lib/pushToken";
 import { BottomTabUnreadBadge } from "../components/UnreadBadge";
 import GlobalFrameLayout, { FRAME_BORDER_WIDTH } from "../components/GlobalFrameLayout";
@@ -38,8 +37,6 @@ import {
   HIDDEN_SCREENS,
   MAIN_TAB_ROUTES,
   PIECE_SUB_ROUTES,
-  SCREEN_PREFETCH_DEFER_MS,
-  SCREEN_PREFETCH_MIN_INTERVAL_MS,
   SELF_STRUCTURE_BANNER_AUTO_HIDE_MS,
   SELF_STRUCTURE_LATEST_STATUS_POLL_MS,
   UNREAD_PREFETCH_MIN_INTERVAL_MS,
@@ -189,8 +186,6 @@ export default function MainTabs() {
     getFeatureUnread,
     setUnread,
     setUnreadGroup,
-    getPrefetchEntryFresh,
-    setPrefetch,
     applyStartupSnapshot,
   } = useUnread();
 
@@ -253,7 +248,6 @@ export default function MainTabs() {
     if (appStartupReady) setStartupComplete(true);
   }, [appStartupReady]);
   const frameEnabled = !HIDDEN_SCREENS.has(activeRouteName);
-  const [pieceLinkPayload, setPieceLinkPayload] = useState(null);
 
 
   useEffect(() => {
@@ -480,7 +474,6 @@ export default function MainTabs() {
 
   const __lastActivityLoginPingAtRef = React.useRef(0);
   const __lastUnreadPrefetchAtRef = React.useRef(0);
-  const screenPrefetchTimerRef = React.useRef(null);
 
   const pingActivityLogin = React.useCallback(async () => {
     if (!isOwnerCurrent(ownerRequest)) return;
@@ -506,7 +499,7 @@ export default function MainTabs() {
         
         return;
       }
-      const json = await apiGet(PIECE_WIRE.routes.publicUnreadStatus, ownerRequest.options);
+      const json = await apiGet(`${PIECE_WIRE.routes.publicUnreadStatus}?include_piece_v2=true`, ownerRequest.options);
       if (!isOwnerCurrent(ownerRequest)) return;
       const hasUnread = typeof json?.has_unread === "boolean" ? json.has_unread : typeof json?.hasUnread === "boolean" ? json.hasUnread : false;
       setUnread("Piece", "piecesNew", !!hasUnread);
@@ -815,44 +808,8 @@ export default function MainTabs() {
     }
   }, [ownerRequest, isOwnerCurrent]);
 
-  const PREFETCH_MAX_AGE_MS = 2 * 60 * 1000;
-  const __lastScreenPrefetchAtRef = React.useRef(0);
-
-  const prefetchPieceScreenData = React.useCallback(async () => {
+  const runAllUnreadPrefetch = React.useCallback(() => {
     if (!isOwnerCurrent(ownerRequest)) return;
-    try {
-      const userId = ownerRequest.owner;
-      const cacheKey = `qnaList:${userId}:newest`;
-      const fresh = getPrefetchEntryFresh?.("Piece", cacheKey, PREFETCH_MAX_AGE_MS);
-      const isFresh = !!fresh?.value?.targetUserId && String(fresh.value.targetUserId) === String(userId);
-      if (!isFresh) {
-        const json = await getNexusPiecesAsQnaList({
-          targetUserId: userId,
-          mode: "newest",
-          limit: 100,
-        }, ownerRequest.options);
-        if (!isOwnerCurrent(ownerRequest)) return;
-        const items = Array.isArray(json?.items) ? json.items : [];
-        const meta = json?.meta && typeof json.meta === "object" ? json.meta : null;
-        setPrefetch("Piece", cacheKey, { userId, targetUserId: userId, mode: "newest", items, meta });
-      }
-    } catch {}
-  }, [getPrefetchEntryFresh, setPrefetch, ownerRequest, isOwnerCurrent]);
-
-  const runAllScreenPrefetch = React.useCallback(async () => {
-    if (!isOwnerCurrent(ownerRequest)) return;
-    try {
-      const now = Date.now();
-      const last = Number(__lastScreenPrefetchAtRef.current || 0) || 0;
-      if (now - last < SCREEN_PREFETCH_MIN_INTERVAL_MS) return;
-      __lastScreenPrefetchAtRef.current = now;
-      await prefetchPieceScreenData();
-    } catch {}
-  }, [prefetchPieceScreenData, ownerRequest, isOwnerCurrent]);
-
-  const runAllUnreadPrefetch = React.useCallback((opts = {}) => {
-    if (!isOwnerCurrent(ownerRequest)) return;
-    const includeScreenPrefetch = opts?.includeScreenPrefetch !== false;
     try { pingActivityLogin(); } catch {}
 
     try {
@@ -870,25 +827,11 @@ export default function MainTabs() {
 
     Promise.all(tasks.map((fn) => Promise.resolve().then(() => fn()).catch(() => null))).catch(() => {});
 
-    if (includeScreenPrefetch) {
-      try {
-        if (screenPrefetchTimerRef.current) clearTimeout(screenPrefetchTimerRef.current);
-      } catch {}
-      screenPrefetchTimerRef.current = setTimeout(() => {
-        Promise.resolve()
-          .then(() => runAllScreenPrefetch())
-          .catch(() => null)
-          .finally(() => {
-            screenPrefetchTimerRef.current = null;
-          });
-      }, SCREEN_PREFETCH_DEFER_MS);
-    }
   }, [
     pingActivityLogin,
     refreshEmotionLogUnreadState,
     refreshPieceUnreadBadge,
     warmAnalysisUnreadAtStartup,
-    runAllScreenPrefetch,
     ownerRequest, isOwnerCurrent,
   ]);
 
@@ -940,14 +883,6 @@ export default function MainTabs() {
       clearAnalysisStartupWarmupTimer();
     };
   }, [clearAnalysisStartupWarmupTimer]);
-
-  useEffect(() => {
-    return () => {
-      try {
-        if (screenPrefetchTimerRef.current) clearTimeout(screenPrefetchTimerRef.current);
-      } catch {}
-    };
-  }, []);
 
   useEffect(() => {
     const handler = (state) => {
@@ -1210,7 +1145,6 @@ export default function MainTabs() {
           {(tabProps) => (
             <AnalysisStackNavigator
               {...tabProps}
-              onSetPieceLinkPayload={setPieceLinkPayload}
               onRefreshTabUnread={refreshAnalysisReportsUnreadBadge}
             />
           )}
@@ -1223,8 +1157,6 @@ export default function MainTabs() {
             <PieceStackNavigator
               {...tabProps}
               saveRecovery={saveRecovery}
-              linkPayload={pieceLinkPayload}
-              onConsumeLinkPayload={() => setPieceLinkPayload(null)}
               onEmotionLogDisplayed={async (lastSeenCreatedAt) => {
                 await markEmotionLogFeedRead(lastSeenCreatedAt || null);
                 await refreshEmotionLogUnreadState();

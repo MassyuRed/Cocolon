@@ -9,7 +9,7 @@ import FollowListScreen from "../screens/FollowListScreen";
 
 const AnalysisStack = createNativeStackNavigator();
 
-export default function AnalysisStackNavigator({ onSetPieceLinkPayload, onRefreshTabUnread, route: tabRoute }) {
+export default function AnalysisStackNavigator({ onRefreshTabUnread, route: tabRoute }) {
   return (
     <AnalysisStack.Navigator initialRouteName="Analysis" screenOptions={{ headerShown: false }}>
       <AnalysisStack.Screen name="Analysis">
@@ -18,14 +18,6 @@ export default function AnalysisStackNavigator({ onSetPieceLinkPayload, onRefres
             {...navProps}
             tabRoute={tabRoute}
             onRefreshTabUnread={onRefreshTabUnread}
-            onOpenPieceDeepDive={(payload) => {
-              try {
-                onSetPieceLinkPayload?.(payload || null);
-              } catch {}
-              try {
-                navProps?.navigation?.navigate("Piece");
-              } catch {}
-            }}
             onOpenSubscription={() => {
               try {
                 navProps?.navigation?.navigate("SubscriptionSelect");

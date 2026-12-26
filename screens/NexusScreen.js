@@ -435,7 +435,7 @@ export default function NexusScreen({ navigation }) {
     try {
       const json = await getNexusPieces(params, ownerRequest.options);
       if (!isFresh()) return;
-      const items = Array.isArray(json?.items) ? json.items : [];
+      const items = Array.isArray(json?.items) ? json.items.filter(isPieceV2Post) : [];
       setPieceState({ scope: pieceReadScope, loading: false, items, error: "" });
     } catch (e) {
       if (!isFresh()) return;
@@ -516,7 +516,7 @@ export default function NexusScreen({ navigation }) {
       try {
         const json = await getNexusResonancePieces(20, historyOrder, ownerRequest.options);
         if (!isFresh()) return;
-        const normalized = sortHistoryItems(normalizeSavedPieces(json), historyOrder);
+        const normalized = sortHistoryItems(normalizeSavedPieces(json).filter(isPieceV2Post), historyOrder);
         setHistoryState({
           scope: historyReadScope,
           loading: false,

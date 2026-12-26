@@ -1194,9 +1194,9 @@ test('Home routes DeepInsight separately from startup popups', () => {
     'STARTUP_POPUP_KIND',
     '[STARTUP_POPUP_KIND.NOTICE]: 300',
     '[STARTUP_POPUP_KIND.TUTORIAL]: 200',
-    'pieceQuota',
     'registerInputInteraction',
   ], 'useHomeState.js');
+  assertNotIncludes(state, ['pieceQuota', 'globalSummary', 'global_summary'], 'retired home summaries');
 
   assertIncludes(actions, ['markNoticePopupSeen', 'markNoticesRead'], 'useHomeActions.js');
   assertNotIncludes(state + actions + read('screens/input/InputStartupModals.js'), [
@@ -1502,9 +1502,11 @@ test('Piece RN surfaces preserve entry routing, read-side feed, tutorial pieces,
   const library = read('screens/PieceLibraryScreen.js');
 
   assertIncludes(entry, [
-    'import PieceScreen from "./PieceScreen";',
-    'return <PieceScreen {...props} />;',
+    'import NexusScreen from "./NexusScreen";',
+    'return <NexusScreen {...props} />;',
   ], 'PieceEntryScreen.js');
+  assertNotIncludes(entry + read('navigation/PieceStackNavigator.js'),
+    ['PieceLibraryScreen', 'PieceHistoryMenuScreen', 'ResonanceHistoryListScreen', 'ResonanceHistoryDetailScreen', 'linkPayload'], 'retired Piece routes');
 
   assertIncludes(piece, [
     'from "./piece/usePieceHomeTutorial";',

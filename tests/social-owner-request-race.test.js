@@ -355,8 +355,8 @@ for (const dimension of ['owner', 'order']) test(`Nexus ${dimension} A to B to A
   await change(dimension === 'owner' ? 'C' : 'oldest');
   const latest = h.calls.at(-1);
   assert.notEqual(first, latest);
-  await h.resolve(latest, { items: [{ q_instance_id: 'newest-selection' }] });
-  await h.resolve(first, { items: [{ q_instance_id: 'obsolete-selection' }] });
+  await h.resolve(latest, { items: [{ source_type: 'piece_v2', q_instance_id: 'newest-selection' }] });
+  await h.resolve(first, { items: [{ source_type: 'piece_v2', q_instance_id: 'obsolete-selection' }] });
   assert.deepEqual(h.find('NexusPieceFeedSection').props.pieceState.items.map(item => item.q_instance_id), ['newest-selection']);
 });
 
@@ -436,8 +436,9 @@ test('history sort A to B to A rejects the first A receipt and completes the lat
   await act(async () => { h.find('NexusHistorySection').props.handleSetHistoryOrder('newest'); await tick(); });
   const latest = h.calls.findLast(call => call.resolve);
   assert.notEqual(first, latest);
-  await h.resolve(latest, { items: [{ q_instance_id: 'current-history' }] });
-  await h.resolve(first, { items: [{ q_instance_id: 'obsolete-history' }] });
+  assert.equal(new URL(latest.url).searchParams.get('include_piece_v2'), 'true');
+  await h.resolve(latest, { items: [{ source_type: 'piece_v2', q_instance_id: 'current-history' }, { source_type: 'emotion_generated', q_instance_id: 'retired-history' }] });
+  await h.resolve(first, { items: [{ source_type: 'piece_v2', q_instance_id: 'obsolete-history' }] });
   const state = h.find('NexusHistorySection').props.historyState;
   assert.equal(state.loading, false);
   assert.equal(state.order, 'newest');
@@ -483,7 +484,7 @@ test('MainTabs refreshes the unread badge without prefetching protected emotion 
   assert.ok(!h.events.some(([kind, scope, key]) => kind === 'prefetch' && scope === 'EmotionLog' && key === 'feed'));
 });
 
-test('the opt-in post feed renders new Piece text, preserves old Q&A, and refreshes after withdrawal', async t => {
+test('the current feed renders only manual Pieces and refreshes after withdrawal', async t => {
   const nativePiece = { source_type: 'piece_v2', q_instance_id: 'piece:posted', owner: { user_id: 'A', display_name: '自分' },
     body: '保存した同じピースの本文', created_at: '2026-11-21T00:00:00Z' };
   const legacyPiece = { source_type: 'emotion_generated', q_instance_id: 'legacy', owner: { user_id: 'C', display_name: 'C-name' },
@@ -492,23 +493,25 @@ test('the opt-in post feed renders new Piece text, preserves old Q&A, and refres
   const text = () => h.root.root.findAllByType('Text').map(node => node.props.children);
   assert.equal(new URL(h.calls.find(call => call.path === '/nexus/pieces').url).searchParams.get('include_piece_v2'), 'true');
   assert.ok(text().includes(nativePiece.body));
-  assert.ok(text().includes('既存投稿の問い'));
-  assert.equal(text().filter(label => label === '問い').length, 1);
-  assert.equal(text().filter(label => label === '答え').length, 1);
+  assert.ok(!text().includes('既存投稿の問い'));
+  assert.equal(text().filter(label => label === '問い').length, 0);
+  assert.equal(text().filter(label => label === '答え').length, 0);
 
   await h.navigationEvent('blur');
   assert.ok(!text().includes(nativePiece.body));
   h.control.pieceFeedItems = [legacyPiece];
   await h.navigationEvent('focus');
   assert.ok(!text().includes(nativePiece.body));
-  assert.ok(text().includes(legacyPiece.body));
+  assert.ok(!text().includes(legacyPiece.body));
 });
 
-test('MainTabs prefetches existing Piece data without requesting recommended users', async t => {
+test('MainTabs reads current Piece badges without a library prefetch or recommendations', async t => {
   const h = await harness(t, 'navigation/MainTabs.js');
   await h.fireTimers();
   await h.flush();
-  assert.ok(h.events.some(([kind, scope, key]) => kind === 'prefetch' && scope === 'Piece' && key.startsWith('qnaList:')));
+  assert.ok(!h.calls.some(call => call.path === '/nexus/pieces'));
+  assert.ok(h.calls.some(call => call.path === '/nexus/pieces/unread-status' && new URL(call.url).searchParams.get('include_piece_v2') === 'true'));
+  assert.ok(!h.events.some(([kind, scope, key]) => kind === 'prefetch' && scope === 'Piece' && key.startsWith('qnaList:')));
   assert.ok(!h.calls.some(call => call.path === '/nexus/recommend/users'));
 });
 
@@ -580,7 +583,7 @@ for (const { tab, endpoint, section, stateProp, itemsProp, itemId } of [
   const select = async key => act(async () => { h.find('NexusTabBar').props.setActiveTab(key); await tick(); });
   const request = () => h.calls.findLast(call => call.path === endpoint);
   const rows = () => h.find(section).props[stateProp][itemsProp].map(row => row[itemId]);
-  const payload = { items: [{ id: 'previously-shared', q_instance_id: 'previously-shared' }] };
+  const payload = { items: [{ id: 'previously-shared', source_type: 'piece_v2', q_instance_id: 'previously-shared' }] };
 
   await select(tab);
   await h.resolve(request(), payload);
@@ -613,7 +616,7 @@ test('same-owner MainTabs feed read retains its displayed timestamp', async t =>
 test('legacy resonance history clears previous results before a failed recheck on focus', async t => {
   const endpoint = '/piece/resonances/pieces';
   const h = await harness(t, 'screens/ResonanceHistoryListScreen.js', undefined, {
-    resonanceHistoryItems: [{ q_instance_id: 'previously-shared', title: '以前の共鳴' }],
+    resonanceHistoryItems: [{ source_type: 'piece_v2', q_instance_id: 'previously-shared', title: '以前の共鳴' }],
   });
   const ids = () => h.find('List').props.data.map(row => row.q_instance_id);
   assert.deepEqual(ids(), ['previously-shared']);

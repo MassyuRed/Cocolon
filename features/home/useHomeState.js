@@ -2,7 +2,6 @@ import { AppState } from "react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getHomeState } from "../../lib/api/home/homeStateApi";
-import { PIECE_WIRE, readWireSectionObject } from "../../lib/compat/legacyWireContracts";
 
 export const STARTUP_POPUP_KIND = Object.freeze({
   NOTICE: "notice",
@@ -35,20 +34,10 @@ function normalizeHomeSections(json) {
       sections?.input_summary && typeof sections.input_summary === "object"
         ? sections.input_summary
         : null,
-    globalSummary:
-      sections?.global_summary && typeof sections.global_summary === "object"
-        ? sections.global_summary
-        : null,
     noticesCurrent:
       sections?.notices_current && typeof sections.notices_current === "object"
         ? sections.notices_current
         : null,
-    pieceQuota: (() => {
-      const section = readWireSectionObject(sections, PIECE_WIRE.startupSections.quota);
-      return section.found && typeof section.value === "object" && !Array.isArray(section.value)
-        ? section.value
-        : null;
-    })(),
   };
 }
 
@@ -77,7 +66,6 @@ export function useHomeState({
   const [noticeFeatureEnabled, setNoticeFeatureEnabled] = useState(true);
   const [noticePopup, setNoticePopup] = useState(null);
   const [noticeLoading, setNoticeLoading] = useState(false);
-  const [pieceQuota, setPieceQuota] = useState(null);
 
   const [startupQueuePreparing, setStartupQueuePreparing] = useState(false);
   const [startupPopupQueue, setStartupPopupQueue] = useState([]);
@@ -104,9 +92,7 @@ export function useHomeState({
     (json) => {
       const {
         inputSummary,
-        globalSummary,
         noticesCurrent,
-        pieceQuota: nextQuota,
       } = normalizeHomeSections(json);
 
       if (inputSummary) {
@@ -123,7 +109,6 @@ export function useHomeState({
 
       if (isTutorialMode) {
         clearNoticeUi();
-        setPieceQuota(null);
       } else {
         setNoticeFeatureEnabled(noticesCurrent?.feature_enabled !== false);
         setNoticePopup(
@@ -131,14 +116,11 @@ export function useHomeState({
             ? noticesCurrent.popup_notice
             : null
         );
-        setPieceQuota(nextQuota);
       }
 
       return {
         inputSummary,
-        globalSummary,
         noticesCurrent,
-        pieceQuota: nextQuota,
       };
     },
     [clearNoticeUi, isTutorialMode]
@@ -151,7 +133,6 @@ export function useHomeState({
 
       if (!currentUserId) {
         clearNoticeUi();
-        setPieceQuota(null);
         return { noticeCandidate: null, aborted: false };
       }
 
@@ -308,7 +289,6 @@ export function useHomeState({
     if (!currentUserId) {
       closeStartupPopupWindow();
       clearNoticeUi();
-      setPieceQuota(null);
       return;
     }
     void loadHomeState({ includeStartupCandidate: false });
@@ -391,7 +371,6 @@ export function useHomeState({
     closeStartupPopupWindow();
     homeStateRequestIdRef.current += 1;
     clearNoticeUi();
-    setPieceQuota(null);
   }, [clearNoticeUi, closeStartupPopupWindow, isTutorialMode]);
 
   return useMemo(
@@ -406,8 +385,6 @@ export function useHomeState({
       noticePopup,
       setNoticePopup,
       noticeLoading,
-      pieceQuota,
-      setPieceQuota,
       loadHomeState,
       rememberDismissedNotice,
       startupQueuePreparing,
@@ -434,11 +411,9 @@ export function useHomeState({
       noticeFeatureEnabled,
       noticeLoading,
       noticePopup,
-      pieceQuota,
       registerInputInteraction,
       rememberDismissedNotice,
       setNoticePopup,
-      setPieceQuota,
       startupModalVisible,
       startupQueuePreparing,
     ]
