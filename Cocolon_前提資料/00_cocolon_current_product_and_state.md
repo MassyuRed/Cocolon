@@ -2,6 +2,10 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+**12/27 JST・[迷っているときの問い、予定と結果、行動の目的と予算の訂正](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-intent-review-20261227)。** 作業用9Bで架空の18例を各プランで確認。うち新しい6例は修正前にPlus・Premiumとも問いが出なかった。修正後はこの6例でPlusは1問、Premiumは本人の続行で3問まで進んだ。予定と結果を二つの欄に書いたピースは11例を全プランで作成・保存・再読。マップは目的を行動より先に書いた場合と後で補った場合を含む4組が両プランで比較の図になった。二種類の問いに対する補足と、もしもルートでの二人分の予算訂正も確認した。
+
+東京の[切替前の確認](https://github.com/MassyuRed/mashos-api/actions/runs/52038652842)、[ビルド・検査](https://github.com/MassyuRed/mashos-api/actions/runs/52039421356)後、[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/52039653714)、[API](https://github.com/MassyuRed/mashos-api/actions/runs/52039778868)の順で反映。[切替後の確認](https://github.com/MassyuRed/mashos-api/actions/runs/52039885411)で検証した両版との一致、通知と日次処理が従来の版であることを確認した。本番9Bは止めず、観測と分析の接続を確認。公開範囲と販売設定の変更はない。
+
 **12/27 JST・[「気持ちも」の繰り返し、敬語のピース、家事で選ぶ道具](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-daily-voice-20261227)。** 3プランの観測36件で「気持ちも」は23件から0件に減少。新しいピース9例は3プランすべてで保存・再読できた。新しいマップ4組はPlus・Premiumとも本文と図が出た。作業用9BでAPIとワーカーの結果を照合し、観測36件とスキップ等8件、マップ4組の両プランの本文と図の文言が一致。
 
 [切替前](https://github.com/MassyuRed/mashos-api/actions/runs/52036560010)に続き、[ビルドと検査](https://github.com/MassyuRed/mashos-api/actions/runs/52036973865)を実施。東京は10時21分に[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/52037201054)、10時22分に[API](https://github.com/MassyuRed/mashos-api/actions/runs/52037356158)の切替を確認。[切替後の照合](https://github.com/MassyuRed/mashos-api/actions/runs/52037466420)で両方の稼働版が検証した版と一致し、通知と日次処理は従来版を維持。本番9Bは止めず、観測と分析の接続を確認。販売設定や公開範囲の変更はない。
