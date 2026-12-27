@@ -2,6 +2,8 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+**12/27 JST・[Emlisのキャッチコピーを改訂](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-tagline-20261227)。** 現行は「日々をつづり、世界と関わる自分を見つめ、これからの自分を選択する。」。[公式トップ](https://emlis.app/)とWeb版チュートリアルの最終画面（初回・設定からの再体験）、リンク共有用の横長・正方形画像に反映済み。[三行に込めた意味](cocolon_thought_material_for_karen.md#choice-purpose-16-1)。
+
 **12/27 JST・[選んだ場面から聞く問い、予定と実績のピース、行動の理由が伝わるマップ](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-selected-setting-20261227)。** 「今日はきつかった」と「仕事」で、Freeは仕事の話として短く受け取り、PlusとPremiumは「今日は、お仕事でどんなことがきつかったですか？」と聞ける。出来事や人物は決めず、複数選択でも一つを原因にしない。短い自己申告6例は各有料プランで回答まで確認。原稿や返事についての6例では、Plusが1問、Premiumは続けると3問まで。ピースは数量が二つある8例を全プランで保存・再読。マップは両プランで3組の本文と図を確認し、二つの入口の問い、本人が訂正した回答、もしもルートの共通条件も再読した。
 
 東京の[切替前の確認](https://github.com/MassyuRed/mashos-api/actions/runs/52046014371)と[初回の検査](https://github.com/MassyuRed/mashos-api/actions/runs/52047240851)後、[マップなどの処理](https://github.com/MassyuRed/mashos-api/actions/runs/52047463953)を先に反映。予定が重なって休めなかったという回答を読み取る修正を加え、[最終版の検査](https://github.com/MassyuRed/mashos-api/actions/runs/52047785207)を経て、[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/52048051431)と[API](https://github.com/MassyuRed/mashos-api/actions/runs/52048217456)に反映。[反映後の稼働確認](https://github.com/MassyuRed/mashos-api/actions/runs/52048337882)。本番9Bは停止していない。利用・販売の条件と通知は変更していない。
