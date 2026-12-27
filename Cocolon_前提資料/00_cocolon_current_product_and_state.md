@@ -2,6 +2,10 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+**12/27 JST・[選んだ場面から聞く問い、予定と実績のピース、行動の理由が伝わるマップ](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-selected-setting-20261227)。** 「今日はきつかった」と「仕事」で、Freeは仕事の話として短く受け取り、PlusとPremiumは「今日は、お仕事でどんなことがきつかったですか？」と聞ける。出来事や人物は決めず、複数選択でも一つを原因にしない。短い自己申告6例は各有料プランで回答まで確認。原稿や返事についての6例では、Plusが1問、Premiumは続けると3問まで。ピースは数量が二つある8例を全プランで保存・再読。マップは両プランで3組の本文と図を確認し、二つの入口の問い、本人が訂正した回答、もしもルートの共通条件も再読した。
+
+東京の[切替前の確認](https://github.com/MassyuRed/mashos-api/actions/runs/52046014371)と[初回の検査](https://github.com/MassyuRed/mashos-api/actions/runs/52047240851)後、[マップなどの処理](https://github.com/MassyuRed/mashos-api/actions/runs/52047463953)を先に反映。予定が重なって休めなかったという回答を読み取る修正を加え、[最終版の検査](https://github.com/MassyuRed/mashos-api/actions/runs/52047785207)を経て、[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/52048051431)と[API](https://github.com/MassyuRed/mashos-api/actions/runs/52048217456)に反映。[反映後の稼働確認](https://github.com/MassyuRed/mashos-api/actions/runs/52048337882)。本番9Bは停止していない。利用・販売の条件と通知は変更していない。
+
 **12/27 JST・[本人の答えによって変わる一言、できた分量、行動を選んだ理由](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-meaning-and-measures-20261227)。** 作業用A5000の9Bで架空の入力を検証。「念のため」「ざっと」を含む新規6例で、修正前はPlus・Premiumとも問いが出なかった。修正後はPlusで1問、Premiumは続けると3問まで進み、Freeは当回だけで短く返した。本人の答えと、過去に確かめた内容、こころグラフの変化、利用できるマップの比較をそれぞれ区別する。ピースは分量を添えた12例を全プランで作成・保存・再読。マップは修正前に比較できなかった3組が両プランで本文と図になった。二つの問いで答えた内容と、もしもルートの返事・帰宅の期限を確認。
 
 東京の[切替前の確認](https://github.com/MassyuRed/mashos-api/actions/runs/52042726977)後、履歴の重複が見つかった[最初のビルド](https://github.com/MassyuRed/mashos-api/actions/runs/52043495094)の採用を見送った。[修正版の検査とビルド](https://github.com/MassyuRed/mashos-api/actions/runs/52043863552)を経て、[ワーカー](https://github.com/MassyuRed/mashos-api/actions/runs/52044097369)、[API](https://github.com/MassyuRed/mashos-api/actions/runs/52044247696)の順で反映。[切替後の確認](https://github.com/MassyuRed/mashos-api/actions/runs/52044349854)で両方が検証した版と一致し、通知と日次処理は従来の版を維持した。本番9Bは停止せず、観測・分析の接続を確認。公開範囲、販売設定、同意の条件は変えていない。
