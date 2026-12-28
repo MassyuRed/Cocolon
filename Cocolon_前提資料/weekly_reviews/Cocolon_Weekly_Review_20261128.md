@@ -5,7 +5,7 @@ meeting_date: "2026-11-28 JST"
 reporting_period: "2026-11-21の前回報告会後〜2026-11-28の確認時点"
 planning_period: "2026-11-28〜2026-12-05"
 meeting_status: "IN_PROGRESS"
-record_state: "初回公開はFree・Plus。24件×2プランを初版の確認対象とし、PremiumのCMEE実装は並行する。Premiumの公開と本人訂正機能は後日"
+record_state: "初回公開はFree・Plus。24件×2プランを初版の確認対象とし、PremiumのCMEE実装は並行する。Premiumの公開は別途。本人訂正は12/28にEIUSとして設計合意・実装再開"
 decision_owner: "Mash"
 recorder: "華恋"
 ---
@@ -15,6 +15,14 @@ recorder: "華恋"
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
 # Cocolon 第13回報告会（11/28〜12/5）
+
+<a id="emlis-eius-20261228"></a>
+
+## 12/28　Emlisに伝える　本人の言葉で解釈を更新する
+
+Mashと華恋で[Emlis解釈更新システム（EIUS）](../designs/cmee/Emlis_Interpretation_Update_System_20261228.md)に合意した。本人が読み違いを直すだけでなく、Emlisの応答をきっかけに、最初の記録にはなかった事情や理由を伝えられることを重視する。二つの異議の例はどちらもEmlisの解釈についての指摘。
+
+Plus・Premiumの観測応答と現在のわたしマップは「Emlisに伝える」。問いは自分の「回答を修正する」。設定は「Emlisに伝えたこと」。本人の履歴を一律の保存件数で切らず、一回に参照する関連説明は最大3件から試す。旧案の全プラン・二欄必須を更新し、11/30の保留を解除。設計書を先に保存してから実装する。[公式HP案](../designs/cmee/Emlis_Interpretation_Update_System_20261228.md#official-site)は未掲載。公開・販売の開始は含めない。
 
 <a id="emlis-cmee-recognized-work-20261228"></a>
 
