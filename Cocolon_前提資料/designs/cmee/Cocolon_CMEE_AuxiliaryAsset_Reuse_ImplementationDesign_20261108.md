@@ -1,3 +1,7 @@
+> **12/28 JST・[ピースに使う原文の範囲](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-thought-only-20261228)**　全プランで、ピースが元の記録から読んで作品にする文章は「考えたこと・感じたこと」に限る。「出来事・行動」を材料にしていた過去の二欄の設計や試験はこの決定で上書きする。空のときに出来事で補わない。本人が別途選んだ回答や訂正は、それぞれの出所と有効範囲を確認する。Emlisの返事と問いの文は作品にしない。
+>
+> 元の記録と版の照合には全項目が必要。生成、モデルへの送信、ピースの公開可否の審査、改行や画像への収まりの調整は、行動欄を除いた同じ原文を使う。原記録から行動を消さない。EmlisAIの観測では両欄を読み、何を指しているか、いつのことか、誰の言葉かを確かめる。
+
 > **12/12 JST・観測応答とわたしマップの共通化。** [理論本文§2](Cocolon_Karen_Observation_and_Structural_Analysis.md#common-observation-and-plan-sources-20261212)で、今回の入力の受け止め、プランごとの根拠の範囲、本文の最終確認を定めた。PlusとPremiumは関連履歴の扱いと初回の問いの判断を共有し、発行の上限はFree 0問、Plus 1問、Premium 3問。途中で終える場合は本人が答えた範囲を守る。プラン変更を機に資料の範囲を広げて過去の応答を作り直さない。
 >
 > [わたしマップの第一段階](Cocolon_Karen_Observation_and_Structural_Analysis.md#shared-map-comparison-20261212)は、Plusの整理・比較とその根拠をPremiumも使う。採用した比較から既存の構造間の関係を確認し、前回との照合で構造の採否や順が変われば関係も合わせる。同日の[仕様検討記録](Emlis_Premium_Specification_and_Design_Discussion_20261212.md)で、[第二段階の構造分析とフローチャート](Cocolon_Karen_Observation_and_Structural_Analysis.md#personal-flowchart-20261212)、[三つのifから自己を観測する体験](Emlis_Premium_Specification_and_Design_Discussion_20261212.md#premium-ifs)の方針を決めた。新しい分析・体験の実装と、観測応答への詳細な参照方法は引き続き保留。[記録をふりかえる問い](Cocolon_Karen_Observation_and_Structural_Analysis.md#ask-for-choices-20261212)は、構造の説明を変え得る情報を本人に確かめるために使う。出題の詳細や仮想自己への評価の再利用は未決定。Premiumの本人用画面と販売の制御は分け、プラン選択・申込みを閉じたままにする。[反映と検証の範囲](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#common-observation-map-20261212)
