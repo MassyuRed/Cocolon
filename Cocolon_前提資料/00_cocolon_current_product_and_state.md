@@ -2,6 +2,8 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+**12/28 JST・[短い記録での問いとフォロー、EIUSの参照、環境別のマップ、ピースの両欄](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-moments-20261228)**　東京のAPIとワーカーに反映。作業用9Bで短文12組×3プランの保存・再読、過去の練習と今回の気持ちの区別、二つの問いからマップともしもへの反映を確認した。観測に寄せた補足から現在のマップへの直接反映は残件。先行公開範囲と販売停止は維持。
+
 **12/28 JST・[CMEEの残件と優先順位　EIUS導入後](designs/cmee/Emlis_CMEE_Priorities_20261228.md)**　以後の改善はピース20%、共通・Plusマップ20%、共通・Free・Plus観測20%、EIUS15%、Premiumマップ10%、Premium観測5%、もしもルート5%、二つの問い合計5%。過去の配分は以前の作業記録として残す。
 
 **12/28 JST・[Emlisに伝える（EIUS）設計書](designs/cmee/Emlis_Interpretation_Update_System_20261228.md)**　Plus・PremiumのWeb UI、API、ワーカー、DBを[本番反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-eius-release-20261228)。観測の読み直しと後の参照、現在のわたしマップの本文・図への補足、問いの「回答を修正する」に対応。観測への補足を現在のマップに直接渡すことと、マップに伝えたことの設定管理は残件。[CMEE説明ページ](https://emlis.app/cmee#eius)に正式名と例を掲載。公式トップのUIプレビューは保留。Free先行利用・販売停止・Premium非表示は維持。
