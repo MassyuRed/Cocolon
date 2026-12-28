@@ -2,7 +2,7 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
-**12/28 JST・[Emlisに伝える（EIUS）設計書](designs/cmee/Emlis_Interpretation_Update_System_20261228.md)**　Plus・Premiumの観測と現在のわたしマップで本人が解釈を訂正・補足できるようにする。問いは本人の「回答を修正する」。11月の保留を解き、設計合意・実装再開。提供開始前。[決定と進捗](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-eius-20261228)
+**12/28 JST・[Emlisに伝える（EIUS）設計書](designs/cmee/Emlis_Interpretation_Update_System_20261228.md)**　Plus・Premium向けに観測の読み直しと後の参照、現在のわたしマップの本文・図への補足、問いの「回答を修正する」をWeb・API・ワーカーの作業ブランチに実装。観測の補足からマップへの直接反映、実モデルでの確認、通常反映は未完。[決定と進捗](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-eius-20261228)
 
 **12/28 JST・[褒められた箇所と共同作業、練習場所の選び方、休日出勤の問いともしも](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-recognized-work-20261228)**　観測は架空14例×3プランを作業用9Bと隔離DBで保存・再読。ピースは出来事が抜けた8件と生成不可1件を修正。わたしマップは一文で理由を添えた5件をPlusとPremiumで4点3線に反映。2種類の問いは過去の理由と今後の希望を区別し、もしもルートの図にも時間の上限を残す。東京の[API](https://github.com/MassyuRed/mashos-api/commit/5422d498f2dcaa368a0ba6d8029dbd6ab852d071)と[ワーカー](https://github.com/MassyuRed/mashos-api/commit/7e0d6aa7566b53603cc9b67f0fa699633ce1b7d7)を更新し、[4処理を照合](https://github.com/MassyuRed/mashos-api/actions/runs/52198346621)。既存の本番GPU、公開範囲、販売設定を維持。
 
