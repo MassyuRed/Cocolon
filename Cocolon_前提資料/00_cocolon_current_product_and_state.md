@@ -2,9 +2,11 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
-**12/30 JST・[EmlisAIの役割分担と英語の検証](designs/cmee/Emlis_CMEE_Priorities_20261228.md#cmee-roles-english-20261230)**　日本語版は2027年1月リリース予定、英語版は2028年1月を目指す。「各ユーザーの一番の理解者になる」ため、汎用的な言語処理に学習済みAIを活用し、本人の経験・思考・感情・選択を観測し理解を更新する力をCMEEで育てる。日本語版の準備と現行品質を優先し、残件の配分は維持したまま英語の検証を低い優先度で開始。[初回検証の範囲と結果](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-english-20261230)。
+**12/30 JST・[CMEEの開発方針](designs/cmee/Emlis_CMEE_Priorities_20261228.md#cmee-roles-english-20261230)**　EmlisAIが目指すのは「各ユーザーの一番の理解者になる」こと。汎用的な言語理解と表現に学習済みAIを活用し、CMEEは本人がEmlisに残した情報と観測理論・構造分析理論をもとに、その人が世界をどう捉え、何を選んだかを理解する力に専念する。本人の説明を受けて読み直し、次の観測と現在のわたしマップに生かす。[合意に至った理由](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-specialization-20261230)。
 
-**12/29 JST・[CMEE残件の現行配分と検証方法](designs/cmee/Emlis_CMEE_Priorities_20261228.md)**　次の一巡はCMEEと9Bの役割分担・日本語の意味理解30%、ピース20%、観測・フォロー・応答内の問い15%、わたしマップ15%、EIUS15%、二つの問いともしもルート合計5%。全プランを対象に、既知の例、修正を知らない別担当の比較用日記、修正版を決めた後で初めて渡す日記を分ける。[合意内容と検討中の役割分担](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-priorities-20261229)。
+**[次の一巡](designs/cmee/Emlis_CMEE_Priorities_20261228.md#cmee-next-work-20261230)**　12月29日の配分を維持。全プランの共通改善30%、ピース20%、観測・フォロー・応答内の問い15%、わたしマップ15%、EIUS15%、二つの問いともしもルート合計5%。共通改善では、言い方が変わっても保つ意味と、本人の答えで変えるべき理解を比べる。現行品質とリリース可能な状態を保ち、[初見の記録と保存・再読までの確認](designs/cmee/Emlis_CMEE_Priorities_20261228.md#verification-20261229)を経て、確認できた範囲から段階的に進める。
+
+日本語版は2027年1月リリース予定、英語版は2028年1月を目指す。英語の比較は低い優先度で開始。[初回の検証範囲と未確認事項](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-english-20261230) ／ [12月29日の配分と検証方法の合意](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-priorities-20261229)。
 
 **12/29 JST・[目標の変更、日常の自問、移動の理由、二つの問いとEIUSの検証記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-goal-and-journey-20261229)**　目標と実績を三つの文に分けた記録でも、本人が何をうれしく感じたのかを尋ねられる。出発地と行き先が書かれた外出も、カテゴリごとに移動手段とその理由を読み取る。
 
