@@ -2,9 +2,9 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
-**12/29 JST・[東京の現行版と検証例](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-map-notes-20261229)**　全プランで本人が言い直した内容を尊重する。Freeは今回の記録、Plusは関連する履歴・こころグラフと最大1問、Premiumは最大3問と現在のわたしマップも参照する。ピースは指示語があっても、判断をこちらで選ばず日記全体を原文のまま残せる範囲を拡大。マップは同じ行動をした時刻と理由を、曜日や季節、選択カテゴリに応じて比べる。公式Web版の設定「Emlisに伝えたこと」で、観測応答とわたしマップへの補足をそれぞれ見直せる。もしもルートでは誘いの日と返事の期限を分ける。販売・公開範囲に変更なし。
+**12/29 JST・[東京の現行版と検証例](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-activity-20261229)**　Freeは当回だけで気持ちの変化を短く返す。Plusは関連する履歴とこころグラフ、最大1問の回答を使う。Premiumは最大3問の回答と現在のわたしマップも使う。体験会などで選んだカテゴリを場面の理解に生かす。ピースは疑問や強い語尾を原文のまま残す。マップは予定の時刻と本人が動いた時刻を区別する。EIUSは同じ行動でも違う季節・勤務日の説明や撤回した理由を持ち込まない。公式Webの「Emlisに伝えたこと」から補足を管理できる。販売・公開範囲は維持。
 
-同日の確認記録　[短い返事と日記の判断](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-brief-20261229) ／ [気持ちの変化、場所と時間](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-timing-20261229) ／ [提出時の安心と不安、家事分担](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-handover-20261229) ／ [購入後の気持ちと本人の補足](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-use-and-purpose-20261229) ／ [前後の気持ちと目的の比較](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-before-after-20261229)
+同日の確認記録　[マップへの補足の管理と日記](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-map-notes-20261229) ／ [短い返事と日記の判断](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-brief-20261229) ／ [気持ちの変化、場所と時間](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-timing-20261229) ／ [提出時の安心と不安、家事分担](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-handover-20261229) ／ [購入後の気持ちと本人の補足](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-use-and-purpose-20261229) ／ [前後の気持ちと目的の比較](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-before-after-20261229)
 
 **12/29 JST・[ピースは送信したところまでを一つの記録として読む](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-piece-submitted-note-20261229)**　全プラン共通。本人の文末はそのまま残す。句点がないだけで未完成としない。改行が多い場合も作品に収まる範囲で段落を組み直す。引用内の改行や入れ子を保ち、日常の家族の呼び方や「今日もちゃんと」を人名と取り違えない。連絡先や個人の特定につながる記述、引用の途中切れは引き続き検査する。
 
