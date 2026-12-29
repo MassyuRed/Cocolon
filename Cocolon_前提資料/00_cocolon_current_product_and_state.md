@@ -2,6 +2,8 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+**12/29 JST・[CMEE残件の現行配分と検証方法](designs/cmee/Emlis_CMEE_Priorities_20261228.md)**　次の一巡はCMEEと9Bの役割分担・日本語の意味理解30%、ピース20%、観測・フォロー・応答内の問い15%、わたしマップ15%、EIUS15%、二つの問いともしもルート合計5%。全プランを対象に、既知の例、修正を知らない別担当の比較用日記、修正版を決めた後で初めて渡す日記を分ける。[合意内容と検討中の役割分担](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-priorities-20261229)。
+
 **12/29 JST・[目標の変更、日常の自問、移動の理由、二つの問いとEIUSの検証記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-goal-and-journey-20261229)**　目標と実績を三つの文に分けた記録でも、本人が何をうれしく感じたのかを尋ねられる。出発地と行き先が書かれた外出も、カテゴリごとに移動手段とその理由を読み取る。
 
 **12/29 JST・[返事を待つときのピースと観測、目標の扱い、二つの問いとマップ、EIUSの検証記録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-waiting-and-choices-20261229)**　本人がうれしかった理由と実績を分け、カテゴリごとに予定を変えた理由を比べる。番号を付けずに並べた理由も一つずつ訂正できる。
@@ -30,7 +32,7 @@
 
 **12/28 JST・[短い記録での問いとフォロー、EIUSの参照、環境別のマップ、ピースの両欄](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-moments-20261228)**　東京のAPIとワーカーに反映。作業用9Bで短文12組×3プランの保存・再読、過去の練習と今回の気持ちの区別、二つの問いからマップともしもへの反映を確認した。観測に寄せた補足から現在のマップへの直接反映は残件。先行公開範囲と販売停止は維持。
 
-**12/28 JST・[CMEEの残件と優先順位　EIUS導入後](designs/cmee/Emlis_CMEE_Priorities_20261228.md)**　以後の改善はピース20%、共通・Plusマップ20%、共通・Free・Plus観測20%、EIUS15%、Premiumマップ10%、Premium観測5%、もしもルート5%、二つの問い合計5%。過去の配分は以前の作業記録として残す。
+**12/28 JST・[CMEEの残件と優先順位　EIUS導入後](designs/cmee/Emlis_CMEE_Priorities_20261228.md)**　当時の配分はピース20%、共通・Plusマップ20%、共通・Free・Plus観測20%、EIUS15%、Premiumマップ10%、Premium観測5%、もしもルート5%、二つの問い合計5%。12月29日の[新しい配分](designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20261229)に引き継いだ。
 
 **12/28 JST・[Emlisに伝える（EIUS）設計書](designs/cmee/Emlis_Interpretation_Update_System_20261228.md)**　Plus・PremiumのWeb UI、API、ワーカー、DBを[本番反映](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-eius-release-20261228)。観測の読み直しと後の参照、現在のわたしマップの本文・図への補足、問いの「回答を修正する」に対応。観測への補足を現在のマップで使える範囲の拡大と、マップに直接伝えた内容の設定管理は残件。[CMEE説明ページ](https://emlis.app/cmee#eius)に正式名と例を掲載。公式トップのUIプレビューは保留。Free先行利用・販売停止・Premium非表示は維持。
 
