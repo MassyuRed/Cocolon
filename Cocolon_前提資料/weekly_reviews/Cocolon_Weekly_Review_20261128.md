@@ -16,6 +16,32 @@ recorder: "華恋"
 
 # Cocolon 第13回報告会（11/28〜12/5）
 
+<a id="emlis-cmee-english-20261230"></a>
+
+## 12/30　日本語版と英語版の目標、CMEEと学習済みAIの役割
+
+日本語版は2027年1月にリリース予定。英語版は2028年1月を目指し、韓国語を含む各言語への展開も視野に入れる。Mashの決定により、英語の検証を今から低い優先度で始める。12月29日の配分は維持。[開発の方向と具体案の区別](../designs/cmee/Emlis_CMEE_Priorities_20261228.md#cmee-roles-english-20261230)。
+
+目指すのは「各ユーザーの一番の理解者になる」こと。学習済みAIの汎用的な言語能力を活用し、同じ行動でも本人が何を考え、何に重きを置いて選んだかを観測する力をCMEEの強みにする。例えば、予定を確認しようと考えたうえで、実際はその場で引き受けた人がいる。検討した選択と実際の返事は両方とも大切で、考えたことを実際に言ったことに変えない。本人が後で理由を補えば、どの理解をどこまで改めるかも問われる。9Bの即時廃止、特定モデルの固定、全件の書き換えは決めていない。
+
+### 最初の日英比較で分かった範囲
+
+12月29日に確認した[API版の目標と実績の読み取り](https://github.com/MassyuRed/mashos-api/blob/e1c1ab77fba65273ee7728cf0e6f6299a216e468/ai/services/ai_inference/cocolon_meaning_experience_engine/personal_progress.py#L160-L236)、[回答の判定](https://github.com/MassyuRed/mashos-api/blob/e1c1ab77fba65273ee7728cf0e6f6299a216e468/ai/services/ai_inference/cocolon_meaning_experience_engine/personal_progress.py#L339-L385)、[問いの候補](https://github.com/MassyuRed/mashos-api/blob/e1c1ab77fba65273ee7728cf0e6f6299a216e468/ai/services/ai_inference/cocolon_meaning_experience_engine/emlis_question.py#L5455)、[下書きを使うかの選択](https://github.com/MassyuRed/mashos-api/blob/e1c1ab77fba65273ee7728cf0e6f6299a216e468/ai/services/ai_inference/cocolon_meaning_experience_engine/observation_focus.py#L193)を手元で実行した。目標を扱うファイルは[同じ時点のワーカー版](https://github.com/MassyuRed/mashos-api/blob/2bec2bba145706c7e6b9343de80de82d48798c0c/ai/services/ai_inference/cocolon_meaning_experience_engine/personal_progress.py)と一致。架空の入力のみ。全例が趣味、喜び・強、悲しみ・弱。原文を二欄に分け、日本語の選択項目は固定した。履歴、訂正は使っていない。プランの制御、通知、保存を通さない部品単位の確認。
+
+| 欄 | 日本語 | 英語 |
+|---|---|---|
+| 出来事・行動 | 友達の目標は10キロ。私の目標は6キロ。今日は4キロ走れた。 | My friend was aiming for 10 km. My goal was 6 km. I ran 4 km today. |
+| 考えたこと・感じたこと | 少し悔しいけど、嬉しい。 | I’m a little frustrated, but I’m really happy. |
+
+- 二欄とも日本語のとき、本人の目標6キロ、実績4キロを区別し、「4キロ走ったとき、どんなことがうれしかったですか？」という候補が出た。出来事だけ英語、気持ちだけ英語、両方英語の3通りでは、この処理で目標と実績を取り出せず、問い候補も出なかった。
+- 日本語の二欄と問いを固定して、最初の回答だけを入れ替えた。「前より楽に走れたこと」「途中で歩かずに走れたこと」は、それぞれ違う下書きと次の問いになった。「It felt easier than last time.」「I ran the whole way without walking.」はどちらもこの処理で回答の要点を取り出せなかった。
+- 英語で直接作った別の架空例も調べた。出来事は「I was shooting for 500 words on my novel before work. Got 180 down.」、気持ちは「A little bummed I fell short, but I still walked away from my desk grinning.」。この例も目標の専用処理と問い候補の対象外だった。今後は既知例として扱う。
+- 英語を含む上記6通りで、下書きの選択処理に渡した通常の生成用の材料はそのまま返った。専用処理の外でも原文を使える余地がある。9Bの実出力、画面に届く最終応答、EIUS・マップへの反映は未検証。全体の成功率には換算しない。
+
+**次の比較案。** 小説の例で、喜びが「6週間ぶりに物語の世界に戻れた」場合と「姉妹の会話をようやく姉妹らしく書けた」場合を比べる。回答前に書いた量がうれしかったと決めず、回答後に理由の違いを反映できるかを見る。原文と参照範囲を揃えて9B単独とCMEE併用を比べ、未使用の英語原文も別に用意する。モデルや入力言語が変わっても、本人が訂正した内容が次の観測と現在のマップで守られるかを確認する。
+
+製品コード、モデル、本番環境、公開・販売の設定は変更していない。
+
 <a id="emlis-cmee-priorities-20261229"></a>
 
 ## 12/29　CMEE残件の優先順位と、修正内容を知らない別担当による検証
