@@ -2,9 +2,9 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
-**12/29 JST・[東京の現行版と検証例](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-timing-20261229)**　全プランの観測で、選んだカテゴリと感情を手がかりに、いつ、何をきっかけに気持ちが変わったかを読む。Plusは関連履歴と回答、Premiumは最大3問とマップも参照する。ピースは本人の文末と段落を生かし、考えたこと・感じたことの中でつながる選択と迷いを一緒に残す。マップは場面ごとの時間や場所と共通の目的を比較。二つの問いの答えは、その判断の理由と普段大切にしたいことを分けて扱う。EIUSで否定した理由を持ち越さず、もしもルートには本人が訂正した時間を示す。販売・公開範囲に変更なし。
+**12/29 JST・[東京の現行版と検証例](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-brief-20261229)**　Freeはその日の記録を短く返す。Plusは履歴やこころグラフと一つの回答を、Premiumは最大三つの回答と参照できるマップも生かす。短く答えても、気持ちが変わった理由と次にしたいことを分ける。ピースは本人が書いた判断とその後の迷い、言い直し、文末や段落を残す。マップは同じ時間・活動でも、場面によって理由がどう違うかを示す。二つの問いとEIUSは本人が訂正した範囲を守る。もしもルートでは、勉強の手伝いや家事に使える時間が変われば三つの案と図に反映する。販売・公開範囲に変更なし。
 
-同日の確認記録　[提出時の安心と不安、家事分担](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-handover-20261229) ／ [購入後の気持ちと本人の補足](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-use-and-purpose-20261229) ／ [前後の気持ちと目的の比較](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-before-after-20261229)
+同日の確認記録　[気持ちの変化、場所と時間](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-timing-20261229) ／ [提出時の安心と不安、家事分担](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-handover-20261229) ／ [購入後の気持ちと本人の補足](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-use-and-purpose-20261229) ／ [前後の気持ちと目的の比較](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-before-after-20261229)
 
 **12/29 JST・[ピースは送信したところまでを一つの記録として読む](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-piece-submitted-note-20261229)**　全プラン共通。本人の文末はそのまま残す。句点がないだけで未完成としない。改行が多い場合も作品に収まる範囲で段落を組み直す。引用内の改行や入れ子を保ち、日常の家族の呼び方や「今日もちゃんと」を人名と取り違えない。連絡先や個人の特定につながる記述、引用の途中切れは引き続き検査する。
 
