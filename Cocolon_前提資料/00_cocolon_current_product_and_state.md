@@ -4,6 +4,8 @@
 
 **12/30 JST・[CMEEの開発方針](designs/cmee/Emlis_CMEE_Priorities_20261228.md#cmee-roles-english-20261230)**　EmlisAIが目指すのは「各ユーザーの一番の理解者になる」こと。汎用的な言語理解と表現に学習済みAIを活用し、CMEEは本人がEmlisに残した情報と観測理論・構造分析理論をもとに、その人が世界をどう捉え、何を選んだかを理解する力に専念する。本人の説明を受けて読み直し、次の観測と現在のわたしマップに生かす。[合意に至った理由](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-specialization-20261230)。
 
+**モデルの見直し。** 当面は現行の9Bを使い切り、CMEEの本人理解を育てる。言語の読み取りや表現に残る9Bの限界が改善を妨げると分かった時点で、華恋からMashに[実例を添えて上位モデルの検討を提案する](designs/cmee/Emlis_CMEE_Priorities_20261228.md#cmee-model-upgrade-20261230)。
+
 **[次の一巡](designs/cmee/Emlis_CMEE_Priorities_20261228.md#cmee-next-work-20261230)**　12月29日の配分を維持。全プランの共通改善30%、ピース20%、観測・フォロー・応答内の問い15%、わたしマップ15%、EIUS15%、二つの問いともしもルート合計5%。共通改善では、言い方が変わっても保つ意味と、本人の答えで変えるべき理解を比べる。現行品質とリリース可能な状態を保ち、[初見の記録と保存・再読までの確認](designs/cmee/Emlis_CMEE_Priorities_20261228.md#verification-20261229)を経て、確認できた範囲から段階的に進める。
 
 日本語版は2027年1月リリース予定、英語版は2028年1月を目指す。英語の比較は低い優先度で開始。[初回の検証範囲と未確認事項](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-english-20261230) ／ [12月29日の配分と検証方法の合意](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-priorities-20261229)。
