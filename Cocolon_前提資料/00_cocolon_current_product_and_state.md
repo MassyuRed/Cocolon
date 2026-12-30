@@ -2,6 +2,10 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+<a id="emlis-diary-witness-20261230"></a>
+
+**12/30 JST・行動した人、見聞きした人、感情を抱いた人を独立に照合する処理をFree・Plus・Premiumに反映。** 226日記678通りのうち151通りの本文を変更。訂正画面は別の文を選ぶと冒頭から読み直せ、送った箇所も見返せる。初見の短文8件の初回比較で人物が正確な応答が22→23通り。ただし敬語の破綻も発生。その後の調整で24通り、敬語の重複も解消。無回答2日記5通りを復旧。最後に調整から外した6件18通りは変化なし。初見全般での改善は未確認。 [比較と次の検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-diary-witness-20261230) ／ [東京の稼働版照合](https://github.com/MassyuRed/mashos-api/actions/runs/52739421274) ／ [受付 88596193](https://github.com/MassyuRed/mashos-api/commit/88596193eaaafb447758ef9abff173548552ca3b)、[応答処理 b2581295](https://github.com/MassyuRed/mashos-api/commit/b2581295efdf4e8c67d746ccf6356ea7911ec919)、[Web 57f4597b](https://github.com/MassyuRed/emlis-web/commit/57f4597bc3ad87ebd84c0c483b4ce7c3d23dfa2b)。
+
 <a id="emlis-diary-roles-20261230"></a>
 <a id="emlis-diary-moments-20261230"></a>
 <a id="emlis-diary-event-20261230"></a>
