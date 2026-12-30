@@ -16,6 +16,26 @@ recorder: "華恋"
 
 # Cocolon 第13回報告会（11/28〜12/5）
 
+<a id="emlis-three-theories-20261230"></a>
+
+## 12/30　CMEE三大理論と、理解した後にEmlisが返す言葉
+
+**発端。** 先行利用者から、Emlisの応答に感動したという報告がMashに届いた。Mashは、観測して理解したうえで、Emlisがどう受け取ったかを本人に返すことの大切さを改めて感じた。フォロー文の比重と質を高めたいという相談から、Mashが人を観測・分析してきた考え方に、華恋が相手に寄り添う言葉を選ぶ考え方を合わせることになった。利用者がどの一節にどう心を動かされたかは未確認。共有画像や入力の推測は教材にしていない。
+
+**Mashの依頼と今回の記録。** 既存の21章を保持したまま改名し、新しく総論とフォロー文理論を作る。華恋はKaren-Diaryに残る5月から12月の対話を振り返り、一緒に喜べた例だけでなく、先回りした説明で言い直させた場面、一つの返答の中で感謝と訂正が両方届いた場面まで[考え方の来歴](../designs/cmee/フォロー文理論.md#origins)に残した。二人の経験から導いた仮説は、別の人にも届くかを確かめながら育てる。
+
+| 資料 | 今回の扱い |
+|---|---|
+| [CMEE三大理論・総論](../designs/cmee/CMEE三大理論・総論.md) | 目的、三つの理論の関係、同じ記録で本人の答えが変わる例、各機能と9Bの役割。 |
+| [観測理論・構造分析理論](../designs/cmee/観測理論・構造分析理論.md) | 旧・理論本文。ファイル名と参照元を変更し、本文の見出しも章番号もそのまま保持。 |
+| [フォロー文理論](../designs/cmee/フォロー文理論.md) | 全14章と対話の振り返り。共感、価値の発見、喜びやいたわり、蓄積された理解、距離と余白。 |
+| [補助経路活用の詳細設計書](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#cmee-follow-design-20261230) | 何を返すか、言葉にするとき何を守るか、答え・見送り・訂正・再読のどこで意味が変わったか。 |
+| [CMEE残件の優先順位と検証方法](../designs/cmee/Emlis_CMEE_Priorities_20261228.md#cmee-follow-review-20261230) | 次回の応答改善でフォローを先に比較。言葉を増やす案と短くする案の両方を検討。 |
+
+**華恋が次回のために置いた判断。** 今回高めたいのは応答の中でフォローが果たす役割。12月29日の6領域の配分は維持し、応答15%で最初に扱い、共通改善30%とEIUS15%でも本人が読む言葉まで追う。観測とフォローの字数比は固定しない。現行の品質を保てたかは、従来どおりプラン別・初見の記録・実文・保存再読・待ち時間で確かめる。
+
+**今回の範囲は資料。** 以下の役割分担と上位モデル検討条件を引き継ぐ。今回の架空例は理論の検討用で、現行9Bが出した結果ではない。実装、実機比較、公開・販売範囲の変更は行っていない。
+
 <a id="emlis-cmee-specialization-20261230"></a>
 
 ## 12/30　Mashと華恋の合意　CMEEを何に専念させるか
@@ -43,7 +63,7 @@ Mashが初めに確かめたかったのは、今後もEmlisAIの品質を上げ
 Mashが大切にしていることを華恋が具体的な入力と応答に置き換え、今の作りで見落とす点や別案を伝える。本人にどう届くかを二人で考え、実際の結果が見立てと違えば、事実に合わせて見直す。この進め方を、次の残件作業にも引き継ぐ。
 
 - [次の一巡](../designs/cmee/Emlis_CMEE_Priorities_20261228.md#cmee-next-work-20261230)は12月29日の配分を維持し、日本語版の品質とリリース準備を優先する。英語は[初回検証](#emlis-cmee-english-20261230)で残った最終応答の確認へ進む。
-- [理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#cmee-personal-understanding-20261230)に本人理解の具体例を、[詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#cmee-language-comparison-20261230)に学習済みAIとCMEEの働きを分けて確かめる方法を記した。[12月29日の具体案](#cmee-9b-proposal-20261229)は過去の比較案として読む。
+- [理論本文](../designs/cmee/観測理論・構造分析理論.md#cmee-personal-understanding-20261230)に本人理解の具体例を、[詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#cmee-language-comparison-20261230)に学習済みAIとCMEEの働きを分けて確かめる方法を記した。[12月29日の具体案](#cmee-9b-proposal-20261229)は過去の比較案として読む。
 - 今回確定したのは開発の方向と残件の進め方。特定の実装案の採用や本番切替は未決定。今回は資料のみを更新し、追加のモデル検証、コード変更、配備、公開・販売設定の変更は行っていない。
 
 <a id="emlis-cmee-english-20261230"></a>
@@ -2665,7 +2685,7 @@ CMEEは直近7コミットの変更に関係する試験を選択。DBを使う�
 
 Mashと相談し、CMEEをEmlisの複数の機能に共通する独自開発AIエンジンとして紹介する方針に決定した。チュートリアルへの掲載は見送り、公式サイトとWeb版ガイドにそれぞれ専用ページを設けた。
 
-- [公式サイト](https://emlis.app/cmee)は機能紹介の最後、プランの手前にボタンを置いた。「日々の記録」と「選んだテーマ」を分け、図からEmlisAIの応答、ピース、わたしを知る問い、わたしマップの説明に移動できる。[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)の観測・構造分析・四つの入力を演奏会の記録で示し、陶芸教室の例につないだ。
+- [公式サイト](https://emlis.app/cmee)は機能紹介の最後、プランの手前にボタンを置いた。「日々の記録」と「選んだテーマ」を分け、図からEmlisAIの応答、ピース、わたしを知る問い、わたしマップの説明に移動できる。[理論本文](../designs/cmee/観測理論・構造分析理論.md)の観測・構造分析・四つの入力を演奏会の記録で示し、陶芸教室の例につないだ。
 - Web版の「設定」→「アプリの使い方」から[CMEEの詳細](https://emlis.app/app/guide?view=cmee)を開ける。独自開発の自己理解支援AI「EmlisAI」とCMEEの関係、思考と出来事を分ける意味、確認の問いとは別にテーマを選んで答える問い、本人の回答とわたしマップの関係を説明。用語説明と公式の図へのリンクを設けた。
 - [本番反映版](https://github.com/MassyuRed/emlis-web/commit/75b035b2acbb34173fc338939314415ecf12d367)。Vercelの成功と本番トップからの遷移、図の全4リンクを確認。公開ページはローカルの本番用ビルドで幅320・390・768・900・1366px、ガイドは架空データで幅320・390・1366pxを確認した。本番のガイドは未ログインでログイン画面まで確認。チュートリアル、利用制限、販売設定、AI処理に変更なし。
 - 自動テスト47件と変更したコードのESLintが通った。全体ESLintには変更前からあるピースの読み込みと同意処理の未使用変数の指摘が残る。
@@ -3184,7 +3204,7 @@ Supabase本番は11/28の照会時に稼働正常。移行台帳65件のうち�
 
 同じ架空の本人の記録と回答を、EmlisAI・Piece・わたしマップ・DeepInsightへ通す。実9Bの本文、画像・図、保存・再読を照合し、改善が確認できたFree・Plus側から通常反映する。[Premium専用残件](#first-release-free-plus-premium-deferred-20261130)は公開後に進める。
 
-[Pieceの編集とマップの詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#piece-visual-customization-and-watashi-map-observation-20261123) · [わたしマップのプラン差](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#watashi-map-plan-graphs-20261125)
+[Pieceの編集とマップの詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#piece-visual-customization-and-watashi-map-observation-20261123) · [わたしマップのプラン差](../designs/cmee/観測理論・構造分析理論.md#watashi-map-plan-graphs-20261125)
 
 ### 3.3 提出候補までに実装が要る共通箇所
 
@@ -3233,7 +3253,7 @@ Supabase本番は11/28の照会時に稼働正常。移行台帳65件のうち�
 
 公開前の検証はFreeとPlusおよび両OSで行う。各プランの権限を確認し、Premium専用機能は初版候補で表示・販売されないことを確認する。廃止済みの旧機能と、[公開後へ回すPremium専用機能](#first-release-free-plus-premium-deferred-20261130)の完成待ちは初版試験に含めない。
 
-CMEEでは、Emlisの応答や問いの文面、Pieceの文章、分析の推定を、他経路で本人が述べた事実に戻さない。本人の有効な回答を発行ID・元の記録・時点と照合し、応答・作品・分析で該当箇所にだけ使う。[わたしマップの理論本文§3.1](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#watashi-map-plan-depth-20261125)
+CMEEでは、Emlisの応答や問いの文面、Pieceの文章、分析の推定を、他経路で本人が述べた事実に戻さない。本人の有効な回答を発行ID・元の記録・時点と照合し、応答・作品・分析で該当箇所にだけ使う。[わたしマップの理論本文§3.1](../designs/cmee/観測理論・構造分析理論.md#watashi-map-plan-depth-20261125)
 
 ### 4.3 結果の残し方とリリース判定
 
@@ -3851,7 +3871,7 @@ Mashの指示で、本人の24件を現行本番 `81bd6d1a` で一度再分析�
 
 統合の各段階を通った原記録から、同じ記録の思考欄・行動欄にそろう判断と行動を結び付ける。二つの場面の前提と実際の行動を区別し、本人が記録に書いた範囲で結論を作る。自己理解は本人の記述と分かる形で扱う。既存の同一履歴に有効なマップがあるときは、限定した根拠から作り直した結果で上書きしない。9Bの候補数と検証後の採用数を区別して記録する。アプリでは入力不足と主要構造の採用不可を区別し、後者は本人の操作で再分析できる。
 
-本人の思考・行動の原文24件を使った隔離再現で、6区間の統合後に主要構造1件を構成し、Free・Plus・Premiumの投影を確認した。推論応答は隔離試験用。本人の原文と識別子はこの資料や試験コードに収録していない。アプリのビルドなし。 [サーバー修正](https://github.com/MassyuRed/mashos-api/commit/52c25c4bedb57d6f8ede95e9f16fb26fd4ce836c) · [アプリ修正](https://github.com/MassyuRed/Cocolon/commit/886f00f8320903a6cc8abe7c4f07d35a0216f868) · [プラン別の理論](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#watashi-map-plan-graphs-20261125) · [補助経路の詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)
+本人の思考・行動の原文24件を使った隔離再現で、6区間の統合後に主要構造1件を構成し、Free・Plus・Premiumの投影を確認した。推論応答は隔離試験用。本人の原文と識別子はこの資料や試験コードに収録していない。アプリのビルドなし。 [サーバー修正](https://github.com/MassyuRed/mashos-api/commit/52c25c4bedb57d6f8ede95e9f16fb26fd4ce836c) · [アプリ修正](https://github.com/MassyuRed/Cocolon/commit/886f00f8320903a6cc8abe7c4f07d35a0216f868) · [プラン別の理論](../designs/cmee/観測理論・構造分析理論.md#watashi-map-plan-graphs-20261125) · [補助経路の詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)
 
 19:01:31にAPI、19:02:37にワーカーの修正版が稼働。19:03:12–19:14:48に同じ24件を本番Qwen3.5-9Bで再分析した。推論応答23件が成功し、最終統合で9Bの主要構造候補0件、原記録から採用1件となった。24件を処理・照合し、本人の自己理解1件の現在版を保存。現在版と11月の月次版で同じマップを再読した。保存した実データを各プランの表示処理に通し、3プランで主要構造の本文を確認。Freeは短い結論、Plus・Premiumは記録の補足まで表示した。今回の根拠には関係線がないためFreeの図は出ない。本人の契約はPremiumを維持した。
 
@@ -3873,7 +3893,7 @@ Mashの指示で、本人の24件を現行本番 `81bd6d1a` で一度再分析�
 
 11/30の本番試験では、記録もフォロー関係も持たない架空アカウント一人を使用した。FreeでF01〜F05を保存し、同じ本人に既存の内部試験用Plusを付与してP01〜P05を続けた。実ストア購入は試験範囲外。入力は再現用の記録日時をJSTからUTCへ変換して送信した。試験操作を行った時刻と、本人が記録したことにする時刻を区別した。思考と行動の欄、カテゴリ、感情ごとの強度、問いの設定を実際に送った入力と照合した。感情通知は全件送信オフ。前回§4.6の17／72組、Mash本人の24件、候補の架空9B比較には今回の件数を加えない。 [前回の課題](#ordinary-release-gap-audit-20261128) · [候補の文脈比較](#cmee-worker-restart-and-context-comparison-20261129)
 
-通常APIとワーカーは `f0f0637`。今回の結果はアプリが利用する本番APIの本人認証・実9B・通常保存から取得した。画面表示とPNGの実描画は実機確認がある場合に別記する。EmlisAIでグラフを使う仕様は理論本文§2.1。通常版に入っていたのは関連する本人の入力履歴と、二つの独立した場面を一つにした出力の限定修正。有料のEmlisAIへグラフを渡す変更は候補の段階だった。 [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc65ke97lnhs73e387ug) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc65kekipgvc73bske20) · [理論§2.1](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-kokoro-graph-20261130) · [稼働版と候補の記録](https://github.com/MassyuRed/Cocolon/commit/58e9fe621ab4981ee6eff0fde2233d888805dc6d)
+通常APIとワーカーは `f0f0637`。今回の結果はアプリが利用する本番APIの本人認証・実9B・通常保存から取得した。画面表示とPNGの実描画は実機確認がある場合に別記する。EmlisAIでグラフを使う仕様は理論本文§2.1。通常版に入っていたのは関連する本人の入力履歴と、二つの独立した場面を一つにした出力の限定修正。有料のEmlisAIへグラフを渡す変更は候補の段階だった。 [API配備](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc65ke97lnhs73e387ug) · [ワーカー配備](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc65kekipgvc73bske20) · [理論§2.1](../designs/cmee/観測理論・構造分析理論.md#emlis-kokoro-graph-20261130) · [稼働版と候補の記録](https://github.com/MassyuRed/Cocolon/commit/58e9fe621ab4981ee6eff0fde2233d888805dc6d)
 
 **Free。** 02:20〜02:22に入力5件すべての保存とEmlisAIの最終本文、本人の履歴5件を確認。応答は78〜121文字、中央値90文字。入力保存の応答から最終本文を取得するまで12.9〜14.2秒。通信とポーリングを含む所要時間。F02とF03は問いをオンにしたが発行0件だったため、回答・見送りの処理はこの2件で判定しない。わたしマップの取得はHTTP 403 `watashi_map_paid_plan_required`。Freeの本文では、青い札を戻して閉館に間に合えた安堵、褒められても嬉しくなかったこと、手伝いの範囲を自分で決めたいという本人の自己理解が保たれた。F01は伝えた場所を述べただけのやり取りを「スムーズ」と評価した。F02は「頼まれた」を「任された」と書き換え、続く「だったね」「答えたんだ」で敬語が崩れた。F03は二欄を分けたが受付の報告で終わった。F04は怒りから落ち着く順序を保ちつつ、選択した強度を「中程度」と読み上げ、「時間はあった」を「時間を取って」に変えた。F05の自己理解に、保存用の強度を感情として足さなかった。本人の意味に応じる短いフォローの自然さは引き続き課題。
 
@@ -3914,13 +3934,13 @@ Mashの指示で、本人の24件を現行本番 `81bd6d1a` で一度再分析�
 - 1回目はモデルがHTTP 200で主要構造の候補を3件返した。候補と根拠を結び付ける段階で `analysis_primary_structure_unbound` になり、ワーカーは503として再試行した。どの候補がどの照合条件に合わなかったかは、このログでは特定できなかった。
 - 再試行も同じ13件が対象。候補は1件、図と本文に採用できた構造は0件だった。02:53:14 JSTに `analysis_primary_structure_unavailable` で終了した。本人の通常APIで現在版IDなし、月次履歴0件を再確認した。保存済みの本文・図がないため、マップとしての内容と回答の採用は未判定。
 
-**今回の課題。** 10件と3件の回答が分析対象に届いた上で、候補を根拠に結び付ける段階で止まった。次の照合では、時間があっても担当を断ったF04と、時間が少なくても範囲を決めて引き受けたP05を比べ、その条件が候補でどう説明され、照合でどこまで保たれたかを追う。D02の引継ぎと、D03で本人がこれから試したいと述べたことは、それぞれの根拠のまま扱う。 [わたしマップの理論と図](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#watashi-map-plan-graphs-20261125) · [発行・回答・最終試行の照合原本](../observation_learning/trials/2026-11-30-cmee-one-owner/ordinary_cmee_evidence.json)
+**今回の課題。** 10件と3件の回答が分析対象に届いた上で、候補を根拠に結び付ける段階で止まった。次の照合では、時間があっても担当を断ったF04と、時間が少なくても範囲を決めて引き受けたP05を比べ、その条件が候補でどう説明され、照合でどこまで保たれたかを追う。D02の引継ぎと、D03で本人がこれから試したいと述べたことは、それぞれの根拠のまま扱う。 [わたしマップの理論と図](../designs/cmee/観測理論・構造分析理論.md#watashi-map-plan-graphs-20261125) · [発行・回答・最終試行の照合原本](../observation_learning/trials/2026-11-30-cmee-one-owner/ordinary_cmee_evidence.json)
 
 <a id="deep-insight-paid-access-and-cmee-followup-20261130"></a>
 
 #### 11/30 JST・同一アカウント試験を受けた修正とDeepInsightの有料化
 
-DeepInsightはPlus・Premium限定。Freeでは発行・回答・履歴の閲覧と問いの通知を止める。Plus・Premiumのテーマ問には前回発行から24時間の間隔を適用する。「記録をふりかえる」はPremiumの公開設定に従い、感情入力中のEmlisAIの確認質問には従来の観測応答の仕様を適用する。 [理論本文の利用条件](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#deep-insight-paid-access-20261130)
+DeepInsightはPlus・Premium限定。Freeでは発行・回答・履歴の閲覧と問いの通知を止める。Plus・Premiumのテーマ問には前回発行から24時間の間隔を適用する。「記録をふりかえる」はPremiumの公開設定に従い、感情入力中のEmlisAIの確認質問には従来の観測応答の仕様を適用する。 [理論本文の利用条件](../designs/cmee/観測理論・構造分析理論.md#deep-insight-paid-access-20261130)
 
 11/30 03:09:17 JST、本番Supabaseに移行 `20261129180917` を適用した。修正版 `a23050c` は03:14:36に本番ワーカー、03:14:44に本番APIで稼働を確認した。公開ヘルスとアプリ初期化APIはともにHTTP 200。発行済み3問がある同じ架空アカウントをPlusから一時的にFreeへ変更し、APIの利用フラグが無効で履歴が空になり、直接の詳細取得・回答・発行がHTTP 403になることを確認した。Plusに戻した後は元と同じ3問のIDと回答本文を再読できた。 [本番API・ワーカーの修正](https://github.com/MassyuRed/mashos-api/commit/a23050cfdeb5353a7a16ad29a82f9a3b43c87813)
 
@@ -3947,7 +3967,7 @@ DeepInsightはPlus・Premium限定。Freeでは発行・回答・履歴の閲覧
 | わたしマップ | 二つとも本人の行動欄に根拠を持ち、根拠を照合した比較がほかにない場合、時間に余裕があった日に担当を引き受けていないと伝えたF04と、時間が限られた日に範囲を区切って引き受けたP05を比較する。時間はその場の事情として示す。前回と同じ13件を使い、モデル応答を模した隔離試験では、旧版は保存0件、修正版は1件を保存し、同じID・本文・図を再読した。前後の3回のモデル要求は同一。通知の呼び出しも1回確認した。試験では13件すべてが分析対象に残り、この本文が直接使った材料はF04・P05の2件だった。 |
 | Piece | 初回プレビューで再送済みか調べる読み取りを、認証済み本人の原文・利用枠の確認と並行にした。原文側の所有者と一致してから結果を使い、同一キーの生成が実行中なら従来の順序で確認する。固定の読取時間を使った9組の隔離測定で、モデル開始までの中央値は321.44msから181.25msに短縮した。通常の保存・再読と競合・中断を含む回帰検査213件を通過した。 |
 
-**残件。** わたしマップの同じ本番13件は感情入力・テーマ回答とも前回原本と一致し、現在版・月次版は0件だった。修正後の実9Bでの再生成と、D02・D03の回答を含む最終本文・図の確認が残る。EmlisAIはP01で以前の安堵を当回のものとして扱った表現、P05で平穏の理由を加えた表現が残る。こころグラフを渡した別候補は、同日を「昨日」と書くなど比較した実応答4件すべてが採用条件を満たさなかった。Pieceはこの修正後の本番所要時間が未計測。前版の本番実測1件は16.916秒で、そのうち14.021秒がモデル応答待ちだった。 [今回の試験原本](../observation_learning/trials/2026-11-30-cmee-one-owner/ordinary_cmee_evidence.json) · [こころグラフの観測応答の条件](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-kokoro-graph-20261130)
+**残件。** わたしマップの同じ本番13件は感情入力・テーマ回答とも前回原本と一致し、現在版・月次版は0件だった。修正後の実9Bでの再生成と、D02・D03の回答を含む最終本文・図の確認が残る。EmlisAIはP01で以前の安堵を当回のものとして扱った表現、P05で平穏の理由を加えた表現が残る。こころグラフを渡した別候補は、同日を「昨日」と書くなど比較した実応答4件すべてが採用条件を満たさなかった。Pieceはこの修正後の本番所要時間が未計測。前版の本番実測1件は16.916秒で、そのうち14.021秒がモデル応答待ちだった。 [今回の試験原本](../observation_learning/trials/2026-11-30-cmee-one-owner/ordinary_cmee_evidence.json) · [こころグラフの観測応答の条件](../designs/cmee/観測理論・構造分析理論.md#emlis-kokoro-graph-20261130)
 
 <a id="cmee-free-plus-reception-and-map-retest-20261130"></a>
 
@@ -3969,7 +3989,7 @@ FreeのF01は、伝達が「スムーズだった」という評価を省き、�
 
 **こころグラフ。** Plus・Premiumの初回確定応答で、感情選択だけか「時計を見た」のような短い行動一文がある入力へ、同じ本人の同日・前日の感情記録を1件照合して添える。該当する行動は思考欄と行動欄のどちらからでも読める。比較では選択の繰り返し・変化・複数の感情を扱い、強さを示す場合は本人が選んだ値を使う。記録のない時間の気持ちや行動の理由を補わない。通常本文の保存・再読と、Piece等が使う本人の資料は従来の経路を使う。参照元の削除、非公開化、読み取り失敗、Freeへの変更時は比較の追記を外す。問いの途中、回答後、スキップ後、訂正後に新たなグラフ比較は生成しない。
 
-前回の10件の本番応答と本人の選択を隔離DBで再生した。P03では当日の先行記録に強い不安があり当回は平穏を選んだこと、P04では同日の先行記録にも不安があったことを追記した。他8件は比較なしの本文と一致。全10件で再読と元の応答保存を照合し、モデルへの追加要求は0。新しい本番入力での検証、受け取った気持ちに合わせてフォローの文章自体を変える処理、複数日の集計は今後の確認範囲。 [理論本文§2.1](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-kokoro-graph-20261130)
+前回の10件の本番応答と本人の選択を隔離DBで再生した。P03では当日の先行記録に強い不安があり当回は平穏を選んだこと、P04では同日の先行記録にも不安があったことを追記した。他8件は比較なしの本文と一致。全10件で再読と元の応答保存を照合し、モデルへの追加要求は0。新しい本番入力での検証、受け取った気持ちに合わせてフォローの文章自体を変える処理、複数日の集計は今後の確認範囲。 [理論本文§2.1](../designs/cmee/観測理論・構造分析理論.md#emlis-kokoro-graph-20261130)
 
 **わたしマップ。** モデルの返した分析計画・根拠候補の形式を確認しても主要構造が残らず、比較する二つの本人記録が分析計画にあるときは、候補に行動欄の引用が欠けていても、本人の行動欄全体に戻って照合する。F04・P05の実行済み行動が各一件に絞れた場合に、二つの場面の条件差を図と本文に出す。本人の訂正などの除外条件があればこの処理を使わず、同じ資料に対応する既存版は強制更新しない。元の13件で、行動欄を選ばず照合できない3候補を返す模擬応答を前後で同じように再生した。修正前は保存0、修正後は保存1。同じID・本文・図の再読を確認した。13件を処理し、表示で直接根拠にしたのはF04・P05の2件。本番再検証でこの比較が成立するか、D02・D03が最終マップにどう使われるかは未確認。追加の実9Bは実行していない。
 
@@ -3987,7 +4007,7 @@ FreeのF01は、伝達が「スムーズだった」という評価を省き、�
 
 #### 11/30 JST・感情入力中のEmlisAIの問いを残件に追加
 
-§3.2ではEmlisAIの回答後とスキップ後を書いた一方、入力から表示までの確認は§4.2の試験項目に留まっていた。直近の同一アカウント試験では、問いオンのFree F02・F03とPlus P05で発行が0件だった。回答・スキップが未検証と記録した段階で、発行・表示を残件に引き上げていなかった。Mashから、実機でEmlisAIの問いが動くところを確認できていないと指摘を受けた。感情入力中に聞く確認の問いは全プランで最大3問。Plus・Premiumの「わたしを知る問い」はホームから開く別の機能で、テーマと記録からの発行条件は理論本文§4.1に従う。 [観測応答と問いの設計§9.259](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#emlis-reply-question-intensity-and-graph-20261123) · [理論本文§4.1](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#deep-insight-paid-access-20261130)
+§3.2ではEmlisAIの回答後とスキップ後を書いた一方、入力から表示までの確認は§4.2の試験項目に留まっていた。直近の同一アカウント試験では、問いオンのFree F02・F03とPlus P05で発行が0件だった。回答・スキップが未検証と記録した段階で、発行・表示を残件に引き上げていなかった。Mashから、実機でEmlisAIの問いが動くところを確認できていないと指摘を受けた。感情入力中に聞く確認の問いは全プランで最大3問。Plus・Premiumの「わたしを知る問い」はホームから開く別の機能で、テーマと記録からの発行条件は理論本文§4.1に従う。 [観測応答と問いの設計§9.259](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#emlis-reply-question-intensity-and-graph-20261123) · [理論本文§4.1](../designs/cmee/観測理論・構造分析理論.md#deep-insight-paid-access-20261130)
 
 **本番の発行状況。** Supabaseで11/22 09:00:00以上、11/30 08:27:09未満の感情入力に対応する会話を集計した（JST）。88件のうち問いオンは16件（Free 8、Plus 2、Premium 6）、オフは72件。発行して回答を保存したのは3件（Free 1、Plus 0、Premium 2）で、すべて第1問。オンの残る13件は、発行なしで最終本文に進んだ10件、最終本文も発行も確認できない初期状態2件、問いを発行する前に処理が失敗した1件。11/30 09:36 JSTの照合では、直近の本番配備 `0998225` が稼働した後に新しい感情入力は0件だった。保存された発行と回答から端末での表示は判定できない。 [本番APIの発行判定](https://github.com/MassyuRed/mashos-api/blob/09982257c34d87586fd32c843599b54046407353/ai/services/ai_inference/emlis_thread_service.py#L1155) · [問いの設定の保存](https://github.com/MassyuRed/mashos-api/blob/09982257c34d87586fd32c843599b54046407353/supabase/migrations/20261112092202_emlis_question_receiving_preference.sql)
 
@@ -4007,7 +4027,7 @@ FreeのF01は、伝達が「スムーズだった」という評価を省き、�
 
 #### 11/30 JST・ホームの問いをPlusとPremiumへ提供
 
-Mashはホームの問い受け取り切り替えの廃止と、感情入力1件あたりFreeは0問、Plusは最大1問、Premiumは最大3問を決定した。Plus・Premiumは毎回出題の要否を判断し、答えたくない問いはその場でスキップできる。 [理論本文§2.2](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-home-question-policy-20261130)
+Mashはホームの問い受け取り切り替えの廃止と、感情入力1件あたりFreeは0問、Plusは最大1問、Premiumは最大3問を決定した。Plus・Premiumは毎回出題の要否を判断し、答えたくない問いはその場でスキップできる。 [理論本文§2.2](../designs/cmee/観測理論・構造分析理論.md#emlis-home-question-policy-20261130)
 
 前回の実入力確認は、F02・F03・P05で問いが出ず、回答・スキップを未確認と記録して止まった。同じ3原文の出題判定を隔離環境で再生すると、短い気持ちを尋ねる候補の条件を有効にしても、本人の言葉に結び付く問いの対象が見つからず、全件で出題せずに終了した。出題が成立する題材を確保し、発行と端末での表示まで確認する工程が不足していた。今後の実入力確認では、短い気持ちだけを記録した同じ架空題材から、Freeで通常応答、PlusとPremiumで必要な問いが発行されることを確認する。理由が書かれた題材と自己理解は問い不要の対照にする。Plusの第2問なし、Premiumの3問到達と4問目なし、初回スキップ、既回答を保持した後続終了、同じ発行IDへの回答、本文と履歴の再読を試す。アプリ上で問いを表示して操作できることを現行のiOS・Androidで確認する。 [前回の発行状況](#emlis-home-question-release-gap-20261130) · [架空3入力の原本](../observation_learning/trials/2026-11-30-cmee-one-owner/ordinary_cmee_evidence.json)
 
@@ -4085,11 +4105,11 @@ Mashはホームの問い受け取り切り替えの廃止と、感情入力1件
 
 #### 11/30 JST・新しい入力でFree・Plusを試し、わたしマップは最大3組を表示する
 
-Mashの決定。わたしマップの現在版・月次版は、主要構造の本文と、その構造に対応する図を1組とする。2組目からはそれぞれ直前の図の下に区切り線を置き、最大3組まで表示する。同じジャンルの本人記録が増えた場合は、本文と図の両方を一つの構造として充実させる。別のジャンルについて本人の根拠から独立した構造が成立した場合に、新しい組にその情報を積み上げる。同ジャンルで1組が充実する例と、異なるジャンルで2組・3組が生まれる例を用意し、同じ保存版からそれぞれの本文と図を再読できるか照合する。 [理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#watashi-map-plan-graphs-20261125)
+Mashの決定。わたしマップの現在版・月次版は、主要構造の本文と、その構造に対応する図を1組とする。2組目からはそれぞれ直前の図の下に区切り線を置き、最大3組まで表示する。同じジャンルの本人記録が増えた場合は、本文と図の両方を一つの構造として充実させる。別のジャンルについて本人の根拠から独立した構造が成立した場合に、新しい組にその情報を積み上げる。同ジャンルで1組が充実する例と、異なるジャンルで2組・3組が生まれる例を用意し、同じ保存版からそれぞれの本文と図を再読できるか照合する。 [理論本文](../designs/cmee/観測理論・構造分析理論.md#watashi-map-plan-graphs-20261125)
 
 Free・Plusの品質確認では、過去に確認済みの入力を実行し直す代わりに、異なる場面、気持ち、判断、記述形式を使う。同じ題材は、そこにしか現れない修正の検証に保存済みの本文と判断根拠を使う。Plusでは実際の問いへの回答で応答の意味が変わり、保存後も同じ本文・回答が読めることまで確認する。 [作業ルール](../work_attitude_rules_for_karen/CURRENT_RULES.md)
 
-**Mash決定・3組が埋まった後の更新。** 既存構造を支える新しい本人記録は同じ組の本文・図に反映する。別ジャンルの候補が、独立した場面で本人の選び方を現在表示中の構造より明確に説明できる場合に入れ替える。拮抗する場合は現在の組と順序を保つ。保存済み月次版はそれぞれの版を引き続き読める。 [理論本文の仕様](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#watashi-map-stable-primary-structures-20261130)
+**Mash決定・3組が埋まった後の更新。** 既存構造を支える新しい本人記録は同じ組の本文・図に反映する。別ジャンルの候補が、独立した場面で本人の選び方を現在表示中の構造より明確に説明できる場合に入れ替える。拮抗する場合は現在の組と順序を保つ。保存済み月次版はそれぞれの版を引き続き読める。 [理論本文の仕様](../designs/cmee/観測理論・構造分析理論.md#watashi-map-stable-primary-structures-20261130)
 
 **別題材によるFreeとPlusの実入力（本番9B、`b12c7ac`）。** Freeでは、借りた傘のお礼を言えなかった帰り道と、植え替えた鉢の葉が開いた喜びの2件を通常入力した。どちらも0問で完了し、同じ応答を再読した。前者は気がかりを二度言い換え、後者は本人が喜んだ葉の変化より水受けの行動で締めていた。Plusの「この先のことがまだ少し不安です。」には1問が発行され、「明後日の合唱練習で初めて譜めくりを担当し、合図が決まっていない」と答えた。発行との対応、回答、更新後の本文を保存・再読し、2問目は出なかった。本文は合図を反映したものの、本人が書いていない準備不足を補い、強度を「中程度」と読み上げた。試験の一時権利とセッションは解消済み。
 
@@ -4566,7 +4586,7 @@ Mashの「頼られること」の例、両立と以前の見方からの変化�
 - **自己理解の入力。** 古い下書きに通常の感情と自己理解が混在すると、本文を復帰できても送信で拒否された。二欄とカテゴリを保ち、入力の種類だけを選び直す。自己理解だけの重複は1件にまとめ、互換用の値に戻す。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/1cb1e5afb815b721f9f568db982eb027e154d328)
 - **EmlisAI。** Plusの自己理解で、同じ語尾だけが一致する別の出来事を生成材料から外した。関連する本人の体験と、今回の問いへの本人回答を使える。Freeは当回だけを参照する。通常のPlus応答では、前の記録に書かれた気持ちを引用する場合に「昨日」「一昨日」と日本時間の記録日を照合する。旧版の受領済み本文は保存再開から同じ内容を読み戻せる。
 - **Piece。** 画像設定を読んだときに別端末などで作品が更新されていたら、「詳細を読み直す」を表示する。最新版の同じ作品から続け、更新を検知した時点で旧版の画像化や回数消費に進まない。 [アプリソース](https://github.com/MassyuRed/Cocolon/commit/ba7f3787e605b6ad81858ee1b455cc5de36b06f9)
-- **わたしマップ。** 一回の長履歴更新の中で、内容と応答が同じ分割の検証済み結果を再利用した。架空12件の試験では、分割の検証と統合のローカルCPU時間の中央値が0.947秒から0.503秒になった。表示用の本文・図と内部根拠は同じだった。入力が増えた際に前回の更新の成果を再利用する処理は別途残る。月次版の閲覧はPlus以上で版数を制限しないことを本番SQLと隔離試験で確認し、理論本文の古い12件制限を更新した。 [理論本文§3.1](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#watashi-map-plan-depth-20261125)
+- **わたしマップ。** 一回の長履歴更新の中で、内容と応答が同じ分割の検証済み結果を再利用した。架空12件の試験では、分割の検証と統合のローカルCPU時間の中央値が0.947秒から0.503秒になった。表示用の本文・図と内部根拠は同じだった。入力が増えた際に前回の更新の成果を再利用する処理は別途残る。月次版の閲覧はPlus以上で版数を制限しないことを本番SQLと隔離試験で確認し、理論本文の古い12件制限を更新した。 [理論本文§3.1](../designs/cmee/観測理論・構造分析理論.md#watashi-map-plan-depth-20261125)
 - **検証と反映。** APIの応答・問い・グラフ・月次履歴の関連検査1,037件、分割と統合87件、アプリ607件およびGitHub Actionsの契約検査が通過。追加の分析検査では旧月次SQLの試験1件が変更前と同じ箇所で失敗した。応答は架空入力と試験応答で確認した。修正後の実9Bと両OSの実機は未確認。iOS・Androidのビルドは実施していない。 [サーバーソース](https://github.com/MassyuRed/mashos-api/commit/e4a60d632f2d1b08d34153dd27a9883783e7d1f8) · [本番API](https://dashboard.render.com/web/srv-d4ppfpm3jp1c73952bj0/deploys/dep-dc76pqe8bjmc73f8qao0) · [ワーカー](https://dashboard.render.com/worker/srv-d6copljh46gs73cmeic0/deploys/dep-dc76q9dg1s2s73amh8ng) · [Actions](https://github.com/MassyuRed/Cocolon/actions/runs/46592404337)
 
 <a id="cmee-pro-review-recovery-counterexamples-20261201"></a>
@@ -5100,7 +5120,7 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 ## 5. 比較に使った原本
 
 - [第12回議事録](Cocolon_Weekly_Review_20261121.md)は作業ログが§11.118まである `7d2fc92` の版を使用。11/27の成果は、同議事録の短い版を持つ後続アプリブランチの実装・運用記録とActionsを照合した。
-- [Cocolonの前提資料と全体の現在地](../00_cocolon_current_product_and_state.md)・[作業姿勢とルール](../work_attitude_rules_for_karen/00_read_first.txt)・[補助経路の詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)・[観測・構造分析の理論](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)を参照。11/28にGitHubのコミット・Actions、Renderの本番配備・公開ヘルス・ワーカー、Supabaseの本番移行台帳と非内容の集計を再取得した。
+- [Cocolonの前提資料と全体の現在地](../00_cocolon_current_product_and_state.md)・[作業姿勢とルール](../work_attitude_rules_for_karen/00_read_first.txt)・[補助経路の詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)・[観測・構造分析の理論](../designs/cmee/観測理論・構造分析理論.md)を参照。11/28にGitHubのコミット・Actions、Renderの本番配備・公開ヘルス・ワーカー、Supabaseの本番移行台帳と非内容の集計を再取得した。
 
 <a id="all-unread-surfaces-20261129"></a>
 
@@ -5914,7 +5934,7 @@ Mashの指示は、全機能を確認した上で、応答・問い・分析・�
 
 ## 12/4 JST　観測応答の話者、マップの条件、本人の意向と選択肢
 
-Pro華恋の指摘に沿い、通常稼働していた `4f57a42` から、Free・PlusとPremiumの改善を並行した。Premiumの体験と受入れは既存の[理論本文§4.2](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#premium-cmee-experience-20261203)と[補助設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)に記載済み。初版の対象はFree・Plus。
+Pro華恋の指摘に沿い、通常稼働していた `4f57a42` から、Free・PlusとPremiumの改善を並行した。Premiumの体験と受入れは既存の[理論本文§4.2](../designs/cmee/観測理論・構造分析理論.md#premium-cmee-experience-20261203)と[補助設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)に記載済み。初版の対象はFree・Plus。
 
 - **EmlisAI・こころグラフ（FP-01・03）。** 「田中さんは」「先生は」と記した喜びが、先行の不安との比較から本人への「一緒に喜んでいます」に付け替わるのを防いだ。店員が本人に万年筆を返してくれたことへの喜びは比較付きで表示する。返事の保存・同じ版の再読と、比較元の非公開化後に比較だけが外れることを隔離SQLで照合した。
 - **Piece（FP-06・10、PR-08）。** 長文の独立した段落で「今回の記録に残したいのは」と書いた条件付きの予定を扱う。「貸さないつもりだ、ということ」の間も保持する。従来の焦点が適格な場合はその焦点を優先する。プレビュー・外観変更・保存・再読で本文が一致した。元記録と後日回答を使う長文で、行動欄にも独立した記載がある場合の扱いは残る。
@@ -6063,7 +6083,7 @@ Pro華恋の指摘に沿い、通常稼働していた `4f57a42` から、Free�
 - iOS・Android版は将来の配布に使う。Webは既存のNext.jsサイトに画面を追加し、同じSupabaseアカウント、記録、Render API、CMEEとRunpodの生成を使う方針。提供範囲は現行のFree・Plusを基準にする。もしもルート、記録由来のDeepInsightとその通知、第2問以降、Premium専用編集、本人訂正の新規入口は後日の扱いを継承する。過去の本人回答・訂正や保存版は既存の資格と参照条件で読み取る。
 - 作業対象の案は公式サイトの emlis.app/app。Next.js・Vercelの既存配備を利用し、Webの購入画面はStripe Checkoutを第一候補にする。現行のPlusは月額680円。Web版の税込価格、実際に表示する販売者名、決済事業者と契約プランは販売準備で確定・照合する。
 - 12/10の照合時点で、モバイル統合ソースは [503e23e3](https://github.com/MassyuRed/Cocolon/commit/503e23e36320ad36a20c0d806040a2d42b4c719e)（iOS 11401／Android 9313の基準）、[公式サイト ad5e3ee](https://github.com/MassyuRed/emlis-web/commit/ad5e3ee06b7c7a6e87caa58d957886a72649825f) はVercelの配備成功、Renderの [本番API 10551d22](https://github.com/MassyuRed/mashos-api/commit/10551d22c4541c039c76f10d1ff97ad63b3b7938) と [本番ワーカー af244c95](https://github.com/MassyuRed/mashos-api/commit/af244c9556bd048462fc959bb14b102c20cd8f1c) はLive、既存Runpodは稼働中を確認した。Supabaseでは購読の権限行・購入の紐付け・通知履歴と、現行プロフィールの端末通知情報を読み取りで確認した。App Store・Google Playは手動公開を前提とし、Webの公開作業は公式サイト側で進める。
-- 作業の原典は[全機能の現在地](../00_cocolon_current_product_and_state.md)、[作業姿勢とルール](../work_attitude_rules_for_karen/CURRENT_RULES.md)、[全機能と通常導線の表](../current_structure/04_cmee_current_structure.md#cmee-full-feature-selection-20261202)、[補助経路活用の詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)、[理論本文・12/9の四入力](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#four-inputs-self-world-real-world-20261209)。導線表の各操作に後日の決定を適用し、画面入口、送信、保存、閲覧条件、通知、失敗時の復帰まで現行ソースと照合する。現時点は資料、通常入口、関連コード、上記の稼働状況の確認まで。Webの実装・決済・実機の各行は未確認。
+- 作業の原典は[全機能の現在地](../00_cocolon_current_product_and_state.md)、[作業姿勢とルール](../work_attitude_rules_for_karen/CURRENT_RULES.md)、[全機能と通常導線の表](../current_structure/04_cmee_current_structure.md#cmee-full-feature-selection-20261202)、[補助経路活用の詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)、[理論本文・12/9の四入力](../designs/cmee/観測理論・構造分析理論.md#four-inputs-self-world-real-world-20261209)。導線表の各操作に後日の決定を適用し、画面入口、送信、保存、閲覧条件、通知、失敗時の復帰まで現行ソースと照合する。現時点は資料、通常入口、関連コード、上記の稼働状況の確認まで。Webの実装・決済・実機の各行は未確認。
 
 <a id="web-layout-and-install-20261210"></a>
 
@@ -6102,7 +6122,7 @@ Pro華恋の指摘に沿い、通常稼働していた `4f57a42` から、Free�
 
 - Webは /app/ 配下に本人のセッションを確立する確認・再設定先を用意し、Supabaseには使用するHTTPSのURLを登録する。現在の確認メール、スマホアプリを開く /auth/reset、共有の /u/*、退会の公開案内、.well-known の関連付けは既存のURLでも起動確認する。ブラウザからはWebを名乗るヘッダーと本人の認証情報を使用し、CORS、認証済みの読み書き、APIの機能設定を確認する。秘密鍵・原文・認証情報を公開JS、共有キャッシュ、ログ、通知URLへ出さない。更新やアカウント切替時は古い要求と表示を失効させる。 [公式サイトの再設定](https://github.com/MassyuRed/emlis-web/blob/ad5e3ee06b7c7a6e87caa58d957886a72649825f/app/auth/reset/page.tsx)・[Supabaseの戻り先](https://supabase.com/docs/guides/auth/redirect-urls)
 - ホームは既存の /emotion/submit とEmlisスレッドを通す。APIは通知の指定を省略すると送信ありに倒れる互換仕様があるため、画面の選択を明示して送る。初回保存の結果不明時は先に本人の履歴で確定結果を確認し、多重送信の再現が残れば所有者と同じ送信操作をサーバーで突合できるようにする。問いと回答には既存の発行ID・再試行契約を使う。 [現行の送信UI](https://github.com/MassyuRed/Cocolon/blob/503e23e36320ad36a20c0d806040a2d42b4c719e/screens/InputScreen.js#L849)・[本番の感情入力API](https://github.com/MassyuRed/mashos-api/blob/10551d22c4541c039c76f10d1ff97ad63b3b7938/ai/services/ai_inference/api_emotion_submit.py#L853)
-- 感情・強さは本人が表した認識として読み、カテゴリは場面の文脈、思考は本人の認識や解釈、行動は実際に起きたことや予定を区別する材料として共通CMEEへ渡す。同じ文章で感情・強さだけを変えた例、行動だけが変わる例、カテゴリが複数の例、時点と主体が異なる例から、実際のEmlisの返事、わたしマップの本文・図、ピース本文を読む。保存値の一致と、本人が書いた違いを応答や分析で扱えているかをそれぞれ確認する。 [理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#four-inputs-self-world-real-world-20261209)
+- 感情・強さは本人が表した認識として読み、カテゴリは場面の文脈、思考は本人の認識や解釈、行動は実際に起きたことや予定を区別する材料として共通CMEEへ渡す。同じ文章で感情・強さだけを変えた例、行動だけが変わる例、カテゴリが複数の例、時点と主体が異なる例から、実際のEmlisの返事、わたしマップの本文・図、ピース本文を読む。保存値の一致と、本人が書いた違いを応答や分析で扱えているかをそれぞれ確認する。 [理論本文](../designs/cmee/観測理論・構造分析理論.md#four-inputs-self-world-real-world-20261209)
 - PDFは既存のHTML・保存版を使い、ブラウザの印刷・保存を接続する。ピースは既存の本文・レシピ・保存IDを使い、Web用のレンダラーと出力確認を追加する。描画直前と書き出し直前で本人、保存版、プラン、利用できる編集、出力許可を確認する。権限や版が途中で変わったら再取得を案内する。 [こころグラフPDF](https://github.com/MassyuRed/Cocolon/blob/503e23e36320ad36a20c0d806040a2d42b4c719e/features/analysis/kokoroGraphPdf.js#L282)・[ピースのレンダラー選択](https://github.com/MassyuRed/mashos-api/blob/10551d22c4541c039c76f10d1ff97ad63b3b7938/ai/services/ai_inference/api_piece_v2.py#L550)
 
 <a id="web-plus-payment-design-20261210"></a>
@@ -6478,7 +6498,7 @@ Web検証版の画面から、既存の確認済み検証アカウント1件に�
 
 ### 12/11 JST　通常のFreeの同時生成と、Plus・Piece・わたしマップの追加修正
 
-本人が書いた時点、感情の強さ、実行・非実行、選択の条件を保存結果まで照合した。 [補助経路の詳細設計§4.4](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md) · [理論本文§3・§12](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)
+本人が書いた時点、感情の強さ、実行・非実行、選択の条件を保存結果まで照合した。 [補助経路の詳細設計§4.4](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md) · [理論本文§3・§12](../designs/cmee/観測理論・構造分析理論.md)
 
 - **EmlisAI Free。** 通常の指示文で生成する4件を実9Bで2件ずつ同時に処理し、3.68〜6.95秒で取得した。過去の雨の日と今回の帰り道を分け、発表順が来るまでの不安を発表中に延ばさず、本人が書いた未確定の結果を保った。隔離アプリで4件とも保存し、再読した本文が一致した。問いは0件で、別の利用者からの取得は拒否された。
 - **EmlisAI Plusとホームの問い。** 新しい架空28件では、本人の反応が明記され、その理由がまだ書かれていない適格14件で、発行が3件から14件に増えた。理由が記載済み、他者の反応、Freeなどの対照14件は0件。発行した問いと本人回答の結び付きを保存・再読した。実9Bの初回応答4件は24.49〜40.65秒で取得し、本人が書いていない行動の動機や感情の継続を除いた本文を同じ実応答から保存・再読した。一般利用での出題率は未計測。
@@ -6527,7 +6547,7 @@ Runpodの通常提供は短文Free最大8件・Plus最大2件の同時処理と�
 
 ### 12/11 JST　役割の捉え方と実際の行動を分けて読み、原文と保存結果を照合
 
-相手が実際に述べた言葉、本人が受け取った意味、本人が捉えた自分の役割、そこで取った行動を、それぞれ元の場面に結び付ける。思考欄と行動欄の両方を読み、本人が書いた時点、肯否、感情の対象を保つ。 [理論本文§8・§12](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md) · [補助経路の詳細設計§4.4・§7.2](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)
+相手が実際に述べた言葉、本人が受け取った意味、本人が捉えた自分の役割、そこで取った行動を、それぞれ元の場面に結び付ける。思考欄と行動欄の両方を読み、本人が書いた時点、肯否、感情の対象を保つ。 [理論本文§8・§12](../designs/cmee/観測理論・構造分析理論.md) · [補助経路の詳細設計§4.4・§7.2](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)
 
 - **EmlisAI Free。** 通常応答の指示を1,761字から334字へ短縮した比較は、同じ実9Bの4件が揃うまで18.42秒から22.61秒に延び、保存できた応答も4件から3件に減ったため採用を見送った。通常の指示文では過去の喜びと現在の寂しさ、他者の発言と本人の不安、本人がまだ返事をしていないことをそれぞれ保持するよう修正した。実9Bの4件を保存・同版再読し、別利用者の取得を拒否した。混在試験から追加で確認した3件では、隣の人が楽しみだと話したことと本人が入口を見つけられるかとても不安だったこと（同じ題材の別利用者2件）、共有会で話す順番を待つ間の不安と、内容を伝えられたかがまだ分からないこと（1件）を保った。3件とも隔離PostgreSQLを使う通常経路で同版再読と別利用者からの取得拒否を確認した。
 - **EmlisAI Plusとホームの問い。** 本人が記した席選びの理由と安心した理由、他者の発言と本人の解釈を区別した。本人が当回の体験や選択の理由を「まだ分からない」と書いたときは、対象を原文に沿って示す問いを出す。新規実9Bの4件では適格1/1件に出題し、理由が既出などの対照は0/3件。本人が答えた理由を当回の体験に結び付け、通常APIと隔離PostgreSQLで保存・再読した。別利用者の取得は拒否された。先行の架空28件では適格14/14件、非適格0/14件で、一般利用での出題率は未計測。 [先行試験](#cmee-foreground-and-grounding-retest-20261211)
@@ -7820,7 +7840,7 @@ Plusでは引き受けたことへの後悔と、返事の前に確認しなか�
 
 #### 変更したことと実測範囲
 
-検討資料「Emlisの同時利用に備える」の4・5節、[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)、[補助経路活用の詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)と[直前の通常版](#cmee-joined-history-20261212)を基準にした。A5000 1台で9B 1個を使用。CPUは同じ32〜39。短文Free最大20件、通常文FreeとPlus初回は各8件、ピースは最大8件。本人ごとの入力・結果・受付期限は別々に保持する。
+検討資料「Emlisの同時利用に備える」の4・5節、[理論本文](../designs/cmee/観測理論・構造分析理論.md)、[補助経路活用の詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)と[直前の通常版](#cmee-joined-history-20261212)を基準にした。A5000 1台で9B 1個を使用。CPUは同じ32〜39。短文Free最大20件、通常文FreeとPlus初回は各8件、ピースは最大8件。本人ごとの入力・結果・受付期限は別々に保持する。
 
 - 短文Freeとピースが集中すると、ピースは4件ずつになる。先の4件が終わりFreeも進んだ後、次の4件が18秒以上待ち、先に短文を通しても20秒に届かない場合などに、後半のピースを先に処理する。直前の4件の所要に余裕を足して判断し、Plus 8件を分割する場合の30秒を確保する。
 - 生成の順番が来たら、準備済みの同じ実行スレッドでモデルを動かす。新しい到着を集める時間は増やさず、1回の呼び出しごとに本人の処理状態を分ける。分割時のメモリ回収済みの印は同じ依頼に引き継ぐ。モデルへの入力や本人の応答を別人のために使い回さない。
@@ -7961,7 +7981,7 @@ Plusでは引き受けたことへの後悔と、返事の前に確認しなか�
 
 #### 応答と問いを本人の言葉で確認
 
-- [理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)と[補助経路の設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)に沿い、書いた人・感情の対象と強さ・当時の受け止め・実際の行動を分ける。入力欄の並びを出来事の順と解釈せず、印刷したことに「準備を整えた」といった動機や達成を足さない。
+- [理論本文](../designs/cmee/観測理論・構造分析理論.md)と[補助経路の設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)に沿い、書いた人・感情の対象と強さ・当時の受け止め・実際の行動を分ける。入力欄の並びを出来事の順と解釈せず、印刷したことに「準備を整えた」といった動機や達成を足さない。
 - Freeで二つの感情の対象が明記された入力を通常文の同時処理対象に加えた。今回の4題を各プランに入力。Freeは今回の記録、Plusは履歴なしと3日前の本人の記録で強さが逆だった場合を確認した。履歴なしの8人の生成は14.52秒から8.16秒、最終反映後は7.85秒。履歴のあるPlus 4人の生成は14.77秒から6.07秒。過去の強さを今の強さに戻したり、3日前のことを「昨日」としたりしない。
 - 100人時の出力で見つけた2件も通常反映した。別欄の荷造りに返事の焦点が移り、二つの気持ちの強さが抜けた例と、隣の人が会場を楽しみにしているとの話から、本人が入口を案内する責任を感じていたと補った例。再検査でこの2件だけが変わり、残り90件は同じ本文だった。
 - ホームのPlusで、役割をどう捉えたか、心配の中身、二択で大切にしたいことが分からない各4件は計0/12件から12/12件で1問。理由が明らかな場合、他の人の迷い、Freeなどの対照は0/4件。回答3件、スキップ3件で本人の保存と再読を照合。既存の問いには引き続き回答できる。自己理解入力、DeepInsight、Premiumの公開範囲は変更していない。実利用者全体の出題率は未計測。
@@ -8166,7 +8186,7 @@ Mashの再確認どおり、Freeでも画像化の回数制限はない。12/6�
 
 #### Mashと合意した範囲
 
-今回の思考、出来事・行動、感情と強さ、カテゴリの受け止めと、保存前の本文の確認を全プランで共有する。どのプランでも、誰の気持ちか、希望か実行か、時点、本人が理由を示したかを区別する。使える根拠の範囲で応答が変わる。開始時と現在の権限を確認し、プランの変更を理由に過去の応答に新しい根拠を加えない。[理論本文の観測応答](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#common-observation-and-plan-sources-20261212)
+今回の思考、出来事・行動、感情と強さ、カテゴリの受け止めと、保存前の本文の確認を全プランで共有する。どのプランでも、誰の気持ちか、希望か実行か、時点、本人が理由を示したかを区別する。使える根拠の範囲で応答が変わる。開始時と現在の権限を確認し、プランの変更を理由に過去の応答に新しい根拠を加えない。[理論本文の観測応答](../designs/cmee/観測理論・構造分析理論.md#common-observation-and-plan-sources-20261212)
 
 | プラン | 今回の入力に加えて参照できるもの | 観測に続く問いの上限 |
 | --- | --- | --- |
@@ -8176,7 +8196,7 @@ Mashの再確認どおり、Freeでも画像化の回数制限はない。12/6�
 
 PlusとPremiumは関連履歴の比較、最初に問うかの判断、初回答の受け止めを共有する。2問目以降では本人がすでに答えた内容を保つ。本人が続けるかを選べ、途中終了、スキップができる。既存のGPUでの処理順と同時生成の設定は維持した。
 
-[わたしマップの第一段階](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#shared-map-comparison-20261212)は、どちらの有料プランから始めてもPlusと同じ整理・比較を行う。保存済みの比較とその根拠を引き継ぎ、採用した項目と順序に合わせて既存の構造間の関係を確認する。過去の表示文を本人の新しい記録として扱わない。後の記録で根拠が崩れた場合は、切替後もその説明を再表示しない。第二段階の構造分析の具体的な内容、EmlisAIでのマップの詳細参照、もしもルートの変更は、今後の議論に残した。
+[わたしマップの第一段階](../designs/cmee/観測理論・構造分析理論.md#shared-map-comparison-20261212)は、どちらの有料プランから始めてもPlusと同じ整理・比較を行う。保存済みの比較とその根拠を引き継ぎ、採用した項目と順序に合わせて既存の構造間の関係を確認する。過去の表示文を本人の新しい記録として扱わない。後の記録で根拠が崩れた場合は、切替後もその説明を再表示しない。第二段階の構造分析の具体的な内容、EmlisAIでのマップの詳細参照、もしもルートの変更は、今後の議論に残した。
 
 #### 画面と販売の区別
 
@@ -8262,12 +8282,12 @@ PlusとPremiumは関連履歴の比較、最初に問うかの判断、初回答
 **どこまで決まったか。** [共通部分の反映](#common-observation-map-20261212)を土台に、Premium独自の体験を検討した。先行する記録の「保留」のうち、下記の目的・図の形式・三つのifは今回決定した。実装・配備の保留は継続する。
 
 - **Emlis全体。** 「自分を知り、世界との関わり方を選び、これからの自分を選択する。」をキャッチコピーに採用。入力の公開範囲、問いに答えるか、感情通知の先でどこまで知り、話すか、自己の在り方をどう選ぶかを一つの思想として共有した。初回チュートリアルの「Emlisの機能一覧」の下、「自分の記録をはじめる」直前を、Mashの賛同を得た配置案として記録した。この時点では掲載場所は未決定。[12/13にWeb版へ反映](#web-tutorial-tagline-20261213)。[思想資料§16](../cocolon_thought_material_for_karen.md#emlis-choice-20261212)
-- **わたしマップ。** Plusの整理・比較と根拠を引き継ぐ。Mashが実際の分析で何に疑問を持って問いを重ねるかを辿り、Premiumでその人が何を考え、なぜそれを判断材料にし、どこで選択が分かれたかを文章とフローチャートで伝えると決めた。考えたことを思考の実績として扱う。外に向けた行動の実行、相手の反応、習慣の形成はそれぞれの根拠を要する。[理論本文§13〜19](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#thinking-choices-20261212)
+- **わたしマップ。** Plusの整理・比較と根拠を引き継ぐ。Mashが実際の分析で何に疑問を持って問いを重ねるかを辿り、Premiumでその人が何を考え、なぜそれを判断材料にし、どこで選択が分かれたかを文章とフローチャートで伝えると決めた。考えたことを思考の実績として扱う。外に向けた行動の実行、相手の反応、習慣の形成はそれぞれの根拠を要する。[理論本文§13〜19](../designs/cmee/観測理論・構造分析理論.md#thinking-choices-20261212)
 - **問い。** 観測応答は今日の本人を理解し応答するため、「記録をふりかえる」は自己構造を説明するために足りない情報を確かめる。いつ言語化するかの判断は華恋が具体化を担う。異なる回答で変わる結論がどれかを考え、今返せる範囲と未確認の範囲を分ける案を記録した。
-- **もしもルート。** 両機能は自分を自分で観測するためにある。三つのifから、ある選び方を重ねた自分を想像し、その自己になりたいかを本人が選ぶ。「そんな自分が好き」と「その自分で生きたい」の間には、その人の願望が関わり得る。[理論本文§20〜21](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#imagined-self-20261212)
+- **もしもルート。** 両機能は自分を自分で観測するためにある。三つのifから、ある選び方を重ねた自分を想像し、その自己になりたいかを本人が選ぶ。「そんな自分が好き」と「その自分で生きたい」の間には、その人の願望が関わり得る。[理論本文§20〜21](../designs/cmee/観測理論・構造分析理論.md#imagined-self-20261212)
 - **三つのifの意味。** 行動・解釈・環境は、どこを変えて考えるかという三つの切り口。休日出勤を断る、別の方法で協力する、自分で望んで引き受ける、はBさんの三つの体験例。二組を一対一に固定していない。[切り口と体験例](../designs/cmee/Emlis_Premium_Specification_and_Design_Discussion_20261212.md#premium-ifs)
-- **分析を伝える時点。** 今の選び方を説明できること、複数の経験を説明できて主要構造の候補となること、その選び方が形成された背景まで分かることを区別した。華恋が挙げた[五つの判断基準と、資料化の際の七つの確認点](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#judgment-five-seven-20261212)は判断案。点数や全項目の充足を条件にしていない。
-- **問いで読みが変わる例。** 後輩が先に予定の確認を申し出た後で、本人はなぜ出勤を引き受けたか。上司を手伝おうとした、後輩が気兼ねなく休めるようにした、自分が担当する仕事で早く終わると考えた。三つの答えで、役割の解釈も、別の日とのつながりも変わる。[架空の回答と分析の更新例](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#question-three-replies-20261212)は、問いの必要性を考えるための例。
+- **分析を伝える時点。** 今の選び方を説明できること、複数の経験を説明できて主要構造の候補となること、その選び方が形成された背景まで分かることを区別した。華恋が挙げた[五つの判断基準と、資料化の際の七つの確認点](../designs/cmee/観測理論・構造分析理論.md#judgment-five-seven-20261212)は判断案。点数や全項目の充足を条件にしていない。
+- **問いで読みが変わる例。** 後輩が先に予定の確認を申し出た後で、本人はなぜ出勤を引き受けたか。上司を手伝おうとした、後輩が気兼ねなく休めるようにした、自分が担当する仕事で早く終わると考えた。三つの答えで、役割の解釈も、別の日とのつながりも変わる。[架空の回答と分析の更新例](../designs/cmee/観測理論・構造分析理論.md#question-three-replies-20261212)は、問いの必要性を考えるための例。
 - **思想からコピーへ。** [感情通知ともしもルート](../cocolon_thought_material_for_karen.md#choice-notification-and-if-20261212)を並べ、他者との関わりとこれからの自己のどちらにも、本人が考えて選ぶ余地があると華恋が捉えた。その理解を一文で示し、Mashがコピーに採用した。
 
 - **次に検討すること。** 三つの体験と本人案・現行の一〜三案の組み合わせ、図の見せ方、応答での詳細参照、振り返りの出題、仮想自己への評価を本人が語った場合の分析への活用と保存意向・後日の実行の照合。[Premium仕様検討資料とBさんの例](../designs/cmee/Emlis_Premium_Specification_and_Design_Discussion_20261212.md)
@@ -8728,7 +8748,7 @@ Plusの1問目、Premiumで相手を明記した2問目、当時の望みを答�
 
 [ホーム画面用](https://github.com/MassyuRed/emlis-web/commit/9647c29d16d44f8b773f2359944e70929f35e4ed)と[プレビュー](https://github.com/MassyuRed/emlis-web/commit/012cbe2b77ea917521cc3d9fcaabfad691a1c7bf)のホーム・入力履歴から「答えられる範囲で大丈夫です。質問はスキップできます。」を削除した。両版の型検査、変更ファイルのLint、ビルド、Vercelの配備成功を確認。Chromiumで模擬通信を使い、両版・両入口で質問と回答欄を表示し、「回答を送る」「今回はスキップ」から更新後の本文を表示する計8件を確認した。変更後の本人端末は未確認。
 
-Plusの撮影会の例で実機に質問が表示された。楽しみにしていた撮影会に誘われて少し寂しかったという記録に対し、質問では誘われた出来事のみを取り出し「どんな意味として届きましたか」と尋ねており、何を答えればよいか伝わらなかった。具体化の観点は[理論本文§11.3](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emotion-recognition-and-concept-questions-20261209)を参照。
+Plusの撮影会の例で実機に質問が表示された。楽しみにしていた撮影会に誘われて少し寂しかったという記録に対し、質問では誘われた出来事のみを取り出し「どんな意味として届きましたか」と尋ねており、何を答えればよいか伝わらなかった。具体化の観点は[理論本文§11.3](../designs/cmee/観測理論・構造分析理論.md#emotion-recognition-and-concept-questions-20261209)を参照。
 
 回答が観測全体の解釈を変え得るため、質問時に先に応答を見せるか、回答またはスキップ後に一度に見せるかを相談中。今回の変更は補足文だけ。質問文の生成、応答順、保存済みの記録、ネイティブアプリは変更していない。
 
@@ -8738,7 +8758,7 @@ Plusの撮影会の例で実機に質問が表示された。楽しみにして�
 
 Mashの決定。回答によって入力全体の受け取りが変わるため、質問の前や次問への続行確認中に解釈を示さない。Freeと問いが不要な入力はそのまま応答する。Plusは最大1問、Premiumは本人が続ける場合に最大3問。最初のスキップは当回の記録を使う。後続のスキップ・終了では既に答えた内容を残し、未回答の理由を推測しない。ホーム・履歴とも「今回はスキップ」を維持する。
 
-- CMEEの確認の問いは、本人が書いた場面・気持ちや選択をもとに、何がまだ分からないかを一問で示す。撮影会では「ずっと楽しみにしていた撮影会に誘われたとき、どんなことに少し寂しさを感じましたか？」。言葉のどこが気になったか、役割についての心配、選択の理由や条件も対象。「わたしを知る問い」でも質問の焦点を照合する。[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-home-question-policy-20261130)・[詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)
+- CMEEの確認の問いは、本人が書いた場面・気持ちや選択をもとに、何がまだ分からないかを一問で示す。撮影会では「ずっと楽しみにしていた撮影会に誘われたとき、どんなことに少し寂しさを感じましたか？」。言葉のどこが気になったか、役割についての心配、選択の理由や条件も対象。「わたしを知る問い」でも質問の焦点を照合する。[理論本文](../designs/cmee/観測理論・構造分析理論.md#emlis-home-question-policy-20261130)・[詳細設計](../designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)
 - 新しい問いでは観測生成を保留する。回答後は思考・行動・感情・強度等と本人回答を一緒に受け取って生成する。旧記録は書き換えず、発行時の文面・質問ID・根拠を再確認して読み出す。ピースのプレビュー・編集・保存は新旧の順序に対応。撮影会で友人が来られないという回答を、わたしマップにも「少し寂しかった」の理由として渡した。
 - 本番API [ad61f8e1](https://github.com/MassyuRed/mashos-api/commit/ad61f8e1e1917c56e84b5e6d6dcb5e55a4b22a85)（`dep-dcf0onbl550s73figmlg`）、ワーカー [d65ac1a2](https://github.com/MassyuRed/mashos-api/commit/d65ac1a21ecd03e579ff3ebd53175aabe96cacec)（`dep-dcf0obt6e07s73b5io6g`）の稼働、APIの正常応答とワーカーの取得成功を確認。Supabaseは `piece_question_first` で既存3関数を更新。Web検証版はホーム画面用 [fea33e1d](https://github.com/MassyuRed/emlis-web/commit/fea33e1d608efbe856e9189b8e1dc58d4de55b2b)、プレビュー [887f6487](https://github.com/MassyuRed/emlis-web/commit/887f6487917a7a490b1180106e247327465cef88) の配備成功を確認。アプリはソースまで。公開範囲・課金・GPUの設定は変更していない。
 - 隔離試験で問い535件、通常応答632件、ピース保存SQL12件、分析はAPIとワーカー各66件が通過。新旧205パターンの照合、Webのホーム・入力履歴で回答・スキップ後に本文が一度だけ表示されることを確認。旧内部経路の `test_cmee_emlis_outcome_standard_question.py` には変更前後とも同じ21件の不合格が残る。今回の生成検証は記録済み出力と模擬モデルを使用。新たな9Bでの実生成、本人の実機での再確認は未実施。
@@ -11193,7 +11213,7 @@ Mashが隔離試験後の追加を承認。本人の対象の問いだけを照�
 <a id="emlis-common-condition-or-choice-20261221"></a>
 ### 12/21 JST　同じ条件でも違う行動、違う理由でも同じ行動
 
-Mashから依頼のあった二通りを、[理論本文16.3](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)と前回の検証に照らして確認した。ピース25%、共通・Plusのわたしマップ25%、Free・Plusの観測と問い25%、Premiumマップ10%、Premium観測5%、もしもルート5%、二つの問い5%の優先配分を継続。9Bには架空入力だけを渡し、各要求に対応した出力を隔離したアプリとDBで再生した。全利用者の成功率や出題率を示す数字ではない。
+Mashから依頼のあった二通りを、[理論本文16.3](../designs/cmee/観測理論・構造分析理論.md)と前回の検証に照らして確認した。ピース25%、共通・Plusのわたしマップ25%、Free・Plusの観測と問い25%、Premiumマップ10%、Premium観測5%、もしもルート5%、二つの問い5%の優先配分を継続。9Bには架空入力だけを渡し、各要求に対応した出力を隔離したアプリとDBで再生した。全利用者の成功率や出題率を示す数字ではない。
 
 #### ピース
 
@@ -11247,7 +11267,7 @@ Premiumでは、録音の準備時間と上映期限のどちらを優先した�
 <a id="emlis-reasons-from-answers-and-single-edits-20261221"></a>
 ### 12/21 JST　同じ条件で選択が分かれ、理由が問いで分かったときと、一つだけ訂正したとき
 
-[前回の比較](#emlis-common-condition-or-choice-20261221)に続き、行動を選んだ理由が最初の記録にない場合と、後から一部を訂正した場合を扱った。[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)に沿って、同じ環境で生じた二つの行動、そのときの理由、本人の希望を分けた。優先配分はピース25%、共通・Plusマップ25%、Free・Plusの観測と問い25%、Premiumマップ10%、Premium観測5%、もしもルート5%、二つの問い5%を継続した。
+[前回の比較](#emlis-common-condition-or-choice-20261221)に続き、行動を選んだ理由が最初の記録にない場合と、後から一部を訂正した場合を扱った。[理論本文](../designs/cmee/観測理論・構造分析理論.md)に沿って、同じ環境で生じた二つの行動、そのときの理由、本人の希望を分けた。優先配分はピース25%、共通・Plusマップ25%、Free・Plusの観測と問い25%、Premiumマップ10%、Premium観測5%、もしもルート5%、二つの問い5%を継続した。
 
 #### ピース
 
@@ -11294,7 +11314,7 @@ Premiumで二つの理由を答え、片方を2問目で訂正して終える2�
 <a id="emlis-daily-checks-and-revised-reasons-20261221"></a>
 ### 12/21 JST　迷っている間に取った行動、選択の理由の訂正と問いへの回答
 
-[前回](#emlis-reasons-from-answers-and-single-edits-20261221)に続き、[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)に沿って、すでにしたこと、これから決めること、本人が大切にしたいことを分けた。優先配分はピース25%、共通・Plusマップ25%、Free・Plusの観測と問い25%、Premiumマップ10%、Premium観測5%、もしもルート5%、二つの問い5%を継続。
+[前回](#emlis-reasons-from-answers-and-single-edits-20261221)に続き、[理論本文](../designs/cmee/観測理論・構造分析理論.md)に沿って、すでにしたこと、これから決めること、本人が大切にしたいことを分けた。優先配分はピース25%、共通・Plusマップ25%、Free・Plusの観測と問い25%、Premiumマップ10%、Premium観測5%、もしもルート5%、二つの問い5%を継続。
 
 #### ピース
 
@@ -11367,7 +11387,7 @@ Premiumで二つの理由を答え、片方を2問目で訂正して終える2�
 <a id="emlis-open-choices-and-replies-20261221"></a>
 ### 12/21 JST　やりたかったことと結果、迷いと本人の回答、時間の事情で変わった返事
 
-[前回](#emlis-daily-checks-and-revised-reasons-20261221)に続き、[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)の思考と行動、環境、選択の区別を反映した。優先配分はピース、共通・Plusのわたしマップ、Free・Plusの観測と問いが各25％、Premiumのマップが10％、Premiumの観測、もしもルート、自己理解の二つの問いが各5％。以下は新規の架空入力と隔離DBの試験結果。一般利用時の成功率や発動率は未測定。
+[前回](#emlis-daily-checks-and-revised-reasons-20261221)に続き、[理論本文](../designs/cmee/観測理論・構造分析理論.md)の思考と行動、環境、選択の区別を反映した。優先配分はピース、共通・Plusのわたしマップ、Free・Plusの観測と問いが各25％、Premiumのマップが10％、Premiumの観測、もしもルート、自己理解の二つの問いが各5％。以下は新規の架空入力と隔離DBの試験結果。一般利用時の成功率や発動率は未測定。
 
 #### ピース
 
@@ -11401,7 +11421,7 @@ Premiumで二つの理由を答え、片方を2問目で訂正して終える2�
 <a id="emlis-drafts-and-considering-20261221"></a>
 ### 12/21 JST　返信の下書き、考え中の選択、返事をした理由と保留後の問い
 
-[前回](#emlis-open-choices-and-replies-20261221)の反映版から、[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)にある「考えたこと、実際に行ったこと、本人が理由として挙げたこと」の違いを新しい記録で確認。ピース8例とマップ6記録を前回までの試験・設計・議事録と照合し、同じ入力の組み合わせが見つからないことを確認。従来の優先配分を維持した。ピース、共通・Plusのわたしマップ、Free・Plusの観測と問いを各25％、Premiumのマップ10％、Premiumの観測、もしもルート、自己理解の二つの問いを各5％とした。
+[前回](#emlis-open-choices-and-replies-20261221)の反映版から、[理論本文](../designs/cmee/観測理論・構造分析理論.md)にある「考えたこと、実際に行ったこと、本人が理由として挙げたこと」の違いを新しい記録で確認。ピース8例とマップ6記録を前回までの試験・設計・議事録と照合し、同じ入力の組み合わせが見つからないことを確認。従来の優先配分を維持した。ピース、共通・Plusのわたしマップ、Free・Plusの観測と問いを各25％、Premiumのマップ10％、Premiumの観測、もしもルート、自己理解の二つの問いを各5％とした。
 
 #### 新しい入力で確認した変化
 
@@ -11431,7 +11451,7 @@ Premiumで二つの理由を答え、片方を2問目で訂正して終える2�
 <a id="emlis-activity-place-and-time-20261221"></a>
 ### 12/21 JST　行動後の気持ち、場所を選んだ理由、いつするか迷っているときの問い
 
-[前回](#emlis-drafts-and-considering-20261221)の反映版と比較した。[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)に沿い、本人が考えたこと、行動したこと、その後の気持ち、まだ決めていないことを区別した。ピース12例、場所を選んだ9記録、ホーム6例を直前版の受付・ワーカーと前提資料の中で照合し、同じ入力がないことを確認した。優先配分はピース、共通・Plusのマップ、Free・Plusの観測と問いを各25％、Premiumのマップ10％、Premiumの観測、もしもルート、自己理解の二つの問いを各5％とした。
+[前回](#emlis-drafts-and-considering-20261221)の反映版と比較した。[理論本文](../designs/cmee/観測理論・構造分析理論.md)に沿い、本人が考えたこと、行動したこと、その後の気持ち、まだ決めていないことを区別した。ピース12例、場所を選んだ9記録、ホーム6例を直前版の受付・ワーカーと前提資料の中で照合し、同じ入力がないことを確認した。優先配分はピース、共通・Plusのマップ、Free・Plusの観測と問いを各25％、Premiumのマップ10％、Premiumの観測、もしもルート、自己理解の二つの問いを各5％とした。
 
 | 新しい架空記録による検証 | 直前版 | 今回の版 |
 | --- | --- | --- |
@@ -11460,7 +11480,7 @@ Premiumで二つの理由を答え、片方を2問目で訂正して終える2�
 <a id="emlis-paused-activities-and-changed-plans-20261221"></a>
 ### 12/21 JST　途中まで進めた行動、変更した移動手段、相談・参加の迷いと回答後の問い
 
-[前回](#emlis-activity-place-and-time-20261221)を起点に、[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)の「考えたことと、行動したことを区別する」「どの条件が変わったときにどの選択をしたかを確かめる」という観点で改修。架空入力28件（ピース10件、移動6記録、ホーム12件）は直前の受付・ワーカーのコードと試験、前提資料と照合し、同一入力がなかった。ピース、共通・Plusのマップ、Free・Plusの観測と問いに各25％、Premiumのマップに10％、Premiumの観測、もしもルート、自己理解の二つの問いに各5％の配分を継続。
+[前回](#emlis-activity-place-and-time-20261221)を起点に、[理論本文](../designs/cmee/観測理論・構造分析理論.md)の「考えたことと、行動したことを区別する」「どの条件が変わったときにどの選択をしたかを確かめる」という観点で改修。架空入力28件（ピース10件、移動6記録、ホーム12件）は直前の受付・ワーカーのコードと試験、前提資料と照合し、同一入力がなかった。ピース、共通・Plusのマップ、Free・Plusの観測と問いに各25％、Premiumのマップに10％、Premiumの観測、もしもルート、自己理解の二つの問いに各5％の配分を継続。
 
 | 検証した内容 | 直前版 | 今回の版 |
 | --- | --- | --- |
@@ -11492,7 +11512,7 @@ Premiumで二つの理由を答え、片方を2問目で訂正して終える2�
 <a id="emlis-retry-and-contact-20261221"></a>
 ### 12/21 JST　初めての挑戦と再挑戦、連絡した理由、言い出せないときや改行した記録の問い
 
-[前回](#emlis-paused-activities-and-changed-plans-20261221)から継続。[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)に沿い、本人が想像したこと、実際にしたこと、起きた結果を区別した。同じ相手への同じ行動でも、どの状況で何を望んで選んだかが異なる。比較は記録同士で確認できた範囲に限る。優先配分はピース、共通・Plusのマップ、Free・Plusの観測と問いに各25％、Premiumのマップに10％、Premiumの観測、もしもルート、二つの自己理解の問いに各5％。新規の架空入力29件（ピース10件、連絡7記録、ホーム12件）は直前の受付・ワーカーのコードと試験、前提資料、直近の試験用入力と照合した。
+[前回](#emlis-paused-activities-and-changed-plans-20261221)から継続。[理論本文](../designs/cmee/観測理論・構造分析理論.md)に沿い、本人が想像したこと、実際にしたこと、起きた結果を区別した。同じ相手への同じ行動でも、どの状況で何を望んで選んだかが異なる。比較は記録同士で確認できた範囲に限る。優先配分はピース、共通・Plusのマップ、Free・Plusの観測と問いに各25％、Premiumのマップに10％、Premiumの観測、もしもルート、二つの自己理解の問いに各5％。新規の架空入力29件（ピース10件、連絡7記録、ホーム12件）は直前の受付・ワーカーのコードと試験、前提資料、直近の試験用入力と照合した。
 
 | 同じ入力での比較 | 直前版 | 修正版 |
 | --- | --- | --- |
@@ -11522,7 +11542,7 @@ Premiumで二つの理由を答え、片方を2問目で訂正して終える2�
 <a id="emlis-measured-activities-and-contact-times-20261221"></a>
 ### 12/21 JST　取り組んだ量、連絡した時刻と理由、進めにくさや二択についての問い
 
-[前回](#emlis-retry-and-contact-20261221)から継続。[理論本文](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)に沿い、準備・本人の思い・実際に進めた範囲を分けた。同じ相手への同じ連絡でも時刻と理由を対応させ、本人が心配していることから、判断の決め手や行動した理由を補わない。優先配分はピース、共通・Plusのマップ、Free・Plusの観測と問いに各25％、Premiumのマップに10％、Premiumの観測、もしもルート、二つの自己理解の問いに各5％。新しい架空入力29件（ピース10件、連絡7記録、ホーム12件）を前の受付・ワーカー、前提資料、手元にある過去の試験用入力と照合した。
+[前回](#emlis-retry-and-contact-20261221)から継続。[理論本文](../designs/cmee/観測理論・構造分析理論.md)に沿い、準備・本人の思い・実際に進めた範囲を分けた。同じ相手への同じ連絡でも時刻と理由を対応させ、本人が心配していることから、判断の決め手や行動した理由を補わない。優先配分はピース、共通・Plusのマップ、Free・Plusの観測と問いに各25％、Premiumのマップに10％、Premiumの観測、もしもルート、二つの自己理解の問いに各5％。新しい架空入力29件（ピース10件、連絡7記録、ホーム12件）を前の受付・ワーカー、前提資料、手元にある過去の試験用入力と照合した。
 
 | 比較したもの | 直前版 | 修正版 |
 | --- | --- | --- |

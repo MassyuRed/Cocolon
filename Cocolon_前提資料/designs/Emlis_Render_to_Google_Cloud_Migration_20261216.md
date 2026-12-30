@@ -1058,7 +1058,7 @@ Web の待ち時間は通常30秒、テーマ140秒、もしもルート220秒�
 
 ## 9. 判断の基礎にした資料
 
-[製品全体と現状](../00_cocolon_current_product_and_state.md) ・ [12月16日までの議事録](../weekly_reviews/Cocolon_Weekly_Review_20261128.md) ・ [CMEE 補助経路活用の詳細設計](cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md) ・ [観測と構造分析の理論本文](cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md)
+[製品全体と現状](../00_cocolon_current_product_and_state.md) ・ [12月16日までの議事録](../weekly_reviews/Cocolon_Weekly_Review_20261128.md) ・ [CMEE 補助経路活用の詳細設計](cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md) ・ [観測と構造分析の理論本文](cmee/観測理論・構造分析理論.md)
 
 現行の情報の流れは [入力・保存](../02A_cocolon_national_system_input_save_dispatch.md)、[ワーカー・公開・読出し](../02B_cocolon_national_system_snapshot_worker_publish_read.md)、[境界の検証](../02C_cocolon_contract_boundary_validation.md) と実装を照合した。上記の配備版と、Render・Supabase・Runpod の確認時点の状態を基準にする。検証用プロジェクトの状態と請求の無効は Mash の実行画面で確認した。Google Cloud の本番環境、各社の本番通知先、端末での切替結果は未確認。
 

@@ -22,4 +22,4 @@
 
 [3回の実9B応答](map-plus-actual.json)は同じ架空の計画・項目を使った最終段階の比較。実モデルで全段階を通した新しい保存版や通知はこの試行の範囲外。既存の本番保存8版は新形式の主要構造を持たず、従来の読み方を使う。既存版の資料照合値に有料文脈が含まれ、プラン変更で照合値も変わる場合があるため、その条件でも同じ現在版IDを読み戻す処理が残る。新形式の有効化には、対応アプリの配布または旧アプリの互換対応も必要。
 
-[API候補 c01a0a7](https://github.com/MassyuRed/mashos-api/commit/c01a0a7f6c02ed49654b204b8abb5a191c787a48) · [アプリ候補 c74a679](https://github.com/MassyuRed/Cocolon/commit/c74a679bc85bb7edb3793ed0d4e206637d6b2941) · [理論本文のプラン別仕様](../../../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#watashi-map-plan-graphs-20261125)
+[API候補 c01a0a7](https://github.com/MassyuRed/mashos-api/commit/c01a0a7f6c02ed49654b204b8abb5a191c787a48) · [アプリ候補 c74a679](https://github.com/MassyuRed/Cocolon/commit/c74a679bc85bb7edb3793ed0d4e206637d6b2941) · [理論本文のプラン別仕様](../../../designs/cmee/観測理論・構造分析理論.md#watashi-map-plan-graphs-20261125)

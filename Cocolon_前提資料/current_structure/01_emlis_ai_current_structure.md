@@ -174,7 +174,7 @@ Webのホーム・入力履歴とアプリの共通モーダルは、問いへ�
 
 ホームの感情入力を保存した後、`screens/InputScreen.js` が応答の取得を開始する。`ai/services/ai_inference/emlis_thread_service.py` がプランと会話の発行回数を照合し、`cocolon_meaning_experience_engine/emlis_question.py` が本人原文から問いの必要性を判定する。APIから問いを取得した `screens/input/EmlisThreadModal.js` が文面と回答・スキップを表示する。本人の答えは発行IDと対応させ、最初の未回答スキップは当回の入力だけで完結する。
 
-最新決定ではホームの受け取り切り替えを廃止し、感情入力1件につきFreeは0問、Plusは最大1問、Premiumは最大3問とする。Plus・Premiumは必要な場合に出題する。従来のアプリでは `screens/input/useEmlisQuestionPreference.js` が初期オンと本人別の前回選択を扱っていた。過去の発行と回答は発行時の記録として扱う。Plus・Premiumの「わたしを知る問い」は専用の入口に接続する。 [理論本文§2.2](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-home-question-policy-20261130) · [実入力確認](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-paid-question-20261130)
+最新決定ではホームの受け取り切り替えを廃止し、感情入力1件につきFreeは0問、Plusは最大1問、Premiumは最大3問とする。Plus・Premiumは必要な場合に出題する。従来のアプリでは `screens/input/useEmlisQuestionPreference.js` が初期オンと本人別の前回選択を扱っていた。過去の発行と回答は発行時の記録として扱う。Plus・Premiumの「わたしを知る問い」は専用の入口に接続する。 [理論本文§2.2](../designs/cmee/観測理論・構造分析理論.md#emlis-home-question-policy-20261130) · [実入力確認](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-paid-question-20261130)
 
 <a id="emlis-question-history-20261126"></a>
 
@@ -577,7 +577,7 @@ NLS v3 Step10 public routingは同file内でdisabledであり、Cycle001 candida
 
 ### 2.3 問い・回答・応答の構築目標（2026-11-30決定）
 
-最新の[理論本文§2.2](../designs/cmee/Cocolon_Karen_Observation_and_Structural_Analysis.md#emlis-home-question-policy-20261130)に従い、ホームの受け取り切り替えを廃止し、元入力1件の会話でFreeは0問、Plusは最大1問、Premiumは最大3問にする。Plus・Premiumで、答えにより理解が変わる一点を短く受け止めて尋ねる。本人回答から読みを更新し、Premiumで必要な不足が残り本人が続ける場合に次の一問へ進む。問い不要、本人スキップ・終了、上限到達時は有効な材料で応答する。
+最新の[理論本文§2.2](../designs/cmee/観測理論・構造分析理論.md#emlis-home-question-policy-20261130)に従い、ホームの受け取り切り替えを廃止し、元入力1件の会話でFreeは0問、Plusは最大1問、Premiumは最大3問にする。Plus・Premiumで、答えにより理解が変わる一点を短く受け止めて尋ねる。本人回答から読みを更新し、Premiumで必要な不足が残り本人が続ける場合に次の一問へ進む。問い不要、本人スキップ・終了、上限到達時は有効な材料で応答する。
 
 既存の問いと回答の結び付け、保存、読み直しを使う。本人回答は元入力と別の本人材料として保持する。問いの文面と判定はシステムが生成したものとして扱う。過去の履歴、frame、他の機能が参照する本人材料は引き続き既存の権利で扱う。一般自由文の問い判断、通常経路での実応答と端末での表示は別途照合する。
 
