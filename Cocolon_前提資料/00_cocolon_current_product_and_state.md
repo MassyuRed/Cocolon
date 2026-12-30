@@ -9,7 +9,7 @@
 <a id="emlis-diary-perspective-20261230"></a>
 <a id="emlis-diary-turns-20261230"></a>
 
-**12/30 JST・依頼と受け渡しの方向、希望と成立、本人の感想を照合する処理とWebの「Emlisに伝える」を本番反映。** 今回の原文と9Bの案を照合し、貸し借り、申し出、断った後の感謝などを区別。履歴・訂正や回答のない当回だけで適用。前回の無回答は10日記21通りがすべて回復。調整に使った18件では、主体・成立状況・本人の反応の三つを保った回答が17→35通り。一方、別の初見12件は最初の比較で改善なし。その後の修正と初見評価を分けて記録した。別の初見の貸借9件では、全27通りで応答。本文の変更はFreeの1通りで、残り26通りは前回と同文。 [実文と検証の内訳](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-diary-roles-20261230) ／ [東京の稼働版照合](https://github.com/MassyuRed/mashos-api/actions/runs/52726779787) ／ [Web版](https://github.com/MassyuRed/emlis-web/commit/381dd707df05efd130fbc15349ea5c413ac87852)。
+**12/30 JST・依頼と受け渡しの方向、希望と成立、本人の感想を照合する処理とWebの「Emlisに伝える」を本番反映。** 今回の原文と9Bの案を照合し、貸し借り、申し出、断った後の感謝などを区別。履歴・訂正や回答のない当回だけで適用。前回の無回答は10日記21通りがすべて回復。調整に使った18件では、主体・成立状況・本人の反応の三つを保った回答が17→35通り。一方、別の初見12件は最初の比較で改善なし。その後の修正と初見評価を分けて記録した。別の初見の貸借9件では、全27通りで応答。本文の変更はFreeの1通りで、残り26通りは前回と同文。別の既存681件は全2,043通りで本文・状態・問いの有無が従来版と一致。 [実文と検証の内訳](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-diary-roles-20261230) ／ [東京の稼働版照合](https://github.com/MassyuRed/mashos-api/actions/runs/52727787117) ／ [Web版](https://github.com/MassyuRed/emlis-web/commit/381dd707df05efd130fbc15349ea5c413ac87852)。
 
 <a id="emlis-diary-alignment-20261230"></a>
 
