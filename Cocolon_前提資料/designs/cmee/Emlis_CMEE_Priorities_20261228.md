@@ -1,5 +1,7 @@
 # CMEEの開発方針・残件の優先順位・検証方法
 
+[12月31日　維持費と収益発生後のQwen候補](#cmee-model-budget-20261231)
+
 **2026年12月30日 JST　Mash・華恋**　今後「CMEE残件の優先順位の比率で」と依頼されたら、[役割分担](#cmee-roles-english-20261230)を判断の基準に、[6領域の配分](#allocation-20261229)と[一巡の進め方](#cmee-next-work-20261230)をFree・Plus・Premiumに適用する。[今回の合意に至った理由](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-specialization-20261230) ／ [12月29日の配分と検証方法の合意](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-priorities-20261229) ／ [12月28日版と当時の配分](https://github.com/MassyuRed/Cocolon/blob/d0eeab94d12700f88c70bec8227cb45569fbf823/Cocolon_%E5%89%8D%E6%8F%90%E8%B3%87%E6%96%99/designs/cmee/Emlis_CMEE_Priorities_20261228.md)
 
 **12/30 追記**　[総論](CMEE三大理論・総論.md) ／ [観測理論・構造分析理論](観測理論・構造分析理論.md) ／ [フォロー文理論](フォロー文理論.md) ／ [応答で優先すること](#cmee-follow-review-20261230) ／ [比較の記録欄](#cmee-follow-measure-20261230)
@@ -22,6 +24,21 @@
 **展開時期。** 日本語版は**2027年1月**リリース予定。英語版は**2028年1月**を目指し、その先に韓国語を含む多言語展開を見据える。英語は共通改善の際に少数の例を低い優先度で比較する。日本語版の準備を先に進め、配分は変えない。[初回の日英比較の範囲](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-english-20261230)
 
 **同じ意味を違う言葉で書いても、本人が大切にしたことが残るか。逆に、同じ行動でも本人の理由が変わったら、Emlisの理解が変わるか。** この二つを、修正に使っていない日記でも確かめる。
+
+<a id="cmee-model-budget-20261231"></a>
+
+### 12月31日　維持費と、収益が出た後の比較候補
+
+**Mash決定。Emlisに収益が出るまでは、現在より維持費を増やさない。** まず借りている作業用のRTX A5000（24GB）で[Gemma 4 26B-A4Bの公式4bit版](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf)を試す。本番はQwen3.5-9Bを継続する。今回の許可は既存GPUでの比較まで。
+
+収益が出たら、次の2つをスペックアップ候補としてMashと再検討する。収益発生は再検討の時期で、自動で契約したり本番を切り替えたりする条件ではない。
+
+|候補|比較を始める際のGPUの目安|確認したいこと|
+|---|---|---|
+|[Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) ／ [FP8版](https://huggingface.co/Qwen/Qwen3.6-35B-A3B-FP8/tree/main)|L40S 48GB級。配布容量は約37.5GB|今の9Bに対し、長文での話者・否定・時点、本人が明示した理由をどの程度保てるか。改善幅が上位GPUの維持費に見合うか。|
+|[Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) ／ [FP8版](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/tree/main)|H100 80GB級。配布容量は約60.2GB|同じ35B表記でも追加構造がある。解釈の正確さ、過剰な補足、長い履歴と同時処理時の待ち時間がどれだけ改善するか。|
+
+GPUはテキストでの単発試験に向けた見積もり。実際の必要メモリ・速度・費用は未測定。再検討時に当日の利用料金、保存容量、同時処理数、月間の収益と継続費を確認する。新しい架空の日記を用い、同一のCMEEと参照範囲で、9B案、候補モデル案、採否、保存後の最終表示を比較する。観測・フォロー、問いと回答、ピース、マップ、訂正、もしもルートの違いを分けて判断する。
 
 <a id="cmee-model-upgrade-20261230"></a>
 
