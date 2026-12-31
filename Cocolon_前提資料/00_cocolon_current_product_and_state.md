@@ -2,6 +2,10 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+<a id="emlis-cmee-reply-20261231"></a>
+
+**12/31 JST　Gemma移行後のCMEE改善を本番反映。** 誘い・返事と実際の参加を区別し、本人が明記した二つの返事をわたしマップに残す。原文にない感情の強弱や断定を一部抑え、同じ文中に参照先があるピースを改善。Web版はマップとPDFの重複表示を修正し、訂正時の書きかけを保護した。新しい記録への広がりは未達のため継続。[反映内容と未達例](weekly_reviews/Emlis_CMEE_Reply_and_Invitation_20261231.md) ／ [議事録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-reply-20261231)
+
 <a id="emlis-gemma-live-20261231"></a>
 
 **12/31 JST・本番はGemma 4 26B-A4Bに移行済み。** 作業用で保存先からの復元と2種類の自動復旧を実測後、本番の応答・分析を切り替えた。通常の起動、復旧、障害監視の対象はGemma。既存の永続保存先 Emlis-Gemma-Recovery に9Bも手動切り戻し用に保持。新規の契約なし。9時27分より前の9B継続の記述は当時の判断。CMEEはGemmaで継続し、Plus・Premiumで過去の本人の説明を当日の行動と分ける修正、Web版わたしマップの表示修正を反映。[復旧・試験・実際の配備](weekly_reviews/Emlis_Gemma4_Production_20261231.md) ／ [最新議事録](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-gemma-live-20261231)
