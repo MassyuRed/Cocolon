@@ -4,7 +4,7 @@
 
 <a id="emlis-piece-reports-20261231"></a>
 
-**12/31 JST　ピースの検査と整形。** 全プランで、文章の完成は本人が決める。プログラムで全件を検査し、文脈の判断が必要な場合だけAIで追加確認する。問題がなければ原文を使い、必要な場合だけその箇所を整える。[設計を更新](designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-inspection-20261231)。本番は連絡を迷う文や掃除の感想を原文で扱い、同行者の名前を本人が伏せる操作に対応済み。文型によって生成に進む処理は残っている。 [現行実装](current_structure/02_piece_current_structure.md#piece-inspection-20261231) ／ [直近の反映](weekly_reviews/Emlis_Piece_Original_Reports_20261231.md)
+**12/31 JST　ピースの検査と整形。** Free・Plus・Premiumで通常の日記を全件検査し、問題がなければ原文のまま作成。AIは判断が難しい文脈の確認に限る。本人が選んだ箇所を置換・省略し、共有する版を再検査する。本番APIとWebに反映済み。 [設計](designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-inspection-20261231) ／ [検証と適用範囲](weekly_reviews/Emlis_Piece_Inspection_20261231.md)
 
 <a id="emlis-cmee-tone-20261231"></a>
 

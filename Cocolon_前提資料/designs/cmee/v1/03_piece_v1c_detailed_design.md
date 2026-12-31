@@ -8,7 +8,7 @@
 
 Free・Plus・Premium共通で、すべてのピースを検査する。**まずプログラムで確認し、共有してよいかを文脈から判断する必要が残った場合だけAIを使う。** 問題がなければ本人の原文をそのまま使う。問題があれば、必要な部分だけを共有用のコピーで整え、本人が内容を確認する。
 
-この決定は、以下の旧設計にある「一文としての成立」「生成した文章の採用」「繰り返しの削減」「文脈の補足」を通常の作成条件とする記述に優先する。保存済みの記録やピースは作り直さない。[現行実装との差](../../../current_structure/02_piece_current_structure.md#piece-inspection-20261231)と[決定時の議事録](../../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-inspection-20261231)を参照。今回の変更は設計の更新であり、本番への反映は別に扱う。
+この決定は、以下の旧設計にある「一文としての成立」「生成した文章の採用」「繰り返しの削減」「文脈の補足」を通常の作成条件とする記述に優先する。保存済みの記録やピースは作り直さない。[現在の処理](../../../current_structure/02_piece_current_structure.md#piece-inspection-20261231)と[決定時の議事録](../../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-inspection-20261231)を参照。同日、通常の記録からの作成と本人が範囲を選んだコピーを全プランの本番API・Webに反映した。[適用範囲・測定結果](../../../weekly_reviews/Emlis_Piece_Inspection_20261231.md)。
 
 ### 作成から共有まで
 

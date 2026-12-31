@@ -8,7 +8,7 @@
 
 [新設計](../designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-inspection-20261231)では、すべてのピースをプログラムで検査する。文脈の判断が残る場合だけAIで追加確認し、問題のない原文はそのまま採用する。指摘のある部分だけを本人と確認する。完成度の判定や通常文の書き直しを必要条件にしない。
 
-本番の `piece_v2_preview_service.py` には、直接使う本文が得られない場合にモデルへ生成を依頼する処理が残る。今後は全件の検査、AIでの追加確認、本文の整形を分けて集計する。 [ピースの現在地](02_piece_current_structure.md#piece-inspection-20261231)
+通常の日記からの作成は全プランで反映済み。文型による合否と通常本文の生成を外した。AIに渡すのは判断に必要な文脈で、本文は受理しない。本人が選んだ回答・訂正などを含む経路は独立している。 [検査・適用範囲](../weekly_reviews/Emlis_Piece_Inspection_20261231.md)
 
 <a id="emlis-piece-reports-20261231"></a>
 
