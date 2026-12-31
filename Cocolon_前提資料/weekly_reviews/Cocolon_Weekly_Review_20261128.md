@@ -16,6 +16,14 @@ recorder: "華恋"
 
 # Cocolon 第13回報告会（11/28〜12/5）
 
+<a id="emlis-story-eius-20270101"></a>
+
+## 2027年1月1日　公式HPのストーリーに「Emlisに伝える」を追加
+
+- Mashの依頼で、公式トップの演奏会のストーリーにPlusの「Emlisに伝える」を追加。実画面を使い、検証後の公開まで了承済み。返事を読んで、以前つまずきながら弾いた曲を最後まで聴いてくれた相手が、今回誘ってくれた友達だったことを思い出す。書ききれなかったことや少し違うと感じたことを伝えると今後の返事に活かされることを、[CMEEの紹介](https://emlis.app/cmee#eius)と同じ二人のエピソードで案内する。
+- 現行Web版の入力履歴から「Emlisからの応答」を開き、「Emlisに伝える」で応答全体に補足を入力した画面を撮影。架空のPlusアカウントと記録を使った隔離環境で、実際の利用者の記録は使用していない。入力部分を740×944の可逆圧縮WebPで掲載し、撮影画像との画素一致を確認。公式トップでは入力や送信を行わない。プランの権限、CMEE、DB、APIは変更なし。
+- 公式トップの隔離ビルド、型検査、ESLintに合格。Chromium・WebKitで幅320〜1366pxの9種類、計11条件を確認。画面幅、表示順、スクロール表示、動きを減らす設定、JavaScript無効時、[新しい場面へのリンク](https://emlis.app/#eius)を確認。公開後に本文・掲載順・画像を照合し、従来の8枚はそのまま。iPhone実機での確認は未実施。[Web実装](https://github.com/MassyuRed/emlis-web/commit/fbe22f8c7e28d4665636423e03196d00e2f997a3)・[本番配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/H8fubg4xHgFgMry1oMKHKMgR1dmw)。
+
 <a id="emlis-tutorial-three-pages-20270101"></a>
 
 ## 2027年1月1日　ピースの保存・共有を3枚の実例で案内
