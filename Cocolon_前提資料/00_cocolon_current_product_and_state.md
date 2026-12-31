@@ -4,7 +4,7 @@
 
 <a id="emlis-emotion-intro-20270101"></a>
 
-**2027/01/01 JST　Web版の感情通知とピースのチュートリアル。** タブ名は「感情通知」のまま。画面内はホーム・分析の書式で上段「フォローしている人から」、見出し「届いた気持ちに、ふれる。」、下段「そのときの感情と強さを、ひと目で。」。ピースの画像編集の案内から「すぐに」と「空と丘」で始まる段落を削除。配色の切り替えと見本は維持し、画像下は「画像は共有や保存することができます。」のみ。[Web実装](https://github.com/MassyuRed/emlis-web/commit/304cf1722ad52265cdb14c1122392263abefa90c)・[本番配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/CsrEWKckB2RM5b65p1aZYrYnjvvb)・[確認範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-emotion-intro-20270101)。
+**2027/01/01 JST　Web版の感情通知とピースのチュートリアル。** タブ名は「感情通知」のまま。画面内はホーム・分析の書式で上段「フォローしている人から」、見出し「届いた気持ちに、ふれる。」、下段「そのときの感情と強さを、ひと目で。」。ピースの画像編集の案内から「すぐに」と「空と丘」で始まる段落を削除。配色の切り替えと見本は維持し、画像下は「画像は共有や保存することができます。」のみ。[Web実装](https://github.com/MassyuRed/emlis-web/commit/304cf1722ad52265cdb14c1122392263abefa90c)・[本番配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/CsrEWKckB2RM5b65p1aZYrYnjvvb)・[確認範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-emotion-intro-20270101)。「入力の公開範囲まとめ」の画像の下には注意文を置かず、「Emlisの機能一覧へ」に進む。一覧は「Emlisからの確認の問い」の次に「Emlisに伝える」（Plusプラン）を追加し全8項目。[追加修正と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-tutorial-eius-20270101)。
 
 <a id="emlis-plus-early-20270101"></a>
 
