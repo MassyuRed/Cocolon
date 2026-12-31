@@ -1,6 +1,6 @@
 # CMEEの開発方針・残件の優先順位・検証方法
 
-[12月31日　Gemma移行後の改善と次の検証](#emlis-cmee-reply-20261231) ／ [12月31日　Gemma本番移行完了](#emlis-gemma-live-20261231) ／ [移行準備時の残件](#emlis-gemma-ready-20261231) ／ [維持費と収益発生後のQwen候補](#cmee-model-budget-20261231)
+[12月31日　動作と未確定事項の区別](#emlis-cmee-actors-20261231) ／ [12月31日　Gemma移行後の改善と次の検証](#emlis-cmee-reply-20261231) ／ [12月31日　Gemma本番移行完了](#emlis-gemma-live-20261231) ／ [移行準備時の残件](#emlis-gemma-ready-20261231) ／ [維持費と収益発生後のQwen候補](#cmee-model-budget-20261231)
 
 **2026年12月30日 JST　Mash・華恋**　今後「CMEE残件の優先順位の比率で」と依頼されたら、[役割分担](#cmee-roles-english-20261230)を判断の基準に、[6領域の配分](#allocation-20261229)と[一巡の進め方](#cmee-next-work-20261230)をFree・Plus・Premiumに適用する。[今回の合意に至った理由](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-specialization-20261230) ／ [12月29日の配分と検証方法の合意](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-priorities-20261229) ／ [12月28日版と当時の配分](https://github.com/MassyuRed/Cocolon/blob/d0eeab94d12700f88c70bec8227cb45569fbf823/Cocolon_%E5%89%8D%E6%8F%90%E8%B3%87%E6%96%99/designs/cmee/Emlis_CMEE_Priorities_20261228.md)
 
@@ -24,6 +24,14 @@ Gemmaの呼び出し回数の増減、GPUの停止、CMEEだけで全文を書�
 **展開時期。** 日本語版は**2027年1月**リリース予定。英語版は**2028年1月**を目指し、その先に韓国語を含む多言語展開を見据える。英語は共通改善の際に少数の例を低い優先度で比較する。日本語版の準備を先に進め、配分は変えない。[初回の日英比較の範囲](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-english-20261230)
 
 **同じ意味を違う言葉で書いても、本人が大切にしたことが残るか。逆に、同じ行動でも本人の理由が変わったら、Emlisの理解が変わるか。** この二つを、修正に使っていない日記でも確かめる。
+
+<a id="emlis-cmee-actors-20261231"></a>
+
+### 12月31日　行動した人、話した人、推測の範囲を本人の記録と照合する
+
+6領域の配分は継続。発言と確定事項の区別、本人の返事とその理由、訂正する箇所の選択を一部本番に反映。日記の比較用・追加評価用・最終確認用はすべて今後は既知とする。
+
+次は、①文をまたぐ行為者と「本当なら」など条件の効く範囲、②ピースで日常の言葉を人名として止める例、③わたしマップで複数の根拠を組み合わせる際の生成と採否の不一致、④記録の文型・話者の書き方が変わっても同じ相手と活動かを見分けることを重点にする。EIUSで本人が否定した解釈、問いに答えた後の読み直し、もしもルートへの引継ぎも別の記録で確かめる。比較できない例は分母から除かず、どこで止まったかを分ける。[初見の結果と未達](../../weekly_reviews/Emlis_CMEE_Actors_Status_20261231.md)
 
 <a id="emlis-cmee-reply-20261231"></a>
 
