@@ -16,6 +16,16 @@ recorder: "華恋"
 
 # Cocolon 第13回報告会（11/28〜12/5）
 
+<a id="emlis-plan-history-20261231"></a>
+
+### 12/31 JST　プランを変更しても、入力履歴に当時の応答を残す
+
+- **Mashの指示。** 届けた応答はそのまま保存し、後からどのプランでも当時の内容を見られるようにする。生成済みの履歴は再生成しない。未生成の記録の再試行には操作時のプランを使う。
+- **原因と閲覧の修正。** 以前は現在のプランで新しく利用できる記録だけで応答の参照先も確認していた。PlusからFreeなどの変更で本人が読めなくなることがあった。本人の保存済み応答に限り、元の記録と参照先の有効性を別に確認する。保存した本文、当時の呼び名、問いと本人の回答を表示し、現在のプロフィール名を過去の応答に付け足さない。わたしマップ・こころグラフに触れた保存部分は以前の参照先と照合する。回答待ちの問いを完成した応答としては扱わない。
+- **再試行。** 未生成が確定した初回の記録で、本人が明示的に選んだ場合だけ、新しいプランで参照資料を選び直す。本人・同意・原文・参照範囲・非公開設定・版・重複操作を確認する。生成済み、受領済み、処理中、送信結果不明の応答を作り直さない。
+- **DBと検証。** Mash承認後、架空データの隔離DBで36件合格。400日を過ぎたPlusの訂正の参照、他者・削除・非公開・改訂の保護を含む。本番Supabaseの履歴用の読取処理のみを更新し（適用番号 20261231092242）、、定義・実行権限と該当なしの場合の拒否を確認。保存済みの記録、応答と新規生成の期間制限は変更なし。APIとワーカーの試験ではモデルを模擬し、全6方向のプラン変更、手動での取得と保存、元のプランへの復帰、同時操作を確認した。Webの単体試験63件と3プランの画面操作を確認。当初の試験で回答待ちを確定済みと扱っていたため、回答前後を分けて両方の挙動を確認した。試験の修正による本番コードの変更はない。本番利用者のプラン変更・再生成は行っていない。
+- **本番反映。** [Web](https://github.com/MassyuRed/emlis-web/commit/40209d7a2d84f96ac0d8a4ee49a7ddce73a9b6b2) ／ [配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/Eyht9kRYisL8Lg8L47fNYyD6j4Ds) ／ [APIとDB定義](https://github.com/MassyuRed/mashos-api/commit/f03d3adf2e38fc1c55389afc50f55facbe67c409) ／ [回答前後を分けた試験](https://github.com/MassyuRed/mashos-api/commit/e467a1df1266f81e2e15dec7503650111188ebd5) ／ [ワーカー](https://github.com/MassyuRed/mashos-api/commit/6f6857ebcc8139c73bce0a55785eedc049332402)。[ビルド](https://github.com/MassyuRed/mashos-api/actions/runs/52938903613) ／ [ワーカー切替](https://github.com/MassyuRed/mashos-api/actions/runs/52939273466) ／ [API切替](https://github.com/MassyuRed/mashos-api/actions/runs/52939624321) ／ [稼働を再確認](https://github.com/MassyuRed/mashos-api/actions/runs/52939777855)。通知と日次処理、契約、販売設定は変更していない。
+
 <a id="emlis-unsent-reply-20261231"></a>
 
 ### 12/31 JST　応答できなかった事実を伝え、本人が入力履歴から応答を求められるようにした
