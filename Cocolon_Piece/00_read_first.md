@@ -12,7 +12,9 @@ document_status: "CURRENT_PIECE_WORKSTREAM_ENTRY"
 automatic_progression: false
 ---
 
-> 現在の実装・残件は[全体最新情報](../Cocolon_前提資料/00_cocolon_current_product_and_state.md)、[Piece現行構造の末尾](../Cocolon_前提資料/current_structure/02_piece_current_structure.md)、[第9回weekly §166](../Cocolon_前提資料/weekly_reviews/Cocolon_Weekly_Review_20261031.md#piece-eight-hour-continuation-20261104)へ戻る。7001の生成・一覧・Photos成功と7101の依頼UI確認は本人確認済み。ios.v2=Emlis／旧v1=Cocolonの保存版互換を保持する。11/4の修正候補は未ビルド・未配置・未実機確認。以下の10/23以前のcurrent／next記録を現在の再開指示として使わない。
+> **12/31 JST　ピースの設計と現在地。** [本人の原文を守る設計](../Cocolon_前提資料/designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-inspection-20261231)、[実装と残件](../Cocolon_前提資料/current_structure/02_piece_current_structure.md#piece-inspection-20261231)、[全体最新情報](../Cocolon_前提資料/00_cocolon_current_product_and_state.md)、[決定の経緯](../Cocolon_前提資料/weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-inspection-20261231)を参照する。これ以降の旧版の記録は当時の経緯として扱う。
+
+> 11/4当時の実装・残件は[全体最新情報](../Cocolon_前提資料/00_cocolon_current_product_and_state.md)、[Piece現行構造の末尾](../Cocolon_前提資料/current_structure/02_piece_current_structure.md)、[第9回weekly §166](../Cocolon_前提資料/weekly_reviews/Cocolon_Weekly_Review_20261031.md#piece-eight-hour-continuation-20261104)へ戻る。7001の生成・一覧・Photos成功と7101の依頼UI確認は本人確認済み。ios.v2=Emlis／旧v1=Cocolonの保存版互換を保持する。11/4の修正候補は未ビルド・未配置・未実機確認。以下の10/23以前のcurrent／next記録を現在の再開指示として使わない。
 
 
 

@@ -4,7 +4,7 @@
 
 <a id="emlis-piece-reports-20261231"></a>
 
-**12/31 JST　保存済みの記録からピースを作る。** 連絡を迷う文と掃除の達成感・所要時間を綴った文は、確認した範囲で「考えたこと・感じたこと」の表記をそのまま使える。同行者が一字の名前で書かれた例では、本人が共有用のコピーで名前を伏せてから進む。元の日記と応答は変えない。 [検証・反映記録](weekly_reviews/Emlis_Piece_Original_Reports_20261231.md)
+**12/31 JST　ピースの検査と整形。** 全プランで、文章の完成は本人が決める。AIが共有上の問題を検査し、問題がなければ原文のまま使い、必要な場合だけその箇所を整える。[設計を更新](designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-inspection-20261231)。本番は連絡を迷う文や掃除の感想を原文で扱い、同行者の名前を本人が伏せる操作に対応済み。文型によって生成に進む処理は残っている。 [現行実装](current_structure/02_piece_current_structure.md#piece-inspection-20261231) ／ [直近の反映](weekly_reviews/Emlis_Piece_Original_Reports_20261231.md)
 
 <a id="emlis-cmee-tone-20261231"></a>
 
