@@ -2,6 +2,10 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+<a id="emlis-web-tutorial-plans-20261231"></a>
+
+**12/31 JST　Web版の応答・わたしマップ・チュートリアル。** 「Emlisからの応答」のピース作成前の説明文を削除。Freeのわたしマップから「プランを見る」でプラン選択を直接開く。チュートリアルの最後は機能一覧表の下にiPhone・Androidのホーム画面への追加手順を表示する。12/27のキャッチコピーは公式トップと共有画像で継続。[決定と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-web-tutorial-plans-20261231)
+
 <a id="emlis-piece-reports-20261231"></a>
 
 **12/31 JST　ピースの検査と整形。** Free・Plus・Premiumで通常の日記を全件検査し、問題がなければ原文のまま作成。AIは判断が難しい文脈の確認に限る。本人が選んだ箇所を置換・省略し、共有する版を再検査する。本番APIとWebに反映済み。 [設計](designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-inspection-20261231) ／ [検証と適用範囲](weekly_reviews/Emlis_Piece_Inspection_20261231.md)
