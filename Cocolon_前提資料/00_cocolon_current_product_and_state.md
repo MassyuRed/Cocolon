@@ -2,6 +2,10 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+<a id="emlis-plus-early-20270101"></a>
+
+**2027/01/01 00:51 JST　Web版Plusの先行販売を公式HPの入口と分離。** Mashの指示は月額680円（税込）のWeb版Plusだけ。公式トップの「Emlisをはじめる」は別途指示があるまで非表示。2027年1月1日0時49分（日本時間）にWeb版のPlus購入受付が有効になったことを確認。先行登録と既存の本人認証は維持。Premiumとストア向けの新規購入は開けない。[東京API](https://github.com/MassyuRed/mashos-api/commit/27072e300be144e4d0aee6dab4c91ed6083fcae9)・[配備確認](https://github.com/MassyuRed/mashos-api/actions/runs/52992250999)・[Web](https://github.com/MassyuRed/emlis-web/commit/a3f6a4fe9d8f27aa4fb60423ad0cff08c17aba2b)・[管理手順](https://github.com/MassyuRed/mashos-api/tree/e3a7d4e77e27fa43129fb80b96eb1b1b7f3cc03d/ops/cloud_run/billing)。
+
 <a id="emlis-piece-lights-20270101"></a>
 
 **2027/1/1 JST　Web版のピース画像編集をPlus向けに更新。** 入力後・入力履歴から新しく作る画像で、絵柄10種類とシンプルの計11種類、配色9種類を選べる。配色は同じ風景の光や空、景色、文字の色を変える。絵柄ごとのおすすめが初期値。手動選択した配色は編集中、絵柄を変えても維持。「おすすめに戻す」で自動選択を再開。感情は絵柄の絞り込み専用。文字の上下位置、余白、行間、段落間も調整可能。Plusでは表示時のEmlisロゴを40pxに拡大し、非表示も可。Freeの利用範囲、Premium、過去の保存版、契約や受付状況は変更なし。[Web実装](https://github.com/MassyuRed/emlis-web/commit/3ee1e31fc757dad4a1083e6c608de7b21eaaf9e7)・[本番配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/GkmUBwu2WSSRwsXYEHntKQzPpgbW)。

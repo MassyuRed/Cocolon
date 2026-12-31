@@ -16,6 +16,18 @@ recorder: "華恋"
 
 # Cocolon 第13回報告会（11/28〜12/5）
 
+<a id="emlis-plus-early-20270101"></a>
+
+## 2027年1月1日　Web版Plusの先行販売
+
+- **Mashの指示**　サブスク加入を開通する。公式HPの入口は別途指示があるまで開通しない。
+- **実測 01/01 00:51 JST**　2027年1月1日0時49分（日本時間）にWeb版のPlus購入受付が有効になったことを確認。公式HPの入口は閉じたまま。東京の起動情報で public_access_enabled=false、web_registration_enabled=true、web_plus_sales_enabled=true、web_plus_early_supported=true、subscription_sales_enabled=false。[東京API](https://github.com/MassyuRed/mashos-api/commit/27072e300be144e4d0aee6dab4c91ed6083fcae9)・[配備確認](https://github.com/MassyuRed/mashos-api/actions/runs/52992250999)・[Web](https://github.com/MassyuRed/emlis-web/commit/a3f6a4fe9d8f27aa4fb60423ad0cff08c17aba2b)・[管理手順](https://github.com/MassyuRed/mashos-api/tree/e3a7d4e77e27fa43129fb80b96eb1b1b7f3cc03d/ops/cloud_run/billing)。
+- **仕組み**　ログイン本人の追加確認を維持。通常のWeb購入受付と先行Plusの両方が有効、登録が有効、Premiumが無効、公式戻り先と本番課金設定が揃う場合だけ先行購入可能。現行の手順は start-early-plus。一般公開用の open-app は使用しない。停止は同じ管理手順の stop。既存契約と通知を維持。HPは新規登録・Plus販売・入口の状態を区別し、読み込み中に誤った停止案内を表示しない。
+- **Stripe本番**　国内の月額680円、商品と価格の有効状態、カード決済、入金、支払い方法の更新、請求履歴、期間末の解約、プラン変更無効、東京宛の通知11種類を読み取り確認。初回決済はStripe Checkout、加入後は「設定」→「プランを選ぶ」→「お支払い方法・請求履歴」。直接取引用の本番の既定設定はApple Pay有効、Google Pay無効。表示は利用端末等による。本番アカウントでの購入確定、実請求、実機でのウォレット表示、新規契約での本番通知到達は未検証。
+- **監視との両立**　管理者の最終結果は Emlis-VERIFIED early-plus。初回は以前の手順が監視アラートの存在を検出し、変更前に review-alerts で停止。12月26日からの既存の稼働監視1件だけを販売時の確認で区別し、監視とログの除外設定を維持。
+- **本番の動作**　公式サイトからの未ログイン照会は401、許可外のサイトからは403。購入の事前通信は公式サイト200・許可外403。公式トップと特定商取引法のページは、本番配信をChromiumの375px・1280pxで開通前後に照合。受付停止の文言が消え、公式HPのアプリ入口は非表示を維持。
+- **検証範囲**　API模擬試験28件、起動設定128通り、管理者操作の隔離試験24件、Web単体15件。ブラウザーで模擬のプラン13件・購入17件・解約14件と公式ページ4幅。購入・解約の試験用同意と初回完了情報は実行用コピーで現行仕様に更新。Webビルド・型検査・対象ファイルの静的検査合格。東京でAPIだけを置き換え、通常ワーカー・通知・日次処理の版が変わらないことも確認。実際の利用資格は支払いと本人の契約照合に基づき、戻り先URLだけでは付与しない。
+
 <a id="emlis-piece-lights-20270101"></a>
 
 ## 2027年1月1日　同じ絵柄の光を選び、文字を置く位置を調整する
