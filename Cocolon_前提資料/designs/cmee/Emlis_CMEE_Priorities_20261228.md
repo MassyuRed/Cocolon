@@ -1,6 +1,6 @@
 # CMEEの開発方針・残件の優先順位・検証方法
 
-[12月31日　維持費と収益発生後のQwen候補](#cmee-model-budget-20261231)
+[12月31日　Gemma移行準備の残件](#emlis-gemma-ready-20261231) ／ [維持費と収益発生後のQwen候補](#cmee-model-budget-20261231)
 
 **2026年12月30日 JST　Mash・華恋**　今後「CMEE残件の優先順位の比率で」と依頼されたら、[役割分担](#cmee-roles-english-20261230)を判断の基準に、[6領域の配分](#allocation-20261229)と[一巡の進め方](#cmee-next-work-20261230)をFree・Plus・Premiumに適用する。[今回の合意に至った理由](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-specialization-20261230) ／ [12月29日の配分と検証方法の合意](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-priorities-20261229) ／ [12月28日版と当時の配分](https://github.com/MassyuRed/Cocolon/blob/d0eeab94d12700f88c70bec8227cb45569fbf823/Cocolon_%E5%89%8D%E6%8F%90%E8%B3%87%E6%96%99/designs/cmee/Emlis_CMEE_Priorities_20261228.md)
 
@@ -25,11 +25,17 @@
 
 **同じ意味を違う言葉で書いても、本人が大切にしたことが残るか。逆に、同じ行動でも本人の理由が変わったら、Emlisの理解が変わるか。** この二つを、修正に使っていない日記でも確かめる。
 
+<a id="emlis-gemma-ready-20261231"></a>
+
+### 12月31日　Gemmaの本番移行準備まで進める
+
+Mashが既存GPUでの移行準備を了承した。本番9Bは継続する。[準備の結果と残件](../../weekly_reviews/Emlis_Gemma4_Migration_Preparation_20261231.md)。次の検証では、①訂正を受け取った翌日に当日の事実と過去の気持ちを区別する、②「誘いを受ける」と受け身の表現を区別し、根拠2件がそろう比較をマップに残す、③新しい短文でも可能・受け身・否定を取り違えない、④実モデルを保存・監視で区別し、受付中の依頼と同意撤回を含めて9Bに戻せることを確かめる。短文は同時処理で繰り返し、文が変わっても本人の言葉が残るかを読む。作業用GPUと本番は分ける。下記2候補の再検討時期と費用の条件は変えない。
+
 <a id="cmee-model-budget-20261231"></a>
 
 ### 12月31日　維持費と、収益が出た後の比較候補
 
-**Mash決定。Emlisに収益が出るまでは、現在より維持費を増やさない。** まず借りている作業用のRTX A5000（24GB）で[Gemma 4 26B-A4Bの公式4bit版](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf)を試す。本番はQwen3.5-9Bを継続する。今回の許可は既存GPUでの比較まで。[比較結果・同じGPUでの残件](../../weekly_reviews/Emlis_Gemma4_26B_20261231.md)
+**Mash決定。Emlisに収益が出るまでは、現在より維持費を増やさない。** まず借りている作業用のRTX A5000（24GB）で[Gemma 4 26B-A4Bの公式4bit版](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf)を試す。本番はQwen3.5-9Bを継続する。最初の比較に続き、同じ作業用GPUで移行準備まで進める。[比較結果・同じGPUでの残件](../../weekly_reviews/Emlis_Gemma4_26B_20261231.md)
 
 収益が出たら、次の2つをスペックアップ候補としてMashと再検討する。収益発生は再検討の時期で、自動で契約したり本番を切り替えたりする条件ではない。
 
