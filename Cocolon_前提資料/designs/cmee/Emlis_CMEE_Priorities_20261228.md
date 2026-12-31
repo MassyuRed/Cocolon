@@ -1,6 +1,6 @@
 # CMEEの開発方針・残件の優先順位・検証方法
 
-[12月31日　会話の根拠とピースの人名](#emlis-cmee-dialogue-20261231) ／ [12月31日　動作と未確定事項の区別](#emlis-cmee-actors-20261231) ／ [12月31日　Gemma移行後の改善と次の検証](#emlis-cmee-reply-20261231) ／ [12月31日　Gemma本番移行完了](#emlis-gemma-live-20261231) ／ [移行準備時の残件](#emlis-gemma-ready-20261231) ／ [維持費と収益発生後のQwen候補](#cmee-model-budget-20261231)
+[12月31日　気づきと話者、ピースとマップ](#emlis-cmee-discovery-20261231) ／ [12月31日　会話の根拠とピースの人名](#emlis-cmee-dialogue-20261231) ／ [12月31日　動作と未確定事項の区別](#emlis-cmee-actors-20261231) ／ [12月31日　Gemma移行後の改善と次の検証](#emlis-cmee-reply-20261231) ／ [12月31日　Gemma本番移行完了](#emlis-gemma-live-20261231) ／ [移行準備時の残件](#emlis-gemma-ready-20261231) ／ [維持費と収益発生後のQwen候補](#cmee-model-budget-20261231)
 
 **2026年12月30日 JST　Mash・華恋**　今後「CMEE残件の優先順位の比率で」と依頼されたら、[役割分担](#cmee-roles-english-20261230)を判断の基準に、[6領域の配分](#allocation-20261229)と[一巡の進め方](#cmee-next-work-20261230)をFree・Plus・Premiumに適用する。[今回の合意に至った理由](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-specialization-20261230) ／ [12月29日の配分と検証方法の合意](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-priorities-20261229) ／ [12月28日版と当時の配分](https://github.com/MassyuRed/Cocolon/blob/d0eeab94d12700f88c70bec8227cb45569fbf823/Cocolon_%E5%89%8D%E6%8F%90%E8%B3%87%E6%96%99/designs/cmee/Emlis_CMEE_Priorities_20261228.md)
 
@@ -24,6 +24,10 @@ Gemmaの呼び出し回数の増減、GPUの停止、CMEEだけで全文を書�
 **展開時期。** 日本語版は**2027年1月**リリース予定。英語版は**2028年1月**を目指し、その先に韓国語を含む多言語展開を見据える。英語は共通改善の際に少数の例を低い優先度で比較する。日本語版の準備を先に進め、配分は変えない。[初回の日英比較の範囲](../../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-english-20261230)
 
 **同じ意味を違う言葉で書いても、本人が大切にしたことが残るか。逆に、同じ行動でも本人の理由が変わったら、Emlisの理解が変わるか。** この二つを、修正に使っていない日記でも確かめる。
+
+<a id="emlis-cmee-discovery-20261231"></a>
+
+**12/31 JST　次の検証。** 配分は維持。人名は所有を表す「の」と一文字名を、一般語・関係語の対照とともに検査。保存後の本文、画像用データ、明示的な投稿後に相手が読める範囲も再確認する。初回の応答では相手と本人の気づきが混在する文、別の人の話に変わる文、当人が確信していない文を優先する。わたしマップの初段停止と、比較が成立しても表示できない例を分ける。 [表示例・反映先・未解決事項](../../weekly_reviews/Emlis_CMEE_Discovery_20261231.md)
 
 <a id="emlis-cmee-dialogue-20261231"></a>
 
