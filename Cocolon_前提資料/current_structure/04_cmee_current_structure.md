@@ -4,11 +4,11 @@
 
 <a id="piece-inspection-20261231"></a>
 
-### 12/31　ピースのAI検査と文章整形の分離
+### 12/31　ピースの全件検査とAIを使う条件
 
-[新設計](../designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-inspection-20261231)では、本人の文章をAIが検査し、問題のない原文はそのまま採用する。指摘のある部分だけを本人と確認する。完成度の判定や通常文の書き直しを必要条件にしない。
+[新設計](../designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-inspection-20261231)では、すべてのピースをプログラムで検査する。文脈の判断が残る場合だけAIで追加確認し、問題のない原文はそのまま採用する。指摘のある部分だけを本人と確認する。完成度の判定や通常文の書き直しを必要条件にしない。
 
-本番の `piece_v2_preview_service.py` には、直接使う本文が得られない場合にモデルへ生成を依頼する処理が残る。今後は検査を実施した件数と本文を生成した件数を分ける。 [ピースの現在地](02_piece_current_structure.md#piece-inspection-20261231)
+本番の `piece_v2_preview_service.py` には、直接使う本文が得られない場合にモデルへ生成を依頼する処理が残る。今後は全件の検査、AIでの追加確認、本文の整形を分けて集計する。 [ピースの現在地](02_piece_current_structure.md#piece-inspection-20261231)
 
 <a id="emlis-piece-reports-20261231"></a>
 
