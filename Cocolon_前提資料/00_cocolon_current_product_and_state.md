@@ -2,6 +2,10 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+<a id="emlis-piece-movie-20270101"></a>
+
+**2027/01/01 JST　Web版ピースの動画保存は全プランで提供。** Mashの決定で新規のピースはFree・Plus・Premiumともに「画像で保存」「動画で保存」「共有」の3つ。1枚でも複数枚でも端末内で無音の縦型MP4を作れる。複数の場合はページごとの文章量に合わせて静止し、切り替わるときだけ横に動く。対応するiPhoneでは全画像をまとめて共有画面から「写真」に保存できる。1枚のPNGと一括ZIPも維持。各プランのロゴやデザインの設定、旧保存画像の扱いは変更なし。[仕様と確認範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-piece-movie-20270101)。
+
 <a id="emlis-emotion-intro-20270101"></a>
 
 **2027/01/01 JST　Web版の感情通知とピースのチュートリアル。** タブ名は「感情通知」のまま。画面内はホーム・分析の書式で上段「フォローしている人から」、見出し「届いた気持ちに、ふれる。」、下段「そのときの感情と強さを、ひと目で。」。ピースの画像編集の案内から「すぐに」と「空と丘」で始まる段落を削除。配色の切り替えと見本は維持し、画像下は「画像は共有や保存することができます。」のみ。[Web実装](https://github.com/MassyuRed/emlis-web/commit/304cf1722ad52265cdb14c1122392263abefa90c)・[本番配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/CsrEWKckB2RM5b65p1aZYrYnjvvb)・[確認範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-emotion-intro-20270101)。「入力の公開範囲まとめ」の画像の下には注意文を置かず、「Emlisの機能一覧へ」に進む。一覧は「Emlisからの確認の問い」の次に「Emlisに伝える」（Plusプラン）を追加し全8項目。[追加修正と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-tutorial-eius-20270101)。
