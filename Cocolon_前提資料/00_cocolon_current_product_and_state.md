@@ -12,7 +12,7 @@
 
 <a id="emlis-piece-lights-20270101"></a>
 
-**2027/1/1 JST　Web版のピース画像編集をPlus向けに更新。** 入力後・入力履歴から新しく作る画像で、絵柄10種類とシンプルの計11種類、配色9種類を選べる。配色は同じ風景の光や空、景色、文字の色を変える。絵柄ごとのおすすめが初期値。手動選択した配色は編集中、絵柄を変えても維持。「おすすめに戻す」で自動選択を再開。感情は絵柄の絞り込み専用。文字の上下位置、余白、行間、段落間も調整可能。Plusでは表示時のEmlisロゴを40pxに拡大し、非表示も可。Freeの利用範囲、Premium、過去の保存版、契約や受付状況は変更なし。[Web実装](https://github.com/MassyuRed/emlis-web/commit/3ee1e31fc757dad4a1083e6c608de7b21eaaf9e7)・[本番配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/GkmUBwu2WSSRwsXYEHntKQzPpgbW)。
+**2027/1/1 JST　Web版のピース画像編集。** 入力後・入力履歴から新しく作る画像のPlus・Premiumは「デザイン」「配色」「文字」「ロゴ」の4項目。「背景」カテゴリは両プランで廃止。Premiumの詳細設定「背景色」は維持。「文字」→「書体」はゴシック・明朝・丸ゴシックの3種類。丸ゴシックは選んだときだけEmlisから読み込み、端末内で改ページ・描画・保存する。「本文を確認」は全プランで見出しにフォーカスし、本文に初期の選択枠を付けない。Freeは2デザイン・2配色。Plusは[11デザイン・9配色](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-piece-lights-20270101)。絵柄ごとのおすすめが初期値。手動配色は絵柄を変えても維持し「おすすめに戻す」で自動選択を再開。感情は絵柄の絞り込み専用。文字の上下位置、余白、行間、段落間も調整できる。Plusのロゴは40pxで非表示も可。Premiumは6デザイン・15配色。保存済みの画像設定、契約・受付状況は維持。[変更点と確認範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-piece-rounded-20270101)。
 
 <a id="emlis-piece-designs-20261231"></a>
 
