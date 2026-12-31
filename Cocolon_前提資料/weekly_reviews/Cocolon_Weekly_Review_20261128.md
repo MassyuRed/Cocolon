@@ -18,7 +18,14 @@ recorder: "華恋"
 
 <a id="emlis-plus-early-20270101"></a>
 
-## 2027年1月1日　Web版Plusの先行販売
+## 2027年1月1日　Web版Plusの先行販売と公式HPの入口公開
+
+- **追加決定と本番反映**　最初の販売開通の後、Mashが公式HPの入口公開とGoogle Pay追加を指示。公式トップの冒頭と演奏会のストーリー末尾のボタンを「Emlisをはじめる」に置き換え、どちらも /app/home へ。下向き矢印を外し、開始ボタンの追加はなし。上部の料金案内、公式X、CMEEのリンクは維持。[Web実装](https://github.com/MassyuRed/emlis-web/commit/d5dfe99a06b3de232abd0978cbe91c3217a4cf32)・[本番配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/4uZyMe7GZWE7Hd1FNZUxAyHMjB7L)。
+- **入口の条件**　公式Webの起動情報でWeb登録または一般利用が有効なら、Plus販売の状態と独立して入口を表示。2か所の入口と料金案内は同じ1回の照会結果を使う。一般利用の設定は変更せず、従来の本人確認を維持。
+- **Google Pay**　MashがStripeの管理画面で有効化。変更前後の本番設定2件を照合し、直接取引用の既定設定のGoogle Payだけが変更され、利用可能かつ表示設定が有効。カードとApple Payも有効。実機のウォレット表示・本番決済は未確認。
+- **表示と遷移**　関連単体試験9件、変更対象の静的検査、公式トップを切り出したビルド・型検査に合格。320・390・768・1366pxで表示を確認。設定取得を遅らせても公式Xのボタンの縦位置は変わらず。本番配信のChromium確認では390pxで冒頭、1366pxでストーリー末尾から実際に移動し、いずれもログインと新規登録の画面を確認。両方の幅で開始リンクは2件。新規登録、購入、課金は行っていない。
+
+### 公式HP開通前のPlus先行販売時点
 
 - **Mashの指示**　サブスク加入を開通する。公式HPの入口は別途指示があるまで開通しない。
 - **実測 01/01 00:51 JST**　2027年1月1日0時49分（日本時間）にWeb版のPlus購入受付が有効になったことを確認。公式HPの入口は閉じたまま。東京の起動情報で public_access_enabled=false、web_registration_enabled=true、web_plus_sales_enabled=true、web_plus_early_supported=true、subscription_sales_enabled=false。[東京API](https://github.com/MassyuRed/mashos-api/commit/27072e300be144e4d0aee6dab4c91ed6083fcae9)・[配備確認](https://github.com/MassyuRed/mashos-api/actions/runs/52992250999)・[Web](https://github.com/MassyuRed/emlis-web/commit/a3f6a4fe9d8f27aa4fb60423ad0cff08c17aba2b)・[管理手順](https://github.com/MassyuRed/mashos-api/tree/e3a7d4e77e27fa43129fb80b96eb1b1b7f3cc03d/ops/cloud_run/billing)。

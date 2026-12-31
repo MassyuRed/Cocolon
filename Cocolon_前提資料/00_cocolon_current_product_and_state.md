@@ -4,7 +4,7 @@
 
 <a id="emlis-plus-early-20270101"></a>
 
-**2027/01/01 00:51 JST　Web版Plusの先行販売を公式HPの入口と分離。** Mashの指示は月額680円（税込）のWeb版Plusだけ。公式トップの「Emlisをはじめる」は別途指示があるまで非表示。2027年1月1日0時49分（日本時間）にWeb版のPlus購入受付が有効になったことを確認。先行登録と既存の本人認証は維持。Premiumとストア向けの新規購入は開けない。[東京API](https://github.com/MassyuRed/mashos-api/commit/27072e300be144e4d0aee6dab4c91ed6083fcae9)・[配備確認](https://github.com/MassyuRed/mashos-api/actions/runs/52992250999)・[Web](https://github.com/MassyuRed/emlis-web/commit/a3f6a4fe9d8f27aa4fb60423ad0cff08c17aba2b)・[管理手順](https://github.com/MassyuRed/mashos-api/tree/e3a7d4e77e27fa43129fb80b96eb1b1b7f3cc03d/ops/cloud_run/billing)。
+**2027/01/01 JST　Web版Plus（月額680円・税込）と公式HPの入口を公開。** Mashの追加指示で、公式トップ冒頭の「Emlisを知る」とストーリー末尾の「プランを見る」を同じ位置で「Emlisをはじめる」に変更。どちらも [Webアプリ](https://emlis.app/app/home) に進む。開始ボタンは2つだけ。上部の「プラン」は料金案内へ移動。Stripe本番はカード・Apple Pay・Google Payが有効。[Web実装](https://github.com/MassyuRed/emlis-web/commit/d5dfe99a06b3de232abd0978cbe91c3217a4cf32)・[本番配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/4uZyMe7GZWE7Hd1FNZUxAyHMjB7L)。2027年1月1日0時49分（日本時間）にWeb版のPlus購入受付が有効になったことを確認。先行登録と既存の本人認証は維持。Premiumとストア向けの新規購入は開けない。[東京API](https://github.com/MassyuRed/mashos-api/commit/27072e300be144e4d0aee6dab4c91ed6083fcae9)・[配備確認](https://github.com/MassyuRed/mashos-api/actions/runs/52992250999)・[Web](https://github.com/MassyuRed/emlis-web/commit/a3f6a4fe9d8f27aa4fb60423ad0cff08c17aba2b)・[管理手順](https://github.com/MassyuRed/mashos-api/tree/e3a7d4e77e27fa43129fb80b96eb1b1b7f3cc03d/ops/cloud_run/billing)。
 
 <a id="emlis-piece-lights-20270101"></a>
 
