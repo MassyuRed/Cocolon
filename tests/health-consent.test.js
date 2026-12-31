@@ -489,13 +489,15 @@ test("invalid records, partial consent, stale revisions and owner mismatches are
 
 for (const os of ["ios", "android"]) test(os + " registration requires a fresh, explicit terms check", async t => {
   const urls = [], registrations = [];
+  let accountError = null;
   const supabase = { auth: {
     getSession: async () => ({ data: { session: null } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
     signUp: async args => {
       registrations.push(args);
-      return { data: { user: null, session: null } };
+      return { data: { user: null, session: null }, error: accountError };
     },
+    resend: async () => ({ error: accountError }),
   } };
   function resolve(name) {
     if (name === "react") return React;
@@ -567,4 +569,26 @@ for (const os of ["ios", "android"]) test(os + " registration requires a fresh, 
   });
   assert.equal(action().props.title, "ログイン");
   assert.equal(box(), undefined);
+  const visible = () => all("Text").map(n => n.children.join(""));
+  const resend = () => all("TouchableOpacity").find(n => n.findByType("Text").children.join("") === "確認メールを再送する");
+  const hint = "すでに登録されている場合は、ログインまたはパスワードの再設定をお試しください。";
+  const afterSignup = visible();
+  assert.ok(afterSignup.some(text => text.includes("確認メール") && text.includes(hint)));
+  await act(async () => resend().props.onPress());
+  const afterResend = visible();
+  assert.ok(afterResend.some(text => text.includes(hint)));
+  for (const code of ["email_exists", "user_already_exists", "user_not_found", "email_not_confirmed"]) {
+    accountError = { code, message: "private account state" };
+    toggle();
+    change("パスワード", "test-only");
+    check();
+    await act(async () => action().props.onPress());
+    assert.equal(action().props.title, "ログイン");
+    assert.deepEqual(visible(), afterSignup);
+    await act(async () => resend().props.onPress());
+    assert.deepEqual(visible(), afterResend);
+  }
+  accountError = { code: "over_email_send_rate_limit", message: "送信制限" };
+  await act(async () => { await assert.rejects(context.resendSignupConfirmationEmail({ email: "two@example.test" })); });
+  assert.ok(visible().includes("送信制限"));
 });

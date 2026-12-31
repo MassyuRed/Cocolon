@@ -9,6 +9,8 @@ import {
 const AuthContext = createContext(null);
 
 const DISPLAY_NAME_MAX_LENGTH = 15;
+// 登録と再送では、アドレスの登録状況が分かるエラーを通常の案内に揃える。
+const ACCOUNT_PRIVATE_ERRORS = new Set(["email_exists", "user_already_exists", "user_not_found", "email_not_confirmed"]);
 
 function normalizeDisplayName(value) {
   return String(value || "").trim();
@@ -274,6 +276,7 @@ export function AuthProvider({ children }) {
         },
       });
 
+      if (ACCOUNT_PRIVATE_ERRORS.has(error?.code)) return { needsConfirmation: true };
       if (error) {
         console.error("signUp error:", error);
         throw error;
@@ -282,13 +285,9 @@ export function AuthProvider({ children }) {
       const user = data.user;
       const signupSession = data.session;
 
-      // メール確認が有効だと session が null の場合もあるので、その場合はメッセージだけ返す
+      // メール確認待ちと登録済みの応答を区別しない。
       if (!user || !signupSession) {
-        return {
-          needsConfirmation: true,
-          message:
-            "サインアップしました。メールを確認して本登録を完了してください。",
-        };
+        return { needsConfirmation: true };
       }
 
       // profile 行の ensure と初期表示名/端末情報の保存は backend API 経由に統一する
@@ -404,7 +403,7 @@ export function AuthProvider({ children }) {
         },
       });
 
-      if (error) throw error;
+      if (error && !ACCOUNT_PRIVATE_ERRORS.has(error.code)) throw error;
       return { ok: true };
     } catch (e) {
       setAuthError(e.message ?? String(e));

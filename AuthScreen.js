@@ -18,6 +18,9 @@ import { useTheme } from "./theme/ThemeContext";
 import { makeUiTokens } from "./ui/uiTokens";
 
 const DISPLAY_NAME_MAX_LENGTH = 15;
+const EXISTING_ACCOUNT_HINT = "すでに登録されている場合は、ログインまたはパスワードの再設定をお試しください。";
+const SIGNUP_NOTICE = `確認メールが届いたら、メール内のリンクから登録を完了してください。\n${EXISTING_ACCOUNT_HINT}`;
+const RESEND_NOTICE = `メールアドレスの確認が必要な場合は、最新の確認メールのリンクを開いてください。\n${EXISTING_ACCOUNT_HINT}`;
 
 function normalizeDisplayName(value) {
   return String(value || "").trim();
@@ -116,7 +119,8 @@ export default function AuthScreen() {
 
   const showResendConfirm = useMemo(() => {
     if (!email) return false;
-    const text = `${authError || ""} ${info || ""}`.toLowerCase();
+    if (info === SIGNUP_NOTICE) return true;
+    const text = (authError || "").toLowerCase();
     return (
       text.includes("email not confirmed") ||
       text.includes("確認されていません") ||
@@ -130,7 +134,7 @@ export default function AuthScreen() {
 
     try {
       await resendSignupConfirmationEmail({ email });
-      setInfo("確認メールを再送しました。受信箱をご確認ください。");
+      setInfo(RESEND_NOTICE);
     } catch (e) {
       // AuthContext側で authError に反映しているので、ここでは何もしなくてOK
     }
@@ -217,7 +221,7 @@ export default function AuthScreen() {
         const result = await signUp({ email, password, displayName: nextDisplayName, termsAccepted });
         resetTerms();
         if (result?.needsConfirmation) {
-          setInfo(`${result.message}\n（メール認証が完了したらログインできます）`);
+          setInfo(SIGNUP_NOTICE);
           setMode("signin");
           setPassword("");
         } else {
