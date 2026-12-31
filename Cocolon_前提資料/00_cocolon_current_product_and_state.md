@@ -2,6 +2,10 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+<a id="emlis-emotion-intro-20270101"></a>
+
+**2027/01/01 JST　Web版の感情通知とピースのチュートリアル。** タブ名は「感情通知」のまま。画面内はホーム・分析の書式で上段「フォローしている人から」、見出し「届いた気持ちに、ふれる。」、下段「そのときの感情と強さを、ひと目で。」。ピースの画像編集の案内から「すぐに」と「空と丘」で始まる段落を削除。配色の切り替えと見本は維持し、画像下は「画像は共有や保存することができます。」のみ。[Web実装](https://github.com/MassyuRed/emlis-web/commit/304cf1722ad52265cdb14c1122392263abefa90c)・[本番配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/CsrEWKckB2RM5b65p1aZYrYnjvvb)・[確認範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-emotion-intro-20270101)。
+
 <a id="emlis-plus-early-20270101"></a>
 
 **2027/01/01 JST　公式HPの入口は公開済み。Web版Plus（月額680円・税込）は本番購入画面の発行を確認。** Mashの追加指示で、公式トップ冒頭の「Emlisを知る」とストーリー末尾の「プランを見る」を同じ位置で「Emlisをはじめる」に変更。どちらも [Webアプリ](https://emlis.app/app/home) に進む。開始ボタンは2つだけ。上部の「プラン」は料金案内へ移動。Stripe本番はカード・Apple Pay・Google Payが有効。[Web実装](https://github.com/MassyuRed/emlis-web/commit/d5dfe99a06b3de232abd0978cbe91c3217a4cf32)・[本番配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/4uZyMe7GZWE7Hd1FNZUxAyHMjB7L)。0時49分にWeb版のPlus購入受付を有効化。1時03分と1時12分の試行ではStripe本番の購入画面作成の権限不足で失敗。1時31分50秒にWeb版Plusの本番購入画面の発行成功を確認。1時32分時点では支払い未確定で、決済後の利用権反映は未確認。[決済の確認手順](https://github.com/MassyuRed/mashos-api/blob/8612b0e806abe8353cca652c43773de3c9c386a4/ops/cloud_run/billing/README.md)。先行登録と既存の本人認証は維持。Premiumとストア向けの新規購入は開けない。[東京API](https://github.com/MassyuRed/mashos-api/commit/27072e300be144e4d0aee6dab4c91ed6083fcae9)・[配備確認](https://github.com/MassyuRed/mashos-api/actions/runs/52992250999)・[Web](https://github.com/MassyuRed/emlis-web/commit/a3f6a4fe9d8f27aa4fb60423ad0cff08c17aba2b)・[管理手順](https://github.com/MassyuRed/mashos-api/tree/e3a7d4e77e27fa43129fb80b96eb1b1b7f3cc03d/ops/cloud_run/billing)。
