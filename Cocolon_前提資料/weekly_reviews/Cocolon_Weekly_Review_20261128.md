@@ -16,6 +16,16 @@ recorder: "華恋"
 
 # Cocolon 第13回報告会（11/28〜12/5）
 
+<a id="emlis-unsent-reply-20261231"></a>
+
+### 12/31 JST　応答できなかった事実を伝え、本人が入力履歴から応答を求められるようにした
+
+- **Mashの指示。** 応答の生成に失敗したときは「EmlisAIの応答を生成できませんでした」と表示する。応答がない理由をEmlis自身の選択のように書かず、内部処理の都合を利用者に説明しない。生成済みの履歴は再生成しない。
+- **原因と修正。** 先行する節の「自分が」と後続の疑問節の「許せない」が近いだけで、本人が自分を否定していると判定することがあった。別の対象や間接疑問を区別し、本人に向く明示的な自己否定や、危険・支援に関する判定を維持。12/28のWeb実装で応答がないときに出していた固定文を削除した。
+- **対象。** 初回に送信前で終了したことが確認でき、問い・回答・訂正・応答・進行中の処理がなく、現在の判定で応答できる記録に限り、本人の「入力履歴」→「Emlisからの応答を開く」→「応答をもう一度作る」を追加した。初回失敗が確定した記録の既存の再生成も維持する。本人・同意・原文・プラン・利用期間・処理の状態を確認する。履歴の閲覧や再表示だけでは生成しない。すでに生成済みの場合には再生成を許可しない。
+- **確認範囲。** Web単体62件、型検査、静的検査と、架空の記録で3プランの画面操作を確認。API側21件、ワーカー側39件の隔離試験に合格。試験範囲には重複があり、実際のモデルへの送信は模擬した。旧判定で止まる架空の複数文で、新しい判定による再開・保存・再読、二重送信や別人・別端末からの重複の拒否を確認した。本人の入力内容は取得せず、処理履歴のみ確認。本番の利用者に代わって再生成は行っていない。DBの定義と過去の記録を変更していない。
+- **本番。** [Web](https://github.com/MassyuRed/emlis-web/commit/78629b08c96ef56415d18aa65cd8797edcef77b2) ／ [Web配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/5eSxkFB94QsHqpx4MZduRBe5BiJE) ／ [API](https://github.com/MassyuRed/mashos-api/commit/19ea001e295668d7ec289bee302dbd731a5024fd) ／ [ワーカー](https://github.com/MassyuRed/mashos-api/commit/fe4d18c6ebbe8868c350f7c195d615782bf5724b)。[ビルド](https://github.com/MassyuRed/mashos-api/actions/runs/52935830969) ／ [ワーカー切替](https://github.com/MassyuRed/mashos-api/actions/runs/52936091431) ／ [API切替](https://github.com/MassyuRed/mashos-api/actions/runs/52936278670) ／ [配備と稼働の再確認](https://github.com/MassyuRed/mashos-api/actions/runs/52936410828)。通知と日次処理は変更していない。
+
 <a id="emlis-web-tutorial-plans-20261231"></a>
 
 ### 12/31 JST　Web版の応答、Freeのわたしマップ、ホーム画面への追加案内
