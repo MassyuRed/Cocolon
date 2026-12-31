@@ -2,6 +2,10 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+<a id="emlis-home-share-images-20270101"></a>
+
+**2027/01/01 JST　公式HPのSNS共有画像を更新。** 「Emlisをはじめる」「Emlis公式Xを見る」が並ぶ現行のトップを撮影し、[横長](https://emlis.app/emlis-home.png?v=20270101-1)と[正方形](https://emlis.app/emlis-home-square.png?v=20270101-1)を差し替えた。画像URLの版は `20270101-1`。[経緯と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-share-images-20270101)。
+
 <a id="emlis-story-eius-20270101"></a>
 
 **2027/01/01 JST　[公式トップの「Emlisに伝える」](https://emlis.app/#eius)。** 演奏会のストーリーで「Emlisからの応答」と「こころグラフ」の間にPlusプランの機能を追加。「あの友達に誘われたから、こんなにうれしかった。」という見出しで、友達のことをあとから伝える場面を描く。プレビューは架空の記録を使って撮影したWeb版Plusの実際の入力欄。[掲載内容と確認範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-story-eius-20270101)。
