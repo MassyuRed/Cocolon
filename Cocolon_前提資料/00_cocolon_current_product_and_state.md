@@ -40,6 +40,10 @@
 
 **[ピース投稿の廃止](#emlis-piece-retirement-20261231)**　2026年12月31日に投稿・共鳴・投稿既読と投稿用検査を終了。Web版は[本人の原文を使った画像・動画の保存と任意の外部共有](designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-web-20270101)。感情通知は独立して扱う。以下の旧配分、投稿・検査・新規サーバー保存に関する過去の仕様や残件は失効した。再開時は[5領域の進め方](designs/cmee/Emlis_CMEE_Priorities_20261228.md#cmee-next-work-20270101)を参照する。
 
+<a id="emlis-site-analytics-20270101"></a>
+
+**2027/01/01 JST　公式HPの閲覧計測を開始。** [Vercel Web Analytics 標準版](https://vercel.com/mashs-projects-64d0285e/emlis-web/analytics)で訪問者数・ページ閲覧数・参照元などを確認できる。[Google Search Console](https://search.google.com/search-console?resource_id=https%3A%2F%2Femlis.app%2F)はGoogle検索での表示やクリックの確認に使う。公式HPの公開7ページだけを計測し、Webアプリ・認証・共有プロフィール・開示請求フォームは除外。[計測範囲・料金・本番確認](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-site-analytics-20270101)。
+
 <a id="emlis-home-share-images-20270101"></a>
 
 **2027/01/01 JST　公式HPのSNS共有画像を更新。** 「Emlisをはじめる」「Emlis公式Xを見る」が並ぶ現行のトップを撮影し、[横長](https://emlis.app/emlis-home.png?v=20270101-1)と[正方形](https://emlis.app/emlis-home-square.png?v=20270101-1)を差し替えた。画像URLの版は `20270101-1`。[経緯と検証](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-home-share-images-20270101)。

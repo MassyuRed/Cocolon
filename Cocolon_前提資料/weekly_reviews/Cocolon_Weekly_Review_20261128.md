@@ -103,6 +103,15 @@ Mashが華恋の提案を採用した。2026年12月31日に[ピースの投稿�
 - [ピース](../designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-web-20270101)は原文と本人の選択、端末での画像・動画保存と外部共有をWeb版で確認する。感情通知は独立して扱う。過去の6領域の配分や投稿検査に関する「次の作業」は失効。従来の検証結果は当時の記録として残す。
 - 今回は資料の更新。以前の実測値と次の検証計画を区別し、モデル、アプリ、API、DB、料金や公開範囲は変更していない。
 
+<a id="emlis-site-analytics-20270101"></a>
+
+## 2027年1月1日　公式HPの閲覧状況
+
+- Mashの依頼と従量料金の確認を受け、emlis-webで[Vercel Web Analytics](https://vercel.com/mashs-projects-64d0285e/emlis-web/analytics)の標準版を有効化した。月10米ドルのPlusは追加していない。導入時の[Proの料金](https://vercel.com/docs/analytics/limits-and-pricing)は1,000イベントあたり0.03米ドル。他の利用と合わせて月20米ドルの付属クレジットを超えた分が追加請求の対象。[利用状況](https://vercel.com/mashs-projects-64d0285e/~/usage)で確認する。
+- [Webの変更](https://github.com/MassyuRed/emlis-web/commit/b32f5dce2e7f3724b4170c1005d330e12138759f)・[本番配信](https://vercel.com/mashs-projects-64d0285e/emlis-web/BGJsaiXc32BY5aYTjq64qd3v8ciF)。対象は https://emlis.app のトップ、CMEE、サポート、利用規約、プライバシーポリシー、特定商取引法に基づく表記、アカウント削除の案内。ページ表示だけを計測。認証画面、Webアプリ、共有プロフィール、開示請求フォーム、プレビューは対象外。URLの検索パラメーターとページ内の位置を除く。参照元にドメイン以降の詳しいパス等が入っているときは送信しない。参照元が伝わらない環境や計測をブロックした場合もあるため、集計は全アクセスの実数とは限らない。[利用目的と対象外の画面](https://emlis.app/privacy#data)を明記した。
+- ローカルでは本番用ビルド、コード検査、単体・開示請求の計86件に合格。Chromiumで公開7ページの遷移と除外範囲、URLの処理を計測先に送信せずに検証。既存試験のピースの質問文を画像と動画の現行表記に合わせ、Chromium・WebKit各4画面幅で公式サイトを確認。
+- 本番でトップ、プライバシーポリシー、開示請求フォームの順に表示し、管理画面にトップとプライバシーポリシーの各1件が載った。導入直後の訪問者1・閲覧2は動作確認分を含む。開示請求の入力・送信はしていない。アプリ内の記録や契約状態は変更していない。
+
 <a id="emlis-home-share-images-20270101"></a>
 
 ## 2027年1月1日　公式トップをSNSで共有したときの画像
