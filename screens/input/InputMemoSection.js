@@ -3,6 +3,7 @@ import { Text, TextInput, View } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 
 import CocolonPressable from "../../components/CocolonPressable";
+import { memoUsage } from "./inputOptions";
 import { MEMO_INPUT_INITIAL_HEIGHT } from "./inputLayoutModel";
 
 function compactOneLine(value) {
@@ -16,6 +17,8 @@ function InputMemoField({
   isLast = false,
   value,
   setValue,
+  usage,
+  submitting,
   inputRef,
   contentHeight,
   inputMaxHeight,
@@ -32,6 +35,13 @@ function InputMemoField({
   colors,
 }) {
   const isExpanded = isTutorialMode || activeField === field;
+  const { count, limit, excess } = usage;
+  const counterText = `${count.toLocaleString("ja-JP")} / ${limit.toLocaleString("ja-JP")}文字`;
+  const counter = (
+    <Text style={[styles.memoCount, excess > 0 && styles.memoOverLimit]}>
+      {counterText}
+    </Text>
+  );
 
   const openField = useCallback(() => {
     if (isTutorialMode) return;
@@ -68,7 +78,7 @@ function InputMemoField({
             placeholder="ここに書いてください。"
             {...(isTutorialMode ? { value } : { defaultValue: value })}
             onChangeText={isTutorialMode ? undefined : setValue}
-            editable={!isTutorialMode}
+            editable={!isTutorialMode && !submitting}
             multiline
             scrollEnabled={contentHeight >= inputMaxHeight}
             disableFullscreenUI
@@ -95,12 +105,15 @@ function InputMemoField({
               scheduleScrollToFocusedInput();
             }}
           />
+          {counter}
         </View>
       ) : (
         <CocolonPressable
           style={[styles.memoCard, styles.memoCardCollapsed]}
           onPress={openField}
+          disabled={submitting}
           accessibilityLabel={`${label}を入力する`}
+          accessibilityValue={{ text: counterText }}
         >
           <View style={styles.collapsedRow}>
             <View style={styles.collapsedLeft}>
@@ -122,7 +135,13 @@ function InputMemoField({
             </View>
             <Ionicons name="chevron-down" size={18} color={colors.TEXT_SUBTLE} />
           </View>
+          {counter}
         </CocolonPressable>
+      )}
+      {excess > 0 && (
+        <Text style={[styles.memoFieldLabel, styles.memoOverLimit]} accessibilityLiveRegion="polite">
+          {excess.toLocaleString("ja-JP")}文字超えています。短くしてから保存してください。
+        </Text>
       )}
     </View>
   );
@@ -136,6 +155,9 @@ export default function InputMemoSection({
   setMemo,
   memoAction,
   setMemoAction,
+  thoughtUsage = memoUsage("memo", memo),
+  actionUsage = memoUsage("memoAction", memoAction),
+  submitting = false,
   memoInputRef,
   memoActionInputRef,
   memoContentHeight,
@@ -159,6 +181,8 @@ export default function InputMemoSection({
         label="考えたこと・感じたこと"
         value={memo}
         setValue={setMemo}
+        usage={thoughtUsage}
+        submitting={submitting}
         inputRef={memoInputRef}
         contentHeight={memoContentHeight}
         inputMaxHeight={inputMaxHeight}
@@ -181,6 +205,8 @@ export default function InputMemoSection({
         isLast
         value={memoAction}
         setValue={setMemoAction}
+        usage={actionUsage}
+        submitting={submitting}
         inputRef={memoActionInputRef}
         contentHeight={memoActionContentHeight}
         inputMaxHeight={inputMaxHeight}

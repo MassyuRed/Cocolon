@@ -53,6 +53,7 @@ import {
 import {
   INPUT_TUTORIAL_STEP_END,
   INPUT_TUTORIAL_STEP_START,
+  memoUsage,
   SELF_INSIGHT,
 } from "./input/inputOptions";
 import { normalizeInputDraftData } from "./input/inputDraftModel";
@@ -552,10 +553,13 @@ const safeInsets = useSafeAreaInsets();
   const hasMemoInput =
     memo.trim().length > 0 || memoAction.trim().length > 0;
   const hasSelectedCategories = selectedCategories.length > 0;
+  const thoughtUsage = useMemo(() => memoUsage("memo", memo), [memo]);
+  const actionUsage = useMemo(() => memoUsage("memoAction", memoAction), [memoAction]);
   const canSubmit =
     !submitting &&
     (isTutorialMode || emlisQuestionPreference.ready) &&
     hasMemoInput &&
+    !thoughtUsage.excess && !actionUsage.excess &&
     selectedEmotions.length > 0 &&
     hasSelectedCategories;
   // The old preview is a local tutorial demonstration only. Real Piece uses
@@ -1212,6 +1216,9 @@ ${String(error?.message || error)}`
                   setMemo={setMemo}
                   memoAction={memoAction}
                   setMemoAction={setMemoAction}
+                  thoughtUsage={thoughtUsage}
+                  actionUsage={actionUsage}
+                  submitting={submitting}
                   memoInputRef={memoInputRef}
                   memoActionInputRef={memoActionInputRef}
                   memoContentHeight={memoContentHeight}
@@ -1993,6 +2000,17 @@ function createStyles(COLORS, ui) {
     collapsedTextPlaceholder: {
       color: text.description ?? COLORS.TEXT_SUBTLE,
     },
+    memoCount: {
+      marginTop: 4,
+      textAlign: "right",
+      fontSize: 12,
+      lineHeight: 18,
+      color: COLORS.TEXT_SUBTLE,
+      fontVariant: ["tabular-nums"],
+    },
+    memoOverLimit: {
+      color: COLORS.ERROR,
+    },
     memoInput: {
       minHeight: 44,
       fontSize: 16,
@@ -2366,6 +2384,7 @@ toastText: {
   "collapsedText": "body",
   "homeQuestionText": "button",
   "memoFieldLabel": "description",
+  "memoCount": "meta",
   "emotionSectionMeta": "meta",
   "selfInsightHint": "meta",
   "categoryMetaText": "meta",

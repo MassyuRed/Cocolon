@@ -414,6 +414,91 @@ test('empty input cannot select categories or submit and clearing both fields re
   h.dispose();
 });
 
+// Render the two memo fields using the same real screen state as the submit tests.
+function memoControls(h) {
+  const output = ts.transpileModule(fs.readFileSync(path.join(ROOT, 'screens/input/InputMemoSection.js'), 'utf8'),
+    { fileName: 'InputMemoSection.tsx', compilerOptions: { target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React } }).outputText;
+  const module = { exports: {} };
+  const React = { createElement: (type, props, ...children) => typeof type === 'function'
+    ? type(props) : { type, props, children } };
+  vm.runInNewContext(output, { module, exports: module.exports, require: name => {
+    if (name === 'react') return { default: React, useCallback: fn => fn };
+    if (name === 'react-native') return { Text: 'Text', View: 'View', TextInput: 'TextInput' };
+    if (name === './inputOptions') return inputOptions;
+    if (name === './inputLayoutModel') return { MEMO_INPUT_INITIAL_HEIGHT: 44 };
+    return { default: name.split('/').pop() };
+  } });
+  const walk = node => !node || typeof node !== 'object' ? []
+    : [node, ...node.children.flatMap(walk)];
+  const nodes = walk(module.exports.default(h.find('InputMemoSection').props));
+  return {
+    texts: nodes.filter(n => n.type === 'Text').map(n => n.children.join('')),
+    editor: nodes.find(n => n.type === 'TextInput')?.props,
+    closed: nodes.filter(n => n.type === 'CocolonPressable').map(n => n.props.accessibilityValue.text),
+  };
+}
+
+test('memo counters stay inside open and collapsed fields and never trim composition or pasted text', async () => {
+  const h = harness();
+  const section = () => h.find('InputMemoSection').props;
+  assert.deepEqual(memoControls(h).closed, ['0 / 3,000文字', '0 / 300文字']);
+  const thought = '月'.repeat(2995) + '👩‍🎨\r\n🐧';
+  const action = '海'.repeat(297) + 'か\u3099\r';
+  h.fill(thought);
+  section().setMemoAction(action);
+  section().setActiveField('memo'); h.render();
+  const exact = memoControls(h);
+  assert.ok(exact.texts.includes('3,000 / 3,000文字'));
+  assert.deepEqual(exact.closed, ['300 / 300文字']);
+  assert.equal(exact.editor.defaultValue, thought);
+  assert.equal(exact.editor.maxLength, undefined);
+  assert.equal(h.find('InputActionArea').props.canSubmit, true);
+
+  exact.editor.onChangeText(thought + 'き'); h.render();
+  assert.ok(memoControls(h).texts.includes('3,001 / 3,000文字'));
+  assert.equal(h.find('InputActionArea').props.canSubmit, false);
+  await h.submit();
+  assert.equal(h.submits.length, 0);
+  section().setActiveField('memoAction'); h.render();
+  assert.deepEqual(memoControls(h).closed, ['3,001 / 3,000文字']);
+  assert.ok(memoControls(h).texts.includes('1文字超えています。短くしてから保存してください。'));
+  assert.equal(section().memo, thought + 'き');
+
+  section().setMemo(thought);
+  memoControls(h).editor.onChangeText(action + '続き'); h.render();
+  assert.ok(memoControls(h).texts.includes('302 / 300文字'));
+  assert.equal(h.find('InputActionArea').props.canSubmit, false);
+  await h.submit();
+  assert.equal(h.submits.length, 0);
+  assert.equal(section().memoAction, action + '続き');
+  section().setMemoAction(action); h.render();
+  await h.submit(); h.render();
+  assert.equal(h.submits.length, 1);
+  assert.equal(h.submits[0].payload.memo, thought);
+  assert.equal(h.submits[0].payload.memo_action, action);
+  assert.deepEqual(memoControls(h).closed, ['0 / 3,000文字', '0 / 300文字']);
+  h.dispose();
+});
+
+test('over-limit restored drafts stay intact until the author shortens each field', async () => {
+  const h = harness();
+  const draft = { selectedEmotions: [{ type: '平穏', strength: 'medium' }], selectedCategories: ['生活'],
+    memo: '空'.repeat(5000), memoAction: '風'.repeat(400), sendEmotionNotification: true };
+  h.control.restoreDraft(draft); h.render();
+  await h.submit();
+  const section = h.find('InputMemoSection').props;
+  assert.equal(h.submits.length, 0);
+  assert.equal(section.memo, draft.memo);
+  assert.equal(section.memoAction, draft.memoAction);
+  assert.deepEqual(memoControls(h).closed, ['5,000 / 3,000文字', '400 / 300文字']);
+  section.setMemo('空'); h.render();
+  assert.equal(h.find('InputActionArea').props.canSubmit, false);
+  section.setMemoAction('風'); h.render();
+  assert.equal(h.find('InputActionArea').props.canSubmit, true);
+  h.dispose();
+});
+
 const completeSamples = JSON.parse(fs.readFileSync(path.join(__dirname,
   'fixtures/cocolon-input-contract-samples-20261107.json'), 'utf8'));
 test('the replacement sample sheet covers all categories, strengths, self insight and two input fields', () => {
