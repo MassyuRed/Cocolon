@@ -2,6 +2,8 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+> **2027年1月1日　[Web版のピース](current_structure/02_piece_current_structure.md#piece-web-20270101)**　保存した本人の原文から画像編集へ進み、端末で画像・動画を保存し、必要に応じて外部共有する。2026年12月31日以降、投稿・公開一覧・共鳴・投稿既読と投稿用検査を現行の構成に含めない。以下の旧ルートは実装当時の記録。感情通知とフォローは独立して維持する。[CMEE作業の配分](designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20270101)
+
 > **通常MAPの長い履歴をワーカーで処理し、専用の試験所有者の架空入力12件から1回で通常保存しました。本人の最新・詳細で同じID、図12項目・2本の線、本文4,251字が一致しました。更新通知は本人・保存版と一致する1件を処理し、登録端末0件につきFCM送信0件でした。** [補助設計§9.204](designs/cmee/Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md#analysis-b61-normal-background-map-20261120)
 
 通常MAPのバックグラウンド生成（`mashos-api@dd20d322`）では、API開発版の既存5ファイルを変更し、4ファイルを追加した。Gitの全ファイル数はアプリ・前提資料5,972件、API開発版2,735件（直前2,731件）。
@@ -1457,7 +1459,7 @@ repo は分かれていても、理解の単位は **system / feature / flow** �
 - `MyModelCreate` は public route / public screen 名から外れ、legacy canonical 名が一部に残る
 - `inventory` は廃止し、本文側に coverage を持たせる
 - 三大要素の構造混在は 2026-04-22 時点で完了判定へ入り、次段の主戦場は中核外の構造混在になった
-- Piece public read は `api_nexus.py` / `piece_public_read_service.py`、Analysis read は `report_artifact_read_service.py`、EmlisAI read adapter は `emlis_ai_readers.py` + summary readers へ固定した
+- 旧ピースの公開読み取り（`api_nexus.py` / `piece_public_read_service.py`）は[廃止済み](weekly_reviews/Emlis_Piece_Retirement_20261231.md)。当時のAnalysis read は `report_artifact_read_service.py`、EmlisAI read adapter は `emlis_ai_readers.py` + summary readers へ固定した
 - `CocolonTextGenerationCore` は三大中核の共通文章品質・根拠・安全基盤であり、出力目的・表示名・公開契約は中核別Composerが保持する
 - EmlisAIの完全Composer初期版 Commit1-13 は、限定Composer拡張を土台に、Complete Material / FocusSelector / RelationGraph 2.0 / SentencePlan 2.0 / Surface Realizer 2.0 / binding-aware Grounding / Self-Repair / CompleteComposerClient / Reply diagnostics / Scorecard / RN contract regression をadditive metaとして保持する
 - positive_recovery relation_not_expressed 修正 Step0-7 は、Reader / Surface / Self-Repair の relation surface contract を揃え、recovery 系relation cueを正しく検出・修復するための内部Composer修正として読む。RN表示契約・public response key・DB physical nameは変えない

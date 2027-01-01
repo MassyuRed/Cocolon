@@ -12,7 +12,9 @@ document_status: "CURRENT_PIECE_WORKSTREAM_ENTRY"
 automatic_progression: false
 ---
 
-> **12/31 JST　ピースの設計と現在地。** [本人の原文を守る設計](../Cocolon_前提資料/designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-inspection-20261231)、[実装と残件](../Cocolon_前提資料/current_structure/02_piece_current_structure.md#piece-inspection-20261231)、[全体最新情報](../Cocolon_前提資料/00_cocolon_current_product_and_state.md)、[決定の経緯](../Cocolon_前提資料/weekly_reviews/Cocolon_Weekly_Review_20261128.md#piece-inspection-20261231)を参照する。これ以降の旧版の記録は当時の経緯として扱う。
+> **2027年1月1日　ピースの設計と現在地。** 本人の原文と本人が選んだ有効な回答・補足を端末で画像・動画にする。外部共有は任意。[Emlis内の投稿・共鳴・投稿既読と投稿検査は廃止](../Cocolon_前提資料/weekly_reviews/Emlis_Piece_Retirement_20261231.md)。以前の公開、生成、検査、再開指示は過去の経緯としてのみ読む。
+>
+> [作成手順と確認項目](../Cocolon_前提資料/designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-web-20270101) ／ [Web版の現行構造](../Cocolon_前提資料/current_structure/02_piece_current_structure.md#piece-web-20270101) ／ [動画と複数枚保存](../Cocolon_前提資料/weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-piece-movie-20270101) ／ [CMEEの新配分](../Cocolon_前提資料/designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20270101)
 
 > 11/4当時の実装・残件は[全体最新情報](../Cocolon_前提資料/00_cocolon_current_product_and_state.md)、[Piece現行構造の末尾](../Cocolon_前提資料/current_structure/02_piece_current_structure.md)、[第9回weekly §166](../Cocolon_前提資料/weekly_reviews/Cocolon_Weekly_Review_20261031.md#piece-eight-hour-continuation-20261104)へ戻る。7001の生成・一覧・Photos成功と7101の依頼UI確認は本人確認済み。ios.v2=Emlis／旧v1=Cocolonの保存版互換を保持する。11/4の修正候補は未ビルド・未配置・未実機確認。以下の10/23以前のcurrent／next記録を現在の再開指示として使わない。
 

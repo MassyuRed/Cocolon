@@ -4,15 +4,19 @@
 
 <a id="piece-inspection-20261231"></a>
 
-### 12/31　ピースの全件検査とAIを使う条件
+<a id="piece-web-20270101"></a>
 
-[新設計](../designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-inspection-20261231)では、すべてのピースをプログラムで検査する。文脈の判断が残る場合だけAIで追加確認し、問題のない原文はそのまま採用する。指摘のある部分だけを本人と確認する。完成度の判定や通常文の書き直しを必要条件にしない。
+## 2027年1月1日　CMEEとピースの分担
 
-通常の日記からの作成は全プランで反映済み。文型による合否と通常本文の生成を外した。AIに渡すのは判断に必要な文脈で、本文は受理しない。本人が選んだ回答・訂正などを含む経路は独立している。 [検査・適用範囲](../weekly_reviews/Emlis_Piece_Inspection_20261231.md)
+CMEEの残件は[5領域の優先配分と検証方法](../designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20270101)に従う。GemmaとCMEEの共通理解、観測・フォロー・確認の問い、わたしマップ、EIUS、わたしを知る問い・ふりかえり・もしもルートを対象とする。
+
+[ピース](02_piece_current_structure.md#piece-web-20270101)では、本人の原文と選択した有効な回答・補足の出所を照合する。新しいピースの文章生成、投稿向けの全件検査やAI確認、伏せ字、公開切替、共鳴、投稿既読は終了。画像・動画の保存と外部共有、感情通知はWeb版で別々に確認する。[廃止時の実装記録](../weekly_reviews/Emlis_Piece_Retirement_20261231.md)
+
+以下の日付付き検証と旧画面の対応表は各時点の記録。投稿や検査を再開する根拠には使わない。
 
 <a id="emlis-piece-reports-20261231"></a>
 
-### 12/31　保存した原文の採用と伏せる操作への案内
+### 12/31　廃止前の投稿検査と伏せる操作の記録
 
 `piece_v2_daily_sequence.py` で対象の全文を照合し、該当時はモデルを経由せず本人の表記を維持する。`piece_v2_submitted_note.py` の同行者判定をプレビュー前と置換範囲の確認で共有する。対象の名前が残る場合は `PIECE_SAFETY_UNAVAILABLE` を返し、Webで伏せる操作に進める。 [検証・反映記録](../weekly_reviews/Emlis_Piece_Original_Reports_20261231.md)
 
@@ -253,13 +257,13 @@ EIUSは「それで」「だから」で理由と選択がつながる二文も�
 | 入力履歴の削除 | 同じ本人の原文だけを再計算に使う。削除後は既存の現在版更新を予約する。 |
 | DeepInsightの本人回答 | アプリが保存済みの同じ回答を確認した時点で、現在のわたしマップの更新状態を再確認する。 |
 | わたしマップ・こころグラフ・Pieceの表示、保存、再読、出力 | 分析と作品が使う本人根拠と版を照合する。PDFや画像は本人に読み渡す出口。わたしマップは主要構造単位で改頁し、こころグラフと同じEmlisロゴを各ページに表示する。 |
-| 投稿、感情通知、フォロー、共鳴、既読、共有リンク | 公開の許可と主体、配信先、本人による閲覧をそれぞれの機能で確定する。本人が作ったPieceの同じ保存版・送信を選んだ感情を使う。交流の反応から本人の意味を推測する経路は設けない。 |
+| 感情通知、フォロー、通知の既読、共有リンク | 設定と配信先を照合する。ピースの本文や出力を感情通知に含めない。外部共有の有無から本人の気持ちを推測しない。 |
 | 認証、購読、設定、ガイド、チュートリアル、旧版 | 本人と利用権の確定、案内、表示、練習、互換を担当する。現在の版の本人資料を読む前に資格を照合する。将来は確定した提供条件を使う。 |
 
 アプリと公開サイトの個別操作は212行で照合した。サーバー側は本番構成の登録HTTP経路223件と、実際に起動するワーカー、DBの関数・トリガー・行権限をコードと本番メタデータで照合した。登録済みの経路と初版利用者が実際に開ける画面は下表の提供段階で読む。 [今回の修正と検証](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#cmee-full-feature-selection-and-pdf-brand-20261202)
 
 <details>
-<summary>機能ごとの入口・受け渡し・判断</summary>
+<summary>機能ごとの入口・受け渡し・判断（当時の照合記録。旧ピース投稿・共鳴は終了）</summary>
 
 | 領域 | 操作 | 提供段階 | アプリ入口 | API・保存先 | CMEEとの関係 | 判断 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -272,7 +276,7 @@ EIUSは「それで」「だから」で理由と選択がつながる二文も�
 | ホーム・入力 | 自己理解を選んで記録 | 初版 共通 | screens/input/InputEmotionSection.js:102; screens/InputScreen.js:795 | POST /emotion/submit; api_emotion_submit.py:2246 | 本人の気づきとしてEmlis等へ接続 | 単独選択、強さの操作なし、感情集計と感情通知の対象外。内部互換値は根拠にしない |
 | ホーム・入力 | 今回だけ感情通知を送らない | 初版 共通 | screens/input/InputActionArea.js | POST /emotion/submit | 他の人への感情通知を制御する。本人の記録と分析は保持 | 感情通知の送信先と受信設定はサーバーで照合。通知を止めても本人のこころグラフとPDFには反映 |
 | ホーム・入力 | この内容で保存 | 初版 共通 | screens/input/InputActionArea.js:80; screens/InputScreen.js:563; screens/InputScreen.js:931; lib/api/home/emotionSubmitApi.js:6 | POST /emotion/submit; api_emotion_submit.py:2246 | 本人原文を保存後、同入力IDで応答・分析の起点を束縛 | 画面は感情1つ以上、思考欄の本文、カテゴリ1件以上を必須とする。行動欄は任意。チュートリアルはローカル |
-| ホーム・入力 | 旧シークレットメモの扱い | 現行の入力操作なし | screens/InputScreen.js | POST /emotion/submit | 現行入力は旧設定を有効にしない | 12/17の移行候補は旧形式の有効指定を保存前に拒否。本人の入力と投稿・通知の設定を区別する |
+| ホーム・入力 | 旧シークレットメモの扱い | 現行の入力操作なし | screens/InputScreen.js | POST /emotion/submit | 現行入力は旧設定を有効にしない | 12/17の移行候補は旧形式の有効指定を保存前に拒否。本人の入力と感情通知の設定を区別する |
 | ホーム・入力 | 保存の応答待ちから復帰 | 初版 共通 | screens/InputScreen.js:1045 | POST /emotion/submit; ホーム状態再照会 | 応答待ちと入力の保存を区別 | タイムアウト時はホーム状態を照合し確認文を表示 |
 | ホーム・入力 | 保存後のEmlis応答を読む | 初版 共通 | screens/InputScreen.js:985; screens/InputScreen.js:1014; screens/InputScreen.js:1315 | GET /emlis/threads/by-input/{emotion_id}; api_emlis_thread.py:176 | 保存した本人入力IDで応答スレッドを開く | 保存と返信の準備待ちは別。訂正・Premiumは将来 |
 | ホーム・入力 | 正式な問いに回答・スキップ | 初版 Plus、Freeは問い0 | screens/InputScreen.js:1315; screens/input/EmlisThreadModal.js; screens/input/useEmlisThread.js:82 | POST /emlis/threads/{thread_id}/answers と /actions; api_emlis_thread.py:181 | 本人の補足とEmlisの保存応答を区別して再読 | Plusは通常1問まで。Premiumの続行・本人訂正は将来 |
@@ -283,7 +287,7 @@ EIUSは「それで」「だから」で理由と選択がつながる二文も�
 | 入力履歴 | 新しい順・古い順 | 初版 共通 | screens/AnalysisHistoryScreen.js | POST /emotion/history/search | 本人の履歴を検索・並べ替え | Web版は旧絞り込みを撤去済み。アプリは12/17の候補で撤去。旧版が送る履歴検索条件をサーバーは引き続き解釈する |
 | 入力履歴 | 原文・強さ・カテゴリを表示 | 初版 共通 | screens/AnalysisHistoryScreen.js:323; screens/AnalysisHistoryScreen.js:1066 | POST /emotion/history/search; api_emotion_history_search.py:496 | 本人の原文とAI出力を分ける | 思考・行動・カテゴリと自己理解の非強度表示。既存の画面で原文編集の入口は確認できない |
 | 入力履歴 | Emlisの保存済み応答を開く | 初版 共通 | screens/AnalysisHistoryScreen.js:923; screens/AnalysisHistoryScreen.js:1108; screens/input/useEmlisThread.js:82 | GET /emlis/threads/by-input/{emotion_id}; api_emlis_thread.py:176 | 同じ本人・入力IDの応答と補足の読取 | 未作成の場合は状態を表示。履歴の原文欄をAI文章で上書きしない |
-| 入力履歴 | 旧シークレット設定の変更 | 現行の操作なし | Web版は12/13に撤去、アプリの非表示処理は12/17の候補で撤去 | POST /emotion/secret | 本人の感情通知・ピース投稿の設定とは独立 | 移行候補は旧版の変更要求に410を返す。既存値は変更しない。[確認結果](../designs/Emlis_Render_to_Google_Cloud_Migration_20261216.md#current-input-notifications) |
+| 入力履歴 | 旧シークレット設定の変更 | 現行の操作なし | Web版は12/13に撤去、アプリの非表示処理は12/17の候補で撤去 | POST /emotion/secret | 本人の感情通知の設定とは独立 | 移行候補は旧版の変更要求に410を返す。既存値は変更しない。[確認結果](../designs/Emlis_Render_to_Google_Cloud_Migration_20261216.md#current-input-notifications) |
 | 入力履歴 | 本人の保存記録を削除する | 初版 共通 | screens/AnalysisHistoryScreen.js:602; screens/AnalysisHistoryScreen.js:624 | DELETE /emotion/history/{emotion_id}; api_emotion_history_manage.py:35 | 本人原文の消去と稼働中のマップ原文ガード変更。クライアントでキャッシュ無効化とEmlis閲覧終了 | 現行 d6babc4 でPlus用の現在マップ更新予約なしを再現。修正 c4130ab と隔離PostgreSQL試験で、残った本人原文からの更新・再読を確認 今回、本人の削除成功後に既存の現在版更新予約へ接続した。 |
 | Emlis応答 | 本文準備中と保存済みの応答を表示 | 初版 共通 | screens/input/EmlisThreadModal.js:223; screens/input/EmlisThreadModal.js:311 | GET /emlis/threads/by-input/{emotion_id}; api_emlis_thread.py:176 | 入力IDで初回の観測・本人回答・最終の観測を区別 | 同じ本人・入力の正式応答だけ。画面非アクティブ時は確認を止める |
 | Emlis応答 | 問いを締めた後の正式な応答を読む | 初版 Plus | screens/input/EmlisThreadModal.js:350; screens/input/EmlisThreadModal.js:378 | POST /emlis/threads/{thread_id}/answers; api_emlis_thread.py:181 | 問いと回答のIDを束縛し本人が書いた補足を継承 | 初版は1問まで。入力件数や課金への加算なし 分析に使うホームの正式な本人回答が確定した時も、既存の現在版更新を予約する。 |
@@ -300,18 +304,18 @@ EIUSは「それで」「だから」で理由と選択がつながる二文も�
 | DeepInsight | 次のテーマを受け取れるときの通知を設定 | 初版 Plus・端末通知条件あり | screens/DeepInsightScreen.js:339; features/home/useDeepInsight.js:402 | PATCH /deep-insight/theme-notification; api_deep_insight.py:625; 20261121185100_deep_insight_theme_ready_notifications.sql | 本人の問いの取得時刻を知らせる | 本人の用途。通知の受信や許可は私的な構造分析の材料にしない。端末配送は別確認 |
 | DeepInsight | 記録をふりかえる問いと通知からの直行 | 初版後 Premium | screens/DeepInsightScreen.js:262; screens/DeepInsightScreen.js:245 | GET /deep-insight/questions/{question_id}; POST /deep-insight/questions; api_deep_insight.py:616; api_deep_insight.py:634 | 本人の記録由来の問いを回答に結び付ける拡張 | 初版テーマと別。Plusの回答からこの経路へ繰り上げない |
 | DeepInsight | ふりかえりへの回答を含めてPieceを作る | 初版後 Premium | screens/DeepInsightScreen.js:129; screens/DeepInsightScreen.js:194; screens/DeepInsightScreen.js:366 | api_deep_insight.py:535; GET /emotion/piece/source-ref/{saved_input_id} | 対象回答の問いIDと対応する本人記録のIDを渡す拡張 | 同じ本人の回答済み記録由来だけ。Plusのテーマ回答には出ない |
-| Piece・作成 | 元の記録からPieceの本文候補を作成・確認 | 初版 共通・要フラグ | screens/PieceCreateScreen.js:26; screens/PieceCreateScreen.js:29; screens/input/InputPieceActionArea.js:814 | GET /emotion/piece/source-ref/{saved_input_id}; POST /emotion/piece/preview; piece_v2_source_ref_http.py:71; api_piece_v2.py:745 | 本人の該当原文と明示選択した本人の回答を、作品としての要約に利用 | 確認画面は本文が先。画像レンダラー非対応でも本文・投稿判断へ進める |
-| Piece・作成 | 候補を閉じる・取消または同じ操作を再確認 | 初版 共通の該当状態 | screens/input/InputPieceActionArea.js:791; screens/input/InputPieceActionArea.js:821; screens/input/InputPieceActionArea.js:835 | DELETE /emotion/piece/preview/{preview_id}; api_piece_v2.py:155 | プレビューに結び付いた候補の状態変更 | 取消と保存を区別。期限切れや反映不明時は別の候補を無断追加しない |
-| Piece・作成 | 「ピースの文章」から「Emlisに投稿」「画像化する」を選ぶ | 初版 共通・各実行条件あり | screens/input/InputPieceActionArea.js:609; screens/input/InputPieceActionArea.js:626; screens/input/InputPieceActionArea.js:784 | POST /emotion/piece/save; PATCH /emotion/piece/{id}/visibility; api_piece_v2.py:184; api_piece_v2.py:487 | 本人の明示操作で作品を保存し、指定した次の行き先へ | モデルは投稿を決めない。投稿の確認と画像化の可否は別 |
-| Piece・履歴 | 「履歴」から今の投稿を見返す・続きを読む | 初版 共通・要フラグ | navigation/PieceStackNavigator.js:48; screens/PieceHistoryMenuScreen.js:67; screens/PieceOwnerHistoryScreen.js:576; screens/PieceOwnerHistoryScreen.js:602 | GET /emotion/piece/history?posted_only=1; api_piece_v2.py:242 | 本人の公開中作品の再読 | 投稿中のみ。現在の投稿履歴の仕様に従う。取り下げた作品はこの一覧から外れる |
+| Piece・作成 | 元の記録からPieceの本文候補を作成・確認 | 旧経路・終了 | screens/PieceCreateScreen.js:26; screens/PieceCreateScreen.js:29; screens/input/InputPieceActionArea.js:814 | GET /emotion/piece/source-ref/{saved_input_id}; POST /emotion/piece/preview; piece_v2_source_ref_http.py:71; api_piece_v2.py:745 | 本人の該当原文と明示選択した本人の回答を、作品としての要約に利用 | 確認画面は本文が先。画像レンダラー非対応でも本文・投稿判断へ進める |
+| Piece・作成 | 候補を閉じる・取消または同じ操作を再確認 | 旧経路・終了 | screens/input/InputPieceActionArea.js:791; screens/input/InputPieceActionArea.js:821; screens/input/InputPieceActionArea.js:835 | DELETE /emotion/piece/preview/{preview_id}; api_piece_v2.py:155 | プレビューに結び付いた候補の状態変更 | 取消と保存を区別。期限切れや反映不明時は別の候補を無断追加しない |
+| Piece・作成 | 「ピースの文章」から「Emlisに投稿」「画像化する」を選ぶ | 旧経路・終了 | screens/input/InputPieceActionArea.js:609; screens/input/InputPieceActionArea.js:626; screens/input/InputPieceActionArea.js:784 | POST /emotion/piece/save; PATCH /emotion/piece/{id}/visibility; api_piece_v2.py:184; api_piece_v2.py:487 | 本人の明示操作で作品を保存し、指定した次の行き先へ | モデルは投稿を決めない。投稿の確認と画像化の可否は別 |
+| Piece・履歴 | 「履歴」から今の投稿を見返す・続きを読む | 旧経路・終了 | navigation/PieceStackNavigator.js:48; screens/PieceHistoryMenuScreen.js:67; screens/PieceOwnerHistoryScreen.js:576; screens/PieceOwnerHistoryScreen.js:602 | GET /emotion/piece/history?posted_only=1; api_piece_v2.py:242 | 本人の公開中作品の再読 | 投稿中のみ。現在の投稿履歴の仕様に従う。取り下げた作品はこの一覧から外れる |
 | Piece・履歴 | 同じ保存済みPieceの本文を開き直す | 初版 共通・要フラグ | screens/PieceOwnerHistoryScreen.js:525; screens/PieceOwnerHistoryScreen.js:551; screens/PieceOwnerHistoryScreen.js:570 | GET /emotion/piece/{id}; api_piece_v2.py:399 | 保存済み作品と本人記録の範囲を維持 | 同じ作品IDを再取得。端末非対応でも本文を読める |
-| Piece・履歴 | 投稿または取り下げ | 初版 共通・要フラグ | screens/PieceOwnerHistoryScreen.js:482; screens/PieceOwnerHistoryScreen.js:545 | PATCH /emotion/piece/{id}/visibility; api_piece_v2.py:487 | 本人の同意と公開範囲を適用する作品の流通 | 現在の許可フォロワーへの投稿。取り下げは本人の保存記録と別 |
+| Piece・履歴 | 投稿または取り下げ | 旧経路・終了 | screens/PieceOwnerHistoryScreen.js:482; screens/PieceOwnerHistoryScreen.js:545 | PATCH /emotion/piece/{id}/visibility; api_piece_v2.py:487 | 本人の同意と公開範囲を適用する作品の流通 | 現在の許可フォロワーへの投稿。取り下げは本人の保存記録と別 |
 | Piece・履歴 | 作品を削除・反映を確認 | 初版 共通・要フラグ | screens/PieceOwnerHistoryScreen.js:489; screens/PieceOwnerHistoryScreen.js:568 | DELETE /emotion/piece/{id}; api_piece_v2.py:493 | 作品のライフサイクル。元の感情入力を編集しない | アプリ内の対象作品だけ。端末や外部で保存した画像を回収しない。使用済み画像化回数を戻さない |
 | Piece・画像 | 保存済み画像の外観を確認・設定 | 初版 対応端末・設定対象にプラン条件 | screens/PieceOwnerHistoryScreen.js:205; screens/PieceOwnerHistoryScreen.js:267; screens/PieceOwnerHistoryScreen.js:586 | GET/PATCH /emotion/piece/{id}/appearance; api_piece_v2.py:638 | 作品本文を変えず画像外観を扱う | 同じ作品・版を再照合。Premium専用の編集は初版後 |
 | Piece・画像 | 画像を準備し、写真へ保存・アプリ外へ共有 | 初版 対応端末・使用回数適用 | screens/PieceOwnerHistoryScreen.js:406; screens/PieceOwnerHistoryScreen.js:548; screens/PieceOwnerHistoryScreen.js:557 | GET /emotion/piece/{id}/export; POST /emotion/piece/{id}/export-receipt; POST /emotion/piece/{id}/image-use; api_piece_v2.py:290; api_piece_v2.py:300; api_piece_v2.py:343 | 保存済み本文からの画像出力。記録・マップの根拠は変わらない | 端末の写真・標準共有。画像化のみFreeの毎月5回、Plus無制限。実機配送・保存は別確認 |
 | Piece・画像 | 画像の準備を中断して再読・再試行 | 初版 対応端末の該当状態 | screens/PieceOwnerHistoryScreen.js:315; screens/PieceOwnerHistoryScreen.js:551; screens/PieceOwnerHistoryScreen.js:559 | GET /emotion/piece/{id}; GET /emotion/piece/{id}/export; api_piece_v2.py:290; api_piece_v2.py:399 | 同じ作品と出力の確定状態を維持 | 途中中断は作品の削除と別。本文は読める |
-| Piece・履歴 | 「履歴」から自分の共鳴履歴を開く | 初版 共通 | screens/PieceHistoryMenuScreen.js:42; navigation/PieceStackNavigator.js:53 | GET /piece/resonances/history; api_piece_runtime.py:4035 | 本人向けの交流履歴 | 共鳴を他人の内面の推定や自分の記録本文に使う機能なし。Nexus側の操作は別一覧 |
-| Piece・入口 | ピースタブの通常初期画面と旧内部遷移payload | 初版の通常入口＋旧互換 | navigation/PieceStackNavigator.js:25; screens/PieceEntryScreen.js:6; navigation/AnalysisStackNavigator.js:24 | 通常は /nexus/pieces。内部payloadのみ旧PieceScreen | 公開権限の閲覧口 | 通常の外部汎用リンク解析にPiece詳細の宛先は確認できない。 |
+| Piece・履歴 | 「履歴」から自分の共鳴履歴を開く | 旧経路・終了 | screens/PieceHistoryMenuScreen.js:42; navigation/PieceStackNavigator.js:53 | GET /piece/resonances/history; api_piece_runtime.py:4035 | 本人向けの交流履歴 | 共鳴を他人の内面の推定や自分の記録本文に使う機能なし。Nexus側の操作は別一覧 |
+| Piece・入口 | ピースタブの通常初期画面と旧内部遷移payload | 旧経路・終了 | navigation/PieceStackNavigator.js:25; screens/PieceEntryScreen.js:6; navigation/AnalysisStackNavigator.js:24 | 通常は /nexus/pieces。内部payloadのみ旧PieceScreen | 公開権限の閲覧口 | 通常の外部汎用リンク解析にPiece詳細の宛先は確認できない。 |
 | 分析入口 | 分析ホームを開く | 初版 共通 | navigation/MainTabs.js:1293; navigation/AnalysisStackNavigator.js:16 | /analysis/home-summary | 保存済み分析と感情集計を見せる入口 | グラフとマップで利用条件は別 |
 | 分析入口 | 前日・最新の感情概要を見る | 初版 共通 | screens/AnalysisScreen.js:550; screens/analysisReport/KokoroWeatherCurrentCard.js:199 | /analysis/kokoro-weather | 本人の感情観測を表示 | 未来気分の予測として使用しない |
 | 分析入口 | 分析からガイドへ移動 | 初版 共通 | screens/AnalysisScreen.js:329 | なし | 説明のみ | 生成資料に入れない |
@@ -353,30 +357,30 @@ EIUSは「それで」「だから」で理由と選択がつながる二文も�
 | 旧分析 | 旧こころ天気・文章レポートの履歴と詳細 | 旧版・互換 | screens/AnalysisReportHistoryScreen.js:504; screens/AnalysisReportViewerScreen.js:416; screens/AnalysisScreen.js:206 | /analysis/reports/ready; /analysis/reports/{id}; /myweb aliases | 旧閲覧互換 | 現行こころグラフの確定集計や未来予測に取り込まない |
 | 旧分析 | 旧レポート週内日別表示と旧PDF関数 | 旧版・互換 | screens/AnalysisReportViewerScreen.js:312; screens/AnalysisReportHistoryScreen.js:526 | /analysis/reports/{id}/weekly-days | 旧閲覧互換 | 現行感情記録PDFと別経路 |
 | 旧分析 | 自己構造旧レポートの互換表示 | 旧版・互換 | screens/SelfStructureReportViewerScreen.js:160; components/selfStructure/SelfStructureDeepRenderer.js:75 | 旧保存行の projection | 形式互換 | わたしマップ意味の新規根拠にしない |
-| 交流 | ピースタブの投稿欄 | 初版 共通 | navigation/PieceStackNavigator.js:25; screens/NexusScreen.js:399 | /nexus/pieces | CMEEで作った保存版を公開権限付きで配信 | 可視一覧を学習材料にしない |
-| 交流 | 投稿一覧で自分・フォロー対象・全対象を選ぶ | 初版 共通 | screens/NexusScreen.js:270; screens/NexusScreen.js:846; screens/nexus/NexusOwnerPickerModal.js | /nexus/pieces; /follow/list | 公開範囲による表示 | 対象変更時に本人・レスポンス版を照合 |
-| 交流 | 投稿一覧の並び替え | 初版 共通 | screens/NexusScreen.js:864 | /nexus/pieces | 表示順のみ | 順位付け・本人評価に転用しない |
-| 交流 | 投稿一覧を更新し次を読む | 初版 共通 | screens/NexusScreen.js:399; screens/NexusScreen.js:760 | /nexus/pieces | 公開配信 | 閲覧権限再照合 |
-| 交流 | 投稿者プロフィールを開く | 初版 共通 | screens/NexusScreen.js:794 | /account/profile | 公開プロフィールに遷移 | 投稿者の私的記録に接続しない |
-| 交流 | 投稿の詳細を読む | 初版 共通 | screens/nexus/NexusPieceCard.js; screens/NexusScreen.js:979 | /nexus/pieces/{id} | 同じ保存版の公開表示 | 公開・フォロー権限を都度適用 |
-| 交流 | 投稿を表示した時に既読 | 初版 共通 | screens/NexusScreen.js:506; navigation/MainTabs.js:488 | /nexus/pieces/{id}/read; /nexus/pieces/unread-status | 配送・未読 | 一覧取得だけでは既読としない |
-| 交流 | 自分の投稿履歴を開く | 初版 共通 | screens/NexusScreen.js:151; screens/PieceHistoryMenuScreen.js:13 | /piece/v2/history | 所有者の公開済み保存版を読む | 画像のみ取得した作品は投稿履歴に出さない |
-| 交流 | 投稿を取り下げる | 初版 共通 | screens/NexusScreen.js:979; screens/PieceOwnerHistoryScreen.js | /piece/v2/{piece_id}/visibility; /nexus/pieces/{id} | 配信の解除 | 元作品と配信用の状態を区別 |
-| 交流 | 旧投稿を削除 | 初版 旧版互換 | screens/NexusScreen.js:979 | DELETE /nexus/pieces/{id} | 旧公開行所有者による管理 | 新規作品の本文生成とは切り離す |
-| 交流 | フォローしている相手の作品に共鳴 | 初版 共通 | screens/NexusScreen.js:892 | PUT /nexus/pieces/{id}/resonance | 公開操作 | 自分の内面・相手の評価の証拠にしない |
-| 交流 | 共鳴を解除 | 初版 共通 | screens/NexusScreen.js:892; navigation/MainTabs.js:606 | PUT /nexus/pieces/{id}/resonance | 公開操作の取消 | 生成には戻さない |
-| 交流 | 共鳴の履歴と再読 | 初版 共通 | screens/NexusScreen.js:585; screens/ResonanceHistoryListScreen.js:81 | /nexus/history/resonances; /piece/resonances/pieces | 既存の共鳴ログと公開保存版 | 本人の意味として使わない |
-| 交流 | 共鳴履歴の並び替えと続き | 初版 共通 | screens/NexusScreen.js:870; screens/NexusScreen.js:585; screens/ResonanceHistoryListScreen.js:287 | /nexus/history/resonances cursor | 表示順・ページ | アクセス権保持 |
-| 交流 | 共鳴した投稿の詳細 | 初版 共通 | screens/ResonanceHistoryDetailScreen.js:45 | /nexus/pieces/{id}; /piece/detail | 公開保存版の読取 | 取り下げ又は閲覧資格を失った投稿は現行ルール |
-| 交流 | 共鳴履歴の既読位置を端末に保存 | 初版 共通 | navigation/MainTabs.js:526; navigation/MainTabs.js:586 | /piece/resonances/pieces | 本人別既読判定 | 感情変化を推定しない |
+| 交流 | ピースタブの投稿欄 | 旧経路・終了 | navigation/PieceStackNavigator.js:25; screens/NexusScreen.js:399 | /nexus/pieces | CMEEで作った保存版を公開権限付きで配信 | 可視一覧を学習材料にしない |
+| 交流 | 投稿一覧で自分・フォロー対象・全対象を選ぶ | 旧経路・終了 | screens/NexusScreen.js:270; screens/NexusScreen.js:846; screens/nexus/NexusOwnerPickerModal.js | /nexus/pieces; /follow/list | 公開範囲による表示 | 対象変更時に本人・レスポンス版を照合 |
+| 交流 | 投稿一覧の並び替え | 旧経路・終了 | screens/NexusScreen.js:864 | /nexus/pieces | 表示順のみ | 順位付け・本人評価に転用しない |
+| 交流 | 投稿一覧を更新し次を読む | 旧経路・終了 | screens/NexusScreen.js:399; screens/NexusScreen.js:760 | /nexus/pieces | 公開配信 | 閲覧権限再照合 |
+| 交流 | 投稿者プロフィールを開く | 旧経路・終了 | screens/NexusScreen.js:794 | /account/profile | 公開プロフィールに遷移 | 投稿者の私的記録に接続しない |
+| 交流 | 投稿の詳細を読む | 旧経路・終了 | screens/nexus/NexusPieceCard.js; screens/NexusScreen.js:979 | /nexus/pieces/{id} | 同じ保存版の公開表示 | 公開・フォロー権限を都度適用 |
+| 交流 | 投稿を表示した時に既読 | 旧経路・終了 | screens/NexusScreen.js:506; navigation/MainTabs.js:488 | /nexus/pieces/{id}/read; /nexus/pieces/unread-status | 配送・未読 | 一覧取得だけでは既読としない |
+| 交流 | 自分の投稿履歴を開く | 旧経路・終了 | screens/NexusScreen.js:151; screens/PieceHistoryMenuScreen.js:13 | /piece/v2/history | 所有者の公開済み保存版を読む | 画像のみ取得した作品は投稿履歴に出さない |
+| 交流 | 投稿を取り下げる | 旧経路・終了 | screens/NexusScreen.js:979; screens/PieceOwnerHistoryScreen.js | /piece/v2/{piece_id}/visibility; /nexus/pieces/{id} | 配信の解除 | 元作品と配信用の状態を区別 |
+| 交流 | 旧投稿を削除 | 旧経路・終了 | screens/NexusScreen.js:979 | DELETE /nexus/pieces/{id} | 旧公開行所有者による管理 | 新規作品の本文生成とは切り離す |
+| 交流 | フォローしている相手の作品に共鳴 | 旧経路・終了 | screens/NexusScreen.js:892 | PUT /nexus/pieces/{id}/resonance | 公開操作 | 自分の内面・相手の評価の証拠にしない |
+| 交流 | 共鳴を解除 | 旧経路・終了 | screens/NexusScreen.js:892; navigation/MainTabs.js:606 | PUT /nexus/pieces/{id}/resonance | 公開操作の取消 | 生成には戻さない |
+| 交流 | 共鳴の履歴と再読 | 旧経路・終了 | screens/NexusScreen.js:585; screens/ResonanceHistoryListScreen.js:81 | /nexus/history/resonances; /piece/resonances/pieces | 既存の共鳴ログと公開保存版 | 本人の意味として使わない |
+| 交流 | 共鳴履歴の並び替えと続き | 旧経路・終了 | screens/NexusScreen.js:870; screens/NexusScreen.js:585; screens/ResonanceHistoryListScreen.js:287 | /nexus/history/resonances cursor | 表示順・ページ | アクセス権保持 |
+| 交流 | 共鳴した投稿の詳細 | 旧経路・終了 | screens/ResonanceHistoryDetailScreen.js:45 | /nexus/pieces/{id}; /piece/detail | 公開保存版の読取 | 取り下げ又は閲覧資格を失った投稿は現行ルール |
+| 交流 | 共鳴履歴の既読位置を端末に保存 | 旧経路・終了 | navigation/MainTabs.js:526; navigation/MainTabs.js:586 | /piece/resonances/pieces | 本人別既読判定 | 感情変化を推定しない |
 | 感情通知 | 送信を選んだ感情をフォロー先の欄に表示 | 初版 共通 | screens/NexusScreen.js:546; screens/EmotionLogScreen.js:421 | /emotion-log/feed; api_emotion_submit.py | 元入力の明示通知フラグから配送のみ | 思考・行動を通知の根拠という名で公開しない |
 | 感情通知 | 単独ログ画面で通知の一覧を見る | 初版 共通 | navigation/PieceStackNavigator.js:61; screens/EmotionLogScreen.js:551 | /emotion-log/feed | 通知の閲覧 | 通知を本人選択の集計へ混ぜない |
 | 感情通知 | 表示済みの通知までを既読 | 初版 共通 | screens/NexusScreen.js:518; navigation/MainTabs.js:791 | /emotion-log/unread/read-feed | 時刻付き配信の既読 | 後から届く通知を既読にしない |
 | 感情通知 | 相手のプロフィールへ移動 | 初版 共通 | screens/EmotionLogScreen.js:551; screens/NexusScreen.js:794 | /account/profile | 公開導線 | 送信者の別の記録を取り込まない |
 | 旧機能 | 専用の感情・入力回数・文字量・連続ログイン・共鳴ランキング | 旧版、現行専用入口なし | navigation/RankingStackNavigator.js:17（宣言のみ）; navigation/MainTabs.js:1293 | /ranking/* | 旧公開集計・互換 | 専用入口を再開しない |
-| 交流互換 | 共鳴詳細から元の作品を開く | 互換入口（現行の共鳴詳細から到達） | screens/ResonanceHistoryDetailScreen.js:45; screens/ResonanceHistoryListScreen.js:259; navigation/PieceStackNavigator.js:47 | /piece/library; /piece/detail | 以前に保存された作品への読み取り・操作を継続 | 推薦を新規公開せず、同じ作品と閲覧条件を使う |
-| 交流互換 | 旧Pieceライブラリの対象選択と作品一覧・並び替え | 互換画面 | screens/PieceLibraryScreen.js:1919; screens/PieceLibraryScreen.js:2130; screens/PieceLibraryScreen.js:2240 | /piece/library; /piece/detail | 過去の作品閲覧を保持 | 現行Nexusの新規投稿と同じ導線ではない |
-| 交流互換 | 旧Piece画面の共鳴の強さ、登録・削除 | 互換画面 | screens/PieceLibraryScreen.js:2365; screens/PieceLibraryScreen.js:2498; screens/PieceLibraryScreen.js:2525 | /piece/resonance; /piece/resonances/submit; /piece/resonances/delete | 旧公開反応のみ | 強度の数値を本人の感情強度へ流用しない |
+| 交流互換 | 共鳴詳細から元の作品を開く | 旧経路・終了 | screens/ResonanceHistoryDetailScreen.js:45; screens/ResonanceHistoryListScreen.js:259; navigation/PieceStackNavigator.js:47 | /piece/library; /piece/detail | 以前に保存された作品への読み取り・操作を継続 | 推薦を新規公開せず、同じ作品と閲覧条件を使う |
+| 交流互換 | 旧Pieceライブラリの対象選択と作品一覧・並び替え | 旧経路・終了 | screens/PieceLibraryScreen.js:1919; screens/PieceLibraryScreen.js:2130; screens/PieceLibraryScreen.js:2240 | /piece/library; /piece/detail | 過去の作品閲覧を保持 | 現行Nexusの新規投稿と同じ導線ではない |
+| 交流互換 | 旧Piece画面の共鳴の強さ、登録・削除 | 旧経路・終了 | screens/PieceLibraryScreen.js:2365; screens/PieceLibraryScreen.js:2498; screens/PieceLibraryScreen.js:2525 | /piece/resonance; /piece/resonances/submit; /piece/resonances/delete | 旧公開反応のみ | 強度の数値を本人の感情強度へ流用しない |
 | 旧機能 | 旧おすすめ・探す | 旧版・現行の導線は廃止 | screens/PieceScreen.js:185; screens/piece/PieceHomeMainActions.js:90; screens/piece/usePieceHomeTutorial.js:438 | /nexus/recommend/users, 互換 | 以前の表示・練習経路 | 現行原文や分析へ再接続しない |
 | 旧機能 | 旧「今日の全体活動」件数 | 旧版。全体集計は起動結果に残る | screens/piece/PieceHomeMainActions.js:64; features/home/useHomeState.js:39 | /global_summary; /home/state | 全体情報の表示・互換 | 現行ホーム・Nexusに露出なし、本人のCMEE資料にしない |
 | 旧機能 | 旧分析から提案テーマや質問へ | 旧版。現在の画面では非表示 | screens/AnalysisCrossLinkSection.js:264; screens/AnalysisReportViewerScreen.js:1135 | なし | 旧分析結果の提案UI | PlusのDeepInsightへ接続する仕様ではない |
@@ -404,7 +408,7 @@ EIUSは「それで」「だから」で理由と選択がつながる二文も�
 | アカウント | 共有IDを検索してプロフィールへ移動 | 初版 共通 | screens/account/AccountIdSearchSection.js; screens/account/useAccountIdSearch.js:75 | /account/id-search; /account/profile | 公開導線のみ | 一致しないID、非公開、無許可を表示しない |
 | アカウント | 他者のプロフィール・表示可能な情報を見る | 初版 共通 | screens/AccountScreen.js:37; screens/account/useAccountProfile.js:71 | /account/profile | 公開条件を満たした範囲だけ表示 | 本人のCMEE根拠へ取り込まない |
 | アカウント | プロフィール公開範囲を表示・変更 | 初版 共通 | screens/account/useAccountVisibility.js:46; screens/account/useAccountVisibility.js:179 | /account/visibility/me | 閲覧境界・配送制御 | 設定変更を自己理解とみなさない |
-| アカウント | 投稿・フォロワーの公開設定を変える | 初版 共通 | screens/account/useAccountVisibility.js:179; screens/follow/FollowerVisibilityMenu.js | /account/visibility/me; /follow/followers/{id}/content-visibility | 閲覧の許可を管理 | CMEE保存版を増やさない |
+| アカウント | 旧投稿・フォロワーの公開設定（投稿は廃止） | 初版 共通 | screens/account/useAccountVisibility.js:179; screens/follow/FollowerVisibilityMenu.js | /account/visibility/me; /follow/followers/{id}/content-visibility | 閲覧の許可を管理 | CMEE保存版を増やさない |
 | フォロー | 他の人をフォローまたは申請 | 初版 共通 | screens/account/useAccountFollowState.js:191 | /follow/create; /follow/request | 配送先と閲覧条件 | 関係を対人動機として扱わない |
 | フォロー | フォロー解除 | 初版 共通 | screens/account/useAccountFollowState.js:191; screens/FollowListScreen.js:649 | /follow/delete | アクセス条件変更後にフィードを再読 | 本人の感情根拠にしない |
 | フォロー | フォロー中一覧 | 初版 共通 | screens/FollowListScreen.js:360; screens/FollowListScreen.js:1142 | /follow/list | 一覧とプロフィール導線 | 閲覧のみ |
@@ -493,8 +497,8 @@ Mashの指示に沿い、全体設計、最新の実行版、機能別の入口�
 | わたしマップの更新・現在版・月次履歴・図・PDF | 元記録と適格な本人補足から、選択と条件の関係を組み立てる。PDFと画面は保存版を使う。完了通知は保存版が成立したときだけ既存の配送へ渡す。 |
 | わたしを知る問い（DeepInsight） | テーマの問い、本人の回答、再読の接続をCMEEの対象とする。発行された問いの文は回答と照合し、本人が書いた内容を適格な分析材料へ渡す。記録をふりかえる出題・通知と、記録由来の回答を使うPieceは、すでに決めた将来の提供範囲を使う。 |
 | もしもルート・本人による訂正 | 既存のCMEE内の経路を持つ将来機能。もしもルートは仮の選択を事実と分け、訂正は対象と本人原文の有効範囲を照合する。 |
-| Pieceの本文作成・回答選択・保存・再読・画像化 | 記録、選択した問いと本人回答を根拠に本文を作る。同じ保存版が詳細と画像化へ届く。書体、色、配置、画像の描画、共有と履歴は保存版を受け取る各機能が担当する。 |
-| Piece投稿・共鳴・投稿フィード・感情通知／感情ログ | Pieceの保存版や送信を選んだ感情を既存の公開・配送に渡す。明示操作、公開設定、フォロワーの権限、共鳴、未読はそれぞれの担当が適用する。投稿の反応や他の利用者の記録を、本人の内面の根拠に転用しない。 |
+| ピースの原文・選択と出力 | [Web版の作成手順](02_piece_current_structure.md#piece-web-20270101)に従い、記録の原文と本人が選んだ有効な回答・補足の版を確認する。問いやAIの返事を含めず、画像・動画を端末で作る。 |
+| 感情通知・感情ログ | 本人が送信を選んだ感情と強さを、送信側・受信側の設定に従って届ける。通知の既読とピースの端末保存・外部共有は独立して扱う。 |
 | フォローと申請・アカウント・プロフィール・ID検索・共有リンク | 本人照合、送る相手と読める相手、表示名と遷移先を決める。認証済みの本人IDはCMEEの参照範囲を決める。フォロー関係は公開・配送の条件に使う。 |
 | 設定・テーマ・通知設定・お知らせ・ガイドとチュートリアル | 各画面が表示・配送・練習を担当する。チュートリアルは試用データで動作し、本人の保存履歴や公開先に混ぜない。 |
 | 登録・ログイン・メール確認／再設定・退会・購読／購入・復元 | 本人と権限を既存のサービスが確定する。CMEEは許可された範囲の入力だけを受け取る。 |

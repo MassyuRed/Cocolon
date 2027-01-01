@@ -2,6 +2,8 @@
 
 2026年12月31日 JST　決定者 Mash　記録 華恋
 
+> **2027年1月1日追記**　以下は投稿を廃止した時点の記録。以後、[長文の複数枚化](Cocolon_Weekly_Review_20261128.md#emlis-piece-book-20261231)と[全プランの動画保存](Cocolon_Weekly_Review_20261128.md#emlis-piece-movie-20270101)をWeb版に反映した。[現行の作成手順](../designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-web-20270101)と[CMEEの新配分](../designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20270101)を参照。
+
 ## 画面と原文の扱い
 
 Web版では、メニューの「感情通知」から届いた感情通知だけを確認する。通知を開いたときも同じ画面に移動する。旧ピース一覧へのリンクからも投稿画面は開かない。感情通知の公開範囲・受け取り設定・既読とフォロー申請は維持した。

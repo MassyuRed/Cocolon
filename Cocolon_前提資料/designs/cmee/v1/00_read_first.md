@@ -1,5 +1,7 @@
 # CMEE V1 詳細設計 — Read First
 
+> **2027年1月1日　[ピースの現在の要件](03_piece_v1c_detailed_design.md#piece-web-20270101)**　本人が自分の言葉を端末で画像・動画にして保存できる。共有先は本人が必要なときに選ぶ。旧設計の文章生成、投稿用検査、アプリ内投稿、受け手への配信や到達を現在の完了条件に含めない。[CMEEの作業順と検証方法](../Emlis_CMEE_Priorities_20261228.md#allocation-20270101)に従う。
+
 > **2026-11-08 補助経路の活用作業：** [全必要資産の回収・改修・商品接続 詳細設計](../Cocolon_CMEE_AuxiliaryAsset_Reuse_ImplementationDesign_20261108.md)を追加。旧32系列／D01–D51／原8層の能力を、現在のCMEEと三中核へ使うための改修・実装・検証順の正本。各coreの商品仕様を置換しない。**「補助経路の活用作業を進めて」** は同設計§11の最初の未完商品単位を進める指示で、初回はAR-01。新実装・通常意味検査の採用は未開始。以下の日付付き旧設計・固定形式を、現naturalの追加必須条件へ戻さない。全体現在地とfresh原本を先に確認する。
 
 > 2026-09-10 Q1更新：Mashの添付「CMEE Question System Technical Design」v1.1とQ1実装指示により、現在の開発順は **Q1（Free相当の純粋処理・実本文一往復）→Q2（保存・API・RN）→Q3（有料の履歴・後続round）→Q4（商品確認・公開判断）** です。単独応答100件またはRound 0のProduct Read PASSをQ1開始条件にしません。過去のNON_PASS・未解決品質・公開条件は保持します。Q1はdisabledで意味・実本文一往復と必要回帰の確認済みで、Q2以降／商品PASS／公開は未成立です。現在の再開先はAPI既存 `CMEE_V1A_I1SX_CurrentStateAndNextWorkHandoff_20260816.md` のQ1節、正本 `02_emlis_v1a_detailed_design.md` の「2026-09-10 Q1」、`05_json_schema_and_versioning.md` の「Emlis thread v1 profile」です。
@@ -43,7 +45,7 @@
 起点は旧G0–G10の補助経路ではなく、次の商品job exact3とする。
 
 1. EmlisAI: 入力をLayer 1「見えたこと」とLayer 2「Emlisから」へ変え、plan budget内で各roundの一点を問い、Plus／Premiumは条件成立時だけLayer 3「記録の線」を加える。
-2. Piece: 保存済み入力の意味を、本人の表現として他者へ共有できるcanonical textと画像artifactへ変え、recipient-visible route exact1以上まで届ける。
+2. ピースでは本人の原文と選んだ回答・補足を守り、画像・動画を端末で保存する。外部共有は任意。
 3. 分析構造: 期間sourceから現在の自己構造routeをsame-identityのtext＋visual graphで形にし、観測と分離したIF routeを扱う。external retentionはfuture HOLDとする。
 
 CMEEは三商品へ共通する意味保持・artifact生成のtechnical coreである。独立したuser-facing商品、第四の商品中核、共通voice、万能text generatorではない。
@@ -136,7 +138,7 @@ current contractの短いroutingは次である。詳細は各exact ownerを読�
 |---|---|
 | source role、thread sequence、shared neutral boundary | `01_shared_kernel_and_runtime_contracts.md` |
 | Emlis Free／Plus／Premium、Premium frame、Layer 1／2／3、question | `02_emlis_v1a_detailed_design.md` |
-| Piece exact3 plan selection、recipient-visible final acceptance | `03_piece_v1c_detailed_design.md` |
+| ピースの原文・選択の照合、端末出力、任意の外部共有 | [ピース詳細設計](03_piece_v1c_detailed_design.md#piece-web-20270101) |
 | Analysis text＋graph、Free latest-only、IF、future external retention HOLD | `04_analysis_v1d_v1e_detailed_design.md` |
 | logical thread／plan／layer／Piece／Analysis fields and invariants | `05_json_schema_and_versioning.md` |
 | asset migration、remaining exact10、vertical order、verification | `06_implementation_order_migration_and_verification.md` |
@@ -179,7 +181,7 @@ target scheduling order:
 1. Emlis Layer 1／2。
 2. Emlis question／refined Layer 1／2。
 3. Emlis Plus／Premium Layer 3。
-4. Piece text＋visual＋recipient-visible route。
+4. ピースの原文と画像・動画の一致、本人が選んだ保存・外部共有の動作。
 5. Analysis V1-D observed text＋graph。
 6. Analysis V1-E SELF_ONLY IF。
 

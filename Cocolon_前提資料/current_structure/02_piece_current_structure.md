@@ -2,15 +2,27 @@
 
 <a id="piece-inspection-20261231"></a>
 
-### 12/31　ピースの作成条件と本番の動作
+<a id="piece-web-20270101"></a>
 
-**決定した設計。** 完成を決めるのは本人。全プランでプログラムが全件を検査し、文脈の判断が残る場合だけAIに確認する。問題がなければ「考えたこと・感じたこと」をそのまま使う。必要な場合だけ該当部分を共有用のコピーで整え、本人が確かめる。原文をAIに書き直させることを作成条件にしない。 [詳細設計と具体例](../designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-inspection-20261231)
+## Web版ピースの現行構造　2027年1月1日
 
-**本番の状態。** 通常の記録と質問前の記録で、保存済みのメモ欄をそのまま全件検査する。追加回答・訂正・深掘りを指定した作成は別経路。本人が選んだ範囲の置換と省略は、全体を再検査し、保存・投稿・画像化の対象を共有用の版に限定する。420字を超える場合は本人が選択。画像のみ収まらない場合、原文の投稿を妨げない。 [検証・本番反映](../weekly_reviews/Emlis_Piece_Inspection_20261231.md)
+| 場面 | 動作と確認点 |
+|---|---|
+| 入力後・入力履歴 | 「Emlisからの応答」→「ピースの作成」→「画像編集」。問いがあるときは回答または見送りを終えた後に進む。 |
+| 原文の取得 | 本人・同意・元の記録・版・選択を照合して `POST /emotion/piece/image-source` から原文を取得する。通常は「考えたこと・感じたこと」のみ。本人が選んだ有効な回答・補足だけを加える。出来事欄やAIの文章は渡さない。 |
+| 端末での編集・出力 | 全プランで「画像で保存」「動画で保存」「共有」。長文は複数ページ。対応端末で画像や無音のMP4を書き出し、外部の共有先は本人が選ぶ。新規作品はサーバーに保存しない。 |
+| 以前の非公開画像 | 「設定」→「その他」→「以前に保存した画像」から該当する本人が確認・削除できる。公開切替はできない。 |
+| 感情通知 | 独立した「感情通知」タブ。相手別の公開・受け取り、通知の既読、フォローの設定を維持する。 |
+
+[ピースの詳細設計と確認手順](../designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-web-20270101) ／ [廃止と移行の記録](../weekly_reviews/Emlis_Piece_Retirement_20261231.md) ／ [画像・動画の仕様と検証](../weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-piece-movie-20270101)
+
+### 旧経路の記録
+
+以下は投稿廃止前の構造と試験結果。旧本文生成、投稿用の全件検査・追加のAI確認・伏せ字、投稿、共鳴、投稿既読を再開しない。過去の「現在」「次の作業」は当時の記録として読む。[CMEEの作業配分](../designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20270101)からも除外した。
 
 <a id="emlis-piece-reports-20261231"></a>
 
-### 12/31　原文を使える場合と名前の確認が必要な場合
+### 12/31　旧検査での原文と人名の扱い
 
 迷いを表す一続きの文、掃除と達成感や所要時間の組み合わせを全文で照合する。出来事欄の名前は持ち込まない。感想の中に単独で登場した呼び名に、一緒に過ごして話したことが続けば、共有前に本人の置換を求める。別の箇所だけを伏せて名前が残る場合も再確認する。既存投稿の公開用の読み出しにも同じ人名検査を適用する。 [検証・反映記録](../weekly_reviews/Emlis_Piece_Original_Reports_20261231.md)
 
@@ -211,7 +223,7 @@ APIの `piece_v2_preview_service.py` は同じ要求内で確認済みの出典�
 
 後続候補は、問いや回答がなく行動欄が空で、元思考欄の全範囲を本人が一度だけ直接訂正した経路を扱う。確定したEmlisAI資料から本人の訂正ID・元記録ID・訂正範囲を照合し、訂正後の原文を通常Pieceの1欄として渡す。隔離DBでは新規非公開保存、再送の同一性、同じ保存版の本文・描画データの再読を確認した。 [ファイル地図](../01B_cocolon_overall_structure_analysis_piece_emotionlog_ranking.md#cmee-follow-up-live-quality-20261123)
 
-### 11/21　Piece画面の投稿・感情通知・共鳴
+### 11/21　投稿廃止前のピース画面と感情通知
 
 通常の `PieceEntryScreen` → `NexusScreen` で、投稿・感情通知・共鳴を等幅の一列に表示する。おすすめの表示・取得と、旧入口 `PieceScreen` の「探す」、`MainTabs` のおすすめ先読みを廃止。新Pieceのプレビューから「アプリ内に投稿する」「画像を保存」を選ぶと、同じ版をいったん自分用に保存して詳細を開く。投稿前に閲覧範囲を確認し、公開切替の応答と本人による同一版の再読が一致した時だけ「投稿完了」を示す。詳細の操作で取り下げても本人保存と画像操作は使える。通常の投稿一覧は新Pieceの公開本文と旧形式を別の見た目で表示する。新Pieceは本人と、ピース投稿を公開している現在のフォロワーが読める。フォロワーへの公開は初期値がオンで、フォロワー一覧の三点ボタンから個別に変えられる。Secretの元記録・消えた元記録・未公開の作品は一覧から除外し、元入力と画像データは一覧で返さない。既存クライアントは旧形式のフィードを使い、ピース投稿のフォロワー別設定は既存形式にも適用する。
 
@@ -268,6 +280,8 @@ automatic_progression: false
 # Piece構造 — Current Structure
 
 ## 0. Current conclusion
+
+現在の作成と保存は[Web版ピースの現行構造](#piece-web-20270101)に従う。以下の旧実装・候補の記述には、後に終了した機能が含まれる。
 
 **11/1の最新は全体現在地と第9回weekly§37。API744336c0はLive、Piece private5機能ON/public3機能OFFを維持。RN6675b4ed/6601はArchive/IPA/Upload後にApple90683（NSPhotoLibraryUsageDescription欠落）で拒否・配布不可。写真Usage/Add両目的文と実Archive検査を修正したb8a43e5a/6701は署名Archive検査/Apple処理通過・既存内部グループでテスト中、本人起動済み。実保存は既存add-onlyを維持。本人保存/同owner再読/実Photos/Share・Android・商品受入れ、旧V4の19失敗は未完。**
 
@@ -387,11 +401,15 @@ Pieceは三構造の中で最も専用資料が整っているが、現行old Q&
 
 ## 1. 商品目的
 
+本人の言葉をそのまま残し、手元に置くか、外部に共有するかを本人が選ぶ。[現在の編集と保存](#piece-web-20270101)を参照。
+
+### 旧設計時の目的と構成
+
 Pieceは、owner-authenticatedな保存済みユーザー入力を起点に、本人の考えや価値観を他者が単独で受け取れるcanonical textへ整形し、versioned visual recipeを通じて画像化できるユーザー所有artifactにする機能である。
 
 PieceはQ&A productではない。現行のQ&Aはpre-release legacyであり、future Piece V2のactive formatではない。
 
-## 2. Current actualとtargetを分ける
+## 2. 旧設計時点の実装と構想
 
 | Layer | Current actual | Designed target |
 |---|---|---|
@@ -405,7 +423,7 @@ PieceはQ&A productではない。現行のQ&Aはpre-release legacyであり、f
 
 Current user-visible Pieceはold Q&Aである。将来designが存在することを、V2 runtime完成へ変換しない。
 
-## 3. Target product flow
+## 3. 旧設計の処理順
 
     owner-authenticated saved input
       -> original / supplemental source partition
@@ -419,7 +437,7 @@ Current user-visible Pieceはold Q&Aである。将来designが存在するこ�
 
 safety transform後に本人の核が残らない場合、generic文を捏造せずUNAVAILABLEとする。record／quota effectは0。
 
-## 4. Current architecture components and files
+## 4. 旧設計時点の構成
 
 ### 4.1 Cocolon RN
 
