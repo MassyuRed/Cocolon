@@ -2,6 +2,10 @@
 > この資料内の過去のランキング維持・復元・current ownerに関する記述は歴史的記録であり、現行仕様としては無効。残存コードやDB機能の記載は撤去・影響調査のために限り参照する。本文の日付や過去の記録は書き換えない。
 > 本人のこころグラフ、感情通知、および順位を付けない本人・他者のアカウント表示は、ランキング廃止と別の現行機能として扱う。
 
+<a id="emlis-map-plus-quality-20270101"></a>
+
+**2027年1月1日　[Plus加入時のわたしマップを最優先にし、FreeとPlusの応答を毎回比較する](designs/cmee/Emlis_CMEE_Priorities_20261228.md#emlis-map-plus-quality-20270101)。** 初回作成・再加入・利用中の更新で、根拠十分な例が止まる問題と根拠の取りこぼしを通常配分に優先。Freeの感情・強度・カテゴリと、Plusの関連履歴・こころグラフの生かし方を文面で対比する。未公開のPremiumは共通確認に加え、固有の開発を少しずつ続ける。[判断の経緯と実測範囲](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-map-plus-quality-20270101)
+
 <a id="emlis-map-recovery-20270101"></a>
 
 **2027年1月1日　[わたしマップ再加入後の更新](weekly_reviews/Emlis_Map_Recovery_20270101.md)。** 履歴を分けて根拠を選ぶ最初の工程で503が返る場合に、原文から比較を組み立て直せる条件を追加。Plusの更新、最新分と月別の再読を確認。Webでは前回分と更新状況を区別する。補足・訂正のある記録など、再確認できない場合は残る。
@@ -16,7 +20,7 @@
 
 **2027年1月1日　Mash決定　[CMEE残件の優先順位](designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20270101)**
 
-全プランの共通理解35%、観測・フォロー・確認の問い20%、わたしマップ20%、EIUS20%、わたしを知る問い・記録をふりかえる・もしもルート合計5%。[検証方法](designs/cmee/Emlis_CMEE_Priorities_20261228.md#verification-20270101)に従い、既知・独立比較・修正後の初見の3組を区別する。プランごとに生成、本人の意味の保持、保存・再読、悪化・未確認を分ける。[合意と根拠](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-priorities-20270101)
+[最優先の確認](#emlis-map-plus-quality-20270101)を先に適用。通常配分は全プランの共通理解35%、観測・フォロー・確認の問い20%、わたしマップ20%、EIUS20%、わたしを知る問い・記録をふりかえる・もしもルート合計5%。[検証方法](designs/cmee/Emlis_CMEE_Priorities_20261228.md#verification-20270101)に従い、既知・独立比較・修正後の初見の3組を区別する。プランごとに生成、本人の意味の保持、保存・再読、悪化・未確認を分ける。[合意と根拠](weekly_reviews/Cocolon_Weekly_Review_20261128.md#emlis-cmee-priorities-20270101)
 
 **[ピース投稿の廃止](#emlis-piece-retirement-20261231)**　2026年12月31日に投稿・共鳴・投稿既読と投稿用検査を終了。Web版は[本人の原文を使った画像・動画の保存と任意の外部共有](designs/cmee/v1/03_piece_v1c_detailed_design.md#piece-web-20270101)。感情通知は独立して扱う。以下の旧配分、投稿・検査・新規サーバー保存に関する過去の仕様や残件は失効した。再開時は[5領域の進め方](designs/cmee/Emlis_CMEE_Priorities_20261228.md#cmee-next-work-20270101)を参照する。
 
