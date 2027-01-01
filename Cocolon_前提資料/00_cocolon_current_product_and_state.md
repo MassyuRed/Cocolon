@@ -6,11 +6,12 @@
 
 **2027年1月1日　[感情入力の文字数と長文への応答](weekly_reviews/Emlis_CMEE_Journal_Limits_20270101.md)。** 全プランの新規入力は思考3,000文字、行動300文字。各欄の右下に使用文字数を常時表示し、入力した改行は1回1文字として数える。従来の履歴とピースの枚数に制限は追加しない。CMEEの引用・回答後の根拠・長文の読み取りを修正。既知の20条件で保存・再読は14件から20件に改善。本人が明示していない関係の変化や気持ちの強さを補う例が残る。
 
+<a id="emlis-reentry-20270101"></a>
 <a id="emlis-first-reply-plan-20270101"></a>
 <a id="emlis-reply-ownership-20270101"></a>
 <a id="emlis-comparable-replies-20270101"></a>
 
-**2027年1月1日　[Plus加入時のわたしマップと、同じ活動で喜んだことの違い](weekly_reviews/Emlis_CMEE_First_Reply_Plan_20270101.md)。** [前回の発言者と撤回の確認](weekly_reviews/Emlis_CMEE_Reply_Ownership_20270101.md)と[依頼の比較](weekly_reviews/Emlis_CMEE_Comparable_Replies_20270101.md)を継承。短い2件で同じ依頼への異なる返事を照合できるときは、初回からその根拠を選ぶ。既知14組と新たな7組は各1回で本文と図を保存・再読。翌朝の返事1組と再加入・利用中の各3組は再確認で復旧。別の依頼の対照に503が2組残る。観測・フォローは伝聞と本人の状況、仲直りの否定と喜びを分け、Plusでは前回との違いを各回の原文から確認。106件すべてで保存・再読、35件の本文が変化。これらは作業用GPUと隔離DBの検証値。
+**2027年1月1日　[再加入後のわたしマップと、本人がしたこと・したいことの区別](weekly_reviews/Emlis_CMEE_Reentry_20270101.md)。** [初回作成](weekly_reviews/Emlis_CMEE_First_Reply_Plan_20270101.md)、[発言者と撤回](weekly_reviews/Emlis_CMEE_Reply_Ownership_20270101.md)、[依頼の比較](weekly_reviews/Emlis_CMEE_Comparable_Replies_20270101.md)を継承。再加入時には追加分まで照合し、同じ返事でも別の理由が書かれていれば新しい場面を残す。発言者の訂正や撤回で唯一の比較が崩れたと確認できた場合は、過去月の保存版を維持し、現在の表示から外す。観測・フォローでは本人が繰り返した行動と希望、以前の喜びと今回のためらいを分ける。短い履歴での検証。長い履歴、複数回の訂正、同じ結びの繰り返しは継続して確認する。
 
 <a id="emlis-map-reply-context-20270101"></a>
 
