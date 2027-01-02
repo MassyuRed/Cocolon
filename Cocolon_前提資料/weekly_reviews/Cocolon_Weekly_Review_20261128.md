@@ -16,17 +16,18 @@ recorder: "華恋"
 
 # Cocolon 第13回報告会（11/28〜12/5）
 
+<a id="emlis-conditional-replies-20270102"></a>
 <a id="emlis-recorded-responses-20270102"></a>
 <a id="emlis-actions-and-continuations-20270102"></a>
 <a id="emlis-recipients-and-reasons-20270102"></a>
 <a id="emlis-reply-and-renewal-20270102"></a>
 <a id="emlis-answer-evidence-20270102"></a>
 
-## 2027年1月2日　返事と実際の行動、今回の喜び、訂正後の理由
+## 2027年1月2日　条件を添えた返事と、本人が見たかった場面
 
-[今回の実文・初見検証・稼働確認](Emlis_CMEE_Recorded_Responses_20270102.md) ／ [前回](Emlis_CMEE_Actions_and_Continuations_20270102.md) ／ [優先順位と検証方法](../designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20270101)
+[今回の実文・初見検証・稼働確認](Emlis_CMEE_Conditional_Replies_20270102.md) ／ [前回](Emlis_CMEE_Recorded_Responses_20270102.md) ／ [優先順位と検証方法](../designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20270101)
 
-1月2日16時53分に東京のAPIとワーカーで稼働確認。わたしマップは前回と同じ64条件で39件から51件へ。繰り返し同じ依頼を受けた日も、その日の返事と事情を分けた。再加入・追記はそれぞれ51件で保存・再読が一致。新たな日記では条件付きの申し出や、途中で貸し出す道具が変わる場合に未生成が残る。次は原文の引用に加え、モデルの3回の応答がそろっても保存できなかった舞台の手伝いの例を優先。観測では今回の弱い喜びと過去の強い喜びを区別。引用から始まる訂正と、別々の人に答えた場合の問いも修正した。
+1月2日17時20分に東京のAPIとワーカーで稼働を確認。舞台の手伝いは「九時までなら手伝えます」と答えたところまでを両プランで保存。前回使った42組では初回保存と再読が59/84から68/84になり、以前作れた本文と図はすべて維持した。調整した別の6件を含む74件が再加入・追記でも更新できた。最終の初見2組は0/4で全件503。次は複数の時間条件や、申し出と実行を両方書く日記を重点的に調べる。観測では二文目の喜びと直前の変化、EIUSでは見たかった人と見られる人、問いでは説明済みの返事と理由の分からない返事を分けた。
 
 <a id="emlis-conditions-and-answers-20270102"></a>
 
