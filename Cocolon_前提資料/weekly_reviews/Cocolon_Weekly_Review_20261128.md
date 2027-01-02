@@ -16,16 +16,17 @@ recorder: "華恋"
 
 # Cocolon 第13回報告会（11/28〜12/5）
 
+<a id="emlis-recorded-responses-20270102"></a>
 <a id="emlis-actions-and-continuations-20270102"></a>
 <a id="emlis-recipients-and-reasons-20270102"></a>
 <a id="emlis-reply-and-renewal-20270102"></a>
 <a id="emlis-answer-evidence-20270102"></a>
 
-## 2027年1月2日　依頼にどう応じたか、物語の何が楽しみだったか
+## 2027年1月2日　返事と実際の行動、今回の喜び、訂正後の理由
 
-[今回の実文・初見検証・稼働確認](Emlis_CMEE_Actions_and_Continuations_20270102.md) ／ [前回](Emlis_CMEE_Recipients_and_Reasons_20270102.md) ／ [優先順位と検証方法](../designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20270101)
+[今回の実文・初見検証・稼働確認](Emlis_CMEE_Recorded_Responses_20270102.md) ／ [前回](Emlis_CMEE_Actions_and_Continuations_20270102.md) ／ [優先順位と検証方法](../designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20270101)
 
-1月2日16時22分に東京のAPIとワーカーで反映を確認。前回と同じわたしマップの初回作成はPlus 14/24→19/24、Premium 15/24→20/24。成立した39件は再加入・追記とも保存と再読が一致。今回新たに書いた8組では両版とも0/16。14件で初回のモデル接続が503となり、13件で原文の引用位置の検査に通らない事象を再現。次は同じ欄から続けて二つ目の根拠を採る場合を優先する。全プランで作品の登場人物と本人の期待を区別。補足での理由の訂正と、同じ内容を二人から頼まれた場合の問いも修正。自由な書き方の初見では結果に差がなく、文型を指定した追試で改善を確認した。
+1月2日16時53分に東京のAPIとワーカーで稼働確認。わたしマップは前回と同じ64条件で39件から51件へ。繰り返し同じ依頼を受けた日も、その日の返事と事情を分けた。再加入・追記はそれぞれ51件で保存・再読が一致。新たな日記では条件付きの申し出や、途中で貸し出す道具が変わる場合に未生成が残る。次は原文の引用に加え、モデルの3回の応答がそろっても保存できなかった舞台の手伝いの例を優先。観測では今回の弱い喜びと過去の強い喜びを区別。引用から始まる訂正と、別々の人に答えた場合の問いも修正した。
 
 <a id="emlis-conditions-and-answers-20270102"></a>
 
