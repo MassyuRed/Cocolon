@@ -16,6 +16,7 @@ recorder: "華恋"
 
 # Cocolon 第13回報告会（11/28〜12/5）
 
+<a id="emlis-requests-and-limits-20270102"></a>
 <a id="emlis-conditional-replies-20270102"></a>
 <a id="emlis-recorded-responses-20270102"></a>
 <a id="emlis-actions-and-continuations-20270102"></a>
@@ -23,11 +24,11 @@ recorder: "華恋"
 <a id="emlis-reply-and-renewal-20270102"></a>
 <a id="emlis-answer-evidence-20270102"></a>
 
-## 2027年1月2日　条件を添えた返事と、本人が見たかった場面
+## 2027年1月2日　依頼に答えた範囲と、今回の小さな喜び
 
-[今回の実文・初見検証・稼働確認](Emlis_CMEE_Conditional_Replies_20270102.md) ／ [前回](Emlis_CMEE_Recorded_Responses_20270102.md) ／ [優先順位と検証方法](../designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20270101)
+[今回の実文・初見検証・稼働確認](Emlis_CMEE_Requests_and_Limits_20270102.md) ／ [前回](Emlis_CMEE_Conditional_Replies_20270102.md) ／ [優先順位と検証方法](../designs/cmee/Emlis_CMEE_Priorities_20261228.md#allocation-20270101)
 
-1月2日17時20分に東京のAPIとワーカーで稼働を確認。舞台の手伝いは「九時までなら手伝えます」と答えたところまでを両プランで保存。前回使った42組では初回保存と再読が59/84から68/84になり、以前作れた本文と図はすべて維持した。調整した別の6件を含む74件が再加入・追記でも更新できた。最終の初見2組は0/4で全件503。次は複数の時間条件や、申し出と実行を両方書く日記を重点的に調べる。観測では二文目の喜びと直前の変化、EIUSでは見たかった人と見られる人、問いでは説明済みの返事と理由の分からない返事を分けた。
+1月2日17時43分に東京のAPIとワーカーで稼働を確認。わたしマップの前回までの48組は初回作成・再読が74/96から80/96に増加。以前作れた本文と図はすべて維持。今回調整した別の2組と、最終の初見3組も含めると84/106が作成・再加入・追記後に再読できた。最終の初見だけでは前回版と同じ2/6で、4件未生成。次は一束だけ手伝うなど量で区切った返事と、回覧板での時刻確認が後に続く記録を調べる。観測では「ちょっと」を保ち、過去を「先ほど」と決めない。補足は編集後の用件まで確認し、問いは二人のうち理由を書いた相手を除外した。
 
 <a id="emlis-conditions-and-answers-20270102"></a>
 
